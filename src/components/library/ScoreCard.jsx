@@ -21,7 +21,7 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
       data-qa="score-card"
       data-score-id={score.id}
       className={cn(
-        'group relative flex flex-col overflow-hidden rounded-container border border-line-subtle/50 bg-surface-panel transition-all duration-300 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 hover:-translate-y-1 select-none',
+        'group relative flex flex-col overflow-hidden rounded-container border border-line-subtle/50 bg-surface-panel transition-all duration-300 hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 select-none',
         selected && 'border-brand ring-2 ring-brand'
       )}
     >

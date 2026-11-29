@@ -7,6 +7,10 @@ import {
   NUMIS_REFERENCE_META,
   YUEORA_AUTHORIZED_RECIPES,
   ELEVATION_SHADOW_TOKENS,
+  RETIRED_YUEORA_PATTERNS,
+  EXTERNAL_BRAND_EXCEPTIONS,
+  COMPONENT_PROVENANCE_INDEX,
+  NON_VISUAL_UTILITY_COMPONENTS,
 } from './numis-visual-provenance-manifest.mjs';
 
 const traverse = traverseModule.default || traverseModule;
@@ -278,7 +282,22 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
     extractStringsFromNode(node).forEach(addString);
   }
 
-  if (unitDef.type === 'cva-variant') {
+  if (unitDef.type === 'cva-base') {
+    let matchedVar = 0;
+    traverse(ast, {
+      VariableDeclarator(p) {
+        if (p.node.id?.name === unitDef.variable) {
+          matchedVar++;
+          const init = p.node.init;
+          if (init?.type === 'CallExpression' && init.callee?.name === 'cva' && init.arguments[0]) {
+            addNode(init.arguments[0]);
+          }
+        }
+      },
+    });
+    if (matchedVar === 0) throw new Error(`cva-base variable not found: ${unitDef.variable}`);
+    if (matchedVar > 1) throw new Error(`Ambiguous cva-base variable matches (${matchedVar}): ${unitDef.variable}`);
+  } else if (unitDef.type === 'cva-variant') {
     let matched = 0;
     traverse(ast, {
       VariableDeclarator(p) {
@@ -500,6 +519,25 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
         if (matched > 1) throw new Error(`Ambiguous cva-variant matches (${matched}): ${cv.variable}.${cv.variantGroup}.${cv.key}`);
       }
     }
+  } else if (unitDef.type === 'native-component-module') {
+    traverse(ast, {
+      JSXAttribute(p) {
+        if (p.node.name?.name === 'className') {
+          addNode(p.node.value);
+        }
+      },
+      VariableDeclarator(p) {
+        if (p.node.init?.type === 'CallExpression' && p.node.init.callee?.name === 'cva') {
+          addNode(p.node.init);
+        } else if (p.node.init?.type === 'ObjectExpression') {
+          for (const prop of p.node.init.properties) {
+            if (prop.type === 'ObjectProperty' && prop.value?.type === 'StringLiteral') {
+              addString(prop.value.value);
+            }
+          }
+        }
+      },
+    });
   } else {
     throw new Error(`Unsupported ownerUnit type '${unitDef.type}' for recipe '${recipe.id}'`);
   }
@@ -507,20 +545,24 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
   return rawTokens;
 }
 
-/**
- * Visual Recipe Guard
- *
- * Verifies that protected primitives and domain patterns adhere strictly
- * to authorized NumisCollection visual recipes and owner permissions,
- * and verifies source facts against checked-in frozen Numis source fixtures.
- *
- * @param {Array<Object>} [recipes=YUEORA_AUTHORIZED_RECIPES] - Recipes to verify
- * @returns {Array<{ file: string, line: number, matched: string, message: string }>}
- */
-export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options = {}) {
-  const { contentOverrides = {}, metadataOverride = null } = options;
-  const issues = [];
+const VALID_ORIGINS = new Set(['numis-reference', 'yueora-native']);
+const REQUIRED_PARITY_KEYS = ['rest', 'hover', 'focus', 'active', 'disabled', 'transition', 'transform', 'responsive'];
+const REQUIRED_NATIVE_SPEC_KEYS = ['base', 'hover', 'focus', 'active', 'disabled', 'motion', 'responsive'];
+const LEGACY_SHADCN_TOKENS = new Set([
+  'bg-accent',
+  'bg-muted',
+  'text-muted-foreground',
+  'bg-primary',
+  'text-primary',
+  'bg-card',
+  'bg-background',
+  'text-foreground',
+  'border-border',
+  'border-input',
+  'ring-ring',
+]);
 
+function readFrozenMetadata(issues, metadataOverride) {
   let frozenMetadata = null;
   if (metadataOverride === 'MISSING') {
     issues.push({
@@ -529,7 +571,7 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
       matched: 'metadata.json',
       message: 'Frozen Numis metadata file metadata.json does not exist. Fail closed.',
     });
-  } else if (metadataOverride !== null) {
+  } else if (metadataOverride !== null && metadataOverride !== undefined) {
     frozenMetadata = metadataOverride;
   } else if (!fs.existsSync(FROZEN_METADATA_PATH)) {
     issues.push({
@@ -597,14 +639,104 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
     }
   }
 
+  return frozenMetadata;
+}
+
+function verifyFrozenFixtureHash(issues, fileMeta, relFile, contextId) {
+  const fixtureFilePath = path.join(FROZEN_FIXTURES_DIR, relFile);
+  if (!fs.existsSync(fixtureFilePath)) {
+    issues.push({
+      file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+      line: 1,
+      matched: contextId,
+      message: `Frozen source fixture '${fixtureFilePath}' for '${contextId}' does not exist.`,
+    });
+    return null;
+  }
+
+  const fixtureContent = fs.readFileSync(fixtureFilePath, 'utf8');
+  const normalizedContent = fixtureContent.replace(/\r\n/g, '\n');
+  const contentBuffer = Buffer.from(normalizedContent, 'utf8');
+
+  const hash = crypto.createHash('sha256').update(contentBuffer).digest('hex');
+  if (fileMeta.sha256 && hash !== fileMeta.sha256) {
+    issues.push({
+      file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+      line: 1,
+      matched: contextId,
+      message: `Frozen source fixture '${relFile}' sha256 mismatch for '${contextId}' (expected ${fileMeta.sha256}, got ${hash}).`,
+    });
+  }
+
+  const header = Buffer.from(`blob ${contentBuffer.length}\0`);
+  const gitBlobSha = crypto.createHash('sha1').update(Buffer.concat([header, contentBuffer])).digest('hex');
+  if (fileMeta.gitBlobSha && gitBlobSha !== fileMeta.gitBlobSha) {
+    issues.push({
+      file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+      line: 1,
+      matched: contextId,
+      message: `Frozen source fixture '${relFile}' git blob SHA mismatch for '${contextId}' (expected ${fileMeta.gitBlobSha}, got ${gitBlobSha}).`,
+    });
+  }
+
+  if (typeof fileMeta.bytes === 'number' && contentBuffer.length !== fileMeta.bytes) {
+    issues.push({
+      file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+      line: 1,
+      matched: contextId,
+      message: `Frozen source fixture '${relFile}' byte count mismatch for '${contextId}' (expected ${fileMeta.bytes}, got ${contentBuffer.length}).`,
+    });
+  }
+
+  return fixtureContent;
+}
+
+/**
+ * Visual Recipe Guard
+ *
+ * Verifies that protected primitives, patterns, and domain components adhere strictly
+ * to registered design provenance ('numis-reference' or 'yueora-native'),
+ * verifies Numis source facts against checked-in frozen fixtures, and enforces
+ * centralized registration + Design System Preview examples for native patterns.
+ *
+ * @param {Array<Object>} [recipes=YUEORA_AUTHORIZED_RECIPES] - Recipes to verify
+ * @returns {Array<{ file: string, line: number, matched: string, message: string }>}
+ */
+export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options = {}) {
+  const {
+    contentOverrides = {},
+    metadataOverride = null,
+    previewContentOverride = null,
+  } = options;
+  const issues = [];
+  const frozenMetadata = readFrozenMetadata(issues, metadataOverride);
+
+  const previewPath = path.resolve('src/pages/DesignSystemPreview.jsx');
+  const previewContent =
+    previewContentOverride !== null
+      ? previewContentOverride
+      : fs.existsSync(previewPath)
+        ? fs.readFileSync(previewPath, 'utf8')
+        : '';
+
   for (const recipe of recipes) {
-    // 1. Manifest structural validation
+    // 1. Manifest structural validation & origin check
     if (!recipe.id || typeof recipe.id !== 'string') {
       issues.push({
         file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
         line: 1,
         matched: recipe.id || 'unnamed-recipe',
         message: 'Visual recipe is missing a valid stable id.',
+      });
+      continue;
+    }
+
+    if (!VALID_ORIGINS.has(recipe.origin)) {
+      issues.push({
+        file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+        line: 1,
+        matched: recipe.id,
+        message: `Recipe '${recipe.id}' must explicitly declare origin as 'numis-reference' or 'yueora-native' (got '${recipe.origin}').`,
       });
       continue;
     }
@@ -618,144 +750,198 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
       });
     }
 
-    // 2. Frozen Numis source metadata verification
-    if (
-      !recipe.source ||
-      recipe.source.repository !== NUMIS_REFERENCE_META.repository ||
-      recipe.source.commit !== NUMIS_REFERENCE_META.commit ||
-      !recipe.source.file ||
-      typeof recipe.source.line !== 'number' ||
-      recipe.source.line <= 0
-    ) {
-      issues.push({
-        file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
-        line: 1,
-        matched: recipe.id,
-        message: `Recipe '${recipe.id}' has invalid or incomplete frozen Numis source metadata.`,
-      });
-    }
-
-    // 2b. Frozen Numis snapshot content and hash verification (both sha256 and gitBlobSha)
-    if (!frozenMetadata || !frozenMetadata.files) {
-      issues.push({
-        file: FROZEN_METADATA_PATH,
-        line: 1,
-        matched: recipe.id,
-        message: `Frozen metadata oracle is missing or invalid for recipe '${recipe.id}'. Fail closed.`,
-      });
-    } else if (recipe.source?.file) {
-      const fileMeta = frozenMetadata.files[recipe.source.file];
-      if (!fileMeta) {
+    if (recipe.origin === 'numis-reference') {
+      // 2. Frozen Numis source metadata verification
+      if (
+        !recipe.source ||
+        recipe.source.repository !== NUMIS_REFERENCE_META.repository ||
+        recipe.source.commit !== NUMIS_REFERENCE_META.commit ||
+        !recipe.source.file ||
+        typeof recipe.source.line !== 'number' ||
+        recipe.source.line <= 0
+      ) {
         issues.push({
-          file: FROZEN_METADATA_PATH,
+          file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
           line: 1,
-          matched: recipe.source.file,
-          message: `Frozen metadata entry for file '${recipe.source.file}' in recipe '${recipe.id}' is missing. Fail closed.`,
+          matched: recipe.id,
+          message: `Recipe '${recipe.id}' has invalid or incomplete frozen Numis source metadata.`,
         });
-      } else {
-        if (!fileMeta.sha256 || typeof fileMeta.sha256 !== 'string') {
-          issues.push({
-            file: FROZEN_METADATA_PATH,
-            line: 1,
-            matched: recipe.source.file,
-            message: `Frozen metadata sha256 field missing or invalid for file '${recipe.source.file}'. Fail closed.`,
-          });
-        }
-        if (!fileMeta.gitBlobSha || typeof fileMeta.gitBlobSha !== 'string') {
-          issues.push({
-            file: FROZEN_METADATA_PATH,
-            line: 1,
-            matched: recipe.source.file,
-            message: `Frozen metadata gitBlobSha field missing or invalid for file '${recipe.source.file}'. Fail closed.`,
-          });
-        }
-        if (typeof fileMeta.bytes !== 'number') {
-          issues.push({
-            file: FROZEN_METADATA_PATH,
-            line: 1,
-            matched: recipe.source.file,
-            message: `Frozen metadata bytes field missing or invalid for file '${recipe.source.file}'. Fail closed.`,
-          });
-        }
+      }
 
-        const fixtureFilePath = path.join(FROZEN_FIXTURES_DIR, recipe.source.file);
-        if (!fs.existsSync(fixtureFilePath)) {
+      // 2a. Interaction-state parity documentation completeness
+      for (const k of REQUIRED_PARITY_KEYS) {
+        if (!recipe.interactionParity?.[k] || typeof recipe.interactionParity[k] !== 'string') {
           issues.push({
             file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
             line: 1,
             matched: recipe.id,
-            message: `Frozen source fixture '${fixtureFilePath}' for recipe '${recipe.id}' does not exist.`,
+            message: `Numis-reference recipe '${recipe.id}' is missing required interactionParity.${k} specification.`,
+          });
+        }
+      }
+
+      // 2b. Frozen Numis snapshot content and hash verification (both sha256 and gitBlobSha)
+      let fixtureContent = null;
+      if (!frozenMetadata || !frozenMetadata.files) {
+        issues.push({
+          file: FROZEN_METADATA_PATH,
+          line: 1,
+          matched: recipe.id,
+          message: `Frozen metadata oracle is missing or invalid for recipe '${recipe.id}'. Fail closed.`,
+        });
+      } else if (recipe.source?.file) {
+        const fileMeta = frozenMetadata.files[recipe.source.file];
+        if (!fileMeta) {
+          issues.push({
+            file: FROZEN_METADATA_PATH,
+            line: 1,
+            matched: recipe.source.file,
+            message: `Frozen metadata entry for file '${recipe.source.file}' in recipe '${recipe.id}' is missing. Fail closed.`,
           });
         } else {
-          const fixtureContent = fs.readFileSync(fixtureFilePath, 'utf8');
-          const normalizedContent = fixtureContent.replace(/\r\n/g, '\n');
-          const contentBuffer = Buffer.from(normalizedContent, 'utf8');
-
-          // Verify SHA-256
-          const hash = crypto.createHash('sha256').update(contentBuffer).digest('hex');
-          if (fileMeta.sha256 && hash !== fileMeta.sha256) {
+          if (!fileMeta.sha256 || typeof fileMeta.sha256 !== 'string') {
             issues.push({
-              file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+              file: FROZEN_METADATA_PATH,
               line: 1,
-              matched: recipe.id,
-              message: `Frozen source fixture '${recipe.source.file}' sha256 mismatch for recipe '${recipe.id}' (expected ${fileMeta.sha256}, got ${hash}).`,
+              matched: recipe.source.file,
+              message: `Frozen metadata sha256 field missing or invalid for file '${recipe.source.file}'. Fail closed.`,
+            });
+          }
+          if (!fileMeta.gitBlobSha || typeof fileMeta.gitBlobSha !== 'string') {
+            issues.push({
+              file: FROZEN_METADATA_PATH,
+              line: 1,
+              matched: recipe.source.file,
+              message: `Frozen metadata gitBlobSha field missing or invalid for file '${recipe.source.file}'. Fail closed.`,
+            });
+          }
+          if (typeof fileMeta.bytes !== 'number') {
+            issues.push({
+              file: FROZEN_METADATA_PATH,
+              line: 1,
+              matched: recipe.source.file,
+              message: `Frozen metadata bytes field missing or invalid for file '${recipe.source.file}'. Fail closed.`,
             });
           }
 
-          // Verify Git Blob SHA-1 (blob <size>\0<content>)
-          const header = Buffer.from(`blob ${contentBuffer.length}\0`);
-          const gitBlobSha = crypto.createHash('sha1').update(Buffer.concat([header, contentBuffer])).digest('hex');
-          if (fileMeta.gitBlobSha && gitBlobSha !== fileMeta.gitBlobSha) {
-            issues.push({
-              file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
-              line: 1,
-              matched: recipe.id,
-              message: `Frozen source fixture '${recipe.source.file}' git blob SHA mismatch for recipe '${recipe.id}' (expected ${fileMeta.gitBlobSha}, got ${gitBlobSha}).`,
-            });
-          }
-
-          // Verify Bytes length
-          if (typeof fileMeta.bytes === 'number' && contentBuffer.length !== fileMeta.bytes) {
-            issues.push({
-              file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
-              line: 1,
-              matched: recipe.id,
-              message: `Frozen source fixture '${recipe.source.file}' byte count mismatch for recipe '${recipe.id}' (expected ${fileMeta.bytes}, got ${contentBuffer.length}).`,
-            });
-          }
-
-          const lines = fixtureContent.split(/\r?\n/);
-          const sourceLineText = lines[recipe.source.line - 1] || '';
-          const exact = recipe.source.exactSnippet || '';
-          const unquoted = exact.replace(/^["']|["'],?$/g, '').trim();
-          if (!sourceLineText.includes(exact) && (!unquoted || !sourceLineText.includes(unquoted))) {
-            issues.push({
-              file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
-              line: 1,
-              matched: recipe.id,
-              message: `Frozen source snippet mismatch for recipe '${recipe.id}': line ${recipe.source.line} in '${recipe.source.file}' does not contain expected snippet: ${exact}`,
-            });
+          fixtureContent = verifyFrozenFixtureHash(issues, fileMeta, recipe.source.file, recipe.id);
+          if (fixtureContent !== null) {
+            const lines = fixtureContent.split(/\r?\n/);
+            const sourceLineText = lines[recipe.source.line - 1] || '';
+            const exact = recipe.source.exactSnippet || '';
+            const unquoted = exact.replace(/^["']|["'],?$/g, '').trim();
+            if (!sourceLineText.includes(exact) && (!unquoted || !sourceLineText.includes(unquoted))) {
+              issues.push({
+                file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+                line: 1,
+                matched: recipe.id,
+                message: `Frozen source snippet mismatch for recipe '${recipe.id}': line ${recipe.source.line} in '${recipe.source.file}' does not contain expected snippet: ${exact}`,
+              });
+            }
           }
         }
       }
-    }
 
-    // 2c. Source-to-Manifest Protected Semantic Category Verification (Fail closed: manifest cannot drop Numis visual semantics)
-    const sourceProtectedCats = new Set(
-      (recipe.sourceClasses || []).map(getProtectedSemanticCategory).filter(Boolean)
-    );
-    const yueoraProtectedCats = new Set(
-      (recipe.yueoraClasses || []).map(getProtectedSemanticCategory).filter(Boolean)
-    );
+      // 2c. Source-to-Manifest Protected Semantic Category Verification
+      // Allows omitting ONLY classes proven neutralized at runtime by frozen Framer Motion inline styles.
+      const neutralizedSet = new Set();
+      if (recipe.runtimeNeutralization) {
+        const rn = recipe.runtimeNeutralization;
+        const hasValidProof =
+          Array.isArray(rn.neutralizedSourceClasses) &&
+          rn.neutralizedSourceClasses.length > 0 &&
+          rn.frozenDomWrapper === 'motion.div' &&
+          typeof rn.frozenInlineStyleOverride === 'string' &&
+          rn.frozenInlineStyleOverride.includes('transform: none') &&
+          typeof fixtureContent === 'string' &&
+          fixtureContent.includes('<motion.div') &&
+          fixtureContent.includes('animate=');
+        if (!hasValidProof) {
+          issues.push({
+            file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+            line: 1,
+            matched: recipe.id,
+            message: `Recipe '${recipe.id}' claims runtimeNeutralization without valid frozen fixture <motion.div animate=...> proof. Fail closed.`,
+          });
+        } else {
+          for (const nc of rn.neutralizedSourceClasses) {
+            const cat = getProtectedSemanticCategory(nc);
+            if (cat) neutralizedSet.add(cat);
+          }
+        }
+      }
 
-    const missingProtectedCats = [...sourceProtectedCats].filter((c) => !yueoraProtectedCats.has(c));
-    if (missingProtectedCats.length > 0) {
-      issues.push({
-        file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
-        line: 1,
-        matched: recipe.id,
-        message: `Recipe '${recipe.id}' drops protected Numis visual category '${missingProtectedCats.join(', ')}' from frozen source '${recipe.source?.file}:${recipe.source?.line}'. Fail closed.`,
-      });
+      const sourceProtectedCats = new Set(
+        (recipe.sourceClasses || []).map(getProtectedSemanticCategory).filter(Boolean)
+      );
+      const yueoraProtectedCats = new Set(
+        (recipe.yueoraClasses || []).map(getProtectedSemanticCategory).filter(Boolean)
+      );
+
+      const missingProtectedCats = [...sourceProtectedCats].filter(
+        (c) => !yueoraProtectedCats.has(c) && !neutralizedSet.has(c)
+      );
+      if (missingProtectedCats.length > 0) {
+        issues.push({
+          file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+          line: 1,
+          matched: recipe.id,
+          message: `Recipe '${recipe.id}' drops protected Numis visual category '${missingProtectedCats.join(', ')}' from frozen source '${recipe.source?.file}:${recipe.source?.line}'. Fail closed.`,
+        });
+      }
+    } else if (recipe.origin === 'yueora-native') {
+      // 2-native. Native recipe completeness (source search, rationale, intended usage, 7-part specs, preview)
+      if (
+        !recipe.sourceSearch ||
+        recipe.sourceSearch.searchedRepository !== NUMIS_REFERENCE_META.repository ||
+        recipe.sourceSearch.searchedCommit !== NUMIS_REFERENCE_META.commit ||
+        !recipe.sourceSearch.conclusion ||
+        typeof recipe.sourceSearch.conclusion !== 'string'
+      ) {
+        issues.push({
+          file: 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: recipe.id,
+          message: `Yueora-native recipe '${recipe.id}' lacks documented sourceSearch conclusion against frozen NumisCollection.`,
+        });
+      }
+      if (!recipe.rationale || !recipe.intendedUsage) {
+        issues.push({
+          file: 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: recipe.id,
+          message: `Yueora-native recipe '${recipe.id}' must document rationale and intendedUsage.`,
+        });
+      }
+      for (const specKey of REQUIRED_NATIVE_SPEC_KEYS) {
+        if (!recipe.specs?.[specKey] || typeof recipe.specs[specKey] !== 'string') {
+          issues.push({
+            file: 'scripts/lib/yueora-native-provenance.mjs',
+            line: 1,
+            matched: recipe.id,
+            message: `Yueora-native recipe '${recipe.id}' is missing specs.${specKey}.`,
+          });
+        }
+      }
+      if (!recipe.previewAnchor || typeof recipe.previewAnchor !== 'string') {
+        issues.push({
+          file: 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: recipe.id,
+          message: `Yueora-native recipe '${recipe.id}' must declare a previewAnchor in DesignSystemPreview.jsx.`,
+        });
+      } else if (
+        !previewContent.includes(`data-qa="${recipe.previewAnchor}"`) &&
+        !previewContent.includes(`data-qa='${recipe.previewAnchor}'`) &&
+        !previewContent.includes(`id="${recipe.previewAnchor}"`)
+      ) {
+        issues.push({
+          file: 'src/pages/DesignSystemPreview.jsx',
+          line: 1,
+          matched: recipe.previewAnchor,
+          message: `Yueora-native recipe '${recipe.id}' declares previewAnchor '${recipe.previewAnchor}', which is missing from src/pages/DesignSystemPreview.jsx.`,
+        });
+      }
     }
 
     // 3. Allowed owners verification (Fail closed: every owner must exist)
@@ -781,35 +967,70 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
         continue;
       }
 
-      // 4. Owner source code recipe unit verification (Fail closed: exact match on protected visual tokens)
+      // 4. Owner source code recipe verification
       try {
         const ownerContent =
           contentOverrides[normPath] !== undefined
             ? contentOverrides[normPath]
             : fs.readFileSync(normPath, 'utf8');
+        const unitDef = recipe.ownerUnits ? recipe.ownerUnits[normPath] : recipe.ownerUnit;
         const unitTokens = extractRecipeUnitTokens(normPath, ownerContent, recipe);
-        const actualProtected = Array.from(unitTokens).filter(isProtectedToken);
-        const expectedProtected = (recipe.yueoraClasses || []).filter(isProtectedToken);
 
-        const missingClasses = expectedProtected.filter((cls) => !unitTokens.has(cls));
-        const unexpectedClasses = actualProtected.filter((cls) => !expectedProtected.includes(cls));
+        if (unitDef?.type === 'native-component-module') {
+          const exemptHexes = EXTERNAL_BRAND_EXCEPTIONS[normPath];
+          for (const tok of unitTokens) {
+            const { base } = parseTailwindToken(tok);
+            if (LEGACY_SHADCN_TOKENS.has(base)) {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Yueora-native owner '${normPath}' (${recipe.id}) uses retired legacy token '${tok}'.`,
+              });
+            }
+            for (const pat of RETIRED_YUEORA_PATTERNS) {
+              if (pat.test(tok) || pat.test(base)) {
+                issues.push({
+                  file: normPath,
+                  line: 1,
+                  matched: tok,
+                  message: `Yueora-native owner '${normPath}' (${recipe.id}) uses retired Yueora pattern '${tok}'.`,
+                });
+              }
+            }
+            const hexMatch = tok.match(/#[0-9a-fA-F]{3,8}\b/);
+            if (hexMatch && (!exemptHexes || !exemptHexes.has(hexMatch[0].toLowerCase()))) {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Yueora-native owner '${normPath}' (${recipe.id}) uses raw hex color '${tok}'. Use centralized semantic tokens.`,
+              });
+            }
+          }
+        } else {
+          const actualProtected = Array.from(unitTokens).filter(isProtectedToken);
+          const expectedProtected = (recipe.yueoraClasses || []).filter(isProtectedToken);
 
-        if (missingClasses.length > 0 || unexpectedClasses.length > 0) {
-          const unitDef = recipe.ownerUnits ? recipe.ownerUnits[normPath] : recipe.ownerUnit;
-          const unitDesc = unitDef
-            ? `${unitDef.type} (${unitDef.variable || unitDef.component || unitDef.components?.join('+') || ''})`
-            : 'unknown-unit';
+          const missingClasses = expectedProtected.filter((cls) => !unitTokens.has(cls));
+          const unexpectedClasses = actualProtected.filter((cls) => !expectedProtected.includes(cls));
 
-          const details = [];
-          if (missingClasses.length > 0) details.push(`Missing protected tokens: ${missingClasses.join(' ')}`);
-          if (unexpectedClasses.length > 0) details.push(`Unexpected protected tokens: ${unexpectedClasses.join(' ')}`);
+          if (missingClasses.length > 0 || unexpectedClasses.length > 0) {
+            const unitDesc = unitDef
+              ? `${unitDef.type} (${unitDef.variable || unitDef.component || unitDef.components?.join('+') || ''})`
+              : 'unknown-unit';
 
-          issues.push({
-            file: normPath,
-            line: 1,
-            matched: recipe.id,
-            message: `Visual recipe '${recipe.id}' mismatch in owner '${normPath}' [unit: ${unitDesc}]:\n  ${details.join('\n  ')}`,
-          });
+            const details = [];
+            if (missingClasses.length > 0) details.push(`Missing protected tokens: ${missingClasses.join(' ')}`);
+            if (unexpectedClasses.length > 0) details.push(`Unexpected protected tokens: ${unexpectedClasses.join(' ')}`);
+
+            issues.push({
+              file: normPath,
+              line: 1,
+              matched: recipe.id,
+              message: `Visual recipe '${recipe.id}' mismatch in owner '${normPath}' [unit: ${unitDesc}]:\n  ${details.join('\n  ')}`,
+            });
+          }
         }
       } catch (err) {
         issues.push({
@@ -818,6 +1039,154 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
           matched: recipe.id,
           message: `Failed to verify owner file '${normPath}': ${err.message}`,
         });
+      }
+    }
+  }
+
+  return issues;
+}
+
+/**
+ * Verifies 100% component design provenance coverage across src/components/**.
+ * Fails closed when any active component file lacks a registered origin ('numis-reference' or 'yueora-native')
+ * or when a NON_VISUAL_UTILITY_COMPONENTS file introduces JSX visual attributes (className / style).
+ */
+export function verifyComponentProvenanceCoverage(options = {}) {
+  const {
+    provenanceIndex = COMPONENT_PROVENANCE_INDEX,
+    nonVisualAllowlist = NON_VISUAL_UTILITY_COMPONENTS,
+    recipes = YUEORA_AUTHORIZED_RECIPES,
+    contentOverrides = {},
+    extraFiles = [],
+    metadataOverride = null,
+  } = options;
+  const issues = [];
+  const frozenMetadata = readFrozenMetadata(issues, metadataOverride);
+
+  let jsconfigExclude = new Set();
+  const jsconfigPath = path.resolve('jsconfig.json');
+  if (fs.existsSync(jsconfigPath)) {
+    try {
+      const cfg = JSON.parse(fs.readFileSync(jsconfigPath, 'utf8'));
+      jsconfigExclude = new Set((cfg.exclude || []).map((p) => p.replace(/\\/g, '/')));
+    } catch {}
+  }
+
+  const recipeMap = new Map(recipes.map((r) => [r.id, r]));
+  const nonVisualSet = new Set(nonVisualAllowlist.map((p) => p.replace(/\\/g, '/')));
+
+  const discoveredFiles = new Set();
+  const compsRoot = path.resolve('src/components');
+  function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && /\.(jsx?|tsx?)$/.test(entry.name)) {
+        const rel = path.relative(process.cwd(), full).replace(/\\/g, '/');
+        if (!jsconfigExclude.has(rel)) discoveredFiles.add(rel);
+      }
+    }
+  }
+  if (fs.existsSync(compsRoot)) walk(compsRoot);
+  for (const ef of extraFiles) discoveredFiles.add(ef.replace(/\\/g, '/'));
+
+  for (const relPath of [...discoveredFiles].sort()) {
+    if (nonVisualSet.has(relPath)) {
+      const content = contentOverrides[relPath] !== undefined ? contentOverrides[relPath] : fs.readFileSync(relPath, 'utf8');
+      try {
+        const ast = parser.parse(content, { sourceType: 'module', plugins: ['jsx'] });
+        traverse(ast, {
+          JSXAttribute(p) {
+            const attrName = p.node.name?.name;
+            if (attrName === 'className' || attrName === 'style') {
+              issues.push({
+                file: relPath,
+                line: p.node.loc?.start?.line || 1,
+                matched: attrName,
+                message: `File '${relPath}' is listed in NON_VISUAL_UTILITY_COMPONENTS but defines JSX '${attrName}'. Register it under 'numis-reference' or 'yueora-native'.`,
+              });
+            }
+          },
+        });
+      } catch (err) {
+        issues.push({ file: relPath, line: 1, matched: 'parse-error', message: `AST check failed on '${relPath}': ${err.message}` });
+      }
+      continue;
+    }
+
+    const entry = provenanceIndex[relPath];
+    if (!entry) {
+      issues.push({
+        file: relPath,
+        line: 1,
+        matched: 'unregistered-component',
+        message: `Component '${relPath}' has no registered design provenance in COMPONENT_PROVENANCE_INDEX (must be 'numis-reference' or formally registered 'yueora-native').`,
+      });
+      continue;
+    }
+
+    if (!VALID_ORIGINS.has(entry.origin)) {
+      issues.push({
+        file: relPath,
+        line: 1,
+        matched: String(entry.origin),
+        message: `Component '${relPath}' has invalid design provenance origin '${entry.origin}'.`,
+      });
+      continue;
+    }
+
+    if (entry.origin === 'numis-reference') {
+      if (entry.frozenNumisFile && frozenMetadata?.files) {
+        const fMeta = frozenMetadata.files[entry.frozenNumisFile];
+        if (!fMeta) {
+          issues.push({
+            file: FROZEN_METADATA_PATH,
+            line: 1,
+            matched: entry.frozenNumisFile,
+            message: `Numis-reference component '${relPath}' cites frozen file '${entry.frozenNumisFile}' which is missing from frozen metadata.`,
+          });
+        } else {
+          verifyFrozenFixtureHash(issues, fMeta, entry.frozenNumisFile, relPath);
+        }
+      }
+      for (const rid of entry.recipeIds || []) {
+        const r = recipeMap.get(rid);
+        if (!r || r.origin !== 'numis-reference') {
+          issues.push({
+            file: relPath,
+            line: 1,
+            matched: rid,
+            message: `Numis-reference component '${relPath}' links to missing or non-numis-reference recipe '${rid}'.`,
+          });
+        }
+      }
+    } else if (entry.origin === 'yueora-native') {
+      if (!Array.isArray(entry.recipeIds) || entry.recipeIds.length === 0) {
+        issues.push({
+          file: relPath,
+          line: 1,
+          matched: 'missing-native-recipe',
+          message: `Yueora-native component '${relPath}' has no linked central recipe in YUEORA_NATIVE_RECIPES.`,
+        });
+        continue;
+      }
+      for (const rid of entry.recipeIds) {
+        const r = recipeMap.get(rid);
+        if (!r || r.origin !== 'yueora-native') {
+          issues.push({
+            file: relPath,
+            line: 1,
+            matched: rid,
+            message: `Yueora-native component '${relPath}' references missing or non-native recipe '${rid}'.`,
+          });
+        } else if (!r.allowedOwners.includes(relPath)) {
+          issues.push({
+            file: relPath,
+            line: 1,
+            matched: rid,
+            message: `Yueora-native recipe '${rid}' does not authorize owner '${relPath}'.`,
+          });
+        }
       }
     }
   }

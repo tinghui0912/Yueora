@@ -92,8 +92,11 @@ import {
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
   ELEVATION_SHADOW_TOKENS,
   YUEORA_AUTHORIZED_RECIPES,
+  YUEORA_NUMIS_RECIPES,
+  YUEORA_NATIVE_RECIPES,
+  COMPONENT_PROVENANCE_INDEX,
 } from './lib/numis-visual-provenance-manifest.mjs';
-import { verifyVisualRecipes } from './lib/visual-recipe-guard.mjs';
+import { verifyVisualRecipes, verifyComponentProvenanceCoverage } from './lib/visual-recipe-guard.mjs';
 
 // Fixed Numis Reference Manifest
 export const NUMIS_REFERENCE_MANIFEST = {
@@ -1550,6 +1553,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'border-brand bg-neutral-muted text-ink-primary',
       'hover:-translate-y-1 hover:border-brand/40 hover:shadow-raised',
       'All 39 authorized recipes',
+      'All 40 authorized recipes',
     ];
     forbiddenAgentsPatterns.forEach((p) => {
       if (code.includes(p)) {
@@ -1584,6 +1588,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'rounded-control` (12px)',
       'hover:-translate-y-0.5',
       'Navigation items and segmented controls use canonical neutral active states',
+      'tactile card with lift',
     ];
     forbiddenDocsPatterns.forEach((p) => {
       if (code.includes(p)) {
@@ -1786,9 +1791,11 @@ function verifyCodebaseColorProvenance(issues = []) {
 }
 verifyCodebaseColorProvenance(totalViolations);
 
-// Verify Authorized Visual Recipes against Numis Source Truth
+// Verify Authorized Visual Recipes (Numis-reference + Yueora-native) and 100% Component Provenance Coverage
 const recipeViolations = verifyVisualRecipes();
 totalViolations.push(...recipeViolations);
+const coverageViolations = verifyComponentProvenanceCoverage();
+totalViolations.push(...coverageViolations);
 
 if (totalViolations.length === 0) {
   console.log('✅ Design System integrity checks passed.');
@@ -1823,7 +1830,7 @@ if (totalViolations.length === 0) {
   console.log(`   - Verified retired tokens permanently removed and forbidden from product code`);
   console.log(`   - Verified standard AppPage adoption on core overview and detail pages`);
   console.log(`   - Verified visual-rendering token invariant across application rendering modules (src/lib)`);
-  console.log(`   - Verified ${YUEORA_AUTHORIZED_RECIPES.length} authorized visual recipes and owner permissions against frozen Numis source truth`);
+  console.log(`   - Verified ${YUEORA_AUTHORIZED_RECIPES.length} authorized visual recipes (${YUEORA_NUMIS_RECIPES.length} numis-reference, ${YUEORA_NATIVE_RECIPES.length} yueora-native) and ${Object.keys(COMPONENT_PROVENANCE_INDEX).length} registered components (100% coverage)`);
   console.log('   - Verified Page Native Interactive Guard (zero raw button, select, textarea, or visible input in src/pages)');
   console.log(`   - Verified contrast integrity: ${WCAG_AA_PASSING_PAIRS.length} pairs meet WCAG AA normal text threshold (>= 4.5:1), and ${FROZEN_REFERENCE_PRESERVED_PAIRS.length} frozen Numis reference pairs preserved as visual truth (brand-foreground on brand ~3.06:1, ink-tertiary ~4.02:1 - 4.44:1)`);
   console.log(`   - Scanned ${scannedFilesCount} JSX files across ${SCAN_DIRECTORIES.length} root directories\n`);

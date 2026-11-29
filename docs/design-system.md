@@ -99,7 +99,7 @@ The system is strictly partitioned into 4 provenance layers:
      - `size="regular"` (Numis `Estimation.jsx:42-55`, default): `min-h-control-md gap-2 px-4 py-2 text-sm [&_svg]:icon-sm` (44px track, 36px item, 16px/8px padding, 14px/500 label, 16px icon).
      - `size="compact"` (Numis `Dashboard.jsx:125-139`): `min-h-6 gap-1.5 px-3 py-1 text-xs [&_svg]:icon-xs` (32px track, 24px item, 12px/4px padding, 12px/500 label, 14px icon).
    - StatCard Hover (Surface interactive): `border border-line-subtle/50 hover:border-brand/30 transition-all duration-300 hover:shadow-lg hover:shadow-brand/5` (flat at rest, zero resting shadow, no translate/lift).
-   - ItemCard Hover (ScoreCard): `group bg-surface-panel rounded-container border border-line-subtle/50 hover:border-brand/40 transition-all duration-300 hover:shadow-xl hover:shadow-brand/5 hover:-translate-y-1`.
+   - ItemCard Hover (ScoreCard): `group bg-surface-panel rounded-container border border-line-subtle/50 hover:border-brand/40 transition-all duration-300 hover:shadow-xl hover:shadow-brand/5` (runtime parity: `transform: none` / zero vertical lift, because frozen Numis `ItemCard` wraps `<motion.div animate={{ opacity: 1, y: 0 }}>` whose inline `transform: none` overrides Tailwind `hover:-translate-y-1`).
    - Dashboard Resting Content Panel (Surface tone="panel"): `bg-surface-panel rounded-container border border-line-subtle/50` (flat at rest, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`).
 4. **Yueora Semantic Aliases & Domain Abstractions:**
    - 3 Canonical Surfaces: `surface-canvas`, `surface-panel`, `surface-raised`.
@@ -155,7 +155,7 @@ The system is strictly partitioned into 4 provenance layers:
 | **Filter Pill (Compact)** | `transparent` | `bg-neutral-hover` | `bg-brand-soft` | `border-line-subtle` | `text-brand-soft-foreground` |
 | **ChoiceCard (Large)** | `bg-surface-panel` | `bg-neutral-hover` | `bg-neutral-hover` | `border-brand` | `text-ink-primary` |
 | **Standard Content Panel (Surface tone="panel")** | `bg-surface-panel` | — (flat at rest) | `border-brand` | `hover:border-brand/30` (if interactive) | `text-ink-primary` |
-| **ScoreCard (ItemCard-derived)** | `bg-surface-panel` | `hover:-translate-y-1` | `border-brand` | `hover:border-brand/40` | `text-ink-primary` |
+| **ScoreCard (ItemCard-derived)** | `bg-surface-panel` | `hover:border-brand/40` (`transform: none`) | `border-brand` (`ring-2`) | `hover:border-brand/40` | `text-ink-primary` (`group-hover:text-brand`) |
 | **Form Input** | `bg-surface-panel` (36px) | `border-line-strong` | `ring-brand/20 border-brand` | `border-line-subtle` | `text-ink-primary` |
 | **Neutral Badge** | `bg-neutral-muted` | — | — | `border-transparent` | `text-ink-secondary` |
 | **Selected Badge (Compact)**| `bg-brand-soft` | — | — | `border-transparent` | `text-brand-soft-foreground` |
@@ -250,7 +250,7 @@ One visual decision has one owner. All interactive controls, inputs, and icon el
   - **Zero Arbitrary & Generic Radii:** Arbitrary radius utilities (`rounded-[...]`) and generic Tailwind radius utilities (`rounded`, `rounded-sm..3xl`, and directional variants) are banned across all application pages in `src/pages/**`. Pages must strictly use semantic radii (`rounded-control`, `rounded-container`, `rounded-overlay`, and justified `rounded-full` for badges/pills/dots).
 - **Quiet Elevation & Surface Tactility:** Controls and surfaces compose quiet elevation (`shadow-raised` / `shadow-overlay`). Standard content panels are flat by default (`surface-panel` + `border-line-subtle`). Repetitive panel patterns should compose `<Surface padding="...">`.
 - **Surface Interactivity (Numis StatCard-derived):** `<Surface interactive>` provides subtle hover border and elevation (`hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300`; flat at rest, zero resting shadow, no translate/lift).
-- **ScoreCard Interactivity (Numis ItemCard-derived):** `ScoreCard` provides tactile card hover with elevation and lift (`hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 hover:-translate-y-1 transition-all duration-300`).
+- **ScoreCard Interactivity (Numis ItemCard-derived):** `ScoreCard` matches frozen Numis `ItemCard` actual Chromium runtime behavior (`hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 transition-all duration-300`, `group-hover:text-brand` title highlight, `transform: none` / zero vertical lift due to frozen Numis `motion.div` inline `transform: none`).
 
 ---
 
@@ -419,7 +419,8 @@ import { Upload } from 'lucide-react';
 
 - Use `<Surface tone="panel">` for general application containers, dialogs, summaries, score workspaces, and cards (flat by default, zero resting shadow, derived directly from Numis `Dashboard.jsx:121`; use `elevation="raised"` or `elevation="overlay"` only when contextual elevation is required).
 - `<Surface interactive>` (derived from Numis StatCard): `hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300` (flat at rest, zero resting shadow, no translate/lift).
-- `ScoreCard` (derived from Numis ItemCard): `hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 hover:-translate-y-1 transition-all duration-300` (tactile card with lift).
+- `ScoreCard` (derived from Numis ItemCard): `hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 transition-all duration-300` (zero vertical lift `transform: none`, matching frozen Numis `motion.div` runtime behavior).
+- **Two Authorized Design Sources Governance:** Every active component in `src/components/**` is registered in `COMPONENT_PROVENANCE_INDEX` under either `numis-reference` (runtime + source parity against frozen NumisCollection) or `yueora-native` (`YUEORA_NATIVE_RECIPES` with documented `sourceSearch`, `rationale`, `intendedUsage`, 7-part `specs`, `allowedOwners`, `previewAnchor`, and automated guardrails).
 - Musical notation is domain content and renders within the standard `Surface` container.
 - **Do not** wrap every trivial element in a card. Let whitespace separate content naturally.
 

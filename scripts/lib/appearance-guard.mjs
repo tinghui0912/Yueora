@@ -3,18 +3,35 @@ import traverseModule from '@babel/traverse';
 
 const traverse = traverseModule.default || traverseModule;
 
-// Canonical protected primitives set
+// Canonical protected primitives & registered patterns set
+export const SURFACE_COMPOSITION_PATTERNS = new Set([
+  'Surface',
+  'ChoiceCard',
+  'Stepper',
+  'BackLink',
+  'PageHeader',
+  'SectionHeader',
+  'AppPage',
+  'EmptyState',
+  'CountBadge',
+  'StatusIndicator',
+  'Metric',
+  'PracticeStatCard',
+  'PracticeQuickLink',
+  'ScoreCard',
+]);
+
 export const PROTECTED_PRIMITIVES = new Set([
   'Button',
   'IconButton',
   'DialogContent',
   'DropdownMenuContent',
   'PopoverContent',
-  'Surface',
   'SegmentedControl',
   'SegmentedControlItem',
   'FilterTabs',
   'FilterTab',
+  ...SURFACE_COMPOSITION_PATTERNS,
 ]);
 
 // Allowed responsive modifiers for protected primitives
@@ -312,6 +329,71 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
       name: 'FilterTabs',
       exports: new Set(['FilterTabs', 'FilterTab', 'default']),
     },
+    {
+      match: /components\/patterns\/ChoiceCard/,
+      name: 'ChoiceCard',
+      exports: new Set(['ChoiceCard', 'default']),
+    },
+    {
+      match: /components\/patterns\/Stepper/,
+      name: 'Stepper',
+      exports: new Set(['Stepper', 'default']),
+    },
+    {
+      match: /components\/patterns\/BackLink/,
+      name: 'BackLink',
+      exports: new Set(['BackLink', 'default']),
+    },
+    {
+      match: /components\/patterns\/PageHeader/,
+      name: 'PageHeader',
+      exports: new Set(['PageHeader', 'default']),
+    },
+    {
+      match: /components\/patterns\/SectionHeader/,
+      name: 'SectionHeader',
+      exports: new Set(['SectionHeader', 'default']),
+    },
+    {
+      match: /components\/patterns\/AppPage/,
+      name: 'AppPage',
+      exports: new Set(['AppPage', 'default']),
+    },
+    {
+      match: /components\/patterns\/EmptyState/,
+      name: 'EmptyState',
+      exports: new Set(['EmptyState', 'default']),
+    },
+    {
+      match: /components\/patterns\/CountBadge/,
+      name: 'CountBadge',
+      exports: new Set(['CountBadge', 'default']),
+    },
+    {
+      match: /components\/patterns\/StatusIndicator/,
+      name: 'StatusIndicator',
+      exports: new Set(['StatusIndicator', 'default']),
+    },
+    {
+      match: /components\/patterns\/Metric/,
+      name: 'Metric',
+      exports: new Set(['Metric', 'default']),
+    },
+    {
+      match: /components\/practice\/PracticeStatCard/,
+      name: 'PracticeStatCard',
+      exports: new Set(['PracticeStatCard', 'default']),
+    },
+    {
+      match: /components\/practice\/PracticeQuickLink/,
+      name: 'PracticeQuickLink',
+      exports: new Set(['PracticeQuickLink', 'default']),
+    },
+    {
+      match: /components\/library\/ScoreCard/,
+      name: 'ScoreCard',
+      exports: new Set(['ScoreCard', 'default']),
+    },
   ];
 
   // Map local names and namespace identifiers to canonical primitives
@@ -331,6 +413,9 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
     if (cs.name === 'FilterTabs') {
       if (memberName === 'FilterTabs' || memberName === 'default') return 'FilterTabs';
       if (memberName === 'FilterTab') return 'FilterTab';
+    }
+    if (SURFACE_COMPOSITION_PATTERNS.has(cs.name) && (memberName === cs.name || memberName === 'default')) {
+      return cs.name;
     }
     return null;
   }
@@ -353,12 +438,10 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
             }
           }
         } else if (spec.type === 'ImportDefaultSpecifier') {
-          if (/components\/patterns\/Surface/.test(source)) {
-            localToCanonical.set(local, 'Surface');
-          } else if (/components\/patterns\/SegmentedControl/.test(source)) {
-            localToCanonical.set(local, 'SegmentedControl');
-          } else if (/components\/patterns\/FilterTabs/.test(source)) {
-            localToCanonical.set(local, 'FilterTabs');
+          for (const cs of CANONICAL_SOURCES) {
+            if (cs.match.test(source) && cs.exports.has('default')) {
+              localToCanonical.set(local, cs.name);
+            }
           }
         } else if (spec.type === 'ImportNamespaceSpecifier') {
           for (const cs of CANONICAL_SOURCES) {
@@ -749,14 +832,14 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
               }
             }
 
-            // C. Surface Primitive Composition Allowlist & Appearance Protection
-            if (canonicalPrimitive === 'Surface') {
+            // C. Surface & Registered Pattern Composition Allowlist & Appearance Protection
+            if (SURFACE_COMPOSITION_PATTERNS.has(canonicalPrimitive)) {
               if (hasArbitraryVariant) {
                 issues.push({
                   file: filePath,
                   line,
                   matched: token,
-                  message: `Arbitrary selector variant on <Surface> className: [${token}] is prohibited.`,
+                  message: `Arbitrary selector variant on <${canonicalPrimitive}> className: [${token}] is prohibited.`,
                 });
               } else {
                 const nonResponsive = modifiers.find((m) => !ALLOWED_RESPONSIVE_MODIFIERS.has(m));
@@ -765,21 +848,21 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-responsive modifier '${nonResponsive}' on <Surface> className: [${token}]. Pages compose; <Surface> completely owns interaction states, hover, active, focus, and motion.`,
+                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. Pages compose; <${canonicalPrimitive}> completely owns interaction states, hover, active, focus, and motion.`,
                   });
                 } else if (BANNED_SURFACE_APPEARANCE.test(base)) {
                   issues.push({
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Surface appearance override in page JSX: [${token}]. <Surface> owns tone, border, radius, elevation, and motion; do not override via className.`,
+                    message: `${canonicalPrimitive} appearance override in page JSX: [${token}]. <${canonicalPrimitive}> owns tone, border, radius, elevation, and motion; do not override via className.`,
                   });
                 } else if (!ALLOWED_SURFACE_COMPOSITION.test(base)) {
                   issues.push({
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-composition utility on <Surface>: [${token}]. Pages compose; <Surface> owns appearance.`,
+                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Pages compose; <${canonicalPrimitive}> owns appearance.`,
                   });
                 }
               }

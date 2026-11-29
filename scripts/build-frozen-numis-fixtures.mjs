@@ -6,6 +6,7 @@ import {
   YUEORA_VISUAL_RECIPE_MANIFEST,
   NUMIS_REFERENCE_RECIPES,
   NUMIS_REFERENCE_STATUS_RECIPES,
+  NUMIS_EXTRA_COMPONENT_SOURCES,
 } from './lib/numis-visual-provenance-manifest.mjs';
 
 const FROZEN_COMMIT = 'efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c';
@@ -73,6 +74,9 @@ const scan = (arr) => {
 scan(YUEORA_VISUAL_RECIPE_MANIFEST);
 scan(NUMIS_REFERENCE_RECIPES);
 scan(NUMIS_REFERENCE_STATUS_RECIPES);
+if (Array.isArray(NUMIS_EXTRA_COMPONENT_SOURCES)) {
+  NUMIS_EXTRA_COMPONENT_SOURCES.forEach((f) => files.add(f.replace(/\\/g, '/')));
+}
 
 const metadata = {
   repository: EXPECTED_REPO,

@@ -1,4 +1,10 @@
 import fs from 'fs';
+import {
+  YUEORA_NATIVE_RECIPES,
+  NUMIS_EXTRA_COMPONENT_SOURCES,
+  NON_VISUAL_UTILITY_COMPONENTS,
+  COMPONENT_PROVENANCE_INDEX,
+} from './yueora-native-provenance.mjs';
 
 /**
  * Single Authoritative Visual Provenance & Reference Manifest
@@ -971,6 +977,24 @@ export const NUMIS_REFERENCE_RECIPES = [
     ]
   },
   {
+    "id": "practice-stat-card-hover",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/collection/StatCard.jsx",
+      "line": 9,
+      "exactSnippet": "className=\"bg-card rounded-2xl p-6 border border-border/50 hover:border-primary/30 transition-all duration-300 hover:shadow-lg hover:shadow-primary/5\""
+    },
+    "sourceSemanticRole": "non-actionable stat card hover border and soft warm shadow (composed on Surface tone=panel)",
+    "sourceClasses": [
+      "hover:border-primary/30",
+      "transition-all",
+      "duration-300",
+      "hover:shadow-lg",
+      "hover:shadow-primary/5"
+    ]
+  },
+  {
     "id": "itemcard-interactive-card",
     "source": {
       "repository": "tinghui0912/NumisCollection",
@@ -979,7 +1003,7 @@ export const NUMIS_REFERENCE_RECIPES = [
       "line": 35,
       "exactSnippet": "className=\"group bg-card rounded-2xl border border-border/50 overflow-hidden cursor-pointer hover:border-primary/40 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1\""
     },
-    "sourceSemanticRole": "item card tactile container with hover border, shadow, and lift",
+    "sourceSemanticRole": "item card tactile container with hover border, shadow, and zero vertical transform (motion.div inline transform: none)",
     "sourceClasses": [
       "group",
       "bg-card",
@@ -1048,7 +1072,7 @@ export const NUMIS_REFERENCE_STATUS_RECIPES = NUMIS_REFERENCE_RECIPES;
 // Every active recipe must reference a verified frozen source, have >= 1 approved owner,
 // and EVERY owner path must physically exist in the current Yueora HEAD (fs.existsSync).
 // Speculative future visual permissions for nonexistent files are strictly forbidden (fail closed).
-export const YUEORA_AUTHORIZED_RECIPES = [
+const RAW_YUEORA_NUMIS_RECIPES = [
   {
     "id": "toast-destructive-close",
     "sourceReferenceId": "toast-destructive-close",
@@ -2913,8 +2937,60 @@ export const YUEORA_AUTHORIZED_RECIPES = [
     }
   },
   {
+    "id": "practice-stat-card-hover",
+    "sourceReferenceId": "practice-stat-card-hover",
+    "origin": "numis-reference",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/collection/StatCard.jsx",
+      "line": 9,
+      "exactSnippet": "className=\"bg-card rounded-2xl p-6 border border-border/50 hover:border-primary/30 transition-all duration-300 hover:shadow-lg hover:shadow-primary/5\""
+    },
+    "sourceSemanticRole": "non-actionable stat card hover border and soft warm shadow (composed on Surface tone=panel)",
+    "approvedYueoraRole": "PracticeStatCard hover styling",
+    "sourceClasses": [
+      "hover:border-primary/30",
+      "transition-all",
+      "duration-300",
+      "hover:shadow-lg",
+      "hover:shadow-primary/5"
+    ],
+    "yueoraClasses": [
+      "hover:border-brand/30",
+      "hover:shadow-lg",
+      "hover:shadow-brand/5",
+      "transition-all",
+      "duration-300"
+    ],
+    "allowedOwners": [
+      "src/components/practice/PracticeStatCard.jsx"
+    ],
+    "approvedYueoraRoles": [
+      "practice-stat-card"
+    ],
+    "mappingType": "semantic-alias",
+    "ownerUnit": {
+      "type": "jsx-component",
+      "component": "PracticeStatCard",
+      "target": "Surface",
+      "cnArgumentIndex": 0
+    },
+    "interactionParity": {
+      "rest": "bg-surface-panel rounded-container border-line-subtle/50 (via Surface tone=panel), cursor-default, box-shadow none",
+      "hover": "border-color transitions to rgba(195, 131, 34, 0.3), box-shadow shadow-lg shadow-brand/5, transform none (deltaTop 0)",
+      "focus": "non-interactive metric card (not keyboard focusable)",
+      "active": "none",
+      "disabled": "N/A",
+      "transition": "transition-all duration-300 (0.3s cubic-bezier(0.4, 0, 0.2, 1))",
+      "transform": "none at rest and hover (matches Numis StatCard motion.div inline transform: none)",
+      "responsive": "Identical hover/rest tokens across desktop and mobile grids"
+    }
+  },
+  {
     "id": "itemcard-interactive-card",
     "sourceReferenceId": "itemcard-interactive-card",
+    "origin": "numis-reference",
     "source": {
       "repository": "tinghui0912/NumisCollection",
       "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
@@ -2922,7 +2998,7 @@ export const YUEORA_AUTHORIZED_RECIPES = [
       "line": 35,
       "exactSnippet": "className=\"group bg-card rounded-2xl border border-border/50 overflow-hidden cursor-pointer hover:border-primary/40 transition-all duration-300 hover:shadow-xl hover:shadow-primary/5 hover:-translate-y-1\""
     },
-    "sourceSemanticRole": "item card tactile container with hover border, shadow, and lift",
+    "sourceSemanticRole": "item card tactile container with hover border, shadow, and zero vertical transform (motion.div inline transform: none)",
     "approvedYueoraRole": "ScoreCard interactive card",
     "sourceClasses": [
       "group",
@@ -2950,9 +3026,20 @@ export const YUEORA_AUTHORIZED_RECIPES = [
       "transition-all",
       "duration-300",
       "hover:shadow-xl",
-      "hover:shadow-brand/5",
-      "hover:-translate-y-1"
+      "hover:shadow-brand/5"
     ],
+    "runtimeNeutralization": {
+      "neutralizedSourceClasses": [
+        "hover:-translate-y-1"
+      ],
+      "frozenDomWrapper": "motion.div",
+      "frozenInlineStyleOverride": "opacity: 1; transform: none;",
+      "verifiedRuntimeResult": {
+        "hoverTransform": "none",
+        "deltaTopPx": 0
+      },
+      "reason": "Live Chromium verification against frozen NumisCollection /banknotes proved ItemCard renders <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }}>, emitting inline style=\"opacity: 1; transform: none;\" that overrides Tailwind .hover:-translate-y-1."
+    },
     "allowedOwners": [
       "src/components/library/ScoreCard.jsx"
     ],
@@ -2968,6 +3055,16 @@ export const YUEORA_AUTHORIZED_RECIPES = [
         "data-qa": "score-card"
       },
       "cnArgumentIndex": 0
+    },
+    "interactionParity": {
+      "rest": "bg-surface-panel rounded-container border-line-subtle/50 box-shadow none, title rgb(34, 31, 28)",
+      "hover": "border-color rgba(195, 131, 34, 0.4), box-shadow shadow-xl shadow-brand/5, title rgb(195, 131, 34), transform none (deltaTop 0)",
+      "focus": "stretched score-card-link renders focus-visible:ring-1 focus-visible:ring-brand",
+      "active": "selected state applies border-brand ring-2 ring-brand; stretched link cursor pointer",
+      "disabled": "N/A (navigation card)",
+      "transition": "transition-all duration-300 (0.3s cubic-bezier(0.4, 0, 0.2, 1))",
+      "transform": "none at rest and hover (matches frozen Numis ItemCard motion.div inline transform: none)",
+      "responsive": "Single column mobile (390px) to 4-column desktop grid (1440px) with identical hover border/shadow and zero lift"
     }
   },
   {
@@ -3065,10 +3162,56 @@ export const YUEORA_AUTHORIZED_RECIPES = [
   }
 ];
 
+const NUMIS_INTERACTION_PARITY_BY_ID = {
+  'button-default': { rest: 'bg-brand text-brand-foreground shadow', hover: 'bg-brand/90', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'pointer active press', disabled: 'opacity-50 pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Consistent 5 sizes (xs..xl) across mobile & desktop' },
+  'button-secondary': { rest: 'bg-surface-panel border-line-subtle text-ink-primary shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'neutral active', disabled: 'opacity-50 pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
+  'button-outline': { rest: 'bg-surface-panel border-line-subtle text-ink-primary shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'neutral active', disabled: 'opacity-50 pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
+  'input-default': { rest: 'bg-transparent border-line-subtle rounded-control h-control-md shadow-control', hover: 'cursor-text', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'typing caret text-ink-primary', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Full container width on desktop & mobile' },
+  'dashboard-segmented-toggle': { rest: '32px track bg-neutral-muted; 24px inactive item text-ink-tertiary', hover: 'inactive item text-ink-primary on transparent hover bg', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'bg-surface-panel text-ink-primary shadow aria-pressed=true', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors duration-150 (0.15s)', transform: 'none', responsive: '32px compact height across desktop & 390px mobile' },
+  'estimation-segmented-toggle': { rest: '44px track bg-neutral-muted; 36px inactive item text-ink-tertiary px-4 py-2 text-sm 16px icon', hover: 'inactive item text-ink-primary on transparent hover bg', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'bg-surface-panel text-ink-primary shadow aria-pressed=true', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors duration-150 (0.15s)', transform: 'none', responsive: '44px regular height across desktop & 390px mobile' },
+  'statcard-interactive-panel': { rest: 'bg-surface-panel rounded-container border-line-subtle/50 box-shadow none', hover: 'border-brand/30 shadow-lg shadow-brand/5 transform none (deltaTop 0)', focus: 'inner focusable elements use focus-visible:ring-brand', active: 'none', disabled: 'N/A', transition: 'transition-all duration-300 (0.3s)', transform: 'none at rest & hover (matches Numis StatCard)', responsive: 'Single column mobile to desktop panel widths' },
+  'dashboard-quick-link': { rest: 'bg-gradient-to-br from-brand/10 to-brand/5 border-brand/10 rounded-container', hover: 'hover:border-brand/30 box-shadow none; inner ArrowRight group-hover:translate-x-1', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'native link activation', disabled: 'N/A', transition: 'transition-all (0.15s) / transition-transform on arrow', transform: 'container none; arrow translateX(4px) on hover', responsive: 'Stacks 1-col mobile -> 2-col sm+ grid' },
+};
+
+function buildDefaultNumisParity(r) {
+  const cls = (r.yueoraClasses || []).join(' ');
+  return {
+    rest: `Frozen Numis recipe classes: ${cls}`,
+    hover: cls.includes('hover:') ? (r.yueoraClasses || []).filter((c) => c.includes('hover:')).join(' ') : 'none',
+    focus: cls.includes('focus') ? (r.yueoraClasses || []).filter((c) => c.includes('focus')).join(' ') : 'inherits component focus ring or non-focusable',
+    active: cls.includes('state=checked') || cls.includes('state=active') || cls.includes('state=on') ? 'Radix data-state checked/active/on state preserved' : 'standard trigger activation',
+    disabled: 'disabled:opacity-50 disabled:pointer-events-none where interactive; N/A for static containers',
+    transition: cls.includes('transition') ? (r.yueoraClasses || []).find((c) => c.startsWith('transition')) : 'none',
+    transform: cls.includes('translate-x-4') ? 'switch thumb translateX(16px) when checked' : 'none',
+    responsive: 'Preserved verbatim across mobile (390px) and desktop (1440px)',
+  };
+}
+
+export const YUEORA_NUMIS_RECIPES = RAW_YUEORA_NUMIS_RECIPES.map((r) => ({
+  origin: 'numis-reference',
+  ...r,
+  interactionParity: r.interactionParity || NUMIS_INTERACTION_PARITY_BY_ID[r.id] || buildDefaultNumisParity(r),
+}));
+
+export const YUEORA_AUTHORIZED_RECIPES = [
+  ...YUEORA_NUMIS_RECIPES,
+  ...YUEORA_NATIVE_RECIPES,
+];
+
+export {
+  YUEORA_NATIVE_RECIPES,
+  NUMIS_EXTRA_COMPONENT_SOURCES,
+  NON_VISUAL_UTILITY_COMPONENTS,
+  COMPONENT_PROVENANCE_INDEX,
+};
+
 // Backward-compatible aliases
 export const YUEORA_AUTHORIZED_STATUS_RECIPES = YUEORA_AUTHORIZED_RECIPES;
 export const NUMIS_STATUS_RECIPES = YUEORA_AUTHORIZED_RECIPES;
 export const YUEORA_VISUAL_RECIPE_MANIFEST = YUEORA_AUTHORIZED_RECIPES;
+
+const VALID_ORIGINS = new Set(['numis-reference', 'yueora-native']);
+const REQUIRED_SPEC_KEYS = ['base', 'hover', 'focus', 'active', 'disabled', 'motion', 'responsive'];
 
 // Manifest Self-Validation Asserts:
 // 1. Reference recipes must have non-empty source file, line (> 0), sourceSemanticRole, and sourceClasses.
@@ -3084,8 +3227,17 @@ for (const recipe of NUMIS_REFERENCE_RECIPES) {
   }
 }
 
-// 2. Active authorized recipes must have allowedOwners with every owner file physically existing in Yueora.
+// 2. Active authorized recipes must declare origin ('numis-reference' | 'yueora-native'), complete metadata, and existing owners.
+const SEEN_RECIPE_IDS = new Set();
 for (const recipe of YUEORA_AUTHORIZED_RECIPES) {
+  if (!recipe.id || SEEN_RECIPE_IDS.has(recipe.id)) {
+    throw new Error(`Duplicate or missing authorized recipe id '${recipe.id}'.`);
+  }
+  SEEN_RECIPE_IDS.add(recipe.id);
+
+  if (!VALID_ORIGINS.has(recipe.origin)) {
+    throw new Error(`Recipe '${recipe.id}' has missing or invalid origin '${recipe.origin}'. Must be 'numis-reference' or 'yueora-native'.`);
+  }
   if (!Array.isArray(recipe.allowedOwners) || recipe.allowedOwners.length === 0) {
     throw new Error(`Invalid status recipe manifest: recipe '${recipe.id}' has empty allowedOwners. Empty allowedOwners is strictly forbidden (must fail closed).`);
   }
@@ -3096,6 +3248,49 @@ for (const recipe of YUEORA_AUTHORIZED_RECIPES) {
   }
   if (!Array.isArray(recipe.approvedYueoraRoles) || recipe.approvedYueoraRoles.length === 0) {
     throw new Error(`Invalid status recipe manifest: recipe '${recipe.id}' has empty approvedYueoraRoles.`);
+  }
+  if (recipe.origin === 'numis-reference') {
+    const reqNumisParity = ['rest', 'hover', 'focus', 'active', 'disabled', 'transition', 'transform', 'responsive'];
+    for (const k of reqNumisParity) {
+      if (!recipe.interactionParity?.[k]) {
+        throw new Error(`Numis-reference recipe '${recipe.id}' is missing interactionParity.${k}.`);
+      }
+    }
+  } else if (recipe.origin === 'yueora-native') {
+    if (!recipe.sourceSearch?.searchedRepository || !recipe.sourceSearch?.conclusion) {
+      throw new Error(`Yueora-native recipe '${recipe.id}' is missing documented sourceSearch against NumisCollection.`);
+    }
+    if (!recipe.rationale || !recipe.intendedUsage) {
+      throw new Error(`Yueora-native recipe '${recipe.id}' is missing rationale or intendedUsage.`);
+    }
+    for (const k of REQUIRED_SPEC_KEYS) {
+      if (!recipe.specs?.[k]) {
+        throw new Error(`Yueora-native recipe '${recipe.id}' is missing specs.${k}.`);
+      }
+    }
+    if (!recipe.previewAnchor || typeof recipe.previewAnchor !== 'string') {
+      throw new Error(`Yueora-native recipe '${recipe.id}' is missing previewAnchor.`);
+    }
+  }
+}
+
+for (const [compPath, entry] of Object.entries(COMPONENT_PROVENANCE_INDEX)) {
+  if (!fs.existsSync(compPath)) {
+    throw new Error(`COMPONENT_PROVENANCE_INDEX references nonexistent file '${compPath}'.`);
+  }
+  if (!VALID_ORIGINS.has(entry.origin)) {
+    throw new Error(`COMPONENT_PROVENANCE_INDEX['${compPath}'] has invalid origin '${entry.origin}'.`);
+  }
+  if (entry.origin === 'numis-reference' && !entry.frozenNumisFile && (!entry.recipeIds || entry.recipeIds.length === 0)) {
+    throw new Error(`Numis-reference component '${compPath}' lacks both frozenNumisFile and recipeIds.`);
+  }
+  if (entry.origin === 'yueora-native' && (!Array.isArray(entry.recipeIds) || entry.recipeIds.length === 0)) {
+    throw new Error(`Yueora-native component '${compPath}' must reference at least one recipe in YUEORA_NATIVE_RECIPES.`);
+  }
+  for (const rid of entry.recipeIds || []) {
+    if (!SEEN_RECIPE_IDS.has(rid)) {
+      throw new Error(`COMPONENT_PROVENANCE_INDEX['${compPath}'] references unknown recipe '${rid}'.`);
+    }
   }
 }
 

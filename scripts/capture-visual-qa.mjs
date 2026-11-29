@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
+import { YUEORA_NATIVE_RECIPES } from './lib/numis-visual-provenance-manifest.mjs';
 
 const OUT_DIR = path.resolve('.taste-skill/shots');
 if (!fs.existsSync(OUT_DIR)) {
@@ -479,6 +480,21 @@ async function verifyComputedStyles(client, baseUrl) {
     await new Promise((r) => setTimeout(r, 200));
   }
   await new Promise((r) => setTimeout(r, 400));
+
+  const nativePreviewAnchors = YUEORA_NATIVE_RECIPES.map((r) => r.previewAnchor);
+  const missingPreviewAnchors = await ev(`(() => {
+    const anchors = ${JSON.stringify(nativePreviewAnchors)};
+    return anchors.filter(a => {
+      const el = document.querySelector('[data-qa="' + a + '"]') || document.getElementById(a);
+      if (!el) return true;
+      const r = el.getBoundingClientRect();
+      return r.width === 0 || r.height === 0;
+    });
+  })()`);
+  if (missingPreviewAnchors.length > 0) {
+    throw new Error(`DesignSystemPreview missing/hidden Yueora-native specimens: ${missingPreviewAnchors.join(', ')}`);
+  }
+  console.log(`  ✓ DesignSystemPreview verified ${nativePreviewAnchors.length}/${nativePreviewAnchors.length} registered native preview specimens rendered.`);
 
   const componentStyles = await ev(`(() => {
     // Primary Button (md)
@@ -1131,7 +1147,7 @@ async function verifyComputedStyles(client, baseUrl) {
 
     console.log(`  Card Hover: transform=${cardHover?.transform}, shadow=${cardHover?.boxShadow ? 'raised' : 'none'}, border=${cardHover?.borderColor}`);
     if (cardHover && cardHover.transform !== 'none') {
-      console.log(`  ✓ Card hover lift verified: ${cardHover.transform}`);
+      throw new Error(`Unexpected card hover lift transform (${cardHover.transform}) — frozen Numis ItemCard/StatCard runtime transform is none`);
     }
   }
 
@@ -2335,6 +2351,67 @@ async function verifyPageStructure(client, baseUrl) {
   }
   console.log(`  ✓ ScoreCard Artwork: geometrically stable preview verified (no hover zoom).`);
 
+  // 1b-iii. ScoreCard Full Interaction-State Parity (Frozen Numis /banknotes ItemCard runtime truth)
+  await ev(`document.querySelector('[data-qa="score-card"]')?.scrollIntoView({ block: 'center' })`);
+  await new Promise((r) => setTimeout(r, 150));
+  const scRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const link = card?.querySelector('[data-qa="score-card-link"]');
+    const title = card?.querySelector('[data-qa="score-card-title"]');
+    if (!card || !link || !title) return null;
+    const cs = window.getComputedStyle(card);
+    const rect = card.getBoundingClientRect();
+    return {
+      top: rect.top,
+      transform: cs.transform,
+      borderColor: cs.borderColor,
+      boxShadow: cs.boxShadow,
+      transitionDuration: cs.transitionDuration,
+      linkCursor: window.getComputedStyle(link).cursor,
+      titleColor: window.getComputedStyle(title).color,
+      center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+    };
+  })()`);
+  if (!scRest) throw new Error('ScoreCard rest metrics missing on /library');
+  if (scRest.transform !== 'none') throw new Error(`ScoreCard must rest with transform: none, got ${scRest.transform}`);
+  if (scRest.linkCursor !== 'pointer') throw new Error(`ScoreCard link cursor must be pointer, got ${scRest.linkCursor}`);
+
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: scRest.center.x, y: scRest.center.y });
+  await new Promise((r) => setTimeout(r, 400));
+  const scHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const title = card?.querySelector('[data-qa="score-card-title"]');
+    const cs = window.getComputedStyle(card);
+    const rect = card.getBoundingClientRect();
+    return {
+      deltaTop: Math.abs(rect.top - ${scRest.top}),
+      transform: cs.transform,
+      borderColor: cs.borderColor,
+      boxShadow: cs.boxShadow,
+      transitionDuration: cs.transitionDuration,
+      titleColor: window.getComputedStyle(title).color,
+    };
+  })()`);
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await new Promise((r) => setTimeout(r, 100));
+
+  if (scHover.transform !== 'none' || scHover.deltaTop > 0.5) {
+    throw new Error(`ScoreCard hover must match frozen Numis ItemCard runtime (motion.div inline transform: none, deltaTop=0); got transform=${scHover.transform}, deltaTop=${scHover.deltaTop}`);
+  }
+  if (scHover.borderColor !== 'rgba(195, 131, 34, 0.4)') {
+    throw new Error(`ScoreCard hover border must equal brand/40 rgba(195, 131, 34, 0.4), got ${scHover.borderColor}`);
+  }
+  if (!scHover.boxShadow || scHover.boxShadow === 'none') {
+    throw new Error('ScoreCard hover must apply warm elevated shadow-xl shadow-brand/5');
+  }
+  if (scHover.titleColor !== 'rgb(195, 131, 34)') {
+    throw new Error(`ScoreCard hover title color must highlight to brand gold rgb(195, 131, 34), got ${scHover.titleColor}`);
+  }
+  if (scHover.transitionDuration !== '0.3s') {
+    throw new Error(`ScoreCard transitionDuration must be 0.3s, got ${scHover.transitionDuration}`);
+  }
+  console.log(`  ✓ ScoreCard Desktop Hover Parity (/library vs Numis /banknotes): transform=none, deltaTop=0px, border=${scHover.borderColor}, title=${scHover.titleColor}, duration=${scHover.transitionDuration}`);
+
   // 1c. ScoreCard keyboard focus treatment & exact Enter navigation test via CDP
   const cardData = await ev(`(() => {
     const card = document.querySelector('[data-qa="score-card"]');
@@ -2372,12 +2449,23 @@ async function verifyPageStructure(client, baseUrl) {
     return true;
   })()`);
   if (!checkboxClicked) throw new Error('Checkbox not found on score card');
-  await new Promise((r) => setTimeout(r, 200));
+  await new Promise((r) => setTimeout(r, 400));
   let stayPath = await ev('window.location.pathname');
   if (stayPath !== '/library') {
     throw new Error(`ScoreCard checkbox click must NOT navigate: expected /library, got ${stayPath}`);
   }
-  console.log(`  ✓ ScoreCard checkbox independent click verified: stayed on /library`);
+  const selectedStyles = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const cs = window.getComputedStyle(card);
+    return { borderColor: cs.borderColor, boxShadow: cs.boxShadow };
+  })()`);
+  if (!selectedStyles.borderColor.includes('195, 131, 34') || selectedStyles.boxShadow === 'none') {
+    throw new Error(`ScoreCard selected state must apply border-brand ring-2 ring-brand, got ${JSON.stringify(selectedStyles)}`);
+  }
+  // Toggle checkbox back off
+  await ev(`document.querySelector('[data-qa="score-card-checkbox"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 350));
+  console.log(`  ✓ ScoreCard checkbox independent click & active selected ring verified: stayed on /library`);
 
   // 1d-ii. ScoreCard checkbox keyboard Space activation test (does not navigate)
   const cbFocused = await ev(`(() => {
@@ -2920,6 +3008,63 @@ async function verifyPageStructure(client, baseUrl) {
   }
   console.log(`  ✓ 768px (md) Breakpoint verified: Desktop sidebar visible (256px), mobile header and nav hidden, zero overflow.`);
 
+  // 7. Mobile (390px) Card Interaction Parity (/library ScoreCard & /practice StatCard)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+  const mobileLibRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    if (!card) return null;
+    card.scrollIntoView({ block: 'center' });
+    const r = card.getBoundingClientRect();
+    return { top: r.top, cx: r.left + r.width / 2, cy: r.top + r.height / 2, overflow: document.documentElement.scrollWidth > window.innerWidth };
+  })()`);
+  if (!mobileLibRest || mobileLibRest.overflow) {
+    throw new Error(`Mobile (390px) /library card missing or horizontal overflow detected`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mobileLibRest.cx, y: mobileLibRest.cy });
+  await new Promise((r) => setTimeout(r, 350));
+  const mobileLibHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const cs = window.getComputedStyle(card);
+    const r = card.getBoundingClientRect();
+    return { deltaTop: Math.abs(r.top - ${mobileLibRest.top}), transform: cs.transform };
+  })()`);
+  if (mobileLibHover.transform !== 'none' || mobileLibHover.deltaTop > 0.5) {
+    throw new Error(`Mobile /library ScoreCard hover must preserve transform: none (deltaTop=0), got ${JSON.stringify(mobileLibHover)}`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  const mobilePracRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]');
+    if (!card) return null;
+    card.scrollIntoView({ block: 'center' });
+    const r = card.getBoundingClientRect();
+    return { top: r.top, cx: r.left + r.width / 2, cy: r.top + r.height / 2, overflow: document.documentElement.scrollWidth > window.innerWidth };
+  })()`);
+  if (!mobilePracRest || mobilePracRest.overflow) {
+    throw new Error(`Mobile (390px) /practice StatCard missing or horizontal overflow detected`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mobilePracRest.cx, y: mobilePracRest.cy });
+  await new Promise((r) => setTimeout(r, 350));
+  const mobilePracHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]');
+    const cs = window.getComputedStyle(card);
+    const r = card.getBoundingClientRect();
+    return { deltaTop: Math.abs(r.top - ${mobilePracRest.top}), transform: cs.transform };
+  })()`);
+  if (mobilePracHover.transform !== 'none' || mobilePracHover.deltaTop > 0.5) {
+    throw new Error(`Mobile /practice StatCard hover must preserve transform: none (deltaTop=0), got ${JSON.stringify(mobilePracHover)}`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  console.log(`  ✓ Mobile (390px) Card Runtime Parity verified (/library ScoreCard & /practice StatCard: transform=none, deltaTop=0, zero overflow).`);
+
   // Reset viewport to desktop
   await S('Emulation.setDeviceMetricsOverride', {
     width: 1440,
@@ -3042,7 +3187,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: coords.x, y: coords.y });
         await new Promise((r) => setTimeout(r, 350));
       }
-      assertionDescription = 'Hover lift and gold border on score card captured';
+      assertionDescription = 'Hover border and warm shadow on score card captured (zero lift parity)';
     } else if (target.isInteraction === 'hover-sidebar-nav') {
       const coords = await ev(`(() => {
         const link = document.querySelector('aside nav a[href="/practice"]') || document.querySelector('aside nav a[href="/imports"]');

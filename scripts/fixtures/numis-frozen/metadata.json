@@ -2,8 +2,18 @@
   "repository": "tinghui0912/NumisCollection",
   "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
   "tree": "9602c27dce5c2625c0e7251acfae8c1be6b5c725",
-  "fileCount": 22,
+  "fileCount": 37,
   "files": {
+    "src/components/AuthLayout.jsx": {
+      "sha256": "27191e5279ab7a6d30609f7954c64edf586ce11817ca50ca63ed03bd432629ce",
+      "gitBlobSha": "93f70ef0423a0cfc0e548452574a59cdcdabec3a",
+      "bytes": 955
+    },
+    "src/components/UserNotRegisteredError.jsx": {
+      "sha256": "5cecb11fe2fb3a03a73e5845b5ee9d26c9255e80feda689b3dfc70822ba288f1",
+      "gitBlobSha": "ede5274b34cdb6f988300f6b26abca5c2302c742",
+      "bytes": 1592
+    },
     "src/components/collection/BulkEstimateButton.jsx": {
       "sha256": "1cc0cfc0a745e6dc4ab453634c0293e5d1170603e6e908f7715777a7837596db",
       "gitBlobSha": "e2ef8d0cde869ca35e8b734a8eb0843bf107713d",
@@ -24,10 +34,20 @@
       "gitBlobSha": "d8707b993152b3aab181b6f191b03f25878cb406",
       "bytes": 1033
     },
+    "src/components/layout/MobileNav.jsx": {
+      "sha256": "f0141daacba9424292eda033218b88389b94e1cb8c419f7f6127b2ac9825afbd",
+      "gitBlobSha": "c832b32525d78ae86713e76ac4fa01a9298e0eae",
+      "bytes": 1274
+    },
     "src/components/layout/Sidebar.jsx": {
       "sha256": "cc640b06b3c329a9b04c8b94ec898957c1f4f7e501119e9f1cef8032ce7247b1",
       "gitBlobSha": "cd68b1d64fcd69b470d1f19ac6ab9f446ab21200",
       "bytes": 2353
+    },
+    "src/components/ui/avatar.jsx": {
+      "sha256": "703fb6852952bd039b68dc494c004eee1d835fa12647b851722ab9b6b3058b32",
+      "gitBlobSha": "4920324321522fb9ac382a6898083bbd641f154b",
+      "bytes": 1043
     },
     "src/components/ui/badge.jsx": {
       "sha256": "380dcda78ff8fdd80c82b89cb7dd38ffd84c355735fc8f16300ff647e15988aa",
@@ -44,6 +64,11 @@
       "gitBlobSha": "5e0c96bf7bcb9878da9239772b3ff361a5e8a1c0",
       "bytes": 880
     },
+    "src/components/ui/command.jsx": {
+      "sha256": "e7cea37aff49e211ffea1bf3ed67add6ce1ab29862e902aff739fcd11014f06f",
+      "gitBlobSha": "f2d7522c280fc359befbabaa9ff260c0eef41d35",
+      "bytes": 3897
+    },
     "src/components/ui/dialog.jsx": {
       "sha256": "50a7cc4ae5ce0f2527662ed9742d35b8c4933d1629a2740b26890793aee00742",
       "gitBlobSha": "0d7981be135e34293afee34cae75a4703d146805",
@@ -54,15 +79,30 @@
       "gitBlobSha": "4ac6fd6c4cf59e544601b74fd0f5d7949b9ad39d",
       "bytes": 6157
     },
+    "src/components/ui/input-otp.jsx": {
+      "sha256": "78a437a82203c1d9d22d47db830bdc67d49d6473c5c28ad77634eeb8c399a649",
+      "gitBlobSha": "53832275b6fa001e1c880410de0c43b3845a146f",
+      "bytes": 1811
+    },
     "src/components/ui/input.jsx": {
       "sha256": "4455aea152904f128df0ecd82047bbceb23e06ffcc9ccc7cbb3bcc87df5bcc4f",
       "gitBlobSha": "41ec05e41cc0da39f253ccc6a32a3fdb5e439ff9",
       "bytes": 690
     },
+    "src/components/ui/label.jsx": {
+      "sha256": "37c6425d2a5c798ade4e60f89f86054d703433a8977e12d796de2b5bb4e3d0b7",
+      "gitBlobSha": "a1f40999c1466ed84fdd2ad1a8944781f516c9ba",
+      "bytes": 525
+    },
     "src/components/ui/popover.jsx": {
       "sha256": "199cc7b3d810013867ae91305f0966b8a66526a1c13d10248c38ee1797d169db",
       "gitBlobSha": "b9f9d4cd0415ef14e188fb06dd125960a57a5056",
       "bytes": 1166
+    },
+    "src/components/ui/progress.jsx": {
+      "sha256": "1ad2808d51c365f04f23a4e985b03274dcc30735d74db68e1f78332a6533859c",
+      "gitBlobSha": "cab97c91bb57e7d114c175c05b958c031637b11b",
+      "bytes": 667
     },
     "src/components/ui/radio-group.jsx": {
       "sha256": "10ced1e6932e4fe53d6c18201f50b8bb4b334b4372f01ce5f0993aa2a6bb9110",
@@ -74,6 +114,31 @@
       "gitBlobSha": "2cb4519bf9edd3b4f995aec8a412fb7f297969f4",
       "bytes": 4677
     },
+    "src/components/ui/separator.jsx": {
+      "sha256": "2c82247abd573d0f4a93eb259166e3b778365b58c0d18921b4739d5ba4b29e7e",
+      "gitBlobSha": "c40b88839ea28b3755355e6a9841301315abf908",
+      "bytes": 600
+    },
+    "src/components/ui/sheet.jsx": {
+      "sha256": "33f27d1b55925dbc354d0a61b0cbc6f977352da13f4df519f06e5b5bd9ed2d5c",
+      "gitBlobSha": "cdb27be136fb8b89bc1a4769f392d6d4cc1d1575",
+      "bytes": 3549
+    },
+    "src/components/ui/skeleton.jsx": {
+      "sha256": "c5f32316d9f8feeba529bac6321766424067185afee5f29a15bb18145adaf1bc",
+      "gitBlobSha": "9c864f3118079204967b42bd3102cbed037d42a0",
+      "bytes": 227
+    },
+    "src/components/ui/slider.jsx": {
+      "sha256": "1761bfaa0a06480b76b31511e4a5c24903b407732e027fc11ad615dd3d93a562",
+      "gitBlobSha": "6062ce5e4b36a90b148d55eb0cb080ac3f47330c",
+      "bytes": 914
+    },
+    "src/components/ui/sonner.jsx": {
+      "sha256": "f1309f953467d583202225d08414161fc3183758ac38c997249eb63686a27ba8",
+      "gitBlobSha": "bd51a926e1a133c35aa2000f6795d292989cd014",
+      "bytes": 799
+    },
     "src/components/ui/switch.jsx": {
       "sha256": "880e95637cc1d90ef4476f79114afd2fa7b5f6e5da1f49a70e0efc1f84aa0c8a",
       "gitBlobSha": "5ef3287b76983539c22e5d2d3c05d6b69347beec",
@@ -84,10 +149,20 @@
       "gitBlobSha": "b674eb93009a3f5da27631ea28a99604fc6321cd",
       "bytes": 1529
     },
+    "src/components/ui/textarea.jsx": {
+      "sha256": "b64a8fabf495dd59dbfd23914334ffbdfa695f506a133370603a49eca1243f62",
+      "gitBlobSha": "b1a0b40747b3ec3c6bd857c72de0e501e2e5a0a6",
+      "bytes": 587
+    },
     "src/components/ui/toast.jsx": {
       "sha256": "8a98ef70908fd33627d09f6a5c715417b243502836539acda857843dd4817070",
       "gitBlobSha": "c6866ca5bc8466e82e665106fba488374b6b06b3",
       "bytes": 3804
+    },
+    "src/components/ui/toaster.jsx": {
+      "sha256": "fc1bce32d9a45f5be28c67b486962b90eed76742f3c0995f5fb908ffc6bde3cd",
+      "gitBlobSha": "2298a763f012cf28438b4842d0bb984da153453d",
+      "bytes": 785
     },
     "src/components/ui/toggle.jsx": {
       "sha256": "e8fe6de52ef73d6fa868229ae7a21e681fb3088975847d6ee65a8387731c1c79",

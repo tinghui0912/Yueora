@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
-import { verifyVisualRecipes, extractRecipeUnitTokens } from './lib/visual-recipe-guard.mjs';
+import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens } from './lib/visual-recipe-guard.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
@@ -9,6 +9,7 @@ import {
   YUEORA_AUTHORIZED_STATUS_RECIPES,
   YUEORA_VISUAL_RECIPE_MANIFEST,
   YUEORA_AUTHORIZED_RECIPES,
+  YUEORA_NATIVE_RECIPES,
 } from './lib/numis-visual-provenance-manifest.mjs';
 
 console.log('🧪 Running Design System Guardrail Regression Tests...\n');
@@ -2989,7 +2990,9 @@ function checkDocTruth(content) {
     'Inputs and Selects consume `h-control-lg`',
     'rounded-control` (12px)',
     'All 39 authorized recipes',
+    'All 40 authorized recipes',
     'Navigation items and segmented controls use canonical neutral active states',
+    'tactile card with lift',
   ];
   return forbidden.filter((p) => content.includes(p));
 }
@@ -3017,14 +3020,17 @@ if (checkDocTruth(agentsMutatedBtn).length > 0) {
 totalTests++;
 if (
   realAgentsContent.includes('size="regular|compact"') &&
-  realAgentsContent.includes('All 40 authorized recipes') &&
+  realAgentsContent.includes('All 57 authorized recipes') &&
+  realAgentsContent.includes('numis-reference') &&
+  realAgentsContent.includes('yueora-native') &&
   realDocsContent.includes('size="regular"') &&
   realDocsContent.includes('size="compact"') &&
   realDocsContent.includes('FilterTabs') &&
+  realDocsContent.includes('COMPONENT_PROVENANCE_INDEX') &&
   checkDocTruth(realAgentsContent).length === 0 &&
   checkDocTruth(realDocsContent).length === 0
 ) {
-  console.log('  ✓ [PASS as expected] Real AGENTS.md & docs/design-system.md match 40 recipes and 2 SegmentedControl sizes + FilterTabs contract');
+  console.log('  ✓ [PASS as expected] Real AGENTS.md & docs/design-system.md match 57 recipes (41 numis-reference, 16 yueora-native) and 2 SegmentedControl sizes');
   passedTests++;
 } else {
   console.error('  ❌ [FAIL] Real AGENTS.md or docs/design-system.md switcher/recipe documentation out of sync');
@@ -3233,6 +3239,132 @@ try {
     delete globalThis.window;
   }
 }
+
+// -----------------------------------------------------------------------------
+// 12. Visual Provenance Coverage, Native Registry & Card Runtime Parity Tests
+// -----------------------------------------------------------------------------
+console.log('\n🧪 Testing Provenance Coverage, Native Governance & Card Runtime Parity Guards:');
+
+// 12a. Unregistered component fails closed
+totalTests++;
+{
+  const issues = verifyComponentProvenanceCoverage({
+    extraFiles: ['src/components/unregistered/RogWidget.jsx'],
+  });
+  if (issues.some((i) => i.matched === 'unregistered-component')) {
+    console.log('  ✓ [FAIL as expected] Unregistered component in src/components/** rejected fail-closed');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Unregistered component was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+// 12b. Non-visual utility component introducing className or style fails closed
+totalTests++;
+{
+  const issues = verifyComponentProvenanceCoverage({
+    contentOverrides: {
+      'src/components/ScrollToTop.jsx': 'export default function ScrollToTop() { return <div className="bg-brand" />; }',
+    },
+  });
+  if (issues.some((i) => i.matched === 'className')) {
+    console.log('  ✓ [FAIL as expected] NON_VISUAL_UTILITY_COMPONENTS adding JSX className rejected fail-closed');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Non-visual utility adding className was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+// 12c. Yueora-native recipe missing sourceSearch / specs.hover / previewAnchor fails closed
+totalTests++;
+{
+  const baseNative = YUEORA_NATIVE_RECIPES.find((r) => r.id === 'native-icon-button');
+  const brokenNative = { ...baseNative, specs: { ...baseNative.specs, hover: '' }, sourceSearch: null };
+  const issues = verifyVisualRecipes([brokenNative]);
+  if (issues.length >= 2) {
+    console.log('  ✓ [FAIL as expected] Yueora-native recipe missing sourceSearch and specs.hover rejected fail-closed');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Incomplete Yueora-native recipe was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+// 12d. Yueora-native previewAnchor missing in DesignSystemPreview.jsx fails closed
+totalTests++;
+{
+  const baseNative = YUEORA_NATIVE_RECIPES.find((r) => r.id === 'native-count-badge');
+  const issues = verifyVisualRecipes([baseNative], { previewContentOverride: '<div>Empty preview</div>' });
+  if (issues.some((i) => i.matched === baseNative.previewAnchor)) {
+    console.log('  ✓ [FAIL as expected] Yueora-native recipe with missing previewAnchor in DesignSystemPreview rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Missing previewAnchor was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+// 12e. Invalid runtimeNeutralization without frozen motion.div animate proof fails closed
+totalTests++;
+{
+  const itemRecipe = YUEORA_AUTHORIZED_RECIPES.find((r) => r.id === 'itemcard-interactive-card');
+  const fakeNeutral = {
+    ...itemRecipe,
+    runtimeNeutralization: { ...itemRecipe.runtimeNeutralization, frozenDomWrapper: 'div' },
+  };
+  const issues = verifyVisualRecipes([fakeNeutral]);
+  if (issues.some((i) => i.message.includes('runtimeNeutralization without valid frozen fixture'))) {
+    console.log('  ✓ [FAIL as expected] Claiming runtimeNeutralization without frozen motion.div proof rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Unproven runtimeNeutralization was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+// 12f. ScoreCard re-introducing hover:-translate-y-1 fails closed (frozen Numis ItemCard renders transform: none at runtime)
+assertRecipeUnitMutation(
+  'ScoreCard: re-introducing hover:-translate-y-1 rejected (matches frozen ItemCard runtime transform: none)',
+  'src/components/library/ScoreCard.jsx',
+  scoreCardCode.replace('hover:shadow-brand/5', 'hover:shadow-brand/5 hover:-translate-y-1'),
+  'itemcard-interactive-card',
+  'Unexpected protected tokens: hover:-translate-y-1'
+);
+
+// 12g. PracticeStatCard recipe unit positive & mutation checks
+const practiceStatCode = fs.readFileSync('src/components/practice/PracticeStatCard.jsx', 'utf8');
+assertRecipeUnitPositive(
+  'PracticeStatCard hover styling passes practice-stat-card-hover provenance check',
+  'src/components/practice/PracticeStatCard.jsx',
+  practiceStatCode,
+  'practice-stat-card-hover'
+);
+assertRecipeUnitMutation(
+  'PracticeStatCard: injecting unexpected hover:-translate-y-1 caught',
+  'src/components/practice/PracticeStatCard.jsx',
+  practiceStatCode.replace('duration-300', 'duration-300 hover:-translate-y-1'),
+  'practice-stat-card-hover',
+  'Unexpected protected tokens: hover:-translate-y-1'
+);
+
+// 12h. Page-level appearance overrides on registered Yueora patterns rejected fail-closed
+assertNegative(
+  'ChoiceCard page override with bg-brand-soft rejected',
+  `import { ChoiceCard } from '@/components/patterns/ChoiceCard'; export default function P(){ return <ChoiceCard className="bg-brand-soft" title="A" />; }`,
+  'ChoiceCard appearance override'
+);
+assertNegative(
+  'ScoreCard page override with hover:-translate-y-1 rejected',
+  `import ScoreCard from '@/components/library/ScoreCard'; export default function P(){ return <ScoreCard className="hover:-translate-y-1" score={{}} />; }`,
+  'Non-responsive modifier'
+);
+assertNegative(
+  'PracticeStatCard page override with shadow-md rejected',
+  `import PracticeStatCard from '@/components/practice/PracticeStatCard'; export default function P(){ return <PracticeStatCard className="shadow-md" title="T" value={1} />; }`,
+  'PracticeStatCard appearance override'
+);
 
 // -----------------------------------------------------------------------------
 // SUMMARY

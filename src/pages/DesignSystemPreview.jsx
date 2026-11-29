@@ -52,7 +52,22 @@ import {
   ToastClose,
 } from '@/components/ui/toast';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Image } from '@/components/ui/image';
 import SearchTrigger from '@/components/app-shell/SearchTrigger';
+import CountBadge from '@/components/patterns/CountBadge';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
+import Metric from '@/components/patterns/Metric';
+import { ContinuumStep } from '@/components/public/ContinuumStep';
+import { EditorToolButton } from '@/components/editor/EditorToolButton';
+import FolderOptionRow from '@/components/library/FolderOptionRow';
+import OptionGroup from '@/components/practice/OptionGroup';
+import { ReviewIssueRow } from '@/components/recognition/ReviewIssueRow';
+import NotificationRow from '@/components/notifications/NotificationRow';
+import PracticeStatCard from '@/components/practice/PracticeStatCard';
+import PracticeQuickLink from '@/components/practice/PracticeQuickLink';
+import ScoreCard from '@/components/library/ScoreCard';
+import Logo from '@/components/brand/Logo';
+import { PracticeGlyph } from '@/components/brand/MusicalGlyphs';
 
 export default function DesignSystemPreview() {
   const [activeStep, setActiveStep] = useState(2);
@@ -65,10 +80,12 @@ export default function DesignSystemPreview() {
   const [switchChecked, setSwitchChecked] = useState(true);
   const [filterActive, setFilterActive] = useState('all');
   const [segmentedValue, setSegmentedValue] = useState('overview');
+  const [optionValue, setOptionValue] = useState('full');
+  const [editorTool, setEditorTool] = useState('select');
 
   return (
     <AppPage size="standard" className="space-y-12">
-      <div className="border-b border-line-subtle pb-6">
+      <div className="border-b border-line-subtle pb-6" data-qa="ds-native-layout-patterns">
         <PageHeader
           title="Yueora Design System"
           description="Foundations, semantic tokens, and reusable primitives for sustainable UI engineering."
@@ -281,7 +298,7 @@ export default function DesignSystemPreview() {
             </div>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-2" data-qa="ds-native-icon-button">
             <span className="type-caption text-ink-secondary/70">Icon Buttons (IconButton)</span>
             <div className="flex flex-wrap items-center gap-3">
               <IconButton icon={Bell} size="xs" tone="quiet" label="Notifications XS" />
@@ -322,7 +339,7 @@ export default function DesignSystemPreview() {
           title="Form Field Composition"
           description="Consistent typography, label placement, error styling, and control heights."
         />
-        <Surface tone="panel" padding="md">
+        <Surface tone="panel" padding="md" data-qa="ds-native-field">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field
               label="Piece Title"
@@ -579,13 +596,15 @@ export default function DesignSystemPreview() {
           description="Reusable multi-step flows and tactile option selection."
         />
         <Surface tone="panel" padding="md" className="space-y-6">
-          <Stepper
-            current={activeStep}
-            steps={['Source', 'Files', 'Details', 'Confirm']}
-            onStepClick={(step) => setActiveStep(step)}
-          />
+          <div data-qa="ds-native-stepper">
+            <Stepper
+              current={activeStep}
+              steps={['Source', 'Files', 'Details', 'Confirm']}
+              onStepClick={(step) => setActiveStep(step)}
+            />
+          </div>
 
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-3 sm:grid-cols-2" data-qa="ds-native-choice-card">
             <ChoiceCard
               icon={Upload}
               title="Upload PDF"
@@ -665,14 +684,14 @@ export default function DesignSystemPreview() {
           description="Search triggers, badges, and status indicators."
         />
         <Surface tone="panel" padding="md" className="space-y-4">
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="flex flex-wrap items-center gap-4" data-qa="ds-native-search-trigger">
             <SearchTrigger label="Search" shortcut="⌘K" />
             <Badge variant="brand">Musician Choice</Badge>
             <Badge variant="success">Active Take</Badge>
             <Badge variant="warning">Syncing</Badge>
             <Badge variant="neutral">Draft</Badge>
           </div>
-          <div className="border-t border-line-subtle pt-3">
+          <div className="border-t border-line-subtle pt-3" data-qa="ds-native-back-link">
             <span className="type-caption text-ink-secondary/70 mb-2 block">BackLink Primitive</span>
             <BackLink to="/design-system" label="Back to Repertoire preview" />
           </div>
@@ -746,6 +765,147 @@ export default function DesignSystemPreview() {
                 title="No preserved takes yet"
                 description="When a practice take feels worth keeping, you can preserve it to revisit anytime."
                 action={<Button intent="primary" size="md">Choose a piece to play</Button>}
+              />
+            </div>
+          </div>
+        </Surface>
+      </section>
+
+      {/* 9. Yueora-Native Pattern Registry & Card Runtime Parity */}
+      <section className="space-y-4" data-qa="design-system-native-registry-section">
+        <SectionHeader
+          title="Yueora-Native Patterns & Card Runtime Parity"
+          description="Registered native primitives, domain controls, and Numis-matched runtime card behavior."
+        />
+        <Surface tone="panel" padding="md" className="space-y-6">
+          <div className="grid gap-6 sm:grid-cols-2">
+            <div className="space-y-2" data-qa="ds-native-count-badge">
+              <span className="type-caption text-ink-secondary/70">CountBadge Tones</span>
+              <div className="flex items-center gap-2">
+                <CountBadge tone="informational">2</CountBadge>
+                <CountBadge tone="attention">4</CountBadge>
+                <CountBadge tone="danger">1</CountBadge>
+              </div>
+            </div>
+
+            <div className="space-y-2" data-qa="ds-native-status-indicator">
+              <span className="type-caption text-ink-secondary/70">StatusIndicator Tones</span>
+              <div className="flex flex-wrap items-center gap-2">
+                <StatusIndicator tone="neutral" label="Draft" />
+                <StatusIndicator tone="brand" label="Synced" />
+                <StatusIndicator tone="practice" label="Listening" pulse />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid gap-6 sm:grid-cols-2 border-t border-line-subtle pt-4">
+            <div className="space-y-2" data-qa="ds-native-metric">
+              <span className="type-caption text-ink-secondary/70">Metric (Flat Editorial Display)</span>
+              <Metric label="Calm session time" value="42 min" context="This week across 3 pieces" />
+            </div>
+
+            <div className="space-y-2" data-qa="ds-native-progressive-image">
+              <span className="type-caption text-ink-secondary/70">Progressive Image Primitive</span>
+              <Image
+                src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='64' viewBox='0 0 160 64'><rect width='160' height='64' rx='8' fill='%23F3EFE8'/><path d='M16 24h128M16 32h128M16 40h128' stroke='%23C38322' stroke-width='1.5'/></svg>"
+                alt="Notation staff specimen"
+                className="h-16 w-40 rounded-control border border-line-subtle"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-2 border-t border-line-subtle pt-4" data-qa="ds-native-public-continuum">
+            <span className="type-caption text-ink-secondary/70">Public ContinuumStep Pattern</span>
+            <div className="max-w-sm">
+              <ContinuumStep
+                active
+                onClick={() => {}}
+                step="01"
+                tag="Capture"
+                title="Capture & Digitise"
+                summary="Bring any sheet music into one calm sanctuary."
+              />
+            </div>
+          </div>
+
+          <div className="grid gap-6 md:grid-cols-2 border-t border-line-subtle pt-4">
+            <div className="space-y-3" data-qa="ds-native-repertoire-editor">
+              <span className="type-caption text-ink-secondary/70">Repertoire & Editor Controls</span>
+              <div className="flex items-center gap-2">
+                <EditorToolButton
+                  tool={{ id: 'select', label: 'Select', icon: Music }}
+                  active={editorTool === 'select'}
+                  onClick={() => setEditorTool('select')}
+                />
+                <EditorToolButton
+                  tool={{ id: 'note', label: 'Note', icon: Sparkles }}
+                  active={editorTool === 'note'}
+                  onClick={() => setEditorTool('note')}
+                />
+              </div>
+              <FolderOptionRow name="Debussy Recital Binder" onClick={() => {}} />
+            </div>
+
+            <div className="space-y-3" data-qa="ds-native-practice-recognition">
+              <span className="type-caption text-ink-secondary/70">Practice & Recognition Patterns</span>
+              <OptionGroup
+                ariaLabel="Preview session scope"
+                value={optionValue}
+                onChange={setOptionValue}
+                options={[
+                  { value: 'full', label: 'Full piece play-through', description: 'Uninterrupted reading from bar 1' },
+                  { value: 'loop', label: 'Section focus', description: 'Calm repetition on selected bars' },
+                ]}
+              />
+              <ReviewIssueRow
+                issue={{ id: 'iss-1', measure: 12, description: 'Natural accidental on beat 3', resolved: false }}
+                active
+                onClick={() => {}}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-line-subtle pt-4" data-qa="ds-native-domain-showcase">
+            <span className="type-caption text-ink-secondary/70">Brand & Domain Feed Row Specimen</span>
+            <div className="flex items-center gap-4">
+              <Logo />
+              <PracticeGlyph className="h-6 w-6 text-brand" />
+            </div>
+            <div className="rounded-container border border-line-subtle overflow-hidden">
+              <NotificationRow
+                item={{
+                  id: 'ntf-preview',
+                  category: 'practice',
+                  title: 'Weekly calm practice milestone reached',
+                  body: 'Four sessions recorded this week.',
+                  time: 'Today',
+                  read: false,
+                }}
+                onOpen={() => {}}
+                onNavigate={() => {}}
+              />
+            </div>
+          </div>
+
+          <div className="space-y-3 border-t border-line-subtle pt-4" data-qa="ds-card-parity-specimens">
+            <span className="type-caption text-ink-secondary/70">Numis Runtime Card Parity (Practice StatCard, QuickLink & Repertoire ScoreCard — Zero Hover Lift)</span>
+            <div className="grid gap-4 md:grid-cols-2">
+              <PracticeStatCard title="Weekly Sessions" value="4" subtitle="Numis StatCard parity" icon={Music} />
+              <PracticeQuickLink to="/practice/history" icon={Sparkles} title="Practice history" description="Numis QuickLink hover arrow" />
+            </div>
+            <div className="max-w-xs">
+              <ScoreCard
+                score={{
+                  id: 'clair-de-lune',
+                  title: 'Clair de Lune',
+                  composer: 'Claude Debussy',
+                  lastPlayed: 'yesterday',
+                  lastMeasure: 14,
+                  favorite: true,
+                  ownership: 'mine',
+                }}
+                selected={false}
+                onToggleSelect={() => {}}
               />
             </div>
           </div>
