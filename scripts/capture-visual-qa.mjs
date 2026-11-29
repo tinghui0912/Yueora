@@ -73,6 +73,11 @@ const TARGETS = [
   { name: 'perf-locked-download', category: 'DEV Demo', path: '/performances/perf-clair-take-1?plan=free&demo=true', w: 1440, h: 900 },
   { name: 'perf-pro-download', category: 'DEV Demo', path: '/performances/perf-clair-take-1?plan=pro&demo=true', w: 1440, h: 900 },
   { name: 'performances-desktop', category: 'DEV Demo', path: '/performances?demo=true', w: 1440, h: 900 },
+  { name: 'performances-mobile', category: 'DEV Demo', path: '/performances?demo=true', w: 390, h: 844 },
+  { name: 'library-mobile', category: 'DEV Demo', path: '/library?demo=true', w: 390, h: 844 },
+  { name: 'editor-desktop', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 1440, h: 900 },
+  { name: 'editor-mobile', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 390, h: 844 },
+  { name: 'settings-preferences-mobile', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 390, h: 844 },
 
   // Interactive Component State Captures (Visual QA Verification)
   { name: 'hover-button-primary', category: 'Interaction', path: '/design-system?demo=true', w: 1440, h: 900, isInteraction: 'hover-button-primary' },
@@ -1797,50 +1802,70 @@ async function verifyComputedStyles(client, baseUrl) {
   }
   console.log(`  ✓ Performances Page Semantics: Group view switch (SegmentedControl), FilterTabs media filter, no persistent border-b divider verified.`);
 
-  // 9. SegmentedControl & EmptyState Computed Styles (Numis Parity)
-  const segmentedStyles = await ev(`(() => {
-    const sc = document.querySelector('[data-qa="segmented-control"]');
-    if (!sc) return null;
-    const scCs = window.getComputedStyle(sc);
-    const items = Array.from(sc.querySelectorAll('[data-qa="segmented-control-item"]'));
-    const activeItem = items.find(i => i.getAttribute('data-state') === 'active');
-    const activeCs = activeItem ? window.getComputedStyle(activeItem) : null;
-    const inactiveItem = items.find(i => i.getAttribute('data-state') === 'inactive');
-    const inactiveCs = inactiveItem ? window.getComputedStyle(inactiveItem) : null;
-    const scRect = sc.getBoundingClientRect();
+  // 9. SegmentedControl Regular & EmptyState Computed Styles (Numis Estimation Parity)
+  const readSegmentedControlMetrics = async () => {
+    return await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      if (!sc) return null;
+      const scCs = window.getComputedStyle(sc);
+      const items = Array.from(sc.querySelectorAll('[data-qa="segmented-control-item"]'));
+      const activeItem = items.find(i => i.getAttribute('data-state') === 'active');
+      const activeCs = activeItem ? window.getComputedStyle(activeItem) : null;
+      const inactiveItem = items.find(i => i.getAttribute('data-state') === 'inactive');
+      const inactiveCs = inactiveItem ? window.getComputedStyle(inactiveItem) : null;
+      const scRect = sc.getBoundingClientRect();
+      const activeRect = activeItem ? activeItem.getBoundingClientRect() : null;
+      const inactiveRect = inactiveItem ? inactiveItem.getBoundingClientRect() : null;
+      const activeSvg = activeItem ? activeItem.querySelector('svg') : null;
+      const activeSvgRect = activeSvg ? activeSvg.getBoundingClientRect() : null;
 
-    return {
-      outerRadius: Math.round(parseFloat(scCs.borderRadius)),
-      outerPaddingTop: Math.round(parseFloat(scCs.paddingTop)),
-      outerPaddingLeft: Math.round(parseFloat(scCs.paddingLeft)),
-      outerGap: Math.round(parseFloat(scCs.gap)),
-      height: Math.round(scRect.height),
-      itemRoles: items.map(i => i.getAttribute('role')),
-      itemTags: items.map(i => i.tagName),
-      active: activeCs ? {
-        borderRadius: Math.round(parseFloat(activeCs.borderRadius)),
-        paddingTop: Math.round(parseFloat(activeCs.paddingTop)),
-        paddingBottom: Math.round(parseFloat(activeCs.paddingBottom)),
-        paddingLeft: Math.round(parseFloat(activeCs.paddingLeft)),
-        paddingRight: Math.round(parseFloat(activeCs.paddingRight)),
-        fontSize: Math.round(parseFloat(activeCs.fontSize)),
-        fontWeight: parseInt(activeCs.fontWeight, 10),
-        backgroundColor: activeCs.backgroundColor,
-        color: activeCs.color,
-        boxShadow: activeCs.boxShadow,
-        ariaPressed: activeItem.getAttribute('aria-pressed'),
-        hasAriaSelected: activeItem.hasAttribute('aria-selected'),
-      } : null,
-      inactive: inactiveCs ? {
-        backgroundColor: inactiveCs.backgroundColor,
-        color: inactiveCs.color,
-        ariaPressed: inactiveItem.getAttribute('aria-pressed'),
-        hasAriaSelected: inactiveItem.hasAttribute('aria-selected'),
-      } : null,
-    };
-  })()`);
+      return {
+        dataSize: sc.getAttribute('data-size'),
+        outerRadius: Math.round(parseFloat(scCs.borderRadius)),
+        outerPaddingTop: Math.round(parseFloat(scCs.paddingTop)),
+        outerPaddingLeft: Math.round(parseFloat(scCs.paddingLeft)),
+        outerGap: Math.round(parseFloat(scCs.gap)),
+        outerBackground: scCs.backgroundColor,
+        height: Math.round(scRect.height),
+        itemRoles: items.map(i => i.getAttribute('role')),
+        itemTags: items.map(i => i.tagName),
+        active: activeCs ? {
+          height: Math.round(activeRect.height),
+          borderRadius: Math.round(parseFloat(activeCs.borderRadius)),
+          paddingTop: Math.round(parseFloat(activeCs.paddingTop)),
+          paddingBottom: Math.round(parseFloat(activeCs.paddingBottom)),
+          paddingLeft: Math.round(parseFloat(activeCs.paddingLeft)),
+          paddingRight: Math.round(parseFloat(activeCs.paddingRight)),
+          fontSize: Math.round(parseFloat(activeCs.fontSize)),
+          fontWeight: parseInt(activeCs.fontWeight, 10),
+          backgroundColor: activeCs.backgroundColor,
+          color: activeCs.color,
+          boxShadow: activeCs.boxShadow,
+          transitionDuration: activeCs.transitionDuration,
+          ariaPressed: activeItem.getAttribute('aria-pressed'),
+          hasAriaSelected: activeItem.hasAttribute('aria-selected'),
+          svgWidth: activeSvgRect ? Math.round(activeSvgRect.width) : null,
+          svgHeight: activeSvgRect ? Math.round(activeSvgRect.height) : null,
+        } : null,
+        inactive: inactiveCs ? {
+          backgroundColor: inactiveCs.backgroundColor,
+          color: inactiveCs.color,
+          transitionDuration: inactiveCs.transitionDuration,
+          ariaPressed: inactiveItem.getAttribute('aria-pressed'),
+          hasAriaSelected: inactiveItem.hasAttribute('aria-selected'),
+          cx: Math.round(inactiveRect.left + inactiveRect.width / 2),
+          cy: Math.round(inactiveRect.top + inactiveRect.height / 2),
+        } : null,
+      };
+    })()`);
+  };
+
+  const segmentedStyles = await readSegmentedControlMetrics();
 
   if (!segmentedStyles) throw new Error('SegmentedControl [data-qa="segmented-control"] not found on /performances');
+  if (segmentedStyles.dataSize !== 'regular') {
+    throw new Error(`/performances SegmentedControl must use size="regular", got data-size="${segmentedStyles.dataSize}"`);
+  }
   if (segmentedStyles.outerRadius !== 12) {
     throw new Error(`SegmentedControl outer radius is ${segmentedStyles.outerRadius}px (expected 12px / rounded-overlay)`);
   }
@@ -1850,8 +1875,8 @@ async function verifyComputedStyles(client, baseUrl) {
   if (segmentedStyles.outerGap !== 4) {
     throw new Error(`SegmentedControl gap is ${segmentedStyles.outerGap}px (expected 4px / gap-1)`);
   }
-  if (segmentedStyles.height < 26 || segmentedStyles.height > 38) {
-    throw new Error(`SegmentedControl height is ${segmentedStyles.height}px (expected ~30px, between 26px and 38px)`);
+  if (segmentedStyles.height < 42 || segmentedStyles.height > 46) {
+    throw new Error(`Regular SegmentedControl container height is ${segmentedStyles.height}px (expected 44px / Numis Estimation 44px)`);
   }
   if (!segmentedStyles.active) throw new Error('Active SegmentedControl item not found');
   for (const tag of segmentedStyles.itemTags) {
@@ -1876,23 +1901,35 @@ async function verifyComputedStyles(client, baseUrl) {
   if (segmentedStyles.inactive.hasAriaSelected) {
     throw new Error(`SegmentedControl inactive item must NOT have aria-selected`);
   }
+  if (segmentedStyles.active.height < 34 || segmentedStyles.active.height > 38) {
+    throw new Error(`Regular SegmentedControl item height is ${segmentedStyles.active.height}px (expected 36px)`);
+  }
   if (segmentedStyles.active.borderRadius !== 10) {
-    throw new Error(`SegmentedControl active item radius is ${segmentedStyles.active.borderRadius}px (expected 10px / rounded-control, matching Numis rounded-md)`);
+    throw new Error(`SegmentedControl active item radius is ${segmentedStyles.active.borderRadius}px (expected 10px / rounded-control)`);
   }
-  if (segmentedStyles.active.paddingLeft !== 12 || segmentedStyles.active.paddingRight !== 12) {
-    throw new Error(`SegmentedControl active item horizontal padding is ${segmentedStyles.active.paddingLeft}px (expected 12px / px-3)`);
+  if (segmentedStyles.active.paddingLeft !== 16 || segmentedStyles.active.paddingRight !== 16) {
+    throw new Error(`Regular SegmentedControl active item horizontal padding is ${segmentedStyles.active.paddingLeft}px (expected 16px / px-4)`);
   }
-  if (segmentedStyles.active.paddingTop !== 4 || segmentedStyles.active.paddingBottom !== 4) {
-    throw new Error(`SegmentedControl active item vertical padding is ${segmentedStyles.active.paddingTop}px (expected 4px / py-1)`);
+  if (segmentedStyles.active.paddingTop !== 8 || segmentedStyles.active.paddingBottom !== 8) {
+    throw new Error(`Regular SegmentedControl active item vertical padding is ${segmentedStyles.active.paddingTop}px (expected 8px / py-2)`);
   }
-  if (segmentedStyles.active.fontSize !== 12) {
-    throw new Error(`SegmentedControl active item fontSize is ${segmentedStyles.active.fontSize}px (expected 12px / type-caption text-xs)`);
+  if (segmentedStyles.active.fontSize !== 14) {
+    throw new Error(`Regular SegmentedControl active item fontSize is ${segmentedStyles.active.fontSize}px (expected 14px / text-sm)`);
   }
   if (segmentedStyles.active.fontWeight !== 500) {
-    throw new Error(`SegmentedControl active item fontWeight is ${segmentedStyles.active.fontWeight} (expected 500 / font-medium)`);
+    throw new Error(`Regular SegmentedControl active item fontWeight is ${segmentedStyles.active.fontWeight} (expected 500 / font-medium)`);
+  }
+  if (segmentedStyles.active.transitionDuration !== '0.15s') {
+    throw new Error(`SegmentedControl transitionDuration is ${segmentedStyles.active.transitionDuration} (expected 0.15s)`);
   }
   if (!segmentedStyles.active.backgroundColor.includes('253, 253, 252') && !segmentedStyles.active.backgroundColor.includes('255, 255, 255')) {
     throw new Error(`SegmentedControl active item background is ${segmentedStyles.active.backgroundColor} (expected surface-panel warm white)`);
+  }
+  if (!segmentedStyles.active.color.includes('34, 31, 28')) {
+    throw new Error(`SegmentedControl active text color is ${segmentedStyles.active.color} (expected ink-primary rgb(34, 31, 28))`);
+  }
+  if (!segmentedStyles.inactive.color.includes('123, 117, 111')) {
+    throw new Error(`SegmentedControl inactive text color is ${segmentedStyles.inactive.color} (expected ink-tertiary rgb(123, 117, 111))`);
   }
   if (!segmentedStyles.active.boxShadow || segmentedStyles.active.boxShadow === 'none') {
     throw new Error(`SegmentedControl active item must feature standard Tailwind shadow`);
@@ -1900,9 +1937,27 @@ async function verifyComputedStyles(client, baseUrl) {
   if (segmentedStyles.active.boxShadow.includes('rgba(0, 0, 0, 0.06)')) {
     throw new Error(`SegmentedControl active item must use standard shadow, NOT shadow-raised (found shadow-raised 0.06 alpha)`);
   }
-  console.log(`  ✓ SegmentedControl: ~30px height (${segmentedStyles.height}px), 12px container radius, 10px item radius, role="group", aria-pressed, 12px/4px item padding, 12px/500 caption, standard shadow active card verified.`);
 
-  // Capture close crop of SegmentedControl for human review
+  // Hover parity check via real CDP pointer move: inactive background must remain transparent
+  await S('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: segmentedStyles.inactive.cx,
+    y: segmentedStyles.inactive.cy,
+  });
+  await new Promise((r) => setTimeout(r, 180));
+  const hoverCheck = await ev(`(() => {
+    const inactive = document.querySelector('[data-qa="segmented-control"] [data-qa="segmented-control-item"][data-state="inactive"]');
+    const cs = inactive ? window.getComputedStyle(inactive) : null;
+    return cs ? { bg: cs.backgroundColor, color: cs.color } : null;
+  })()`);
+  if (!hoverCheck || (hoverCheck.bg !== 'rgba(0, 0, 0, 0)' && hoverCheck.bg !== 'transparent')) {
+    throw new Error(`SegmentedControl inactive hover background must remain transparent, got: ${hoverCheck?.bg}`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+
+  console.log(`  ✓ SegmentedControl Regular (/performances): container=${segmentedStyles.height}px, item=${segmentedStyles.active.height}px, padding=${segmentedStyles.active.paddingLeft}px/${segmentedStyles.active.paddingTop}px, font=${segmentedStyles.active.fontSize}px/${segmentedStyles.active.fontWeight}, transition=${segmentedStyles.active.transitionDuration}, activeBg=${segmentedStyles.active.backgroundColor}, activeColor=${segmentedStyles.active.color}, inactiveColor=${segmentedStyles.inactive.color}, hoverBg=${hoverCheck.bg}`);
+
+  // Capture close crop of Regular SegmentedControl for human review
   const scCropRect = await ev(`(() => {
     const el = document.querySelector('[data-qa="segmented-control"]');
     if (!el) return null;
@@ -1915,17 +1970,37 @@ async function verifyComputedStyles(client, baseUrl) {
       clip: { x: scCropRect.x, y: scCropRect.y, width: scCropRect.width, height: scCropRect.height, scale: 1 },
     });
     fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control.png'), Buffer.from(scData, 'base64'));
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control-regular.png'), Buffer.from(scData, 'base64'));
   }
 
-  // Click 'Shared with me' tab to verify selection state change and empty state display on /performances
+  // Keyboard focus (Tab) & Enter activation on inactive SegmentedControlItem
   await ev(`(() => {
     const items = Array.from(document.querySelectorAll('[data-qa="segmented-control-item"]'));
-    const sharedItem = items.find(i => i.textContent.includes('Shared'));
-    if (sharedItem) sharedItem.click();
+    const mineItem = items.find(i => i.textContent.includes('My preserved'));
+    if (mineItem) mineItem.focus();
   })()`);
+  await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await new Promise((r) => setTimeout(r, 120));
+  const kbFocusState = await ev(`(() => {
+    const el = document.activeElement;
+    if (!el) return null;
+    const cs = window.getComputedStyle(el);
+    return {
+      isSegmentedItem: el.getAttribute('data-qa') === 'segmented-control-item',
+      text: el.textContent || '',
+      boxShadow: cs.boxShadow,
+      outlineStyle: cs.outlineStyle,
+    };
+  })()`);
+  if (!kbFocusState?.isSegmentedItem || !kbFocusState.text.includes('Shared')) {
+    throw new Error(`Expected Tab to focus Shared SegmentedControlItem, got: ${JSON.stringify(kbFocusState)}`);
+  }
+  await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await new Promise((r) => setTimeout(r, 400));
 
-  // Verify pressed state updated after click
+  // Verify pressed state updated after keyboard Enter
   const updatedPressed = await ev(`(() => {
     const items = Array.from(document.querySelectorAll('[data-qa="segmented-control-item"]'));
     const shared = items.find(i => i.textContent.includes('Shared'));
@@ -1936,10 +2011,10 @@ async function verifyComputedStyles(client, baseUrl) {
     };
   })()`);
   if (updatedPressed.sharedPressed !== 'true') {
-    throw new Error(`After clicking Shared item, aria-pressed must be 'true', got '${updatedPressed.sharedPressed}'`);
+    throw new Error(`After keyboard Enter on Shared item, aria-pressed must be 'true', got '${updatedPressed.sharedPressed}'`);
   }
   if (updatedPressed.minePressed !== 'false') {
-    throw new Error(`After clicking Shared item, My Preserved item aria-pressed must be 'false', got '${updatedPressed.minePressed}'`);
+    throw new Error(`After keyboard Enter on Shared item, My Preserved item aria-pressed must be 'false', got '${updatedPressed.minePressed}'`);
   }
 
   const emptyStateStyles = await ev(`(() => {
@@ -2042,6 +2117,92 @@ async function verifyComputedStyles(client, baseUrl) {
     if (mineItem) mineItem.click();
   })()`);
   await new Promise((r) => setTimeout(r, 200));
+
+  // 10. Cross-page SegmentedControl Regular (/pricing, /score/clair-de-lune/edit) & Compact (/library, /settings/preferences) Parity
+  // Note: Reuse Page.navigate within verifyComputedStyles cleanly
+  const navigateForStyles = async (routePath) => {
+    const loaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+    await S('Page.navigate', { url: `${baseUrl}${routePath}` });
+    await Promise.race([loaded, new Promise((r) => setTimeout(r, 10000))]);
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    for (let i = 0; i < 60; i++) {
+      const ok = await ev(`Boolean(document.querySelector('[data-qa="segmented-control"]'))`);
+      if (ok) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  };
+
+  // 10a. /pricing?demo=true -> Regular SegmentedControl
+  await navigateForStyles('/pricing?demo=true');
+  const pricingSc = await readSegmentedControlMetrics();
+  if (!pricingSc || pricingSc.dataSize !== 'regular' || pricingSc.height < 42 || pricingSc.height > 46) {
+    throw new Error(`/pricing SegmentedControl Regular parity failed: ${JSON.stringify(pricingSc)}`);
+  }
+  if (pricingSc.active.paddingLeft !== 16 || pricingSc.active.paddingTop !== 8 || pricingSc.active.fontSize !== 14) {
+    throw new Error(`/pricing SegmentedControl padding/font mismatch: ${JSON.stringify(pricingSc.active)}`);
+  }
+  console.log(`  ✓ SegmentedControl Regular (/pricing): container=${pricingSc.height}px, item=${pricingSc.active.height}px, 16px/8px, 14px/500`);
+
+  // 10b. /score/clair-de-lune/edit?demo=true -> Regular SegmentedControl + 16px SVG icon
+  await navigateForStyles('/score/clair-de-lune/edit?demo=true');
+  const editorSc = await readSegmentedControlMetrics();
+  if (!editorSc || editorSc.dataSize !== 'regular' || editorSc.height < 42 || editorSc.height > 46) {
+    throw new Error(`/editor SegmentedControl Regular parity failed: ${JSON.stringify(editorSc)}`);
+  }
+  if (editorSc.active.svgWidth !== 16 || editorSc.active.svgHeight !== 16) {
+    throw new Error(`/editor SegmentedControl icon must be 16x16 (icon-sm matching Numis w-4 h-4), got ${editorSc.active.svgWidth}x${editorSc.active.svgHeight}`);
+  }
+  console.log(`  ✓ SegmentedControl Regular (/editor): container=${editorSc.height}px, item=${editorSc.active.height}px, icon=${editorSc.active.svgWidth}x${editorSc.active.svgHeight}`);
+
+  // 10c. /library?demo=true -> Compact SegmentedControl (32px height, 24px item)
+  await navigateForStyles('/library?demo=true');
+  const librarySc = await readSegmentedControlMetrics();
+  if (!librarySc || librarySc.dataSize !== 'compact' || librarySc.height < 30 || librarySc.height > 34) {
+    throw new Error(`/library SegmentedControl Compact parity failed (expected ~32px container): ${JSON.stringify(librarySc)}`);
+  }
+  if (librarySc.active.height < 22 || librarySc.active.height > 26 || librarySc.active.borderRadius !== 10) {
+    throw new Error(`/library SegmentedControl Compact item height/radius mismatch: ${JSON.stringify(librarySc.active)}`);
+  }
+  console.log(`  ✓ SegmentedControl Compact (/library): container=${librarySc.height}px, item=${librarySc.active.height}px, icon=${librarySc.active.svgWidth}x${librarySc.active.svgHeight}`);
+
+  // 10d. /settings/preferences?demo=true -> Compact SegmentedControl (labeled: 32px height, 24px item, 12px/4px padding, 12px/500 font) + capture crop
+  await navigateForStyles('/settings/preferences?demo=true');
+  const prefSc = await readSegmentedControlMetrics();
+  if (!prefSc || prefSc.dataSize !== 'compact' || prefSc.height < 30 || prefSc.height > 34) {
+    throw new Error(`/settings/preferences SegmentedControl Compact parity failed: ${JSON.stringify(prefSc)}`);
+  }
+  if (
+    prefSc.active.height < 22 ||
+    prefSc.active.height > 26 ||
+    prefSc.active.paddingLeft !== 12 ||
+    prefSc.active.paddingRight !== 12 ||
+    prefSc.active.paddingTop !== 4 ||
+    prefSc.active.paddingBottom !== 4 ||
+    prefSc.active.fontSize !== 12 ||
+    prefSc.active.fontWeight !== 500 ||
+    prefSc.active.borderRadius !== 10 ||
+    prefSc.active.transitionDuration !== '0.15s' ||
+    !prefSc.active.backgroundColor.includes('253, 253, 252') ||
+    !prefSc.active.boxShadow ||
+    prefSc.active.boxShadow === 'none'
+  ) {
+    throw new Error(`/settings/preferences SegmentedControl Compact item parity failed: ${JSON.stringify(prefSc.active)}`);
+  }
+  const compactCropRect = await ev(`(() => {
+    const el = document.querySelector('[data-qa="segmented-control"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), width: r.width + 32, height: r.height + 32 };
+  })()`);
+  if (compactCropRect) {
+    const { data: compactData } = await S('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: compactCropRect.x, y: compactCropRect.y, width: compactCropRect.width, height: compactCropRect.height, scale: 1 },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control-compact.png'), Buffer.from(compactData, 'base64'));
+  }
+  console.log(`  ✓ SegmentedControl Compact (/settings/preferences): container=${prefSc.height}px, item=${prefSc.active.height}px, padding=${prefSc.active.paddingLeft}px/${prefSc.active.paddingTop}px, font=${prefSc.active.fontSize}px/${prefSc.active.fontWeight}, transition=${prefSc.active.transitionDuration}`);
 
   console.log(`✅ All computed style assertions passed.\n`);
 }
@@ -3016,14 +3177,42 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check.pass) throw new Error(`perf-pro-download: ${check.reason}`);
     assertionDescription = 'Contains active "Download recording" button without locked badge';
-  } else if (target.name === 'performances-desktop') {
+  } else if (target.name === 'performances-desktop' || target.name === 'performances-mobile') {
     const check = await ev(`(() => {
       const sc = document.querySelector('[data-qa="segmented-control"]');
       const title = document.querySelector('.type-workspace-title');
-      return !!sc && !!title;
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return !!sc && sc.getAttribute('data-size') === 'regular' && !!title && noOverflow;
     })()`);
-    if (!check) throw new Error('performances-desktop missing SegmentedControl or workspace title');
-    assertionDescription = 'Displays Preserved Moments with SegmentedControl view selector';
+    if (!check) throw new Error(`${target.name} missing Regular SegmentedControl, workspace title, or had horizontal overflow`);
+    assertionDescription = 'Displays Preserved Moments with Regular SegmentedControl and zero horizontal overflow';
+  } else if (target.name === 'library-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      if (!sc) return false;
+      const r = sc.getBoundingClientRect();
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const withinViewport = r.left >= 0 && r.right <= window.innerWidth;
+      return sc.getAttribute('data-size') === 'compact' && noOverflow && withinViewport;
+    })()`);
+    if (!check) throw new Error('library-mobile missing Compact SegmentedControl or had horizontal overflow');
+    assertionDescription = 'Library mobile renders Compact SegmentedControl with zero horizontal overflow';
+  } else if (target.name === 'editor-desktop' || target.name === 'editor-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return !!sc && sc.getAttribute('data-size') === 'regular' && noOverflow;
+    })()`);
+    if (!check) throw new Error(`${target.name} missing Regular SegmentedControl or had horizontal overflow`);
+    assertionDescription = 'Editor renders Regular SegmentedControl with zero horizontal overflow';
+  } else if (target.name === 'settings-preferences-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return !!sc && sc.getAttribute('data-size') === 'compact' && noOverflow;
+    })()`);
+    if (!check) throw new Error('settings-preferences-mobile missing Compact SegmentedControl or had horizontal overflow');
+    assertionDescription = 'Preferences settings mobile renders Compact SegmentedControl with zero horizontal overflow';
   } else if (target.name === 'checkout-payment-failure') {
     const check = await ev(`document.body.innerText.includes('declined')`);
     if (!check) throw new Error('checkout-payment-failure missing card declined message');

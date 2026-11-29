@@ -715,14 +715,26 @@ export default function DesignSystemPreview() {
           description="Tactile view switches and calm empty state messaging aligned to application grammar."
         />
         <Surface tone="panel" padding="md" className="space-y-6">
-          <div className="space-y-3">
-            <span className="type-caption text-ink-secondary/70">SegmentedControl (~44px height, 12px radius, card active surface)</span>
-            <div>
-              <SegmentedControl value={segmentedValue} onValueChange={setSegmentedValue} aria-label="Demo view switch">
-                <SegmentedControlItem value="overview">Overview</SegmentedControlItem>
-                <SegmentedControlItem value="recordings">Recordings</SegmentedControlItem>
-                <SegmentedControlItem value="shared">Shared with me</SegmentedControlItem>
-              </SegmentedControl>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <span className="type-caption text-ink-secondary/70">SegmentedControl — Regular (44px height, Numis Estimation parity)</span>
+              <div>
+                <SegmentedControl value={segmentedValue} onValueChange={setSegmentedValue} size="regular" aria-label="Demo regular view switch" data-qa="design-system-segmented-regular">
+                  <SegmentedControlItem value="overview">Overview</SegmentedControlItem>
+                  <SegmentedControlItem value="recordings">Recordings</SegmentedControlItem>
+                  <SegmentedControlItem value="shared">Shared with me</SegmentedControlItem>
+                </SegmentedControl>
+              </div>
+            </div>
+            <div className="space-y-2">
+              <span className="type-caption text-ink-secondary/70">SegmentedControl — Compact (32px height, Numis Dashboard parity)</span>
+              <div>
+                <SegmentedControl value={segmentedValue} onValueChange={setSegmentedValue} size="compact" aria-label="Demo compact view switch" data-qa="design-system-segmented-compact">
+                  <SegmentedControlItem value="overview">Overview</SegmentedControlItem>
+                  <SegmentedControlItem value="recordings">Recordings</SegmentedControlItem>
+                  <SegmentedControlItem value="shared">Shared with me</SegmentedControlItem>
+                </SegmentedControl>
+              </div>
             </div>
           </div>
 

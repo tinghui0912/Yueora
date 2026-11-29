@@ -1549,6 +1549,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'active:scale-[0.98]',
       'border-brand bg-neutral-muted text-ink-primary',
       'hover:-translate-y-1 hover:border-brand/40 hover:shadow-raised',
+      'All 39 authorized recipes',
     ];
     forbiddenAgentsPatterns.forEach((p) => {
       if (code.includes(p)) {
@@ -1582,6 +1583,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'Inputs and Selects consume `h-control-lg`',
       'rounded-control` (12px)',
       'hover:-translate-y-0.5',
+      'Navigation items and segmented controls use canonical neutral active states',
     ];
     forbiddenDocsPatterns.forEach((p) => {
       if (code.includes(p)) {

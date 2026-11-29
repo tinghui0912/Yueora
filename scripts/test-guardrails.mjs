@@ -2988,6 +2988,8 @@ function checkDocTruth(content) {
     'hover:-translate-y-0.5',
     'Inputs and Selects consume `h-control-lg`',
     'rounded-control` (12px)',
+    'All 39 authorized recipes',
+    'Navigation items and segmented controls use canonical neutral active states',
   ];
   return forbidden.filter((p) => content.includes(p));
 }
@@ -3013,6 +3015,23 @@ if (checkDocTruth(agentsMutatedBtn).length > 0) {
 }
 
 totalTests++;
+if (
+  realAgentsContent.includes('size="regular|compact"') &&
+  realAgentsContent.includes('All 40 authorized recipes') &&
+  realDocsContent.includes('size="regular"') &&
+  realDocsContent.includes('size="compact"') &&
+  realDocsContent.includes('FilterTabs') &&
+  checkDocTruth(realAgentsContent).length === 0 &&
+  checkDocTruth(realDocsContent).length === 0
+) {
+  console.log('  ✓ [PASS as expected] Real AGENTS.md & docs/design-system.md match 40 recipes and 2 SegmentedControl sizes + FilterTabs contract');
+  passedTests++;
+} else {
+  console.error('  ❌ [FAIL] Real AGENTS.md or docs/design-system.md switcher/recipe documentation out of sync');
+  failedTests++;
+}
+totalTests++;
+
 const docsMutatedSurface = realDocsContent + '\nSurface interactive: hover:-translate-y-0.5\n';
 if (checkDocTruth(docsMutatedSurface).length > 0) {
   console.log('  ✓ [FAIL as expected] Surface translate/lift claim in docs rejected by doc guard');
@@ -3020,6 +3039,199 @@ if (checkDocTruth(docsMutatedSurface).length > 0) {
 } else {
   console.error('  ❌ [UNEXPECTED PASS] Surface translate/lift claim in docs was not rejected');
   failedTests++;
+}
+
+// -----------------------------------------------------------------------------
+// 11. SegmentedControl Consolidation, Provenance & Fail-Closed Size Tests
+// -----------------------------------------------------------------------------
+console.log('\n🧪 Testing SegmentedControl & FilterTabs Guardrails, Provenance & Runtime Behavior:');
+
+// 11a. Appearance guard: SegmentedControl invalid sizes & unauthorized overrides fail closed
+assertNegative(
+  'SegmentedControl: invalid size="third" rejected',
+  `<SegmentedControl size="third" value="a" onValueChange={() => {}}><SegmentedControlItem value="a">A</SegmentedControlItem></SegmentedControl>`,
+  'Invalid SegmentedControl size'
+);
+assertNegative(
+  'SegmentedControl: invalid size="xl" rejected',
+  `<SegmentedControl size="xl" value="a" onValueChange={() => {}}><SegmentedControlItem value="a">A</SegmentedControlItem></SegmentedControl>`,
+  'Invalid SegmentedControl size'
+);
+assertNegative(
+  'SegmentedControl: dynamic size expression rejected fail-closed',
+  `<SegmentedControl size={density} value="a" onValueChange={() => {}}><SegmentedControlItem value="a">A</SegmentedControlItem></SegmentedControl>`,
+  "Invalid SegmentedControl size 'dynamic'"
+);
+assertNegative(
+  'SegmentedControl: arbitrary bg color override via className rejected',
+  `<SegmentedControl size="regular" className="bg-brand-soft" value="a" onValueChange={() => {}}><SegmentedControlItem value="a">A</SegmentedControlItem></SegmentedControl>`,
+  'bg-brand-soft'
+);
+assertNegative(
+  'SegmentedControlItem: custom padding/shadow via className rejected',
+  `<SegmentedControl size="compact" value="a" onValueChange={() => {}}><SegmentedControlItem value="a" className="px-6 shadow-md">A</SegmentedControlItem></SegmentedControl>`,
+  'px-6'
+);
+assertNegative(
+  'FilterTabs: unauthorized color override via className rejected',
+  `<FilterTabs><FilterTab active className="text-brand">All</FilterTab></FilterTabs>`,
+  'text-brand'
+);
+assertNegative(
+  'SegmentedControl: JSX spread attributes fail closed',
+  `<SegmentedControl {...props} value="a" onValueChange={() => {}} />`,
+  'spread'
+);
+
+// 11b. Appearance guard: Allowed composition props pass cleanly
+assertPositive(
+  'SegmentedControl: valid size="regular" & layout composition pass',
+  `<SegmentedControl size="regular" className="w-full sm:w-auto mt-2 shrink-0" value="a" onValueChange={() => {}}><SegmentedControlItem value="a" className="shrink-0">A</SegmentedControlItem></SegmentedControl>`
+);
+assertPositive(
+  'SegmentedControl: valid size="compact" passes',
+  `<SegmentedControl size="compact" value="a" onValueChange={() => {}}><SegmentedControlItem value="a">A</SegmentedControlItem></SegmentedControl>`
+);
+assertPositive(
+  'FilterTabs: horizontal scroll composition passes',
+  `<FilterTabs className="mt-4 overflow-x-auto no-scrollbar flex-nowrap"><FilterTab active className="shrink-0">All</FilterTab></FilterTabs>`
+);
+
+// 11c. Visual Provenance Unit Guard: estimation-segmented-toggle & dashboard-segmented-toggle
+const segCode = fs.readFileSync('src/components/patterns/SegmentedControl.jsx', 'utf8');
+assertRecipeUnitPositive(
+  'SegmentedControl Regular recipe (estimation-segmented-toggle) passes provenance guard',
+  'src/components/patterns/SegmentedControl.jsx',
+  segCode,
+  'estimation-segmented-toggle'
+);
+assertRecipeUnitPositive(
+  'SegmentedControl Compact recipe (dashboard-segmented-toggle) passes provenance guard',
+  'src/components/patterns/SegmentedControl.jsx',
+  segCode,
+  'dashboard-segmented-toggle'
+);
+assertRecipeUnitMutation(
+  'SegmentedControl Regular: injecting unauthorized bg-brand-soft caught',
+  'src/components/patterns/SegmentedControl.jsx',
+  segCode.replace('px-4 py-2 text-sm', 'px-4 py-2 text-sm bg-brand-soft'),
+  'estimation-segmented-toggle',
+  'bg-brand-soft'
+);
+assertRecipeUnitMutation(
+  'SegmentedControl Compact: injecting unauthorized hover:scale-105 caught',
+  'src/components/patterns/SegmentedControl.jsx',
+  segCode.replace('px-3 py-1 text-xs', 'px-3 py-1 text-xs hover:scale-105'),
+  'dashboard-segmented-toggle',
+  'hover:scale-105'
+);
+
+// 11d. Live React component rendering tests (Regular, Compact, accessibility, invalid size fail-closed)
+const hadGlobalWindow = 'window' in globalThis;
+const prevGlobalWindow = globalThis.window;
+if (!hadGlobalWindow) {
+  const mockWin = {};
+  mockWin.self = mockWin;
+  mockWin.top = mockWin;
+  globalThis.window = mockWin;
+}
+try {
+  const { createServer } = await import('vite');
+  const React = (await import('react')).default;
+  const ReactDOMServer = (await import('react-dom/server')).default;
+  const vite = await createServer({
+    server: { middlewareMode: true },
+    appType: 'custom',
+    logLevel: 'silent',
+    optimizeDeps: { noDiscovery: true },
+  });
+  try {
+    const mod = await vite.ssrLoadModule('/src/components/patterns/SegmentedControl.jsx');
+    const { SegmentedControl, SegmentedControlItem } = mod;
+
+    // Regular render
+    totalTests++;
+    const regularHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        SegmentedControl,
+        { size: 'regular', value: 'audio', onValueChange: () => {}, 'aria-label': 'Media view' },
+        React.createElement(SegmentedControlItem, { value: 'audio' }, 'Audio'),
+        React.createElement(SegmentedControlItem, { value: 'video', disabled: true }, 'Video')
+      )
+    );
+    if (
+      regularHtml.includes('data-size="regular"') &&
+      regularHtml.includes('role="group"') &&
+      regularHtml.includes('aria-pressed="true"') &&
+      regularHtml.includes('aria-pressed="false"') &&
+      regularHtml.includes('disabled=""') &&
+      regularHtml.includes('px-4 py-2 text-sm')
+    ) {
+      console.log('  ✓ [PASS as expected] SegmentedControl size="regular" renders expected DOM, aria-pressed, disabled, and regular tokens');
+      passedTests++;
+    } else {
+      console.error('  ❌ [FAIL] SegmentedControl size="regular" HTML mismatch:', regularHtml);
+      failedTests++;
+    }
+
+    // Compact render
+    totalTests++;
+    const compactHtml = ReactDOMServer.renderToStaticMarkup(
+      React.createElement(
+        SegmentedControl,
+        { size: 'compact', value: 'grid', onValueChange: () => {}, 'aria-label': 'Layout mode' },
+        React.createElement(SegmentedControlItem, { value: 'grid' }, 'Grid'),
+        React.createElement(SegmentedControlItem, { value: 'list' }, 'List')
+      )
+    );
+    if (
+      compactHtml.includes('data-size="compact"') &&
+      compactHtml.includes('px-3 py-1 text-xs') &&
+      compactHtml.includes('aria-pressed="true"')
+    ) {
+      console.log('  ✓ [PASS as expected] SegmentedControl size="compact" renders expected DOM and compact tokens');
+      passedTests++;
+    } else {
+      console.error('  ❌ [FAIL] SegmentedControl size="compact" HTML mismatch:', compactHtml);
+      failedTests++;
+    }
+
+    // Invalid size fail-closed runtime throw
+    totalTests++;
+    let threwInvalidSize = false;
+    try {
+      ReactDOMServer.renderToStaticMarkup(
+        React.createElement(
+          SegmentedControl,
+          { size: 'third', value: 'a', onValueChange: () => {} },
+          React.createElement(SegmentedControlItem, { value: 'a' }, 'A')
+        )
+      );
+    } catch (err) {
+      if (String(err?.message || '').includes('Invalid SegmentedControl size')) {
+        threwInvalidSize = true;
+      }
+    }
+    if (threwInvalidSize) {
+      console.log('  ✓ [PASS as expected] SegmentedControl invalid size="third" throws synchronously at runtime');
+      passedTests++;
+    } else {
+      console.error('  ❌ [FAIL] SegmentedControl invalid size="third" did not throw expected error');
+      failedTests++;
+    }
+  } finally {
+    await vite.close();
+  }
+} catch (err) {
+  totalTests++;
+  console.error('  ❌ [FAIL] SegmentedControl Vite SSR component test failed:', err);
+  failedTests++;
+} finally {
+  if (hadGlobalWindow) {
+    globalThis.window = prevGlobalWindow;
+  } else {
+    delete globalThis.window;
+  }
 }
 
 // -----------------------------------------------------------------------------

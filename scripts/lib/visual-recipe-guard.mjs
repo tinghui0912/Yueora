@@ -470,6 +470,36 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
         },
       });
     }
+    if (Array.isArray(unitDef.cvaVariants)) {
+      for (const cv of unitDef.cvaVariants) {
+        let matched = 0;
+        traverse(ast, {
+          VariableDeclarator(p) {
+            if (p.node.id?.name === cv.variable) {
+              const init = p.node.init;
+              if (init?.type === 'CallExpression' && init.callee?.name === 'cva') {
+                const config = init.arguments[1];
+                if (config?.type === 'ObjectExpression') {
+                  const variants = findObjectProp(config, 'variants');
+                  if (variants) {
+                    const group = findObjectProp(variants, cv.variantGroup);
+                    if (group) {
+                      const val = findObjectProp(group, cv.key);
+                      if (val) {
+                        matched++;
+                        addNode(val);
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+        });
+        if (matched === 0) throw new Error(`cva-variant not found: ${cv.variable}.${cv.variantGroup}.${cv.key}`);
+        if (matched > 1) throw new Error(`Ambiguous cva-variant matches (${matched}): ${cv.variable}.${cv.variantGroup}.${cv.key}`);
+      }
+    }
   } else {
     throw new Error(`Unsupported ownerUnit type '${unitDef.type}' for recipe '${recipe.id}'`);
   }

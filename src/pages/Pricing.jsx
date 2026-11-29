@@ -66,6 +66,7 @@ export default function Pricing() {
                 <SegmentedControl
                   value={yearly ? 'yearly' : 'monthly'}
                   onValueChange={(val) => setYearly(val === 'yearly')}
+                  size="regular"
                   aria-label="Billing cycle"
                 >
                   <SegmentedControlItem value="monthly">

@@ -251,17 +251,17 @@ export default function Editor() {
 
       {/* View toggle */}
       <div className="flex items-center gap-1 border-b border-line-subtle bg-surface-canvas px-4 py-1.5">
-        <SegmentedControl value={view} onValueChange={setView} aria-label="View mode">
+        <SegmentedControl value={view} onValueChange={setView} size="regular" aria-label="View mode">
           <SegmentedControlItem value="score">
-            <Music2 className="icon-xs" />
+            <Music2 className="icon-sm" />
             <span>Score</span>
           </SegmentedControlItem>
           <SegmentedControlItem value="original">
-            <ScanLine className="icon-xs" />
+            <ScanLine className="icon-sm" />
             <span>Original</span>
           </SegmentedControlItem>
           <SegmentedControlItem value="split">
-            <ChevronLeft className="icon-xs" />
+            <ChevronLeft className="icon-sm" />
             <span>Side by side</span>
           </SegmentedControlItem>
         </SegmentedControl>

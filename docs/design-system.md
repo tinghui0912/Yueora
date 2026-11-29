@@ -95,7 +95,9 @@ The system is strictly partitioned into 4 provenance layers:
 3. **Numis Actual Component Recipes:**
    - Condition Badges: `border-emerald-200 bg-emerald-500/10 text-emerald-700` (Positive), `border-amber-200 bg-amber-500/10 text-amber-700` (Warning), `border-red-200 bg-red-500/10 text-red-700` (Danger).
    - Overlays: All 4 overlays (`AlertDialog`, `Dialog`, `Drawer`, `Sheet`) strictly use `bg-black/80`.
-   - SegmentedControl: Exact replica of Numis Dashboard toggle (`bg-neutral-muted rounded-overlay p-1 select-none`, items `px-3 py-1 rounded-control text-xs font-medium transition-colors`, active `bg-surface-panel text-ink-primary shadow`, inactive `text-ink-tertiary hover:text-ink-primary`).
+   - SegmentedControl: Replicates frozen Numis switcher recipes on a single shared track (`bg-neutral-muted rounded-overlay p-1 select-none`), active card (`bg-surface-panel text-ink-primary shadow rounded-control`), and inactive text (`text-ink-tertiary hover:text-ink-primary transition-colors`) in two strictly bounded densities:
+     - `size="regular"` (Numis `Estimation.jsx:42-55`, default): `min-h-control-md gap-2 px-4 py-2 text-sm [&_svg]:icon-sm` (44px track, 36px item, 16px/8px padding, 14px/500 label, 16px icon).
+     - `size="compact"` (Numis `Dashboard.jsx:125-139`): `min-h-6 gap-1.5 px-3 py-1 text-xs [&_svg]:icon-xs` (32px track, 24px item, 12px/4px padding, 12px/500 label, 14px icon).
    - StatCard Hover (Surface interactive): `border border-line-subtle/50 hover:border-brand/30 transition-all duration-300 hover:shadow-lg hover:shadow-brand/5` (flat at rest, zero resting shadow, no translate/lift).
    - ItemCard Hover (ScoreCard): `group bg-surface-panel rounded-container border border-line-subtle/50 hover:border-brand/40 transition-all duration-300 hover:shadow-xl hover:shadow-brand/5 hover:-translate-y-1`.
    - Dashboard Resting Content Panel (Surface tone="panel"): `bg-surface-panel rounded-container border border-line-subtle/50` (flat at rest, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`).
@@ -402,6 +404,17 @@ import { Upload } from 'lucide-react';
 />
 ```
 
+### 4.6b Switchers & Filter Controls (`SegmentedControl` vs `FilterTabs`)
+
+- **`<SegmentedControl size="regular|compact">` (2 Densities Only):**
+  - `size="regular"` (default, Numis `Estimation.jsx` parity): 44px container height, 36px item height (`px-4 py-2`), 14px medium text, 16px icon (`icon-sm`). Used for primary top-level view switches, pricing interval switches, and workspace mode switches (`Performances`, `Pricing`, `Editor`).
+  - `size="compact"` (Numis `Dashboard.jsx` parity): 32px container height, 24px item height (`px-3 py-1`), 12px medium text, 14px icon (`icon-xs`). Used for dense toolbar/settings inline switches (`Library` Grid/List, `PreferencesSettings` Page fit).
+  - Both share exact frozen Numis track/active/inactive/shadow/transition tokens. Invalid `size` throws synchronously at runtime and is statically blocked by `appearance-guard.mjs`. No 3rd size exists.
+- **`<FilterTabs>` / `<FilterTab>` (Independent Filter Pills):**
+  - Dedicated to non-segmented collection, media, notification, and category filtering (`Notifications`, `Imports`, `Performances` level-2 media filter, `Library` mobile/filter popover, `Help`).
+  - Uses compact selection grammar (`bg-brand-soft text-brand-soft-foreground`) and does NOT count as a 3rd `SegmentedControl` density.
+- **Exclusions & Selection Boundary:** Navigation (`Sidebar`, `LibrarySubRail`, `Settings` sub-nav `<NavLink>`, `PublicHeader`, `BackLink`) belongs to the navigation system (`bg-nav-active text-brand`), not the switcher system. Pages choose between Regular SegmentedControl, Compact SegmentedControl, and `FilterTabs` by interaction semantics while obeying frozen Numis visual truth.
+
 ### 4.7 Surfaces: Surface
 
 - Use `<Surface tone="panel">` for general application containers, dialogs, summaries, score workspaces, and cards (flat by default, zero resting shadow, derived directly from Numis `Dashboard.jsx:121`; use `elevation="raised"` or `elevation="overlay"` only when contextual elevation is required).
@@ -436,6 +449,10 @@ import { Upload } from 'lucide-react';
 
 ---
 
+5. **Switcher Ownership (`SegmentedControl`, `SegmentedControlItem`, `FilterTabs`, `FilterTab`):**
+   - Switcher primitives own background, active card shadow, padding, typography, radius, and transition states.
+   - Page consumers may ONLY pass layout composition utilities (`w-*`, `min-w-*`, `max-w-*`, `flex-1`, `flex-nowrap`, `flex-wrap`, `shrink-0`, `self-*`, `m-*`, `overflow-x-auto`, `no-scrollbar`) and valid `SegmentedControl` `size` (`"regular"` | `"compact"`). Dynamic unanalyzable values and spread props fail closed.
+
 ## 5. Verification & Automated Guardrails
 
 To verify Design System compliance:
@@ -468,6 +485,6 @@ The Yueora Design System architecture is **formally frozen**.
 - **No New Layers or Paradigms:** The 6-tier architecture (Foundations → Semantic Tokens → Primitives → Yueora Patterns → Domain Components → Page Composition) is locked.
 - **No Token Sprawl:** Do not introduce new color tokens, arbitrary surfaces, or redundant semantic variants. Reuse existing tokens.
 - **Planar Panel Standard:** Standard panels and content containers are flat by default (`bg-surface-panel border-line-subtle rounded-container`). Ordinary content panels, list views, score stands, and settings forms must not add `shadow-xs`.
-- **Neutral Active Navigation:** Navigation items and segmented controls use canonical neutral active states (`bg-neutral-muted text-ink-primary font-semibold`) with zero drop shadows.
+- **Navigation vs Segmented Controls:** Navigation items use canonical active navigation styling (`bg-nav-active font-medium text-brand` with `text-brand` icon and zero drop shadow), whereas `SegmentedControl` (`regular` and `compact`) replicates Numis switcher truth (`bg-neutral-muted` track with raised `bg-surface-panel text-ink-primary shadow` active item).
 - **Zero Domain Surface Exceptions:** Sheet music and musical notation are domain content types, not separate Design System surfaces. All score rendering uses standard `surface-panel`.
 - **Pages Compose:** Future feature development and page additions must compose existing primitives and semantic tokens rather than inventing page-level visual styles.

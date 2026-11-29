@@ -11,6 +11,10 @@ export const PROTECTED_PRIMITIVES = new Set([
   'DropdownMenuContent',
   'PopoverContent',
   'Surface',
+  'SegmentedControl',
+  'SegmentedControlItem',
+  'FilterTabs',
+  'FilterTab',
 ]);
 
 // Allowed responsive modifiers for protected primitives
@@ -18,6 +22,12 @@ export const ALLOWED_RESPONSIVE_MODIFIERS = new Set(['sm', 'md', 'lg', 'xl', '2x
 
 // Allowed composition utilities on Button / IconButton
 export const ALLOWED_BUTTON_COMPOSITION = /^(?:w-|min-w-|max-w-|flex-1$|flex-initial$|flex-auto$|flex-none$|shrink-0$|shrink$|grow-0$|grow$|self-(?:auto|start|end|center|stretch|baseline)$|-?m(?:t|b|l|r|x|y)?-)/;
+
+// Allowed composition utilities on SegmentedControl / FilterTabs switchers
+export const ALLOWED_SWITCHER_COMPOSITION = /^(?:w-|min-w-|max-w-|flex-1$|flex-initial$|flex-auto$|flex-none$|flex-wrap$|flex-nowrap$|shrink-0$|shrink$|grow-0$|grow$|self-(?:auto|start|end|center|stretch|baseline)$|-?m(?:t|b|l|r|x|y)?-|overflow-|no-scrollbar$)/;
+
+// Authorized SegmentedControl size variants
+export const ALLOWED_SEGMENTED_CONTROL_SIZES = new Set(['regular', 'compact']);
 
 // Allowed composition utilities on DialogContent, DropdownMenuContent, PopoverContent
 export const ALLOWED_OVERLAY_COMPOSITION = /^(?:w-|min-w-|max-w-|h-|min-h-|max-h-|overflow-(?:hidden|auto|scroll|visible|x-auto|y-auto|x-hidden|y-hidden)$|-?m(?:t|b|l|r|x|y)?-)/;
@@ -292,6 +302,16 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
       name: 'Surface',
       exports: new Set(['Surface', 'default']),
     },
+    {
+      match: /components\/patterns\/SegmentedControl/,
+      name: 'SegmentedControl',
+      exports: new Set(['SegmentedControl', 'SegmentedControlItem', 'default']),
+    },
+    {
+      match: /components\/patterns\/FilterTabs/,
+      name: 'FilterTabs',
+      exports: new Set(['FilterTabs', 'FilterTab', 'default']),
+    },
   ];
 
   // Map local names and namespace identifiers to canonical primitives
@@ -304,6 +324,14 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
     if (cs.name === 'IconButton' && memberName === 'IconButton') return 'IconButton';
     if (cs.memberMatch && memberName === cs.memberMatch) return cs.name;
     if (cs.name === 'Surface' && (memberName === 'Surface' || memberName === 'default')) return 'Surface';
+    if (cs.name === 'SegmentedControl') {
+      if (memberName === 'SegmentedControl' || memberName === 'default') return 'SegmentedControl';
+      if (memberName === 'SegmentedControlItem') return 'SegmentedControlItem';
+    }
+    if (cs.name === 'FilterTabs') {
+      if (memberName === 'FilterTabs' || memberName === 'default') return 'FilterTabs';
+      if (memberName === 'FilterTab') return 'FilterTab';
+    }
     return null;
   }
 
@@ -318,14 +346,19 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
           const imported = spec.imported.name;
           for (const cs of CANONICAL_SOURCES) {
             if (cs.match.test(source)) {
-              if (imported === cs.name || imported === cs.memberMatch) {
-                localToCanonical.set(local, cs.name);
+              const resolved = resolveNamespaceMember(cs, imported);
+              if (resolved) {
+                localToCanonical.set(local, resolved);
               }
             }
           }
         } else if (spec.type === 'ImportDefaultSpecifier') {
           if (/components\/patterns\/Surface/.test(source)) {
             localToCanonical.set(local, 'Surface');
+          } else if (/components\/patterns\/SegmentedControl/.test(source)) {
+            localToCanonical.set(local, 'SegmentedControl');
+          } else if (/components\/patterns\/FilterTabs/.test(source)) {
+            localToCanonical.set(local, 'FilterTabs');
           }
         } else if (spec.type === 'ImportNamespaceSpecifier') {
           for (const cs of CANONICAL_SOURCES) {
@@ -562,6 +595,29 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
         }
       }
 
+      // 1b. SegmentedControl size contract check (only 'regular' | 'compact')
+      if (canonicalPrimitive === 'SegmentedControl') {
+        for (const attr of path.node.attributes) {
+          if (attr.type === 'JSXAttribute' && attr.name.name === 'size') {
+            const line = attr.loc?.start?.line || elemLine;
+            let sizeVal = null;
+            if (attr.value?.type === 'StringLiteral') {
+              sizeVal = attr.value.value;
+            } else if (attr.value?.type === 'JSXExpressionContainer' && attr.value.expression?.type === 'StringLiteral') {
+              sizeVal = attr.value.expression.value;
+            }
+            if (!sizeVal || !ALLOWED_SEGMENTED_CONTROL_SIZES.has(sizeVal)) {
+              issues.push({
+                file: filePath,
+                line,
+                matched: sizeVal ? `size="${sizeVal}"` : 'size={dynamic}',
+                message: `Invalid SegmentedControl size '${sizeVal || 'dynamic'}'. Only 'regular' and 'compact' are authorized; third sizes or unvalidated fallbacks are forbidden.`,
+              });
+            }
+          }
+        }
+      }
+
       // 2. Reject spread attributes on protected primitives (Fail Closed)
       if (canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) {
         for (const attr of path.node.attributes) {
@@ -654,6 +710,40 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
                     line,
                     matched: token,
                     message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Primitive owns visual appearance (surface, border, shadow, radius); page only declares dimensions/composition (w-*, max-w-*, overflow-*).`,
+                  });
+                }
+              }
+            }
+
+            // D. Switcher Primitives (SegmentedControl, SegmentedControlItem, FilterTabs, FilterTab) Composition Allowlist
+            if (
+              canonicalPrimitive === 'SegmentedControl' ||
+              canonicalPrimitive === 'SegmentedControlItem' ||
+              canonicalPrimitive === 'FilterTabs' ||
+              canonicalPrimitive === 'FilterTab'
+            ) {
+              if (hasArbitraryVariant) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Arbitrary selector variant on <${canonicalPrimitive}> className: [${token}] is prohibited.`,
+                });
+              } else {
+                const nonResponsive = modifiers.find((m) => !ALLOWED_RESPONSIVE_MODIFIERS.has(m));
+                if (nonResponsive) {
+                  issues.push({
+                    file: filePath,
+                    line,
+                    matched: token,
+                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. Pages compose; <${canonicalPrimitive}> completely owns appearance, colors, shadows, and interaction states.`,
+                  });
+                } else if (!ALLOWED_SWITCHER_COMPOSITION.test(base)) {
+                  issues.push({
+                    file: filePath,
+                    line,
+                    matched: token,
+                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Switcher appearance, padding, radii, colors, and shadows are owned by the Design System primitive.`,
                   });
                 }
               }

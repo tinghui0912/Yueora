@@ -875,7 +875,7 @@ export const NUMIS_REFERENCE_RECIPES = [
       "line": 134,
       "exactSnippet": "className={`px-3 py-1 rounded-md text-xs font-body font-medium transition-colors ${chartMode === key ? \"bg-card shadow text-foreground\" : \"text-muted-foreground hover:text-foreground\"}`}"
     },
-    "sourceSemanticRole": "dashboard segmented view switch container and active item",
+    "sourceSemanticRole": "dashboard segmented view switch container and active item (compact density)",
     "sourceClasses": [
       "flex",
       "items-center",
@@ -889,6 +889,39 @@ export const NUMIS_REFERENCE_RECIPES = [
       "text-xs",
       "font-medium",
       "transition-colors",
+      "bg-card",
+      "shadow",
+      "text-foreground",
+      "text-muted-foreground",
+      "hover:text-foreground"
+    ]
+  },
+  {
+    "id": "estimation-segmented-toggle",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/pages/Estimation.jsx",
+      "line": 45,
+      "exactSnippet": "className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-body font-medium transition-colors ${activeType === \"coin\" ? \"bg-card shadow text-foreground\" : \"text-muted-foreground hover:text-foreground\"}`}"
+    },
+    "sourceSemanticRole": "estimation segmented mode switch container and active item (regular density)",
+    "sourceClasses": [
+      "flex",
+      "items-center",
+      "gap-1",
+      "bg-muted/50",
+      "p-1",
+      "rounded-xl",
+      "gap-2",
+      "px-4",
+      "py-2",
+      "rounded-lg",
+      "text-sm",
+      "font-medium",
+      "transition-colors",
+      "w-4",
+      "h-4",
       "bg-card",
       "shadow",
       "text-foreground",
@@ -2621,8 +2654,8 @@ export const YUEORA_AUTHORIZED_RECIPES = [
       "line": 134,
       "exactSnippet": "className={`px-3 py-1 rounded-md text-xs font-body font-medium transition-colors ${chartMode === key ? \"bg-card shadow text-foreground\" : \"text-muted-foreground hover:text-foreground\"}`}"
     },
-    "sourceSemanticRole": "dashboard segmented view switch container and active item",
-    "approvedYueoraRole": "SegmentedControl pattern component",
+    "sourceSemanticRole": "dashboard segmented view switch container and active item (compact density)",
+    "approvedYueoraRole": "SegmentedControl compact density",
     "sourceClasses": [
       "flex",
       "items-center",
@@ -2651,6 +2684,7 @@ export const YUEORA_AUTHORIZED_RECIPES = [
       "bg-neutral-muted",
       "p-1",
       "rounded-control",
+      "gap-1.5",
       "px-3",
       "py-1",
       "text-xs",
@@ -2669,7 +2703,8 @@ export const YUEORA_AUTHORIZED_RECIPES = [
       "src/components/patterns/SegmentedControl.jsx"
     ],
     "approvedYueoraRoles": [
-      "segmented-control"
+      "segmented-control",
+      "segmented-control-compact"
     ],
     "mappingType": "structural-adaptation",
     "ownerUnit": {
@@ -2678,7 +2713,93 @@ export const YUEORA_AUTHORIZED_RECIPES = [
         "SegmentedControl",
         "SegmentedControlItem"
       ],
-      "targetItemExpr": true
+      "targetItemExpr": true,
+      "cvaVariants": [
+        {
+          "variable": "segmentedItemSizeVariants",
+          "variantGroup": "size",
+          "key": "compact"
+        }
+      ]
+    }
+  },
+  {
+    "id": "estimation-segmented-toggle",
+    "sourceReferenceId": "estimation-segmented-toggle",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/pages/Estimation.jsx",
+      "line": 45,
+      "exactSnippet": "className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-body font-medium transition-colors ${activeType === \"coin\" ? \"bg-card shadow text-foreground\" : \"text-muted-foreground hover:text-foreground\"}`}"
+    },
+    "sourceSemanticRole": "estimation segmented mode switch container and active item (regular density)",
+    "approvedYueoraRole": "SegmentedControl regular density",
+    "sourceClasses": [
+      "flex",
+      "items-center",
+      "gap-1",
+      "bg-muted/50",
+      "p-1",
+      "rounded-xl",
+      "gap-2",
+      "px-4",
+      "py-2",
+      "rounded-lg",
+      "text-sm",
+      "font-medium",
+      "transition-colors",
+      "bg-card",
+      "shadow",
+      "text-foreground",
+      "text-muted-foreground",
+      "hover:text-foreground"
+    ],
+    "yueoraClasses": [
+      "inline-flex",
+      "items-center",
+      "gap-1",
+      "rounded-overlay",
+      "bg-neutral-muted",
+      "p-1",
+      "rounded-control",
+      "gap-2",
+      "px-4",
+      "py-2",
+      "text-sm",
+      "font-medium",
+      "transition-colors",
+      "focus-visible:ring-1",
+      "focus-visible:ring-ring",
+      "disabled:opacity-50",
+      "bg-surface-panel",
+      "shadow",
+      "text-ink-primary",
+      "text-ink-tertiary",
+      "hover:text-ink-primary"
+    ],
+    "allowedOwners": [
+      "src/components/patterns/SegmentedControl.jsx"
+    ],
+    "approvedYueoraRoles": [
+      "segmented-control",
+      "segmented-control-regular"
+    ],
+    "mappingType": "structural-adaptation",
+    "ownerUnit": {
+      "type": "jsx-component-group",
+      "components": [
+        "SegmentedControl",
+        "SegmentedControlItem"
+      ],
+      "targetItemExpr": true,
+      "cvaVariants": [
+        {
+          "variable": "segmentedItemSizeVariants",
+          "variantGroup": "size",
+          "key": "regular"
+        }
+      ]
     }
   },
   {

@@ -119,6 +119,58 @@ assert(!practiceCode.includes('PracticeControlButton'), 'PracticeSession does NO
 assert(!fs.existsSync('src/components/practice/PracticeControlButton.jsx'), 'Dead PracticeControlButton.jsx is completely removed');
 
 // -----------------------------------------------------------------------------
+// 6. SWITCHER CONSOLIDATION & FILTERTABS INDEPENDENCE SEMANTICS
+// -----------------------------------------------------------------------------
+console.log('--- Switcher Consolidation & FilterTabs Independence ---');
+
+// 6.1 Performances retains two-level switcher hierarchy
+assert(perfCode.includes('<SegmentedControl value={tab} onValueChange={setTab} size="regular"'), 'Performances uses Regular SegmentedControl for top-level view switch');
+assert(perfCode.includes("value: 'mine', label: 'My preserved takes'") && perfCode.includes("value: 'shared', label: 'Shared with me'"), 'Performances preserves exact mine/shared options');
+assert(perfCode.includes("useState('mine')"), 'Performances preserves default tab="mine"');
+assert(perfCode.includes('<FilterTabs') && perfCode.includes('<FilterTab'), 'Performances retains FilterTabs independently for Level 2 filtering');
+assert(perfCode.includes("value: 'all', label: 'All takes'") && perfCode.includes("value: 'audio', label: 'Audio'") && perfCode.includes("value: 'video', label: 'Video'"), 'Performances preserves all/audio/video FilterTab values');
+assert(perfCode.includes("useState('all')"), 'Performances preserves default kind="all"');
+assert(perfCode.includes('size="standard"') || perfCode.includes('<AppPage size="standard">'), 'Performances preserves standard AppPage width');
+
+// 6.2 Library preserves navigation + FilterTabs + Compact SegmentedControl
+assert(libCode.includes('size="compact"'), 'Library uses Compact SegmentedControl for local Grid/List toolbar layout toggle');
+assert(libCode.includes('value="grid"') && libCode.includes('value="list"'), 'Library preserves grid/list layout values');
+assert(libCode.includes("params.get('layout') || 'grid'"), 'Library preserves default layout="grid"');
+assert(libCode.includes('<FilterTabs') && libCode.includes('aria-label="Collections and folders"'), 'Library retains mobile FilterTabs for folio categories');
+assert(!libCode.includes('<SegmentedControl value={active}'), 'Library does NOT compress folio navigation into SegmentedControl');
+
+// 6.3 Pricing preserves Regular SegmentedControl + commercial logic
+const pricingCode = fs.readFileSync('src/pages/Pricing.jsx', 'utf8');
+assert(pricingCode.includes('size="regular"'), 'Pricing uses Regular SegmentedControl for billing cycle switch');
+assert(pricingCode.includes('value="monthly"') && pricingCode.includes('value="yearly"'), 'Pricing preserves monthly/yearly billing values');
+assert(pricingCode.includes('useState(false)'), 'Pricing preserves default monthly billing state');
+assert(pricingCode.includes('yearlySavingPercent') && pricingCode.includes('monthlyEquivalent'), 'Pricing retains annual savings & monthly equivalent commercial helpers');
+
+// 6.4 Editor preserves Regular SegmentedControl + separates tool buttons & inspector
+const editorCode = fs.readFileSync('src/pages/Editor.jsx', 'utf8');
+assert(editorCode.includes('<SegmentedControl value={view} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl for primary workspace view mode');
+assert(editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"'), 'Editor preserves score/original/split view values');
+assert(editorCode.includes("useState('score')"), 'Editor preserves default view="score"');
+assert(editorCode.includes('<EditorToolButton') && editorCode.includes('<EditorInspector'), 'Editor preserves EditorToolButton & EditorInspector independently');
+
+// 6.5 PreferencesSettings preserves Compact SegmentedControl + existing Switch/Slider/NativeSelect
+const prefsCode = fs.readFileSync('src/pages/settings/PreferencesSettings.jsx', 'utf8');
+assert(prefsCode.includes('size="compact"'), 'PreferencesSettings uses Compact SegmentedControl for Page fit');
+assert(prefsCode.includes('value="width"') && prefsCode.includes('value="page"'), 'PreferencesSettings preserves width/page Page fit options');
+assert(prefsCode.includes('<Switch') && prefsCode.includes('<Slider') && prefsCode.includes('<NativeSelect'), 'PreferencesSettings preserves Switch, Slider, and NativeSelect controls');
+
+// 6.6 Settings navigation, Imports, Help, Notifications keep own patterns
+const settingsCode = fs.readFileSync('src/pages/Settings.jsx', 'utf8');
+const importsCode = fs.readFileSync('src/pages/Imports.jsx', 'utf8');
+const helpCode = fs.readFileSync('src/pages/Help.jsx', 'utf8');
+const reviewCode = fs.readFileSync('src/pages/RecognitionReview.jsx', 'utf8');
+assert(settingsCode.includes('<NavLink') && !settingsCode.includes('SegmentedControl'), 'Settings keeps route NavLink navigation outside SegmentedControl');
+assert(importsCode.includes('<FilterTabs') && !importsCode.includes('SegmentedControl'), 'Imports retains FilterTabs independently');
+assert(helpCode.includes('<FilterTabs') && !helpCode.includes('SegmentedControl'), 'Help retains FilterTabs independently');
+assert(notifCode.includes('<FilterTabs') && !notifCode.includes('SegmentedControl'), 'Notifications retains FilterTabs independently');
+assert(reviewCode.includes('<Tabs') && !reviewCode.includes('SegmentedControl'), 'RecognitionReview keeps Radix Tabs mobile view toggle');
+
+// -----------------------------------------------------------------------------
 // SUMMARY
 // -----------------------------------------------------------------------------
 console.log('\n================ PRODUCT SEMANTICS SUMMARY ================');

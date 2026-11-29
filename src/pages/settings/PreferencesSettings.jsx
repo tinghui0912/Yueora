@@ -35,6 +35,7 @@ export default function PreferencesSettings() {
             <SegmentedControl
               value={prefs.pageFit}
               onValueChange={(v) => update({ pageFit: v })}
+              size="compact"
               aria-label="Page fit"
             >
               <SegmentedControlItem value="width">Fit width</SegmentedControlItem>

@@ -287,13 +287,13 @@ export default function Library() {
             </div>
 
             {/* Filter, sort, view toggles */}
-            <div className="flex items-center gap-2">
+            <div className="flex w-full items-center gap-2 sm:w-auto">
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && setParam('search', searchInput.trim())}
                 placeholder="Filter by title, composer…"
-                className="w-44 md:w-56"
+                className="min-w-0 flex-1 sm:w-44 sm:flex-none md:w-56"
               />
 
               {/* Filter dropdown */}
@@ -375,7 +375,7 @@ export default function Library() {
               </DropdownMenu>
 
               {/* Grid / List switch (canonical SegmentedControl) */}
-              <SegmentedControl value={view} onValueChange={(v) => setParam('layout', v)} aria-label="View layout">
+              <SegmentedControl value={view} onValueChange={(v) => setParam('layout', v)} size="compact" className="shrink-0" aria-label="View layout">
                 <SegmentedControlItem value="grid" aria-label="Grid view">
                   <LayoutGrid className="icon-xs" />
                 </SegmentedControlItem>

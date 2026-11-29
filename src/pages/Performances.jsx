@@ -177,7 +177,7 @@ export default function Performances() {
 
       {/* Tabs */}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-4">
-        <SegmentedControl value={tab} onValueChange={setTab} aria-label="Preserved takes view">
+        <SegmentedControl value={tab} onValueChange={setTab} size="regular" aria-label="Preserved takes view">
           {TABS.map((t) => (
             <SegmentedControlItem key={t.value} value={t.value}>
               {t.label}
