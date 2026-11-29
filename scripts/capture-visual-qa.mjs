@@ -244,7 +244,16 @@ async function createCdpClient() {
 
   const send = (method, params = {}, sessionId) => new Promise((r) => {
     const i = ++id;
-    pend.set(i, r);
+    const timer = setTimeout(() => {
+      if (pend.has(i)) {
+        pend.delete(i);
+        r({ error: { message: `CDP timeout after 30000ms for ${method}` } });
+      }
+    }, 30000);
+    pend.set(i, (msg) => {
+      clearTimeout(timer);
+      r(msg);
+    });
     ws.send(JSON.stringify({ id: i, method, params, sessionId }));
   });
 
@@ -3225,16 +3234,16 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error('checkout-success missing subscription confirmation card');
     assertionDescription = 'Displays active subscription confirmation receipt';
   } else if (target.name === 'mfa-manage') {
-    await ev(`new Promise((resolve) => {
-      const start = Date.now();
-      (function check() {
-        const text = document.body ? document.body.innerText : '';
-        if (text.includes('Two-factor') || text.includes('MFA') || Date.now() - start > 5000) resolve();
-        else setTimeout(check, 100);
-      })();
-    })`);
-    const check = await ev(`document.body.innerText.includes('Two-factor') || document.body.innerText.includes('MFA')`);
-    if (!check) throw new Error('mfa-manage missing two-factor authentication header');
+    let mfaReady = false;
+    for (let i = 0; i < 40; i++) {
+      mfaReady = await ev(`Boolean(document.body && (document.body.innerText.includes('Two-factor') || document.body.innerText.includes('MFA')))`);
+      if (mfaReady) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (!mfaReady) {
+      const diag = await ev(`JSON.stringify({ href: window.location.href, text: (document.body?.innerText || '').slice(0, 300) })`);
+      throw new Error(`mfa-manage missing two-factor authentication header (${diag})`);
+    }
     assertionDescription = 'Displays two-factor authentication management view';
   } else if (target.name === 'add-score-camera') {
     const check = await ev(`document.body.innerText.includes('Capture') || document.body.innerText.includes('camera') || document.body.innerText.includes('photo')`);
