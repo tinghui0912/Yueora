@@ -3225,6 +3225,14 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error('checkout-success missing subscription confirmation card');
     assertionDescription = 'Displays active subscription confirmation receipt';
   } else if (target.name === 'mfa-manage') {
+    await ev(`new Promise((resolve) => {
+      const start = Date.now();
+      (function check() {
+        const text = document.body ? document.body.innerText : '';
+        if (text.includes('Two-factor') || text.includes('MFA') || Date.now() - start > 5000) resolve();
+        else setTimeout(check, 100);
+      })();
+    })`);
     const check = await ev(`document.body.innerText.includes('Two-factor') || document.body.innerText.includes('MFA')`);
     if (!check) throw new Error('mfa-manage missing two-factor authentication header');
     assertionDescription = 'Displays two-factor authentication management view';
