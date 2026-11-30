@@ -1,7 +1,7 @@
 import fs from 'node:fs';
-import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
+import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
-import { SEMANTIC_ROLES } from './lib/typography-scanner.mjs';
+import { SEMANTIC_ROLES, classifyTypographyScope } from './lib/typography-scanner.mjs';
 import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
@@ -3699,6 +3699,190 @@ totalTests++;
     passedTests++;
   } else {
     console.error('  ❌ [FAIL] Converged variant APIs still contain retired redundant keys or style overrides');
+    failedTests++;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 14. Final Architecture Hardening Regression Tests (Overlays, Non-Owner Guard, Surface, Badge, Notice, Typography Scope)
+// -----------------------------------------------------------------------------
+console.log('\n🧪 Testing Final Architecture Hardening Invariants:');
+
+// 14a. SheetContent & DropdownMenuSubContent Protection
+assertNegative(
+  'SheetContent static appearance override rejected',
+  `<SheetContent className="bg-brand p-0 shadow-none" />`,
+  'bg-brand'
+);
+assertNegative(
+  'DropdownMenuSubContent static appearance override rejected',
+  `<DropdownMenuSubContent className="rounded-full bg-brand shadow-none" />`,
+  'rounded-full'
+);
+assertNegative(
+  'SheetContent dynamic className rejected',
+  `<SheetContent className={sheetCls} />`,
+  'sheetCls'
+);
+assertNegative(
+  'SheetContent spread props rejected',
+  `<SheetContent {...sheetProps} />`,
+  '{...sheetProps}'
+);
+assertNegative(
+  'DropdownMenuSubContent namespace + local alias override rejected',
+  `import * as MenuUI from "@/components/ui/dropdown-menu";
+  const SubPanel = MenuUI.DropdownMenuSubContent;
+  export default function Page() {
+    return <SubPanel className="bg-surface-canvas p-4" />;
+  }`,
+  'bg-surface-canvas'
+);
+assertPositive(
+  'SheetContent valid composition (side + max-h-[70dvh] overflow-y-auto lg:hidden)',
+  `<SheetContent side="bottom" className="max-h-[70dvh] overflow-y-auto lg:hidden" />`
+);
+assertPositive(
+  'DropdownMenuSubContent valid width composition (w-44)',
+  `<DropdownMenuSubContent className="w-44" />`
+);
+
+// 14b. Non-owner Shared Component Consumer Guard
+totalTests++;
+{
+  const compBad = scanComponentConsumerAppearance(
+    `import { Button } from '@/components/ui/button';
+     import { SheetContent } from '@/components/ui/sheet';
+     export default function FakeToolbar() {
+       return <><Button className="bg-brand justify-between">Go</Button><SheetContent className="p-0" /></>;
+     }`,
+    'src/components/features/FakeToolbar.jsx'
+  );
+  if (compBad.some((i) => i.matched === 'bg-brand') && compBad.some((i) => i.matched === 'p-0')) {
+    console.log('  ✓ [PASS as expected] Non-owner component consumers overriding <Button> / <SheetContent> rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Non-owner component consumer override escaped:', compBad);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const ownerOk = scanComponentConsumerAppearance(
+    fs.readFileSync('src/components/ui/sheet.jsx', 'utf8'),
+    'src/components/ui/sheet.jsx'
+  );
+  if (ownerOk.length === 0) {
+    console.log('  ✓ [PASS as expected] Canonical primitive owner (src/components/ui/sheet.jsx) permitted');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Canonical primitive owner flagged:', ownerOk);
+    failedTests++;
+  }
+}
+
+// 14c. Surface boolean border API retirement
+assertNegative(
+  'Surface border={false} rejected',
+  `<Surface border={false} />`,
+  'border={false}'
+);
+assertNegative(
+  'Surface shorthand boolean border rejected',
+  `<Surface border />`,
+  'boolean shorthand'
+);
+assertNegative(
+  'Surface boolean ternary border rejected',
+  `<Surface border={isActive ? true : false} />`,
+  'conditional'
+);
+assertPositive(
+  'Surface border="none" accepted',
+  `<Surface tone="panel" radius="none" border="none" />`
+);
+assertPositive(
+  'Surface border={isCurrent ? "brand" : "subtle"} accepted',
+  `<Surface border={isCurrent ? 'brand' : 'subtle'} />`
+);
+
+// 14d. Badge variant convergence (4 unique visual variants + 3 shapes, zero duplicates)
+totalTests++;
+{
+  const badgeSrc = fs.readFileSync('src/components/ui/badge.jsx', 'utf8');
+  const parser = (await import('@babel/parser')).default;
+  const traverseMod = await import('@babel/traverse');
+  const traverseFn = traverseMod.default?.default || traverseMod.default || traverseMod;
+  const ast = parser.parse(badgeSrc, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+  let variantKeys = [];
+  let variantValues = [];
+  let shapeKeys = [];
+  traverseFn(ast, {
+    ObjectProperty(p) {
+      if (p.node.key?.name === 'variant' && p.node.value?.type === 'ObjectExpression') {
+        for (const prop of p.node.value.properties) {
+          if (prop.type === 'ObjectProperty') {
+            variantKeys.push(prop.key.name || prop.key.value);
+            if (prop.value.type === 'StringLiteral') variantValues.push(prop.value.value);
+          }
+        }
+      }
+      if (p.node.key?.name === 'shape' && p.node.value?.type === 'ObjectExpression') {
+        for (const prop of p.node.value.properties) {
+          if (prop.type === 'ObjectProperty') {
+            shapeKeys.push(prop.key.name || prop.key.value);
+          }
+        }
+      }
+    },
+  });
+  const retiredVariants = ['brand', 'success', 'warning', 'danger', 'neutral'];
+  const hasRetired = variantKeys.some((k) => retiredVariants.includes(k));
+  const uniqueVisualCount = new Set(variantValues).size;
+  if (
+    variantKeys.length === 4 &&
+    uniqueVisualCount === 4 &&
+    !hasRetired &&
+    shapeKeys.join(',') === 'default,pill,counter'
+  ) {
+    console.log('  ✓ [PASS as expected] Badge converged to 4 zero-duplicate visual variants (default/secondary/destructive/outline) + 3 shapes (default/pill/counter)');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Badge convergence mismatch:', { variantKeys, uniqueVisualCount, hasRetired, shapeKeys });
+    failedTests++;
+  }
+}
+
+// 14e. Notice strictly 4 distinct tones & provenance completeness for dropdown-menu-subcontent
+totalTests++;
+{
+  const noticeSrc = fs.readFileSync('src/components/patterns/Notice.jsx', 'utf8');
+  const hasAll4Tones = ['neutral', 'muted', 'dashed', 'danger'].every((t) => noticeSrc.includes(`${t}:`));
+  const subRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'dropdown-menu-subcontent');
+  const ddIndex = COMPONENT_PROVENANCE_INDEX['src/components/ui/dropdown-menu.jsx'];
+  if (hasAll4Tones && subRecipe && ddIndex?.recipeIds?.includes('dropdown-menu-subcontent')) {
+    console.log('  ✓ [PASS as expected] Notice scoped to 4 distinct tones & dropdown-menu-subcontent registered in provenance manifest');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Notice/SubContent contract mismatch:', { hasAll4Tones, subRecipe: Boolean(subRecipe), ddIndex });
+    failedTests++;
+  }
+}
+
+// 14f. Typography full-codebase scope classification
+totalTests++;
+{
+  const scopesOk =
+    classifyTypographyScope('src/pages/Landing.jsx') === 'page-consumer' &&
+    classifyTypographyScope('src/components/public/PublicHeader.jsx') === 'component-consumer' &&
+    classifyTypographyScope('src/components/ui/badge.jsx') === 'primitive-owner' &&
+    classifyTypographyScope('src/components/visuals/HeroProductVisual.jsx') === 'visual-mockup';
+  if (scopesOk) {
+    console.log('  ✓ [PASS as expected] Typography audit classifies Page Consumers, Shared Component Consumers, Primitive Owners, and Visual Mockups');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Typography scope classification mismatch');
     failedTests++;
   }
 }

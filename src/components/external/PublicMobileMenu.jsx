@@ -28,35 +28,35 @@ export default function PublicMobileMenu({ open, onClose }) {
             <a
               href="/#lifecycle"
               onClick={onClose}
-              className="py-3.5 text-lg tracking-wide text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
+              className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
             >
               The Lifecycle
             </a>
             <a
               href="/#practice"
               onClick={onClose}
-              className="py-3.5 text-lg tracking-wide text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
+              className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
             >
               Practice Stand
             </a>
             <a
               href="/#repertoire"
               onClick={onClose}
-              className="py-3.5 text-lg tracking-wide text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
+              className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
             >
               Personal Repertoire
             </a>
             <Link
               to="/about"
               onClick={onClose}
-              className="py-3.5 text-lg tracking-wide text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
+              className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
             >
               About Yueora
             </Link>
             <Link
               to="/pricing"
               onClick={onClose}
-              className="py-3.5 text-lg tracking-wide text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
+              className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
             >
               Pricing &amp; Plans
             </Link>

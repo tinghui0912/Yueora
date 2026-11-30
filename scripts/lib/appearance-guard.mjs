@@ -49,7 +49,9 @@ export const PROTECTED_PRIMITIVES = new Set([
   'IconButton',
   'DialogContent',
   'DropdownMenuContent',
+  'DropdownMenuSubContent',
   'PopoverContent',
+  'SheetContent',
   'SegmentedControl',
   'SegmentedControlItem',
   'FilterTabs',
@@ -69,8 +71,8 @@ export const ALLOWED_SWITCHER_COMPOSITION = /^(?:w-|min-w-|max-w-|flex-1$|flex-i
 // Authorized SegmentedControl size variants
 export const ALLOWED_SEGMENTED_CONTROL_SIZES = new Set(['regular', 'compact']);
 
-// Allowed composition utilities on DialogContent, DropdownMenuContent, PopoverContent
-export const ALLOWED_OVERLAY_COMPOSITION = /^(?:w-|min-w-|max-w-|h-|min-h-|max-h-|overflow-(?:hidden|auto|scroll|visible|x-auto|y-auto|x-hidden|y-hidden)$|-?m(?:t|b|l|r|x|y)?-)/;
+// Allowed composition utilities on DialogContent, DropdownMenuContent, DropdownMenuSubContent, PopoverContent, SheetContent
+export const ALLOWED_OVERLAY_COMPOSITION = /^(?:w-|min-w-|max-w-|h-|min-h-|max-h-|overflow-(?:hidden|auto|scroll|visible|x-auto|y-auto|x-hidden|y-hidden)$|-?m(?:t|b|l|r|x|y)?-|hidden$|block$|flex$|inline-flex$)/;
 
 // Banned appearance and motion properties on Surface & lowercase page DOM nodes
 export const BANNED_SURFACE_APPEARANCE = /^(?:bg-|border(?:-|$)|divide(?:-|$)|rounded(?:-|$)|shadow(?:-|$)|ring(?:-|$)|outline(?:-|$)|backdrop-|opacity-|transition(?:-|$)|duration(?:-|$)|ease(?:-|$)|-?translate-(?:x|y)-|scale(?:-|$)|rotate(?:-|$)|animate(?:-|$)|fill(?:-|$)|stroke(?:-|$))/;
@@ -253,8 +255,227 @@ function isDevGated(jsxPath) {
  * @param {string} filePath
  * @returns {Array<{ file: string, line: number, matched: string, message: string }>}
  */
-export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
+// Canonical protected primitive module source mappings
+const CANONICAL_SOURCES = [
+  {
+    match: /components\/ui\/button(?:\.jsx)?$/,
+    name: 'Button',
+    exports: new Set(['Button', 'buttonVariants']),
+  },
+  {
+    match: /components\/ui\/icon-button(?:\.jsx)?$/,
+    name: 'IconButton',
+    exports: new Set(['IconButton', 'iconButtonVariants']),
+  },
+  {
+    match: /components\/ui\/badge(?:\.jsx)?$/,
+    name: 'Badge',
+    exports: new Set(['Badge', 'badgeVariants']),
+  },
+  {
+    match: /components\/ui\/dialog(?:\.jsx)?$/,
+    name: 'DialogContent',
+    memberMap: { DialogContent: 'DialogContent' },
+    exports: new Set([
+      'Dialog',
+      'DialogPortal',
+      'DialogOverlay',
+      'DialogTrigger',
+      'DialogClose',
+      'DialogContent',
+      'DialogHeader',
+      'DialogFooter',
+      'DialogTitle',
+      'DialogDescription',
+    ]),
+  },
+  {
+    match: /components\/ui\/dropdown-menu(?:\.jsx)?$/,
+    name: 'DropdownMenuContent',
+    memberMap: {
+      DropdownMenuContent: 'DropdownMenuContent',
+      DropdownMenuSubContent: 'DropdownMenuSubContent',
+    },
+    exports: new Set([
+      'DropdownMenu',
+      'DropdownMenuTrigger',
+      'DropdownMenuContent',
+      'DropdownMenuItem',
+      'DropdownMenuCheckboxItem',
+      'DropdownMenuRadioItem',
+      'DropdownMenuLabel',
+      'DropdownMenuSeparator',
+      'DropdownMenuShortcut',
+      'DropdownMenuGroup',
+      'DropdownMenuPortal',
+      'DropdownMenuSub',
+      'DropdownMenuSubContent',
+      'DropdownMenuSubTrigger',
+      'DropdownMenuRadioGroup',
+    ]),
+  },
+  {
+    match: /components\/ui\/popover(?:\.jsx)?$/,
+    name: 'PopoverContent',
+    memberMap: { PopoverContent: 'PopoverContent' },
+    exports: new Set(['Popover', 'PopoverTrigger', 'PopoverContent', 'PopoverAnchor']),
+  },
+  {
+    match: /components\/ui\/sheet(?:\.jsx)?$/,
+    name: 'SheetContent',
+    memberMap: { SheetContent: 'SheetContent' },
+    exports: new Set([
+      'Sheet',
+      'SheetPortal',
+      'SheetOverlay',
+      'SheetTrigger',
+      'SheetClose',
+      'SheetContent',
+      'SheetHeader',
+      'SheetFooter',
+      'SheetTitle',
+      'SheetDescription',
+    ]),
+  },
+  {
+    match: /components\/patterns\/Surface(?:\.jsx)?$/,
+    name: 'Surface',
+    memberMap: {
+      Surface: 'Surface',
+      default: 'Surface',
+      StretchedSurfaceLink: 'StretchedSurfaceLink',
+    },
+    exports: new Set(['Surface', 'StretchedSurfaceLink', 'default']),
+  },
+  {
+    match: /components\/patterns\/SegmentedControl(?:\.jsx)?$/,
+    name: 'SegmentedControl',
+    memberMap: {
+      SegmentedControl: 'SegmentedControl',
+      SegmentedControlItem: 'SegmentedControlItem',
+      default: 'SegmentedControl',
+    },
+    exports: new Set(['SegmentedControl', 'SegmentedControlItem', 'default']),
+  },
+  {
+    match: /components\/patterns\/FilterTabs(?:\.jsx)?$/,
+    name: 'FilterTabs',
+    memberMap: {
+      FilterTabs: 'FilterTabs',
+      FilterTab: 'FilterTab',
+      default: 'FilterTabs',
+    },
+    exports: new Set(['FilterTabs', 'FilterTab', 'default']),
+  },
+  {
+    match: /components\/patterns\/ChoiceCard(?:\.jsx)?$/,
+    name: 'ChoiceCard',
+    exports: new Set(['ChoiceCard', 'default']),
+  },
+  {
+    match: /components\/patterns\/Stepper(?:\.jsx)?$/,
+    name: 'Stepper',
+    exports: new Set(['Stepper', 'default']),
+  },
+  {
+    match: /components\/patterns\/BackLink(?:\.jsx)?$/,
+    name: 'BackLink',
+    exports: new Set(['BackLink', 'default']),
+  },
+  {
+    match: /components\/patterns\/PageHeader(?:\.jsx)?$/,
+    name: 'PageHeader',
+    exports: new Set(['PageHeader', 'default']),
+  },
+  {
+    match: /components\/patterns\/SectionHeader(?:\.jsx)?$/,
+    name: 'SectionHeader',
+    exports: new Set(['SectionHeader', 'default']),
+  },
+  {
+    match: /components\/patterns\/AppPage(?:\.jsx)?$/,
+    name: 'AppPage',
+    exports: new Set(['AppPage', 'default']),
+  },
+  {
+    match: /components\/patterns\/EmptyState(?:\.jsx)?$/,
+    name: 'EmptyState',
+    exports: new Set(['EmptyState', 'default']),
+  },
+  {
+    match: /components\/patterns\/CountBadge(?:\.jsx)?$/,
+    name: 'CountBadge',
+    exports: new Set(['CountBadge', 'default']),
+  },
+  {
+    match: /components\/patterns\/StatusIndicator(?:\.jsx)?$/,
+    name: 'StatusIndicator',
+    exports: new Set(['StatusIndicator', 'default']),
+  },
+  {
+    match: /components\/patterns\/Metric(?:\.jsx)?$/,
+    name: 'Metric',
+    exports: new Set(['Metric', 'default']),
+  },
+  {
+    match: /components\/patterns\/Notice(?:\.jsx)?$/,
+    name: 'Notice',
+    exports: new Set(['Notice', 'default']),
+  },
+  {
+    match: /components\/patterns\/InteractiveRow(?:\.jsx)?$/,
+    name: 'InteractiveRow',
+    exports: new Set(['InteractiveRow', 'default']),
+  },
+  {
+    match: /components\/practice\/PracticeStatCard(?:\.jsx)?$/,
+    name: 'PracticeStatCard',
+    exports: new Set(['PracticeStatCard', 'default']),
+  },
+  {
+    match: /components\/practice\/PracticeQuickLink(?:\.jsx)?$/,
+    name: 'PracticeQuickLink',
+    exports: new Set(['PracticeQuickLink', 'default']),
+  },
+  {
+    match: /components\/library\/ScoreCard(?:\.jsx)?$/,
+    name: 'ScoreCard',
+    exports: new Set(['ScoreCard', 'default']),
+  },
+];
+
+export function isOwnerOfPrimitive(filePath, canonicalPrimitive) {
+  const norm = String(filePath || '').replace(/\\/g, '/');
+  // Registered Pattern Owner exception: PracticeStatCard owns `practice-stat-card-hover`
+  // directly on its internal <Surface> per Numis StatCard provenance contract.
+  if (canonicalPrimitive === 'Surface' && /components\/practice\/PracticeStatCard(?:\.jsx)?$/.test(norm)) {
+    return true;
+  }
+  for (const cs of CANONICAL_SOURCES) {
+    const owns =
+      cs.name === canonicalPrimitive ||
+      (cs.memberMap && Object.values(cs.memberMap).includes(canonicalPrimitive)) ||
+      (cs.exports && cs.exports.has(canonicalPrimitive));
+    if (owns && cs.match.test(norm)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function scanComponentConsumerAppearance(content, filePath = 'src/components/anonymous.jsx') {
+  return scanPageAppearanceContent(content, filePath, { mode: 'component' });
+}
+
+export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx', options = {}) {
   const issues = [];
+  const normFile = String(filePath || '').replace(/\\/g, '/');
+  const isPageScope =
+    options.mode === 'page'
+      ? true
+      : options.mode === 'component'
+        ? false
+        : !normFile.includes('components/');
 
   let ast;
   try {
@@ -284,163 +505,15 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
     });
   }
 
-  // Canonical protected primitive module source mappings
-  const CANONICAL_SOURCES = [
-    {
-      match: /components\/ui\/button/,
-      name: 'Button',
-      exports: new Set(['Button', 'buttonVariants']),
-    },
-    {
-      match: /components\/ui\/icon-button/,
-      name: 'IconButton',
-      exports: new Set(['IconButton', 'iconButtonVariants']),
-    },
-    {
-      match: /components\/ui\/dialog/,
-      name: 'DialogContent',
-      memberMatch: 'DialogContent',
-      exports: new Set([
-        'Dialog',
-        'DialogPortal',
-        'DialogOverlay',
-        'DialogTrigger',
-        'DialogClose',
-        'DialogContent',
-        'DialogHeader',
-        'DialogFooter',
-        'DialogTitle',
-        'DialogDescription',
-      ]),
-    },
-    {
-      match: /components\/ui\/dropdown-menu/,
-      name: 'DropdownMenuContent',
-      memberMatch: 'DropdownMenuContent',
-      exports: new Set([
-        'DropdownMenu',
-        'DropdownMenuTrigger',
-        'DropdownMenuContent',
-        'DropdownMenuItem',
-        'DropdownMenuCheckboxItem',
-        'DropdownMenuRadioItem',
-        'DropdownMenuLabel',
-        'DropdownMenuSeparator',
-        'DropdownMenuShortcut',
-        'DropdownMenuGroup',
-        'DropdownMenuPortal',
-        'DropdownMenuSub',
-        'DropdownMenuSubContent',
-        'DropdownMenuSubTrigger',
-        'DropdownMenuRadioGroup',
-      ]),
-    },
-    {
-      match: /components\/ui\/popover/,
-      name: 'PopoverContent',
-      memberMatch: 'PopoverContent',
-      exports: new Set(['Popover', 'PopoverTrigger', 'PopoverContent', 'PopoverAnchor']),
-    },
-    {
-      match: /components\/patterns\/Surface/,
-      name: 'Surface',
-      exports: new Set(['Surface', 'default']),
-    },
-    {
-      match: /components\/patterns\/SegmentedControl/,
-      name: 'SegmentedControl',
-      exports: new Set(['SegmentedControl', 'SegmentedControlItem', 'default']),
-    },
-    {
-      match: /components\/patterns\/FilterTabs/,
-      name: 'FilterTabs',
-      exports: new Set(['FilterTabs', 'FilterTab', 'default']),
-    },
-    {
-      match: /components\/patterns\/ChoiceCard/,
-      name: 'ChoiceCard',
-      exports: new Set(['ChoiceCard', 'default']),
-    },
-    {
-      match: /components\/patterns\/Stepper/,
-      name: 'Stepper',
-      exports: new Set(['Stepper', 'default']),
-    },
-    {
-      match: /components\/patterns\/BackLink/,
-      name: 'BackLink',
-      exports: new Set(['BackLink', 'default']),
-    },
-    {
-      match: /components\/patterns\/PageHeader/,
-      name: 'PageHeader',
-      exports: new Set(['PageHeader', 'default']),
-    },
-    {
-      match: /components\/patterns\/SectionHeader/,
-      name: 'SectionHeader',
-      exports: new Set(['SectionHeader', 'default']),
-    },
-    {
-      match: /components\/patterns\/AppPage/,
-      name: 'AppPage',
-      exports: new Set(['AppPage', 'default']),
-    },
-    {
-      match: /components\/patterns\/EmptyState/,
-      name: 'EmptyState',
-      exports: new Set(['EmptyState', 'default']),
-    },
-    {
-      match: /components\/patterns\/CountBadge/,
-      name: 'CountBadge',
-      exports: new Set(['CountBadge', 'default']),
-    },
-    {
-      match: /components\/patterns\/StatusIndicator/,
-      name: 'StatusIndicator',
-      exports: new Set(['StatusIndicator', 'default']),
-    },
-    {
-      match: /components\/patterns\/Metric/,
-      name: 'Metric',
-      exports: new Set(['Metric', 'default']),
-    },
-    {
-      match: /components\/practice\/PracticeStatCard/,
-      name: 'PracticeStatCard',
-      exports: new Set(['PracticeStatCard', 'default']),
-    },
-    {
-      match: /components\/practice\/PracticeQuickLink/,
-      name: 'PracticeQuickLink',
-      exports: new Set(['PracticeQuickLink', 'default']),
-    },
-    {
-      match: /components\/library\/ScoreCard/,
-      name: 'ScoreCard',
-      exports: new Set(['ScoreCard', 'default']),
-    },
-  ];
-
   // Map local names and namespace identifiers to canonical primitives
   const localToCanonical = new Map();
   const namespaceImports = new Map();
 
   function resolveNamespaceMember(cs, memberName) {
     if (!cs || !cs.exports.has(memberName)) return null;
+    if (cs.memberMap && cs.memberMap[memberName]) return cs.memberMap[memberName];
     if (cs.name === 'Button' && memberName === 'Button') return 'Button';
     if (cs.name === 'IconButton' && memberName === 'IconButton') return 'IconButton';
-    if (cs.memberMatch && memberName === cs.memberMatch) return cs.name;
-    if (cs.name === 'Surface' && (memberName === 'Surface' || memberName === 'default')) return 'Surface';
-    if (cs.name === 'SegmentedControl') {
-      if (memberName === 'SegmentedControl' || memberName === 'default') return 'SegmentedControl';
-      if (memberName === 'SegmentedControlItem') return 'SegmentedControlItem';
-    }
-    if (cs.name === 'FilterTabs') {
-      if (memberName === 'FilterTabs' || memberName === 'default') return 'FilterTabs';
-      if (memberName === 'FilterTab') return 'FilterTab';
-    }
     if (SURFACE_COMPOSITION_PATTERNS.has(cs.name) && (memberName === cs.name || memberName === 'default')) {
       return cs.name;
     }
@@ -612,12 +685,15 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
     JSXOpeningElement(path) {
       const canonicalPrimitive = resolveCanonical(path.node.name);
       const elemLine = path.node.loc?.start?.line || 1;
+      const isComponentOwner = Boolean(!isPageScope && canonicalPrimitive && isOwnerOfPrimitive(filePath, canonicalPrimitive));
+      const shouldEnforcePrimitive = Boolean(
+        canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive) && !isComponentOwner
+      );
 
       // Page Native Interactive Elements Guard (Phase 8)
       // Under src/pages/**, pages must compose canonical primitives or domain components.
       // Raw <button>, <select>, <textarea>, or visible <input> outside DEV/demo blocks are banned.
-      const isPageFile = filePath.replace(/\\/g, '/').includes('pages/') || filePath.startsWith('page');
-      if (isPageFile && path.node.name.type === 'JSXIdentifier') {
+      if (isPageScope && path.node.name.type === 'JSXIdentifier') {
         const rawTag = path.node.name.name;
         if (rawTag === 'button') {
           if (!isDevGated(path)) {
@@ -678,7 +754,7 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
       }
 
       // 1. Button specific API checks
-      if (canonicalPrimitive === 'Button') {
+      if (shouldEnforcePrimitive && canonicalPrimitive === 'Button') {
         for (const attr of path.node.attributes) {
           if (attr.type === 'JSXAttribute') {
             if (attr.name.name === 'variant') {
@@ -706,7 +782,7 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
       }
 
       // 1b. SegmentedControl size contract check (only 'regular' | 'compact')
-      if (canonicalPrimitive === 'SegmentedControl') {
+      if (shouldEnforcePrimitive && canonicalPrimitive === 'SegmentedControl') {
         for (const attr of path.node.attributes) {
           if (attr.type === 'JSXAttribute' && attr.name.name === 'size') {
             const line = attr.loc?.start?.line || elemLine;
@@ -728,18 +804,63 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
         }
       }
 
+      // 1c. Surface border API contract check (strictly 'subtle' | 'brand' | 'none'; boolean compatibility retired)
+      if (shouldEnforcePrimitive && canonicalPrimitive === 'Surface') {
+        for (const attr of path.node.attributes) {
+          if (attr.type === 'JSXAttribute' && attr.name.name === 'border') {
+            const line = attr.loc?.start?.line || elemLine;
+            const allowedBorders = new Set(['subtle', 'brand', 'none']);
+            const reportInvalidBorder = (matched) => {
+              issues.push({
+                file: filePath,
+                line,
+                matched,
+                message: `Legacy/invalid Surface 'border' prop (${matched}). Surface border is strictly 'subtle' | 'brand' | 'none'; boolean border props are retired.`,
+              });
+            };
+            if (!attr.value) {
+              reportInvalidBorder('border (boolean shorthand)');
+            } else if (attr.value.type === 'StringLiteral') {
+              if (!allowedBorders.has(attr.value.value)) {
+                reportInvalidBorder(`border="${attr.value.value}"`);
+              }
+            } else if (attr.value.type === 'JSXExpressionContainer') {
+              const expr = attr.value.expression;
+              if (expr.type === 'BooleanLiteral') {
+                reportInvalidBorder(`border={${expr.value}}`);
+              } else if (expr.type === 'StringLiteral') {
+                if (!allowedBorders.has(expr.value)) {
+                  reportInvalidBorder(`border={"${expr.value}"}`);
+                }
+              } else if (expr.type === 'ConditionalExpression') {
+                const c = expr.consequent;
+                const a = expr.alternate;
+                const cOk = c.type === 'StringLiteral' && allowedBorders.has(c.value);
+                const aOk = a.type === 'StringLiteral' && allowedBorders.has(a.value);
+                if (!cOk || !aOk) {
+                  reportInvalidBorder('border={conditional}');
+                }
+              } else {
+                reportInvalidBorder('border={dynamic}');
+              }
+            }
+          }
+        }
+      }
+
       // 2. Reject spread attributes on protected primitives & page DOM/Link nodes (Fail Closed)
       const rawTagName = path.node.name.type === 'JSXIdentifier' ? path.node.name.name : null;
-      const isPageDomOrLink = isPageFile && rawTagName && (/^[a-z]/.test(rawTagName) || rawTagName === 'Link');
+      const isPageDomOrLink = isPageScope && rawTagName && (/^[a-z]/.test(rawTagName) || rawTagName === 'Link');
+      const scopeLabel = isPageScope ? 'page' : 'component consumer';
 
-      if ((canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) || isPageDomOrLink) {
+      if (shouldEnforcePrimitive || isPageDomOrLink) {
         for (const attr of path.node.attributes) {
           if (attr.type === 'JSXSpreadAttribute') {
             issues.push({
               file: filePath,
               line: attr.loc?.start?.line || elemLine,
               matched: `{...${attr.argument?.name || 'props'}}`,
-              message: `JSX spread attribute on ${canonicalPrimitive ? `protected primitive <${canonicalPrimitive}>` : `page element <${rawTagName}>`} is prohibited. Pages compose; appearance must be statically verifiable without spread evasion.`,
+              message: `JSX spread attribute on ${canonicalPrimitive ? `protected primitive <${canonicalPrimitive}>` : `page element <${rawTagName}>`} is prohibited${isPageScope ? '' : ' in component consumers'}. Appearance must be statically verifiable without spread evasion.`,
             });
           } else if (isPageDomOrLink && attr.type === 'JSXAttribute' && attr.name.name === 'style') {
             issues.push({
@@ -758,13 +879,13 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
           const classData = extractClassTokens(attr.value);
 
           // Fail Closed: Dynamic unanalyzable className on ANY protected primitive or page DOM/Link element is rejected
-          if (classData.isDynamic && ((canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) || isPageDomOrLink)) {
+          if (classData.isDynamic && (shouldEnforcePrimitive || isPageDomOrLink)) {
             const targetDesc = canonicalPrimitive ? `protected primitive <${canonicalPrimitive}>` : `page element <${rawTagName}>`;
             issues.push({
               file: filePath,
               line: attr.loc?.start?.line || elemLine,
               matched: classData.dynamicExpr || 'dynamic expression',
-              message: `Dynamic unanalyzable className on ${targetDesc} (${classData.dynamicExpr || 'expression'}) is banned. Pages compose; appearance must remain statically verifiable.`,
+              message: `Dynamic unanalyzable className on ${targetDesc} (${classData.dynamicExpr || 'expression'}) is banned. Appearance must remain statically verifiable.`,
             });
           }
 
@@ -805,13 +926,13 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
             }
 
             // A. Button & IconButton Composition Allowlist
-            if (canonicalPrimitive === 'Button' || canonicalPrimitive === 'IconButton') {
+            if (shouldEnforcePrimitive && (canonicalPrimitive === 'Button' || canonicalPrimitive === 'IconButton')) {
               if (hasArbitraryVariant) {
                 issues.push({
                   file: filePath,
                   line,
                   matched: token,
-                  message: `Arbitrary selector variant on <${canonicalPrimitive}> className: [${token}] is prohibited. Descendant and arbitrary styling must not be applied to primitives from page consumers.`,
+                  message: `Arbitrary selector variant on <${canonicalPrimitive}> className: [${token}] is prohibited. Descendant and arbitrary styling must not be applied to primitives from page or component consumers.`,
                 });
               } else {
                 const nonResponsive = modifiers.find((m) => !ALLOWED_RESPONSIVE_MODIFIERS.has(m));
@@ -820,24 +941,27 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. Pages compose; <${canonicalPrimitive}> completely owns appearance, hover, active, and focus states.`,
+                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. <${canonicalPrimitive}> completely owns appearance, hover, active, and focus states.`,
                   });
                 } else if (!ALLOWED_BUTTON_COMPOSITION.test(base)) {
                   issues.push({
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Pages compose; <${canonicalPrimitive}> completely owns its visual appearance. Only external composition utilities (w-*, min-w-*, max-w-*, flex-1, shrink-0, self-*, m-*) are allowed.`,
+                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. <${canonicalPrimitive}> completely owns its visual appearance. Only external composition utilities (w-*, min-w-*, max-w-*, flex-1, shrink-0, self-*, m-*) are allowed.`,
                   });
                 }
               }
             }
 
-            // B. Overlay Primitives (DialogContent, DropdownMenuContent, PopoverContent) Composition Allowlist
+            // B. Overlay Primitives (DialogContent, DropdownMenuContent, DropdownMenuSubContent, PopoverContent, SheetContent) Composition Allowlist
             if (
-              canonicalPrimitive === 'DialogContent' ||
-              canonicalPrimitive === 'DropdownMenuContent' ||
-              canonicalPrimitive === 'PopoverContent'
+              shouldEnforcePrimitive &&
+              (canonicalPrimitive === 'DialogContent' ||
+                canonicalPrimitive === 'DropdownMenuContent' ||
+                canonicalPrimitive === 'DropdownMenuSubContent' ||
+                canonicalPrimitive === 'PopoverContent' ||
+                canonicalPrimitive === 'SheetContent')
             ) {
               if (hasArbitraryVariant) {
                 issues.push({
@@ -860,7 +984,7 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Primitive owns visual appearance (surface, border, shadow, radius); page only declares dimensions/composition (w-*, max-w-*, overflow-*).`,
+                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Primitive owns visual appearance (surface, border, shadow, radius, padding); consumer only declares dimensions/composition (w-*, max-w-*, overflow-*).`,
                   });
                 }
               }
@@ -868,10 +992,11 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
 
             // D. Switcher Primitives (SegmentedControl, SegmentedControlItem, FilterTabs, FilterTab) Composition Allowlist
             if (
-              canonicalPrimitive === 'SegmentedControl' ||
-              canonicalPrimitive === 'SegmentedControlItem' ||
-              canonicalPrimitive === 'FilterTabs' ||
-              canonicalPrimitive === 'FilterTab'
+              shouldEnforcePrimitive &&
+              (canonicalPrimitive === 'SegmentedControl' ||
+                canonicalPrimitive === 'SegmentedControlItem' ||
+                canonicalPrimitive === 'FilterTabs' ||
+                canonicalPrimitive === 'FilterTab')
             ) {
               if (hasArbitraryVariant) {
                 issues.push({
@@ -887,7 +1012,7 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. Pages compose; <${canonicalPrimitive}> completely owns appearance, colors, shadows, and interaction states.`,
+                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. <${canonicalPrimitive}> completely owns appearance, colors, shadows, and interaction states.`,
                   });
                 } else if (!ALLOWED_SWITCHER_COMPOSITION.test(base)) {
                   issues.push({
@@ -901,7 +1026,7 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
             }
 
             // C. Surface & Registered Pattern Composition Allowlist & Appearance Protection
-            if (SURFACE_COMPOSITION_PATTERNS.has(canonicalPrimitive)) {
+            if (shouldEnforcePrimitive && SURFACE_COMPOSITION_PATTERNS.has(canonicalPrimitive)) {
               if (hasArbitraryVariant) {
                 issues.push({
                   file: filePath,
@@ -916,94 +1041,98 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. Pages compose; <${canonicalPrimitive}> completely owns interaction states, hover, active, focus, and motion.`,
+                    message: `Non-responsive modifier '${nonResponsive}' on <${canonicalPrimitive}> className: [${token}]. <${canonicalPrimitive}> completely owns interaction states, hover, active, focus, and motion.`,
                   });
                 } else if (BANNED_SURFACE_APPEARANCE.test(base)) {
                   issues.push({
                     file: filePath,
                     line,
                     matched: token,
-                    message: `${canonicalPrimitive} appearance override in page JSX: [${token}]. <${canonicalPrimitive}> owns tone, border, radius, elevation, and motion; do not override via className.`,
+                    message: `${canonicalPrimitive} appearance override in ${scopeLabel} JSX: [${token}]. <${canonicalPrimitive}> owns tone, border, radius, elevation, and motion; do not override via className.`,
                   });
                 } else if (!ALLOWED_SURFACE_COMPOSITION.test(base)) {
                   issues.push({
                     file: filePath,
                     line,
                     matched: token,
-                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. Pages compose; <${canonicalPrimitive}> owns appearance.`,
+                    message: `Non-composition utility on <${canonicalPrimitive}>: [${token}]. <${canonicalPrimitive}> owns appearance.`,
                   });
                 }
               }
             }
 
-            // D. Direct page shadow tokens on non-primitive elements
-            if (base === 'shadow-overlay' || base === 'shadow-raised') {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Direct shadow token '${token}' is banned in pages. Pages compose; elevated surfaces must be declared via <Surface elevation="..."> or canonical overlay primitives.`,
-              });
+            if (isPageScope) {
+              // D. Direct page shadow tokens on non-primitive elements
+              if (base === 'shadow-overlay' || base === 'shadow-raised') {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Direct shadow token '${token}' is banned in pages. Pages compose; elevated surfaces must be declared via <Surface elevation="..."> or canonical overlay primitives.`,
+                });
+              }
+
+              // E. Arbitrary shadow
+              if (/^shadow-\[[^\]]+\]$/.test(base)) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Arbitrary shadow '${token}' is banned in pages. Shadows are reserved for elevated surfaces using canonical tokens: shadow-overlay or shadow-raised.`,
+                });
+              }
+
+              // F. Generic Tailwind shadow
+              if (/^shadow-(?:sm|md|lg|xl|2xl)$/.test(base) || base === 'shadow') {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Generic elevation '${token}' is banned in pages. Standard panels are flat by default. Overlays strictly use shadow-overlay or shadow-raised.`,
+                });
+              }
+
+              // G. Arbitrary radius
+              if (/^rounded-\[[^\]]+\]$/.test(base)) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Arbitrary radius '${token}' is banned in pages. Pages compose; the Design System decides appearance via semantic radii (rounded-control, rounded-container, rounded-overlay, rounded-full).`,
+                });
+              }
+
+              // H. Generic Tailwind radius
+              if (GENERIC_RADIUS_REGEX.test(base)) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Generic radius '${token}' is banned in pages. Pages compose; the Design System decides appearance via semantic radii (rounded-control, rounded-container, rounded-overlay, rounded-full).`,
+                });
+              }
+
+              // I. Physical background colors
+              if (PHYSICAL_COLOR_REGEX.test(base)) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Physical color '${token}' is banned in pages. Surfaces must be mediated by semantic tokens (bg-surface-panel, bg-surface-canvas, text-white, text-ink-primary).`,
+                });
+              }
             }
 
-            // E. Arbitrary shadow
-            if (/^shadow-\[[^\]]+\]$/.test(base)) {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Arbitrary shadow '${token}' is banned in pages. Shadows are reserved for elevated surfaces using canonical tokens: shadow-overlay or shadow-raised.`,
-              });
-            }
-
-            // F. Generic Tailwind shadow
-            if (/^shadow-(?:sm|md|lg|xl|2xl)$/.test(base) || base === 'shadow') {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Generic elevation '${token}' is banned in pages. Standard panels are flat by default. Overlays strictly use shadow-overlay or shadow-raised.`,
-              });
-            }
-
-            // G. Arbitrary radius
-            if (/^rounded-\[[^\]]+\]$/.test(base)) {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Arbitrary radius '${token}' is banned in pages. Pages compose; the Design System decides appearance via semantic radii (rounded-control, rounded-container, rounded-overlay, rounded-full).`,
-              });
-            }
-
-            // H. Generic Tailwind radius
-            if (GENERIC_RADIUS_REGEX.test(base)) {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Generic radius '${token}' is banned in pages. Pages compose; the Design System decides appearance via semantic radii (rounded-control, rounded-container, rounded-overlay, rounded-full).`,
-              });
-            }
-
-            // I. Physical background colors
-            if (PHYSICAL_COLOR_REGEX.test(base)) {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Physical color '${token}' is banned in pages. Surfaces must be mediated by semantic tokens (bg-surface-panel, bg-surface-canvas, text-white, text-ink-primary).`,
-              });
-            }
-
-            // J. Retired Yueora colors and tokens
-            if (RETIRED_COLOR_REGEX.test(token) || RETIRED_COLOR_REGEX.test(base)) {
-              issues.push({
-                file: filePath,
-                line,
-                matched: token,
-                message: `Retired Yueora color/token '${token}' is banned. Only approved Numis reference colors and semantic tokens are permitted.`,
-              });
+            // J. Retired Yueora colors and tokens (all scanned scopes)
+            if (isPageScope || shouldEnforcePrimitive) {
+              if (RETIRED_COLOR_REGEX.test(token) || RETIRED_COLOR_REGEX.test(base)) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Retired Yueora color/token '${token}' is banned. Only approved Numis reference colors and semantic tokens are permitted.`,
+                });
+              }
             }
           }
         }

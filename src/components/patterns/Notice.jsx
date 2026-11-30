@@ -25,6 +25,12 @@ const noticeVariants = cva('', {
 });
 
 /**
+ * Notice — canonical bordered callout/guide primitive.
+ * Tones are strictly limited to 4 distinct recipes:
+ * - `neutral` / `muted`: compact bordered status & informational banners
+ * - `dashed`: optical camera viewfinder alignment guide (AddScore) and placeholder upload/replace dropzone surface (ImportDetail)
+ * - `danger`: error alert container
+ *
  * @typedef {React.HTMLAttributes<HTMLDivElement> & {
  *   tone?: 'neutral' | 'muted' | 'dashed' | 'danger';
  *   padding?: 'none' | 'sm' | 'md' | 'lg';

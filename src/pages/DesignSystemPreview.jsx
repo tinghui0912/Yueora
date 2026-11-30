@@ -50,7 +50,18 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSub,
+  DropdownMenuSubTrigger,
+  DropdownMenuSubContent,
 } from '@/components/ui/dropdown-menu';
+import {
+  Sheet,
+  SheetTrigger,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from '@/components/ui/sheet';
 import {
   ToastProvider,
   ToastViewport,
@@ -493,21 +504,18 @@ export default function DesignSystemPreview() {
           {/* Badges specimen */}
           <Separator />
           <div className="pt-2 space-y-3">
-            <span className="type-caption text-ink-secondary/70">Badges (AA Contrast &amp; Semantic Statuses)</span>
+            <span className="type-caption text-ink-secondary/70">Badges (4 Canonical Visual Variants)</span>
             <div className="flex flex-wrap items-center gap-2" data-qa="design-system-badge-group">
-              <Badge variant="default" data-qa="design-system-badge">Default Brand (AA)</Badge>
-              <Badge variant="brand">Brand Soft</Badge>
+              <Badge variant="default" data-qa="design-system-badge">Default Brand</Badge>
               <Badge variant="secondary">Secondary</Badge>
-              <Badge variant="outline">Outline</Badge>
-              <Badge variant="success">Success</Badge>
-              <Badge variant="warning">Warning</Badge>
               <Badge variant="destructive">Destructive</Badge>
+              <Badge variant="outline">Outline</Badge>
             </div>
           </div>
 
-          {/* Overlays: Dialog & DropdownMenu Specimen */}
+          {/* Overlays: Dialog, DropdownMenu & Sheet Specimens */}
           <Separator />
-          <div className="pt-2 grid gap-6 sm:grid-cols-2">
+          <div className="pt-2 grid gap-6 sm:grid-cols-3">
             <div className="space-y-3">
               <span className="type-caption text-ink-secondary/70">Dialog Specimen (12px radius, shadow-lg, full border)</span>
               <div>
@@ -530,7 +538,7 @@ export default function DesignSystemPreview() {
             </div>
 
             <div className="space-y-3">
-              <span className="type-caption text-ink-secondary/70">Dropdown Menu Specimen (8px item radius, brand-soft hover)</span>
+              <span className="type-caption text-ink-secondary/70">Dropdown Menu Specimen (8px item radius, submenu shadow-lg)</span>
               <div>
                 <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
                   <DropdownMenuTrigger asChild>
@@ -545,9 +553,37 @@ export default function DesignSystemPreview() {
                   </DropdownMenuTrigger>
                   <DropdownMenuContent data-qa="design-system-dropdown-content">
                     <DropdownMenuItem data-qa="design-system-dropdown-item">Menu Item Specimen</DropdownMenuItem>
-                    <DropdownMenuItem>Second Option</DropdownMenuItem>
+                    <DropdownMenuSub>
+                      <DropdownMenuSubTrigger data-qa="design-system-dropdown-subtrigger">
+                        Submenu Options
+                      </DropdownMenuSubTrigger>
+                      <DropdownMenuSubContent data-qa="design-system-dropdown-subcontent">
+                        <DropdownMenuItem>Submenu Action</DropdownMenuItem>
+                      </DropdownMenuSubContent>
+                    </DropdownMenuSub>
                   </DropdownMenuContent>
                 </DropdownMenu>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <span className="type-caption text-ink-secondary/70">Sheet Specimen (surface-raised, shadow-overlay, duration-base)</span>
+              <div>
+                <Sheet>
+                  <SheetTrigger asChild>
+                    <Button intent="secondary" size="sm" data-qa="design-system-sheet-trigger">
+                      Open Sheet Specimen
+                    </Button>
+                  </SheetTrigger>
+                  <SheetContent side="bottom" data-qa="design-system-sheet" className="max-h-[70dvh] overflow-y-auto">
+                    <SheetHeader>
+                      <SheetTitle>Sheet Drawer Specimen</SheetTitle>
+                      <SheetDescription>
+                        Slide-out drawer panel owning bg-surface-raised, shadow-overlay, and hairline edge border.
+                      </SheetDescription>
+                    </SheetHeader>
+                  </SheetContent>
+                </Sheet>
               </div>
             </div>
           </div>
@@ -600,7 +636,7 @@ export default function DesignSystemPreview() {
               description="One or more pages from your music stand or device."
               selected={selectedChoice === 'pdf'}
               onClick={() => setSelectedChoice('pdf')}
-              badge={<Badge variant="brand">Common</Badge>}
+              badge={<Badge variant="default">Common</Badge>}
             />
             <ChoiceCard
               icon={FileMusic}
@@ -675,10 +711,10 @@ export default function DesignSystemPreview() {
         <Surface tone="panel" padding="md" className="space-y-4">
           <div className="flex flex-wrap items-center gap-4" data-qa="ds-native-search-trigger">
             <SearchTrigger label="Search" shortcut="⌘K" />
-            <Badge variant="brand">Musician Choice</Badge>
-            <Badge variant="success">Active Take</Badge>
-            <Badge variant="warning">Syncing</Badge>
-            <Badge variant="neutral">Draft</Badge>
+            <Badge variant="default">Musician Choice</Badge>
+            <StatusIndicator tone="brand" label="Active Take" />
+            <StatusIndicator tone="neutral" label="Syncing" />
+            <Badge variant="outline">Draft</Badge>
           </div>
           <Separator />
           <div className="pt-1" data-qa="ds-native-back-link">

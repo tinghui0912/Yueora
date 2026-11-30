@@ -31,20 +31,14 @@ export default function PracticeStatCard({
   subtitle = '',
   icon: Icon,
   iconClassName = '',
-  className = '',
   'data-qa': dataQa = 'practice-stat-card',
-  ...props
 }) {
   return (
     <Surface
       tone="panel"
       padding="md"
-      className={cn(
-        'flex items-start justify-between cursor-default select-none hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300',
-        className
-      )}
+      className="flex items-start justify-between cursor-default select-none hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300"
       data-qa={dataQa}
-      {...props}
     >
       <div>
         <p className="type-stat-label text-ink-tertiary" data-qa="practice-stat-label">

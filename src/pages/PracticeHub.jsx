@@ -157,7 +157,7 @@ export default function PracticeHub() {
             </Link>
           </div>
 
-          <Surface asChild divided border={false}>
+          <Surface asChild divided border="none">
             <div>
               {recentPieces.map((s) => (
                 <div key={s.id} className="flex items-center justify-between py-3 gap-3">

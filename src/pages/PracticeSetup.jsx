@@ -242,7 +242,7 @@ export default function PracticeSetup() {
           </span>
         </div>
 
-        <Surface asChild divided border={false} tone="canvas" radius="control">
+        <Surface asChild divided border="none" tone="canvas" radius="control">
           <div className="mt-2">
             {needsMidi && (
               <ReadinessRow

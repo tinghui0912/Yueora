@@ -25,10 +25,11 @@ export default function HeroProductVisual() {
       </div>
 
       {/* 2. Recognized interactive score in personal repertoire */}
+      <div className="transition-transform duration-slow hover:translate-y-[-2px]">
       <Surface
         tone="panel"
         elevation="raised"
-        className="ml-[20%] sm:ml-[28%] p-3 sm:p-5 relative z-20 transition-transform duration-slow hover:translate-y-[-2px]"
+        className="ml-[20%] sm:ml-[28%] p-3 sm:p-5 relative z-20"
       >
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between border-b border-line-subtle pb-2 text-xs gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -68,6 +69,7 @@ export default function HeroProductVisual() {
           </span>
         </div>
       </Surface>
+      </div>
 
       {/* Musical resonance connector */}
       <svg

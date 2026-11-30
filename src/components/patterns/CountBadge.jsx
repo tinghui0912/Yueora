@@ -1,11 +1,10 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 
 const TONE_VARIANT = /** @type {const} */ ({
   informational: 'secondary',
-  attention: 'brand',
-  danger: 'danger',
+  attention: 'default',
+  danger: 'destructive',
 });
 
 /**
@@ -24,12 +23,9 @@ export const CountBadge = React.forwardRef(function CountBadge(
     <Badge
       asChild
       variant={TONE_VARIANT[tone] || 'secondary'}
-      className={cn(
-        'h-5 min-w-5 justify-center rounded-full px-1.5 py-0 type-caption normal-case tracking-normal leading-none tabular-nums select-none',
-        className
-      )}
+      shape="counter"
     >
-      <span ref={ref} data-qa="count-badge" data-tone={tone} {...props}>
+      <span ref={ref} data-qa="count-badge" data-tone={tone} className={className} {...props}>
         {children}
       </span>
     </Badge>

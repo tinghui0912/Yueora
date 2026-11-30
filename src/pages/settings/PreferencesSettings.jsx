@@ -12,7 +12,7 @@ export default function PreferencesSettings() {
   const update = usePrototypeStore((s) => s.updatePreferences);
 
   return (
-    <Surface asChild divided border={false} tone="canvas" radius="none">
+    <Surface asChild divided border="none" tone="canvas" radius="none">
       <div>
         <SettingsSection title="Practice defaults" desc="Applied when you start a new practice session.">
         <div className="max-w-sm space-y-5">

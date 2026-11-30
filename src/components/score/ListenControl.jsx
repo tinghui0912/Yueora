@@ -62,7 +62,7 @@ export default function ListenControl({ score }) {
         tone="primary"
         size="md"
         onClick={toggle}
-        className={busy ? '[&_svg]:animate-spin' : ''}
+        loading={busy}
       />
       <div className="min-w-0 flex-1">
         <div className="flex items-center justify-between type-metadata text-ink-secondary">

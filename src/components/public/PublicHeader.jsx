@@ -75,19 +75,19 @@ export default function PublicHeader() {
               <>
                 <a
                   href="#lifecycle"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   The Lifecycle
                 </a>
                 <a
                   href="#practice"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Practice
                 </a>
                 <a
                   href="#repertoire"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Repertoire
                 </a>
@@ -96,19 +96,19 @@ export default function PublicHeader() {
               <>
                 <Link
                   to="/#lifecycle"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   The Lifecycle
                 </Link>
                 <Link
                   to="/#practice"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Practice
                 </Link>
                 <Link
                   to="/#repertoire"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Repertoire
                 </Link>
@@ -117,14 +117,14 @@ export default function PublicHeader() {
 
             <Link
               to="/about"
-              className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
             >
               About
             </Link>
 
             <Link
               to="/pricing"
-              className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
             >
               Pricing
             </Link>
@@ -135,23 +135,29 @@ export default function PublicHeader() {
           {/* Action Area — UGC desktop Nav CTA scale: 40px high, 20px padding */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {isAuthenticated ? (
-              <Button asChild intent="primary" size="lg" className="hidden sm:inline-flex shrink-0">
-                <Link to="/practice">
-                  Open Yueora
-                </Link>
-              </Button>
+              <span className="hidden sm:inline-flex shrink-0">
+                <Button asChild intent="primary" size="lg">
+                  <Link to="/practice">
+                    Open Yueora
+                  </Link>
+                </Button>
+              </span>
             ) : (
               <>
-                <Button asChild intent="quiet" size="lg" className="hidden md:inline-flex">
-                  <Link to="/login">
-                    Log in
-                  </Link>
-                </Button>
-                <Button asChild intent="primary" size="lg" className="hidden sm:inline-flex shrink-0">
-                  <Link to="/register?returnTo=%2Fadd-score">
-                    Start playing
-                  </Link>
-                </Button>
+                <span className="hidden md:inline-flex shrink-0">
+                  <Button asChild intent="quiet" size="lg">
+                    <Link to="/login">
+                      Log in
+                    </Link>
+                  </Button>
+                </span>
+                <span className="hidden sm:inline-flex shrink-0">
+                  <Button asChild intent="primary" size="lg">
+                    <Link to="/register?returnTo=%2Fadd-score">
+                      Start playing
+                    </Link>
+                  </Button>
+                </span>
               </>
             )}
 

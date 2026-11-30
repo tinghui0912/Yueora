@@ -57,7 +57,7 @@ export function PracticeStatusBand({ children = null }) {
   return (
     <>
       <Separator />
-      <Surface tone="panel" radius="none" border={false} className="px-4 py-2">
+      <Surface tone="panel" radius="none" border="none" className="px-4 py-2">
         {children}
       </Surface>
     </>

@@ -103,7 +103,7 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
             <p data-qa="score-card-value-label" className="type-detail text-ink-tertiary">
               {isPlayed ? 'Last session' : 'Status'}
             </p>
-            <p data-qa="score-card-value" className="type-panel-title font-bold leading-tight text-brand truncate mt-0.5">
+            <p data-qa="score-card-value" className="type-panel-title font-bold text-brand truncate mt-0.5">
               {isPlayed
                 ? `Played ${score.lastPlayed}${score.lastMeasure > 1 ? ` · Bar ${score.lastMeasure}` : ''}`
                 : 'Ready on stand'}

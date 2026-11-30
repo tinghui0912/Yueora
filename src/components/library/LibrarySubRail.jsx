@@ -74,7 +74,6 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
                 icon={Check}
                 size="xs"
                 tone="quiet"
-                className="text-brand hover:bg-neutral-hover"
                 label="Confirm folder"
                 onClick={submitCreate}
               />
@@ -82,7 +81,6 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
                 icon={X}
                 size="xs"
                 tone="quiet"
-                className="text-ink-secondary hover:bg-neutral-hover"
                 label="Cancel"
                 onClick={() => setCreating(false)}
               />
@@ -103,7 +101,6 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
                     icon={Check}
                     size="xs"
                     tone="quiet"
-                    className="text-brand hover:bg-neutral-hover"
                     label="Confirm rename"
                     onClick={() => submitRename(f.id)}
                   />
@@ -111,7 +108,6 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
                     icon={X}
                     size="xs"
                     tone="quiet"
-                    className="text-ink-secondary hover:bg-neutral-hover"
                     label="Cancel"
                     onClick={() => setEditingId(null)}
                   />
@@ -142,7 +138,6 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
                       icon={Trash2}
                       size="xs"
                       tone="quiet"
-                      className="hover:text-danger"
                       label="Delete folder"
                       onClick={() => onDeleteFolder(f.id)}
                     />

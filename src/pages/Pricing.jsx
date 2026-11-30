@@ -160,7 +160,7 @@ export default function Pricing() {
                     <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <Badge variant="brand">Most Popular</Badge>
+                    <Badge variant="default">Most Popular</Badge>
                   </div>
 
                   <h3 className="type-display font-medium text-ink-primary">

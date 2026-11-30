@@ -631,7 +631,7 @@ export default function Landing() {
                     <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <Badge variant="brand">Most Popular</Badge>
+                    <Badge variant="default">Most Popular</Badge>
                   </div>
                   <h3 className="type-display text-ink-primary mt-4">
                     {plans.plus.name}

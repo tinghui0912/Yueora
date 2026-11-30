@@ -38,6 +38,36 @@ export const SEMANTIC_TYPE_REGEX = new RegExp(`\\b(${SEMANTIC_ROLES.join('|')})\
 
 export const TRIVIAL_REASONS = /^(?:marketing|custom|looks better|test|override)$/i;
 
+export const PRIMITIVE_TYPOGRAPHY_OWNERS = [
+  /components\/ui\/(?:button|icon-button|badge|input|textarea|label|select|dialog|dropdown-menu|sheet|popover|tooltip|command)\.jsx$/,
+  /components\/patterns\/(?:SegmentedControl|EmptyState)\.jsx$/,
+  /components\/practice\/PracticeQuickLink\.jsx$/,
+];
+
+export const VISUAL_MOCKUP_TYPOGRAPHY_PATHS = [
+  /components\/(?:visuals|brand)\//,
+  /components\/practice\/PracticeSessionChrome\.jsx$/,
+];
+
+/**
+ * Classifies a file into its Design System typography governance scope.
+ * @param {string} filePath
+ * @returns {'page-consumer' | 'component-consumer' | 'primitive-owner' | 'visual-mockup'}
+ */
+export function classifyTypographyScope(filePath) {
+  const norm = String(filePath || '').replace(/\\/g, '/');
+  if (/(?:^|\/)src\/pages\//.test(norm) || norm.startsWith('pages/')) {
+    return 'page-consumer';
+  }
+  if (PRIMITIVE_TYPOGRAPHY_OWNERS.some((rx) => rx.test(norm))) {
+    return 'primitive-owner';
+  }
+  if (VISUAL_MOCKUP_TYPOGRAPHY_PATHS.some((rx) => rx.test(norm))) {
+    return 'visual-mockup';
+  }
+  return 'component-consumer';
+}
+
 /**
  * Recursively extracts class strings from AST nodes inside a className attribute.
  */

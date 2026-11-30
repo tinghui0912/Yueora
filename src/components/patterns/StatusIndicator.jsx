@@ -9,8 +9,8 @@ import { Badge } from '@/components/ui/badge';
  */
 const PILL_VARIANT = /** @type {const} */ ({
   neutral: 'secondary',
-  brand: 'brand',
-  danger: 'danger',
+  brand: 'default',
+  danger: 'destructive',
 });
 
 const DOT_TONES = {
@@ -46,9 +46,9 @@ export default function StatusIndicator({
     <Badge
       asChild
       variant={PILL_VARIANT[tone] || 'secondary'}
-      className={cn('gap-1.5 rounded-full type-body-small font-medium', className)}
+      shape="pill"
     >
-      <span>
+      <span className={className}>
         {pulse && <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />}
         {label}
       </span>

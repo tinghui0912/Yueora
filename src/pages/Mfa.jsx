@@ -58,7 +58,7 @@ export default function Mfa() {
 
   if (resuming) {
     return (
-      <Surface tone="canvas" border={false} padding="none" className="min-h-screen flex items-center justify-center">
+      <Surface tone="canvas" border="none" padding="none" className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-ink-secondary" />
       </Surface>
     );

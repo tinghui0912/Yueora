@@ -41,6 +41,7 @@ const iconButtonVariants = cva(
  *   tone?: 'quiet' | 'outline' | 'primary' | 'danger';
  *   size?: 'xs' | 'sm' | 'md' | 'lg';
  *   active?: boolean;
+ *   loading?: boolean;
  *   asChild?: boolean;
  *   children?: React.ReactNode;
  * }} IconButtonProps
@@ -56,6 +57,7 @@ const IconButton = React.forwardRef(
       tone = 'quiet',
       size = 'md',
       active = false,
+      loading = false,
       asChild = false,
       children = null,
       ...props
@@ -73,7 +75,7 @@ const IconButton = React.forwardRef(
         className={cn(iconButtonVariants({ tone, size, active, className }))}
         {...props}
       >
-        {Icon ? <Icon aria-hidden="true" /> : children}
+        {Icon ? <Icon aria-hidden="true" className={loading ? 'animate-spin' : undefined} /> : children}
       </Comp>
     );
   }

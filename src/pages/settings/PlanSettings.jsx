@@ -103,7 +103,7 @@ export default function PlanSettings() {
   const saving = yearlySavingPercent(targetPlanForSaving);
 
   return (
-    <Surface asChild divided border={false} tone="canvas" radius="none">
+    <Surface asChild divided border="none" tone="canvas" radius="none">
       <div>
         {/* 1. Current Plan */}
         <SettingsSection

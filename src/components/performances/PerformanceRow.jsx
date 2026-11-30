@@ -50,11 +50,13 @@ export default function PerformanceRow({
 
         <div className="flex items-center gap-1.5">
           {scoreExists && (
-            <Button intent="secondary" size="xs" asChild className="hidden sm:inline-flex">
-              <Link to={`/score/${performance.scoreId}`}>
-                View score
-              </Link>
-            </Button>
+            <span className="hidden sm:inline-flex">
+              <Button intent="secondary" size="xs" asChild>
+                <Link to={`/score/${performance.scoreId}`}>
+                  View score
+                </Link>
+              </Button>
+            </span>
           )}
 
           <DropdownMenu>
@@ -95,7 +97,7 @@ export default function PerformanceRow({
           size="md"
           onClick={onToggle}
           disabled={!canPlay || loading}
-          className={loading ? '[&_svg]:animate-spin' : ''}
+          loading={loading}
         />
 
         <div className="min-w-0 flex-1">

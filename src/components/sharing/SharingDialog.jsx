@@ -100,7 +100,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg gap-0 p-0">
+        <DialogContent padding="none" className="max-w-lg">
           <DialogHeader className="border-b border-line-subtle px-5 py-4">
             <DialogTitle>Share “{sharing.title}”</DialogTitle>
             <DialogDescription className="type-body-small text-ink-secondary">Decide who can access this score.</DialogDescription>

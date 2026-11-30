@@ -67,7 +67,7 @@ export default function Sidebar() {
         <Button
           intent="secondary"
           size="md"
-          className="w-full justify-center"
+          className="w-full"
           onClick={() => navigate('/add-score')}
         >
           <Plus className="text-brand icon-sm" />
@@ -137,11 +137,13 @@ export default function Sidebar() {
           to="/settings/account"
           className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-85 transition-opacity"
         >
-          <Avatar className="h-8 w-8 border border-line-subtle/50 shrink-0">
-            <AvatarFallback className="bg-brand-soft text-brand type-detail font-semibold">
-              {initials}
-            </AvatarFallback>
-          </Avatar>
+          <span className="inline-flex rounded-full border border-line-subtle/50 shrink-0">
+            <Avatar className="h-8 w-8">
+              <AvatarFallback className="bg-brand-soft text-brand type-detail font-semibold">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+          </span>
           <div className="min-w-0 flex-1">
             <p className="truncate type-body-small font-medium text-ink-primary">
               {user?.full_name || 'Musician'}

@@ -369,7 +369,7 @@ export default function PracticeSession() {
   const isPlaying = phase === 'running';
 
   return (
-    <Surface tone="canvas" radius="none" border={false} className="flex h-dvh flex-col select-none">
+    <Surface tone="canvas" radius="none" border="none" className="flex h-dvh flex-col select-none">
       {/* Workspace Header: softly recedes during active playing */}
       <PracticeWorkspaceHeader isPlaying={isPlaying}>
         <BackLink
@@ -547,7 +547,7 @@ export default function PracticeSession() {
 
       {/* Bottom Transport System */}
       <Separator />
-      <Surface asChild tone="panel" radius="none" border={false}>
+      <Surface asChild tone="panel" radius="none" border="none">
         <footer className="px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
           <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
             {/* Primary Transport Play / Pause */}

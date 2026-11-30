@@ -1,4 +1,5 @@
 import { SkipForward } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 /**
  * Presentation language mapping for listening / recognition state.
@@ -70,32 +71,35 @@ export default function FollowFeedback({
       {/* Developer / verification controls — hidden in normal musician view */}
       {showSimulator && onResolve && (
         <div className="flex flex-wrap items-center justify-center gap-1.5 opacity-60 hover:opacity-100 transition-opacity">
-          <span className="text-xs uppercase tracking-wider text-ink-tertiary mr-1 font-mono">Dev:</span>
-          <button
+          <span className="type-caption text-ink-tertiary mr-1 font-mono">Dev:</span>
+          <Button
             type="button"
+            intent="secondary"
+            size="xs"
             onClick={() => onResolve('matched')}
             disabled={paused}
-            className="rounded-control border border-line-subtle bg-surface-panel px-2.5 py-1 text-xs font-medium text-ink-primary transition-colors hover:bg-neutral-hover disabled:opacity-40"
           >
             Play ({current})
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            intent="secondary"
+            size="xs"
             onClick={() => onResolve('wrong')}
             disabled={paused}
-            className="rounded-control border border-line-subtle bg-surface-panel px-2 py-1 text-xs text-ink-primary transition-colors hover:bg-neutral-hover disabled:opacity-40"
           >
             Different pitch
-          </button>
-          <button
+          </Button>
+          <Button
             type="button"
+            intent="quiet"
+            size="xs"
             onClick={() => onResolve('skipped')}
             disabled={paused}
-            className="flex items-center gap-1 rounded-control border border-transparent px-2 py-1 text-xs text-ink-tertiary transition-colors hover:bg-neutral-hover disabled:opacity-40"
           >
-            <SkipForward className="h-3 w-3" />
+            <SkipForward className="icon-xs" />
             <span>Advance</span>
-          </button>
+          </Button>
         </div>
       )}
     </div>

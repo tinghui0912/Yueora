@@ -715,6 +715,28 @@ export const NUMIS_REFERENCE_RECIPES = [
     ]
   },
   {
+    "id": "dropdown-menu-subcontent",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/dropdown-menu.jsx",
+      "line": 39,
+      "exactSnippet": "\"z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
+    },
+    "sourceSemanticRole": "dropdown submenu surface container visual",
+    "sourceClasses": [
+      "z-50",
+      "min-w-[8rem]",
+      "overflow-hidden",
+      "rounded-md",
+      "border",
+      "bg-popover",
+      "p-1",
+      "text-popover-foreground",
+      "shadow-lg"
+    ]
+  },
+  {
     "id": "dropdown-menu-item",
     "source": {
       "repository": "tinghui0912/NumisCollection",
@@ -1267,7 +1289,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "exactSnippet": "\"border-transparent bg-primary text-primary-foreground shadow hover:bg-primary/80\","
     },
     "sourceSemanticRole": "default badge primary visual",
-    "approvedYueoraRole": "default / brand / success status badge visual",
+    "approvedYueoraRole": "default badge primary visual",
     "sourceClasses": [
       "border-transparent",
       "bg-primary",
@@ -1286,9 +1308,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "src/components/ui/badge.jsx"
     ],
     "approvedYueoraRoles": [
-      "default",
-      "brand",
-      "success"
+      "default"
     ],
     "mappingType": "semantic-alias",
     "ownerUnit": {
@@ -1309,7 +1329,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "exactSnippet": "\"border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80\","
     },
     "sourceSemanticRole": "secondary badge visual",
-    "approvedYueoraRole": "secondary / neutral / warning status badge visual",
+    "approvedYueoraRole": "secondary badge visual",
     "sourceClasses": [
       "border-transparent",
       "bg-secondary",
@@ -1326,9 +1346,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "src/components/ui/badge.jsx"
     ],
     "approvedYueoraRoles": [
-      "secondary",
-      "neutral",
-      "warning"
+      "secondary"
     ],
     "mappingType": "semantic-alias",
     "ownerUnit": {
@@ -1349,7 +1367,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "exactSnippet": "\"border-transparent bg-destructive text-destructive-foreground shadow hover:bg-destructive/80\","
     },
     "sourceSemanticRole": "destructive badge visual",
-    "approvedYueoraRole": "destructive / danger status badge visual",
+    "approvedYueoraRole": "destructive badge visual",
     "sourceClasses": [
       "border-transparent",
       "bg-destructive",
@@ -1368,8 +1386,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "src/components/ui/badge.jsx"
     ],
     "approvedYueoraRoles": [
-      "destructive",
-      "danger"
+      "destructive"
     ],
     "mappingType": "semantic-alias",
     "ownerUnit": {
@@ -2379,6 +2396,55 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "type": "jsx-component",
       "component": "DropdownMenuContent",
       "target": "DropdownMenuPrimitive.Content",
+      "cnArgumentIndex": 0
+    }
+  },
+  {
+    "id": "dropdown-menu-subcontent",
+    "sourceReferenceId": "dropdown-menu-subcontent",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/dropdown-menu.jsx",
+      "line": 39,
+      "exactSnippet": "\"z-50 min-w-[8rem] overflow-hidden rounded-md border bg-popover p-1 text-popover-foreground shadow-lg"
+    },
+    "sourceSemanticRole": "dropdown submenu surface container visual",
+    "approvedYueoraRole": "DropdownMenuSubContent container",
+    "sourceClasses": [
+      "z-50",
+      "min-w-[8rem]",
+      "overflow-hidden",
+      "rounded-md",
+      "border",
+      "bg-popover",
+      "p-1",
+      "text-popover-foreground",
+      "shadow-lg"
+    ],
+    "yueoraClasses": [
+      "z-50",
+      "min-w-[8rem]",
+      "overflow-hidden",
+      "rounded-menu",
+      "border",
+      "border-line-subtle/50",
+      "bg-surface-panel",
+      "p-1",
+      "text-ink-primary",
+      "shadow-lg"
+    ],
+    "allowedOwners": [
+      "src/components/ui/dropdown-menu.jsx"
+    ],
+    "approvedYueoraRoles": [
+      "subcontent"
+    ],
+    "mappingType": "semantic-alias",
+    "ownerUnit": {
+      "type": "jsx-component",
+      "component": "DropdownMenuSubContent",
+      "target": "DropdownMenuPrimitive.SubContent",
       "cnArgumentIndex": 0
     }
   },
@@ -3519,9 +3585,10 @@ const NUMIS_INTERACTION_PARITY_BY_ID = {
   'switch-root': { rest: '36x20px rounded-full data-[state=unchecked]:bg-input shadow-sm border-2 border-transparent', hover: 'cursor-pointer', focus: 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background', active: 'data-[state=checked]:bg-brand', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'transition-colors (150ms)', transform: 'none on root track', responsive: 'Fixed 36x20 switch track on mobile & desktop' },
   'switch-thumb': { rest: '16x16px rounded-full bg-surface-canvas shadow-lg data-[state=unchecked]:translate-x-0', hover: 'follows parent Switch cursor', focus: 'focus ring owned by SwitchPrimitive.Root', active: 'data-[state=checked]:translate-x-4 (16px horizontal slide)', disabled: 'inherits parent Root 0.5 opacity', transition: 'transition-transform (150ms)', transform: 'translateX(0px) unchecked -> translateX(16px) checked', responsive: 'Fixed 16x16 thumb inside 36x20 track' },
   'dialog-overlay': { rest: 'bg-black/80 fixed inset-0 z-50 backdrop scrim', hover: 'none on full-screen backdrop', focus: 'N/A — modal focus traps inside DialogContent', active: 'data-[state=open]:animate-in data-[state=closed]:animate-out fade', disabled: 'N/A', transition: 'fade-in-0 / fade-out-0 overlay transition', transform: 'none', responsive: 'Covers 100vw x 100dvh on mobile and desktop' },
-  'dialog-content': { rest: 'bg-surface-panel rounded-overlay border border-line-subtle shadow-overlay', hover: 'none on container surface', focus: 'focus trap stays inside modal panel', active: 'data-[state=open]:zoom-in-95 / slide-in transition (200ms)', disabled: 'N/A', transition: 'duration-base (200ms)', transform: '-translate-x-1/2 -translate-y-1/2 centered modal positioning', responsive: 'max-w-lg with 100% viewport gutter on small screens' },
-  'popover-content': { rest: 'bg-surface-panel text-ink-primary rounded-control border border-line-subtle shadow-md', hover: 'none on container surface', focus: 'outline-none with inner focusable controls', active: 'data-[state=open]:animate-in zoom-in-95', disabled: 'N/A', transition: 'Radix portal zoom/fade animation', transform: 'Popper anchor collision positioning only', responsive: 'Auto-adjusts collision side across 390px and 1440px' },
-  'dropdown-menu-content': { rest: 'bg-surface-panel text-ink-primary rounded-control border border-line-subtle shadow-md', hover: 'none on menu container', focus: 'outline-none while Radix manages active item focus', active: 'data-[state=open]:animate-in fade/zoom', disabled: 'N/A', transition: 'Radix portal fade/zoom', transform: 'Popper menu placement only', responsive: 'Collision-aware viewport fitting' },
+  'dialog-content': { rest: 'bg-surface-canvas sm:rounded-dialog border border-line-subtle shadow-lg p-6', hover: 'none on container surface (close button uses hover:opacity-100)', focus: 'focus trap stays inside modal panel; close button focus:ring-2 focus:ring-ring', active: 'data-[state=open]:zoom-in-95 / slide-in transition (200ms)', disabled: 'N/A', transition: 'duration-200 (200ms)', transform: '-translate-x-1/2 -translate-y-1/2 centered modal positioning', responsive: 'max-w-lg with full viewport gutter on small screens' },
+  'popover-content': { rest: 'bg-surface-raised text-ink-primary rounded-md border border-line-subtle shadow-md p-4', hover: 'none on container surface', focus: 'outline-none with inner focusable controls', active: 'data-[state=open]:animate-in zoom-in-95', disabled: 'N/A', transition: 'Radix portal zoom/fade animation', transform: 'Popper anchor collision positioning only', responsive: 'Auto-adjusts collision side across 390px and 1440px' },
+  'dropdown-menu-content': { rest: 'bg-surface-panel text-ink-primary rounded-menu border border-line-subtle/50 shadow-md p-1', hover: 'none on menu container', focus: 'outline-none while Radix manages active item focus', active: 'data-[state=open]:animate-in fade/zoom', disabled: 'N/A', transition: 'Radix portal fade/zoom', transform: 'Popper menu placement only', responsive: 'Collision-aware viewport fitting' },
+  'dropdown-menu-subcontent': { rest: 'bg-surface-panel text-ink-primary rounded-menu border border-line-subtle/50 shadow-lg p-1', hover: 'none on submenu container', focus: 'outline-none while Radix manages active submenu item focus', active: 'data-[state=open]:animate-in fade/zoom', disabled: 'N/A', transition: 'Radix portal fade/zoom', transform: 'Popper submenu collision placement only', responsive: 'Collision-aware viewport fitting' },
   'dropdown-menu-item': { rest: 'rounded-sm px-2 py-1.5 text-sm bg-transparent text-ink-primary', hover: 'focus:bg-brand-soft focus:text-brand-soft-foreground', focus: 'focus:bg-brand-soft focus:text-brand-soft-foreground', active: 'executes menu item onSelect callback', disabled: 'data-[disabled]:opacity-50 data-[disabled]:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Uniform compact menu item height across viewports' },
   'tooltip-content': { rest: 'rounded-control bg-brand px-3 py-1.5 text-xs text-brand-foreground (no drop shadow)', hover: 'appears automatically on TooltipTrigger hover', focus: 'appears on keyboard focus of TooltipTrigger', active: 'animate-in fade-in-0 zoom-in-95', disabled: 'N/A', transition: 'Radix tooltip zoom/fade', transform: 'Popper tooltip placement only', responsive: 'Collision-aware side placement with overflow-hidden' },
   'tabs-list': { rest: 'h-9 rounded-overlay bg-neutral-muted p-1 text-ink-tertiary', hover: 'none on track surface', focus: 'roving tabindex handled by TabsPrimitive.List', active: 'hosts active TabsTrigger card', disabled: 'N/A', transition: 'none', transform: 'none', responsive: 'Inline-flex tab bar adapting to container width' },

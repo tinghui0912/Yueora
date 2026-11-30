@@ -127,9 +127,9 @@ export default function PublicFooter() {
         </div>
 
         {/* Minimal Bottom Baseline */}
-        <div className="mt-16 pt-8 border-t border-line-subtle flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-tertiary">
+        <div className="mt-16 pt-8 border-t border-line-subtle flex flex-col sm:flex-row items-center justify-between gap-4 type-detail text-ink-tertiary">
           <p>© 2026 Yueora Inc. Made for musicians who love the pieces they play.</p>
-          <p className="font-display italic text-sm text-ink-secondary">Every piece has a life in Yueora.</p>
+          <p className="type-body-small italic text-ink-secondary">Every piece has a life in Yueora.</p>
         </div>
       </div>
     </footer>

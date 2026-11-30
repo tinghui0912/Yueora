@@ -33,7 +33,7 @@ export default function RecognitionReview() {
 
   if (!imp) {
     return (
-      <Surface tone="canvas" radius="none" border={false} className="flex h-dvh items-center justify-center">
+      <Surface tone="canvas" radius="none" border="none" className="flex h-dvh items-center justify-center">
         <StateMessage
           tone="neutral"
           title="Import not found"
@@ -60,7 +60,7 @@ export default function RecognitionReview() {
   return (
     <div className="flex h-dvh flex-col">
       {/* Top bar */}
-      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2.5">
+      <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 py-2.5">
         <BackLink to={`/imports/${importId}`} label={imp.title} />
         <div className="flex items-center gap-3">
           {active && (
@@ -89,7 +89,7 @@ export default function RecognitionReview() {
       <Separator />
 
       {/* Mobile view toggle */}
-      <Surface tone="panel" radius="none" border={false} className="md:hidden p-1">
+      <Surface tone="panel" radius="none" border="none" className="md:hidden p-1">
         <Tabs value={mobileView} onValueChange={setMobileView} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="original" className="flex items-center gap-1.5">
@@ -108,7 +108,7 @@ export default function RecognitionReview() {
         <div className="hidden w-1/3 shrink-0 flex-col md:flex">
           <p className="px-4 py-2 type-caption text-ink-tertiary">Original scan</p>
           <Separator />
-          <Surface tone="canvas" radius="none" border={false} className="flex-1 overflow-auto p-4">
+          <Surface tone="canvas" radius="none" border="none" className="flex-1 overflow-auto p-4">
             <Surface padding="sm" className="mx-auto max-w-sm p-3">
               <MockScanPage seed={importId + '-scan'} className="aspect-[3/4] w-full" showHighlight={!!active} highlightMeasure={active?.measure} />
               <p className="mt-2 text-center type-metadata text-ink-tertiary">Page 1 (scan)</p>
@@ -120,7 +120,7 @@ export default function RecognitionReview() {
 
         {/* Original scan — mobile */}
         {mobileView === 'original' && (
-          <Surface tone="canvas" radius="none" border={false} className="flex-1 overflow-auto p-4 md:hidden">
+          <Surface tone="canvas" radius="none" border="none" className="flex-1 overflow-auto p-4 md:hidden">
             <Surface padding="sm" className="mx-auto max-w-sm p-3">
               <MockScanPage seed={importId + '-scan'} className="aspect-[3/4] w-full" showHighlight={!!active} highlightMeasure={active?.measure} />
               <p className="mt-2 text-center type-metadata text-ink-tertiary">Page 1 (scan)</p>
@@ -131,7 +131,7 @@ export default function RecognitionReview() {
 
         {/* Recognized score */}
         {(mobileView === 'recognized' || typeof window !== 'undefined') && (
-          <Surface tone="canvas" radius="none" border={false} className={mobileView === 'original' ? 'min-w-0 flex-1 overflow-auto p-6 hidden md:block' : 'min-w-0 flex-1 overflow-auto p-6'}>
+          <Surface tone="canvas" radius="none" border="none" className={mobileView === 'original' ? 'min-w-0 flex-1 overflow-auto p-6 hidden md:block' : 'min-w-0 flex-1 overflow-auto p-6'}>
             <p className="mb-3 type-caption text-ink-tertiary">Recognized score</p>
             <Surface padding="lg" className="mx-auto max-w-3xl">
               <ScoreCanvas notes={notes} selectedIds={new Set()} onSelect={() => {}} zoom={1} activeIssueMeasure={active?.measure} />
@@ -186,7 +186,7 @@ export default function RecognitionReview() {
 
       {/* Bottom actions — desktop */}
       <Separator className="hidden md:block" />
-      <Surface tone="panel" radius="none" border={false} className="hidden items-center justify-between px-4 py-3 md:flex">
+      <Surface tone="panel" radius="none" border="none" className="hidden items-center justify-between px-4 py-3 md:flex">
         <span className="type-body-small text-ink-secondary">{reviewed} of {issues.length} reviewed</span>
         <div className="flex gap-2">
           <Link to={`/score/${imp.scoreId}/edit`} state={{ importId, activeIssueId: active?.id }}>
@@ -198,7 +198,7 @@ export default function RecognitionReview() {
 
       {/* Mobile bottom actions */}
       <Separator className="md:hidden" />
-      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
+      <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
         <span className="type-body-small text-ink-secondary">{reviewed}/{issues.length}</span>
         <div className="flex gap-2">
           <Link to={`/score/${imp.scoreId}/edit`} state={{ importId, activeIssueId: active?.id }}><Button intent="secondary" size="sm"><Pencil className="mr-1 icon-xs" /> Editor</Button></Link>

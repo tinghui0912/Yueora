@@ -1,7 +1,7 @@
 import fs from 'fs';
 import path from 'path';
-import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile } from './lib/typography-scanner.mjs';
-import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
+import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile, classifyTypographyScope } from './lib/typography-scanner.mjs';
+import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
 
 // 1. Verify CSS Foundations & Token Integrity
@@ -824,20 +824,22 @@ function verifyPageTypographyConsumption(issues = []) {
     }
   }
 
-  // 2. Scan all page files under src/pages
-  function scanPages(dir) {
+  // 2. Scan all page files under src/pages AND non-owner component consumers under src/components
+  function scanScopedDir(dir) {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        scanPages(full);
+        scanScopedDir(full);
       } else if (entry.isFile() && (entry.name.endsWith('.jsx') || entry.name.endsWith('.tsx'))) {
+        const rel = path.relative(process.cwd(), full);
+        const scope = classifyTypographyScope(rel);
         const content = fs.readFileSync(full, 'utf8');
         const res = scanFile(full, content);
 
         if (res.error) {
           issues.push({
-            file: path.relative(process.cwd(), full),
+            file: rel,
             line: 1,
             matched: 'AST Parse Error',
             message: res.error,
@@ -845,37 +847,42 @@ function verifyPageTypographyConsumption(issues = []) {
           continue;
         }
 
-        for (const f of res.rawFindings) {
-          issues.push({
-            file: path.relative(process.cwd(), full),
-            line: f.line,
-            matched: f.matched,
-            message: f.message,
-          });
-        }
+        // Enforce strict zero-raw typography on Page Consumers and Shared Component Consumers.
+        // Canonical Primitive Owners (frozen Numis CVA specs) and Visual Mockups are reported
+        // separately in audit:typography while still checking trivial ds-allow reasons here.
+        if (scope === 'page-consumer' || scope === 'component-consumer') {
+          for (const f of res.rawFindings) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
 
-        for (const f of res.redundantUsages) {
-          issues.push({
-            file: path.relative(process.cwd(), full),
-            line: f.line,
-            matched: f.matched,
-            message: f.message,
-          });
-        }
+          for (const f of res.redundantUsages) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
 
-        for (const f of res.leadingOverrides) {
-          issues.push({
-            file: path.relative(process.cwd(), full),
-            line: f.line,
-            matched: f.matched,
-            message: f.message,
-          });
+          for (const f of res.leadingOverrides) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
         }
 
         for (const e of res.explicitExceptions) {
           if (e.isTrivial) {
             issues.push({
-              file: path.relative(process.cwd(), full),
+              file: rel,
               line: e.line,
               matched: e.raw,
               message: `Trivial or missing ds-allow reason '${e.reason}'. Explicit, domain-specific explanation required (do not use generic reasons like 'marketing', 'custom', or 'looks better').`,
@@ -886,7 +893,11 @@ function verifyPageTypographyConsumption(issues = []) {
     }
   }
 
-  scanPages(pagesDir);
+  scanScopedDir(pagesDir);
+  const componentsDir = path.resolve('src/components');
+  if (fs.existsSync(componentsDir)) {
+    scanScopedDir(componentsDir);
+  }
   return issues;
 }
 verifyPageTypographyConsumption(totalViolations);
@@ -1722,6 +1733,28 @@ function verifyVisualFreedomContraction(issues = []) {
   }
   if (fs.existsSync(PAGES_DIR)) {
     scanPages(PAGES_DIR);
+  }
+
+  // 3. Shared Component Consumer Protection across src/components/**
+  // Ensures non-owner feature/domain components obey Protected Primitive ownership
+  // (Overlay padding/composition, Button/IconButton/Switcher composition, Surface/Badge ownership).
+  const COMPONENTS_DIR = path.resolve('src/components');
+  function scanComponentConsumers(dir) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanComponentConsumers(full);
+      } else if (entry.isFile() && /\.(jsx?|tsx?)$/.test(entry.name)) {
+        const code = fs.readFileSync(full, 'utf8');
+        const rel = path.relative(process.cwd(), full);
+        const fileIssues = scanComponentConsumerAppearance(code, rel);
+        issues.push(...fileIssues);
+      }
+    }
+  }
+  if (fs.existsSync(COMPONENTS_DIR)) {
+    scanComponentConsumers(COMPONENTS_DIR);
   }
 
   return issues;

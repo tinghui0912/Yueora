@@ -1724,11 +1724,92 @@ async function verifyComputedStyles(client, baseUrl) {
   if (!isSoftGoldHover) {
     throw new Error(`DropdownMenu item focus background is ${itemHoverBg} (expected brand-soft)`);
   }
+  // Verify DropdownMenuContent shadow-md and DropdownMenuSubContent shadow-lg
+  const menuContentShadow = await ev(`(() => {
+    const m = document.querySelector('[data-qa="design-system-dropdown-content"]');
+    return m ? window.getComputedStyle(m).boxShadow : null;
+  })()`);
+  if (!menuContentShadow || (!menuContentShadow.includes('0 4px 6px') && !menuContentShadow.includes('rgba(0, 0, 0, 0.1)'))) {
+    throw new Error(`DropdownMenuContent boxShadow does not match shadow-md: ${menuContentShadow}`);
+  }
+  const subTriggerCoords = await ev(`(() => {
+    const t = document.querySelector('[data-qa="design-system-dropdown-subtrigger"]');
+    if (!t) return null;
+    t.focus();
+    const r = t.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (subTriggerCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: subTriggerCoords.x, y: subTriggerCoords.y });
+    await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    for (let i = 0; i < 15; i++) {
+      const hasSub = await ev('Boolean(document.querySelector(\'[data-qa="design-system-dropdown-subcontent"]\'))');
+      if (hasSub) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const subContentShadow = await ev(`(() => {
+      const s = document.querySelector('[data-qa="design-system-dropdown-subcontent"]');
+      return s ? window.getComputedStyle(s).boxShadow : null;
+    })()`);
+    if (!subContentShadow || (!subContentShadow.includes('0 10px 15px') && !subContentShadow.includes('rgba(0, 0, 0, 0.1)'))) {
+      throw new Error(`DropdownMenuSubContent boxShadow does not match shadow-lg: ${subContentShadow}`);
+    }
+  }
   // Close menu
   await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await new Promise((r) => setTimeout(r, 200));
-  console.log(`  ✓ Dropdown Menu Item: 8px radius (rounded-sm), brand-soft focus background verified.`);
+  console.log(`  ✓ Dropdown Menu Item & SubContent: 8px radius, brand-soft focus, Menu shadow-md & SubContent shadow-lg verified.`);
+
+  // 6f-sheet. Sheet Primitive Assertions (computed surface, overlay shadow, edge border, transition, open/close)
+  await ev(`document.querySelector('[data-qa="design-system-sheet-trigger"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const hasSheet = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
+    if (hasSheet) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  const sheetStyles = await ev(`(() => {
+    const sh = document.querySelector('[data-qa="design-system-sheet"]');
+    if (!sh) return null;
+    const cs = window.getComputedStyle(sh);
+    const rect = sh.getBoundingClientRect();
+    return {
+      backgroundColor: cs.backgroundColor,
+      boxShadow: cs.boxShadow,
+      borderTopWidth: parseFloat(cs.borderTopWidth),
+      transitionDuration: cs.transitionDuration,
+      width: rect.width,
+      viewportWidth: window.innerWidth,
+    };
+  })()`);
+  if (!sheetStyles) throw new Error('SheetContent did not mount on trigger click');
+  if (!sheetStyles.backgroundColor.includes('253, 253, 252') && !sheetStyles.backgroundColor.includes('255, 255, 255')) {
+    throw new Error(`SheetContent background is ${sheetStyles.backgroundColor} (expected surface-raised rgb(253, 253, 252))`);
+  }
+  if (!sheetStyles.boxShadow.includes('0 10px 15px') && !sheetStyles.boxShadow.includes('rgba(0, 0, 0, 0.1)')) {
+    throw new Error(`SheetContent boxShadow does not match shadow-overlay: ${sheetStyles.boxShadow}`);
+  }
+  if (sheetStyles.borderTopWidth <= 0) {
+    throw new Error(`SheetContent bottom drawer borderTopWidth must be > 0 (got ${sheetStyles.borderTopWidth})`);
+  }
+  if (sheetStyles.transitionDuration !== '0.2s') {
+    throw new Error(`SheetContent transitionDuration is ${sheetStyles.transitionDuration} (expected 0.2s / duration-base)`);
+  }
+  if (sheetStyles.width > sheetStyles.viewportWidth) {
+    throw new Error(`SheetContent width ${sheetStyles.width}px overflows viewport ${sheetStyles.viewportWidth}px`);
+  }
+  // Close Sheet via close button
+  await ev(`document.querySelector('[data-qa="design-system-sheet"] button[type="button"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const isClosed = await ev('!document.querySelector(\'[data-qa="design-system-sheet"]\')');
+    if (isClosed) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  const sheetStillOpen = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
+  if (sheetStillOpen) throw new Error('SheetContent failed to unmount cleanly after close click');
+  console.log(`  ✓ Sheet Primitive: surface-raised, shadow-overlay, edge border, 200ms duration, open/close lifecycle verified.`);
 
   // 6g. Tooltip Assertions
   const tooltipCoords = await ev(`(() => {

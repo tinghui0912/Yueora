@@ -176,7 +176,7 @@ export default function Editor() {
   return (
     <div className="flex h-dvh flex-col">
       {/* Top bar */}
-      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-3 py-2">
+      <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-3 py-2">
         <div className="flex items-center gap-3">
           <BackLink to={score._pending && importId ? `/imports/${importId}` : `/score/${scoreId}`} label={score.title} />
           {activeIssue && (
@@ -203,7 +203,7 @@ export default function Editor() {
       {/* Recovered unsaved changes banner */}
       {recovered && (
         <>
-          <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2 type-body-small">
+          <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 py-2 type-body-small">
             <span className="flex items-center gap-2 text-brand"><Check className="icon-sm" aria-hidden="true" /> Recovered unsaved changes from your recognition review.</span>
             <IconButton icon={X} label="Dismiss banner" tone="quiet" size="xs" onClick={() => setRecovered(false)} />
           </Surface>
@@ -214,7 +214,7 @@ export default function Editor() {
       {/* Recognition issue nav bar */}
       {activeIssue && (
         <>
-          <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2">
+          <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 py-2">
             <div className="flex items-center gap-2 type-body-small">
               <span className="font-medium text-brand">Recognition issue {issueIdx + 1} of {issues.length}</span>
               <span className="text-ink-secondary">· Measure {activeIssue.measure} · {activeIssue.type}</span>
@@ -244,7 +244,7 @@ export default function Editor() {
       )}
 
       {/* Mobile tool bar */}
-      <Surface tone="panel" radius="none" border={false} className="flex items-center gap-1 overflow-x-auto px-2 py-1.5 md:hidden no-scrollbar">
+      <Surface tone="panel" radius="none" border="none" className="flex items-center gap-1 overflow-x-auto px-2 py-1.5 md:hidden no-scrollbar">
         {tools.map((t) => (
           <EditorToolButton
             key={t.id}
@@ -262,7 +262,7 @@ export default function Editor() {
       <Separator className="md:hidden" />
 
       {/* View toggle */}
-      <Surface tone="canvas" radius="none" border={false} className="flex items-center gap-1 px-4 py-1.5">
+      <Surface tone="canvas" radius="none" border="none" className="flex items-center gap-1 px-4 py-1.5">
         <SegmentedControl value={view} onValueChange={setView} size="regular" aria-label="View mode">
           <SegmentedControlItem value="score">
             <Music2 className="icon-sm" />
@@ -282,7 +282,7 @@ export default function Editor() {
 
       <div className="flex min-h-0 flex-1">
         {/* Tool rail */}
-        <Surface tone="panel" radius="none" border={false} className="hidden w-16 shrink-0 flex-col items-center gap-1.5 py-3 md:flex">
+        <Surface tone="panel" radius="none" border="none" className="hidden w-16 shrink-0 flex-col items-center gap-1.5 py-3 md:flex">
           {tools.map((t) => (
             <EditorToolButton
               key={t.id}
@@ -301,7 +301,7 @@ export default function Editor() {
         <Separator orientation="vertical" className="hidden md:block" />
 
         {/* Canvas area */}
-        <Surface tone="canvas" radius="none" border={false} className="min-w-0 flex-1 overflow-auto p-6">
+        <Surface tone="canvas" radius="none" border="none" className="min-w-0 flex-1 overflow-auto p-6">
           {view === 'original' ? (
             <Surface padding="sm" className="mx-auto max-w-sm">
               <MockScanPage seed={scoreId + '-orig'} className="aspect-[3/4] w-full" />
@@ -332,7 +332,7 @@ export default function Editor() {
 
         {/* Inspector — desktop */}
         <Separator orientation="vertical" className="hidden lg:block" />
-        <Surface tone="panel" radius="none" border={false} className="hidden w-64 shrink-0 overflow-y-auto p-4 lg:block">
+        <Surface tone="panel" radius="none" border="none" className="hidden w-64 shrink-0 overflow-y-auto p-4 lg:block">
           <EditorInspector note={firstSelected} onChange={updateNote} />
           {selectedIds.size > 1 && (
             <div className="mt-4 space-y-2.5 pt-3.5">
@@ -360,7 +360,7 @@ export default function Editor() {
 
       {/* Playback bar */}
       <Separator />
-      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2.5 type-body-small">
+      <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 py-2.5 type-body-small">
         <div className="flex items-center gap-2">
           <IconButton icon={Play} label="Play" tone="primary" size="md" />
           <span className="font-medium text-ink-primary">Playback</span>

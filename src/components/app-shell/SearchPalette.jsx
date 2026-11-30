@@ -48,7 +48,7 @@ export default function SearchPalette({ open, onOpenChange }) {
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg gap-0 p-0">
+      <DialogContent padding="none" className="max-w-lg">
         <DialogHeader className="sr-only"><DialogTitle>Search</DialogTitle></DialogHeader>
         <div className="flex items-center gap-2 border-b border-line-subtle px-4 py-3">
           <Search className="h-4 w-4 text-ink-secondary" />

@@ -60,7 +60,7 @@ const surfaceVariants = cva(
  *   tone?: 'panel' | 'canvas' | 'raised';
  *   radius?: 'container' | 'control' | 'none';
  *   elevation?: 'none' | 'raised' | 'overlay';
- *   border?: 'subtle' | 'brand' | 'none' | boolean;
+ *   border?: 'subtle' | 'brand' | 'none';
  *   divided?: boolean;
  *   padding?: 'none' | 'sm' | 'md' | 'lg';
  *   interactive?: boolean;
@@ -89,13 +89,12 @@ export const Surface = React.forwardRef(
   ) => {
     const Comp = asChild ? Slot : 'div';
     const isInteractive = Boolean(interactive);
-    const resolvedBorder = border === false ? 'none' : border === true ? 'subtle' : border;
 
     return (
       <Comp
         ref={ref}
         className={cn(
-          surfaceVariants({ tone, radius, elevation, border: resolvedBorder, divided, padding, interactive: isInteractive, className })
+          surfaceVariants({ tone, radius, elevation, border, divided, padding, interactive: isInteractive, className })
         )}
         {...props}
       >

@@ -427,7 +427,7 @@ export default function AddScore() {
                     <Surface
                       key={f.id}
                       tone="panel"
-                      border
+                      border="subtle"
                       padding="sm"
                       className="flex items-center gap-3"
                     >

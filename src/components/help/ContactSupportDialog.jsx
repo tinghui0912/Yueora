@@ -74,7 +74,7 @@ export default function ContactSupportDialog({
             <p className="mt-3 type-body-small font-medium text-ink-primary">
               Ready to send email
             </p>
-            <p className="mt-1 type-metadata text-ink-secondary leading-relaxed max-w-xs mx-auto">
+            <p className="mt-1 type-metadata text-ink-secondary max-w-xs mx-auto">
               Your default email application has been launched to deliver this message directly to {SUPPORT_EMAIL}.
             </p>
             <div className="mt-4 rounded-control border border-line-subtle bg-neutral-muted/50 p-2.5 type-detail text-ink-secondary">
