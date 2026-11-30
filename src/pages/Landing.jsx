@@ -17,7 +17,8 @@ import MarketingSection, {
   MarketingFaqList,
 } from '@/components/public/MarketingSection';
 import Surface from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
+import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import ScorePreview from '@/components/library/ScorePreview';
 import HeroProductVisual from '@/components/visuals/HeroProductVisual';
@@ -327,11 +328,7 @@ export default function Landing() {
                   <div>
                     <div className="flex items-center justify-between pb-4">
                       <p className="type-eyebrow text-ink-tertiary">Step 02 · Interactive Score Review</p>
-                      <Notice tone="canvas-pill" padding="xs" asChild>
-                        <span className="px-3 type-metadata font-semibold">
-                          OMR Recognized
-                        </span>
-                      </Notice>
+                      <Badge variant="outline">OMR Recognized</Badge>
                     </div>
                     <Separator />
                     <Surface className="mt-6 overflow-hidden">
@@ -359,11 +356,7 @@ export default function Landing() {
                           </h4>
                           <p className="type-body-small text-ink-secondary">Claude Debussy</p>
                         </div>
-                        <Notice tone="canvas-pill" padding="xs" asChild>
-                          <span className="px-3 py-1 type-metadata font-semibold">
-                            Active Study
-                          </span>
-                        </Notice>
+                        <Badge variant="outline">Active Study</Badge>
                       </div>
                       <div className="mt-4 flex items-center gap-4 type-metadata text-ink-tertiary">
                         <span>Last played Sunday</span>
@@ -479,7 +472,7 @@ export default function Landing() {
                   <h3 className="type-subsection text-ink-primary mt-1">Clair de Lune</h3>
                   <p className="mt-2 type-body-small text-ink-secondary">Suite bergamasque · Bar 14</p>
                   <div className="mt-4 flex items-center gap-2 type-metadata text-ink-primary font-medium">
-                    <Notice tone="ink-dot" className="w-1.5 h-1.5 shrink-0" />
+                    <StatusIndicator dot tone="neutral" className="w-1.5 h-1.5" />
                     <span>Active study · 2 takes preserved</span>
                   </div>
                 </div>
@@ -496,7 +489,7 @@ export default function Landing() {
                   <h3 className="type-subsection text-ink-primary mt-1">Gymnopédie No. 1</h3>
                   <p className="mt-2 type-body-small text-ink-secondary">Lent et douloureux</p>
                   <div className="mt-4 flex items-center gap-2 type-metadata text-ink-primary font-medium">
-                    <Notice tone="ink-dot" className="w-1.5 h-1.5 shrink-0" />
+                    <StatusIndicator dot tone="neutral" className="w-1.5 h-1.5" />
                     <span>Polishing · 3 takes preserved</span>
                   </div>
                 </div>
@@ -517,7 +510,7 @@ export default function Landing() {
                   <h3 className="type-subsection text-ink-primary mt-1">Ready to explore</h3>
                   <p className="mt-2 type-body-small text-ink-secondary">Add whatever you feel like playing</p>
                   <div className="mt-4 flex items-center gap-2 type-metadata text-ink-primary font-medium">
-                    <Notice tone="muted-dot" className="w-1.5 h-1.5 shrink-0" />
+                    <StatusIndicator dot tone="muted" className="w-1.5 h-1.5" />
                     <span>No subscription limit to begin</span>
                   </div>
                 </div>
@@ -632,17 +625,13 @@ export default function Landing() {
 
             {/* Plus Plan — Featured Middle Panel (Most Popular) */}
             <Reveal delay={0.1}>
-              <Surface padding="lg" featured interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
+              <Surface padding="lg" border="brand" interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <Notice tone="brand-pill" padding="xs" asChild>
-                      <span className="px-3 py-1 type-caption">
-                        Most Popular
-                      </span>
-                    </Notice>
+                    <Badge variant="brand">Most Popular</Badge>
                   </div>
                   <h3 className="type-display text-ink-primary mt-4">
                     {plans.plus.name}

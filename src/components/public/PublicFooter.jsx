@@ -20,17 +20,17 @@ export default function PublicFooter() {
             <Link to="/" className="inline-flex items-center">
               <Logo variant="full" size="lg" />
             </Link>
-            <p className="mt-5 font-display italic text-lg md:text-xl leading-relaxed text-ink-secondary">
+            <p className="mt-5 type-editorial-quote text-ink-secondary">
               &ldquo;Bring the music that already matters to you. Keep it, play it, return to it, and preserve the moments you choose.&rdquo;
             </p>
-            <div className="mt-6 flex items-center gap-2.5 text-xs tracking-wider uppercase text-ink-tertiary">
+            <div className="mt-6 flex items-center gap-2.5 type-caption text-ink-tertiary">
               <ScoreSheetGlyph className="h-4 w-4 text-ink-primary" />
               <span>喜欢，就弹。· Play what you love.</span>
             </div>
           </div>
 
           {/* Grouped Secondary Navigation */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12 text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12 type-body-small">
             {/* Product */}
             <div>
               <p className="type-eyebrow text-ink-primary mb-4">

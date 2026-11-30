@@ -118,7 +118,7 @@ const CommandShortcut = ({
 }) => {
   return (
     (<span
-      className={cn("ml-auto type-caption tracking-widest text-ink-tertiary", className)}
+      className={cn("ml-auto type-caption text-ink-tertiary", className)}
       {...props} />)
   );
 }

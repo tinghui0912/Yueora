@@ -18,7 +18,7 @@ export default function ExternalHeader({ sharedBy }) {
             <Logo variant="compact" size="md" />
           </Link>
           {sharedBy && (
-            <span className="hidden text-sm text-ink-tertiary sm:inline">Shared by {sharedBy}</span>
+            <span className="hidden type-body-small text-ink-tertiary sm:inline">Shared by {sharedBy}</span>
           )}
         </div>
         {isAuthenticated ? (

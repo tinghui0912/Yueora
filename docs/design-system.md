@@ -41,15 +41,19 @@ Repeated product hierarchy roles use semantic typography roles. Do not override 
 | `.type-editorial-quote` | Philosophy, pull quotes & reflections | `clamp(1.25rem, 2vw, 1.625rem)` | `1.5` | Normal | Playfair Display (400, italic) |
 | `.type-marketing-body` | Marketing lead paragraphs & introductory copy | `18px` (`1.125rem`) | `1.65` | Normal | Inter (400) |
 | `.type-display` | Editorial display titles & brand headlines | `clamp(2rem, 4vw, 3.25rem)` | `1.1` | `-0.02em` | Playfair Display (500) |
-| `.type-experience-title` | Core musical space titles (Repertoire, Practice Hub, Preserved Moments) | Mobile `32px` (`2rem`), Desktop `40px` (`2.5rem`) | `1.15` | `-0.015em` | Playfair Display (500) |
 | `.type-page-title` | Application page headings | Mobile `30px` (`1.875rem`), Desktop `36px` (`2.25rem`) | `1.2` | `-0.015em` | Playfair Display (500) |
+| `.type-workspace-title` | Primary workspace route headings | `30px` (`1.875rem`) | `1.2` | `-0.015em` | Playfair Display (700) |
 | `.type-section-title` | Major section headings | Mobile `22px` (`1.375rem`), Desktop `24px` (`1.5rem`) | `1.25–1.3` | `-0.01em` | Playfair Display (500) |
+| `.type-panel-title` | Card, dialog & panel headings | `18px` (`1.125rem`) | `1.25` | `-0.01em` | Playfair Display (600) |
 | `.type-subsection` | Subsections & card titles | `16px` (`1rem`) | `1.4` | Normal | Inter (600) |
 | `.type-body` | Primary editorial reading text | `16px` (`1rem`) | `1.6` | Normal | Inter (400) |
 | `.type-body-small` | Secondary UI copy & descriptions | `14px` (`0.875rem`) | `1.55` | Normal | Inter (400) |
 | `.type-label` | Form labels & navigation items | `14px` (`0.875rem`) | `1.4` | Normal | Inter (500) |
 | `.type-caption` | Micro-labels, step badges & editorial eyebrows | `11px` (`0.6875rem`) | `1.4` | `0.2em` | Inter (600, uppercase) |
+| `.type-stat-label` | Stat card uppercase micro-headings | `14px` (`0.875rem`) | `1.3` | `0.05em` | Inter (500, uppercase) |
 | `.type-metadata` | Timestamps, counters & helper text | `13px` (`0.8125rem`) | `1.45` | Normal | Inter (400) |
+| `.type-detail` | Compact secondary descriptors & 12px UI labels | `12px` (`0.75rem`) | `1.4` | Normal | Inter (400) |
+| `.type-mobile-nav` | Bottom navigation bar labels | `10px` (`0.625rem`) | `1.2` | Normal | Inter (500) |
 | `.type-metric` | Large reflective numbers & hours | Mobile `28px` (`1.75rem`), Desktop `32px` (`2rem`) | `1.0` | Tabular | Playfair Display (500) |
 
 > [!NOTE] Caption vs. Metadata Boundary
@@ -58,7 +62,7 @@ Repeated product hierarchy roles use semantic typography roles. Do not override 
 > [!IMPORTANT] Page Typography Ownership Contract
 > **Pages compose. The Design System decides appearance.**
 > - **Serif tells the story. Sans explains the product.** Playfair Display is reserved for identity, titles, musical voice, and reflective editorial moments; Inter is for controls, reading copy, explanations, and metadata.
-> - All pages under `src/pages/**` must strictly consume the 16 canonical semantic `type-*` roles.
+> - All pages under `src/pages/**` must strictly consume the 20 canonical semantic `type-*` roles.
 > - Raw font-size utilities (`text-xs..6xl`), raw `font-display`, raw `uppercase`, and raw tracking utilities are **banned** in page JSX and enforced by `npm run check:design-system`.
 > - Rare exceptions (e.g. ambient oversized watermarks, OTP pin tracking) require an explicit, non-trivial `{/* ds-allow: <specific reason> */}` comment. Generic reasons like "marketing" or "custom" are prohibited and rejected by CI.
 > - Shared domain components (e.g. `ScoreCanvas`, `VirtualKeyboard`) own domain-specific coordinate typography.
@@ -340,7 +344,7 @@ import BackLink from '@/components/patterns/BackLink';
 <BackLink to="/library" label="Back to Repertoire" />
 ```
 
-### 4.4 SearchTrigger & Topbar Specifications
+### 4.4 SearchTrigger & Mobile Header Specifications
 
 - **Topbar Height**: `56px` (`h-14`)
 - **SearchTrigger**:
@@ -420,7 +424,7 @@ import { Upload } from 'lucide-react';
 - Use `<Surface tone="panel">` for general application containers, dialogs, summaries, score workspaces, and cards (flat by default, zero resting shadow, derived directly from Numis `Dashboard.jsx:121`; use `elevation="raised"` or `elevation="overlay"` only when contextual elevation is required).
 - `<Surface interactive>` (derived from Numis StatCard): `hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300` (flat at rest, zero resting shadow, no translate/lift).
 - `ScoreCard` (derived from Numis ItemCard): `hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 transition-all duration-300` (zero vertical lift `transform: none`, matching frozen Numis `motion.div` runtime behavior).
-- **Two Authorized Design Sources Governance:** Every active component in `src/components/**` is registered in `COMPONENT_PROVENANCE_INDEX` under either `numis-reference` (`52` recipes with runtime + source parity against `58` checked-in frozen NumisCollection fixtures and live Dual-Runtime Harness `scripts/harness/`) or `yueora-native` (`22` recipes in `YUEORA_NATIVE_RECIPES` with independent frozen `sourceSearch`, `rationale`, `intendedUsage`, structured 7-part `specs`, AST token/style/dynamic-class enforcement, `allowedOwners`, and `previewAnchor` specimens). (`74` authorized recipes across `122` registered components at `100%` coverage.)
+- **Two Authorized Design Sources Governance:** Every active component in `src/components/**` is registered in `COMPONENT_PROVENANCE_INDEX` under either `numis-reference` (`51` recipes with runtime + source parity against `58` checked-in frozen NumisCollection fixtures and live Dual-Runtime Harness `scripts/harness/`) or `yueora-native` (`22` recipes in `YUEORA_NATIVE_RECIPES` with independent frozen `sourceSearch`, `rationale`, `intendedUsage`, structured 7-part `specs`, AST token/style/dynamic-class enforcement, `allowedOwners`, and `previewAnchor` specimens). (`73` authorized recipes across `115` registered components at `100%` coverage.)
 - Musical notation is domain content and renders within the standard `Surface` container.
 - **Do not** wrap every trivial element in a card. Let whitespace separate content naturally.
 

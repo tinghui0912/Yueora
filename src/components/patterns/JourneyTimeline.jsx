@@ -96,7 +96,7 @@ export default function JourneyTimeline({
                 <Icon className="h-3 w-3" />
               </div>
               <div className="min-w-0">
-                <p className={`text-sm font-semibold leading-tight ${step.active ? 'text-ink-primary' : 'text-ink-secondary'}`}>
+                <p className={`type-label font-semibold leading-tight ${step.active ? 'text-ink-primary' : 'text-ink-secondary'}`}>
                   {step.title}
                 </p>
                 <p className="mt-1 type-metadata text-ink-secondary leading-relaxed">{step.detail}</p>

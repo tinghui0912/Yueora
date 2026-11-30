@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
+import { SEMANTIC_ROLES } from './lib/typography-scanner.mjs';
 import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
@@ -3633,6 +3634,71 @@ totalTests++;
     passedTests++;
   } else {
     console.error('  ❌ [UNEXPECTED PASS] Missing interactionParity.hover was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 13. Design System Convergence Architecture Regression Guardrails
+// -----------------------------------------------------------------------------
+console.log('\n🧪 Testing Design System Convergence Invariants (Typography, Variants, Excludes):');
+
+totalTests++;
+{
+  const cssContent = fs.readFileSync('src/index.css', 'utf8');
+  const cssTypeClasses = [...new Set([...cssContent.matchAll(/\.(type-[a-z0-9-]+)\s*\{/g)].map((m) => m[1]))];
+  const retiredDupes = [
+    'type-experience-title',
+    'type-dashboard-title',
+    'type-page-subtitle',
+    'type-card-title',
+    'type-card-metadata',
+    'type-card-value-label',
+    'type-card-value',
+    'type-menu-label',
+    'type-sidebar-descriptor',
+  ];
+  const unexpectedCssRoles = cssTypeClasses.filter((r) => !SEMANTIC_ROLES.includes(r));
+  const leakingDupes = retiredDupes.filter((r) => cssTypeClasses.includes(r));
+  if (cssTypeClasses.length === 20 && SEMANTIC_ROLES.length === 20 && unexpectedCssRoles.length === 0 && leakingDupes.length === 0) {
+    console.log('  ✓ [PASS as expected] CSS typography roles converged 1:1 with SEMANTIC_ROLES (20 canonical roles, zero duplicates)');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Typography convergence mismatch:', { cssTypeCount: cssTypeClasses.length, semanticRoles: SEMANTIC_ROLES.length, unexpectedCssRoles, leakingDupes });
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const jsconfig = JSON.parse(fs.readFileSync('jsconfig.json', 'utf8'));
+  const uiExcludes = (jsconfig.exclude || []).filter((p) => p.startsWith('src/components/ui/'));
+  if (uiExcludes.length === 0) {
+    console.log('  ✓ [PASS as expected] jsconfig.json contains 0 src/components/ui/ exclusions');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] jsconfig.json still excludes unused UI files:', uiExcludes);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const noticeSrc = fs.readFileSync('src/components/patterns/Notice.jsx', 'utf8');
+  const statusSrc = fs.readFileSync('src/components/patterns/StatusIndicator.jsx', 'utf8');
+  const countSrc = fs.readFileSync('src/components/patterns/CountBadge.jsx', 'utf8');
+  const surfaceSrc = fs.readFileSync('src/components/patterns/Surface.jsx', 'utf8');
+  const hasBloat =
+    noticeSrc.includes("'brand-pill'") ||
+    noticeSrc.includes("'icon-box'") ||
+    statusSrc.includes('practice:') ||
+    countSrc.includes('fontSize:') ||
+    surfaceSrc.includes('featured:');
+  if (!hasBloat) {
+    console.log('  ✓ [PASS as expected] Notice (4 tones), StatusIndicator (3 pill tones + dot), CountBadge (3 tones), Surface (7 dims) converged cleanly');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Converged variant APIs still contain retired redundant keys or style overrides');
     failedTests++;
   }
 }

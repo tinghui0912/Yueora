@@ -82,13 +82,13 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
         <div>
           <h3
             data-qa="score-card-title"
-            className="truncate type-card-title text-ink-primary transition-colors group-hover:text-brand"
+            className="truncate type-panel-title text-ink-primary transition-colors group-hover:text-brand"
           >
             {score.title}
           </h3>
           <p
             data-qa="score-card-composer"
-            className="truncate type-card-metadata text-ink-secondary mt-0.5"
+            className="truncate type-body-small text-ink-secondary mt-0.5"
           >
             {score.composer}
           </p>
@@ -100,10 +100,10 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
           className="pt-2.5 border-t border-line-subtle/50 flex items-center justify-between"
         >
           <div className="min-w-0 flex-1">
-            <p className="type-card-value-label text-ink-tertiary">
+            <p data-qa="score-card-value-label" className="type-detail text-ink-tertiary">
               {isPlayed ? 'Last session' : 'Status'}
             </p>
-            <p className="type-card-value text-brand truncate mt-0.5">
+            <p data-qa="score-card-value" className="type-panel-title font-bold leading-tight text-brand truncate mt-0.5">
               {isPlayed
                 ? `Played ${score.lastPlayed}${score.lastMeasure > 1 ? ` · Bar ${score.lastMeasure}` : ''}`
                 : 'Ready on stand'}

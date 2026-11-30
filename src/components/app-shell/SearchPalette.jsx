@@ -64,13 +64,13 @@ export default function SearchPalette({ open, onOpenChange }) {
         <div className="max-h-96 overflow-y-auto p-2">
           {!q.trim() && (
             <div>
-              <p className="px-2 pb-1 pt-2 type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Quick actions</p>
+              <p className="px-2 pb-1 pt-2 type-caption text-ink-tertiary">Quick actions</p>
               {commands.map((c) => (
                 <button key={c.label} onClick={() => go(c.path)} className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-neutral-hover transition-colors">
                   <c.icon className="h-4 w-4 text-ink-secondary" /><span className="type-body-small font-medium text-ink-primary">{c.label}</span>
                 </button>
               ))}
-              <p className="px-2 pb-1 pt-3 type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Recent scores</p>
+              <p className="px-2 pb-1 pt-3 type-caption text-ink-tertiary">Recent scores</p>
               {scores.filter((s) => s.ownership !== 'trash').slice(0, 3).map((s) => (
                 <button key={s.id} onClick={() => go(`/score/${s.id}`)} className="flex w-full items-center justify-between rounded-control px-3 py-2 text-left hover:bg-neutral-hover transition-colors">
                   <span className="type-body-small font-medium text-ink-primary">{s.title}</span><span className="type-caption text-ink-secondary">{s.composer}</span>
@@ -81,19 +81,19 @@ export default function SearchPalette({ open, onOpenChange }) {
           {q.trim() && results.scores.length === 0 && results.folders.length === 0 && results.commands.length === 0 && (
             <div className="px-3 py-6 text-center type-body-small text-ink-secondary">No matches.</div>
           )}
-          {results.commands.length > 0 && <div className="px-2 pb-1 pt-2 type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Commands</div>}
+          {results.commands.length > 0 && <div className="px-2 pb-1 pt-2 type-caption text-ink-tertiary">Commands</div>}
           {results.commands.map((c) => (
             <button key={c.label} onClick={() => go(c.path)} className="flex w-full items-center gap-3 rounded-control px-3 py-2 text-left hover:bg-neutral-hover transition-colors">
               <c.icon className="h-4 w-4 text-ink-secondary" /><span className="type-body-small font-medium text-ink-primary">{c.label}</span><ArrowRight className="ml-auto h-3.5 w-3.5 text-ink-secondary" />
             </button>
           ))}
-          {results.scores.length > 0 && <div className="px-2 pb-1 pt-3 type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Scores</div>}
+          {results.scores.length > 0 && <div className="px-2 pb-1 pt-3 type-caption text-ink-tertiary">Scores</div>}
           {results.scores.map((s) => (
             <button key={s.id} onClick={() => go(`/score/${s.id}`)} className="flex w-full items-center justify-between rounded-control px-3 py-2 text-left hover:bg-neutral-hover transition-colors">
               <span className="type-body-small font-medium text-ink-primary">{s.title}</span><span className="type-caption text-ink-secondary">{s.composer}</span>
             </button>
           ))}
-          {results.folders.length > 0 && <div className="px-2 pb-1 pt-3 type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Folders</div>}
+          {results.folders.length > 0 && <div className="px-2 pb-1 pt-3 type-caption text-ink-tertiary">Folders</div>}
           {results.folders.map((f) => (
             <button key={f.id} onClick={() => go(`/library?view=folder:${f.id}`)} className="flex w-full items-center gap-2 rounded-control px-3 py-2 text-left hover:bg-neutral-hover transition-colors">
               <Folder className="h-4 w-4 text-ink-secondary" /><span className="type-body-small font-medium text-ink-primary">{f.name}</span>

@@ -22,7 +22,7 @@ export default function ProgressVisual() {
       {/* Reflective Overview Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between border-b border-line-subtle pb-3 gap-2">
         <div>
-          <p className="type-caption uppercase tracking-wider text-ink-tertiary">Time with Music</p>
+          <p className="type-caption text-ink-tertiary">Time with Music</p>
           <div className="mt-1 flex flex-wrap items-baseline gap-1 sm:gap-2">
             <span className="font-display text-lg sm:text-2xl font-medium text-ink-primary">3.5 hours</span>
             <span className="type-metadata text-ink-tertiary">this week · 5 gentle sessions</span>

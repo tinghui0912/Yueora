@@ -98,7 +98,7 @@ export default function PerformanceSharing({ performance, members = [], onSave }
       <div className="mt-4 flex items-center gap-2">
         <Button onClick={save} disabled={!dirty || !canSave}>Save access</Button>
         {shared && selected.length === 0 && (
-          <span className="type-metadata text-destructive">Choose at least one person.</span>
+          <span className="type-metadata text-danger">Choose at least one person.</span>
         )}
       </div>
     </section>

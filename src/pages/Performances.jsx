@@ -154,7 +154,7 @@ export default function Performances() {
         <h1 className="type-workspace-title text-ink-primary">
           Preserved Moments
         </h1>
-        <p className="mt-1 type-page-subtitle text-ink-tertiary">
+        <p className="mt-1 type-body text-ink-tertiary">
           The musical takes you chose to keep.
         </p>
       </div>

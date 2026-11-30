@@ -872,7 +872,7 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  ✓ Workspace Title: 30px Playfair 700 bold verified on /library.`);
 
   const sidebarStyles = await ev(`(() => {
-    const descriptor = document.querySelector('[data-qa="sidebar-descriptor"]') || document.querySelector('.type-sidebar-descriptor');
+    const descriptor = document.querySelector('[data-qa="sidebar-descriptor"]') || document.querySelector('.type-detail');
     const descCs = descriptor ? window.getComputedStyle(descriptor) : null;
 
     const activeNav = document.querySelector('aside nav a[href="/library"]')
@@ -1029,11 +1029,11 @@ async function verifyComputedStyles(client, baseUrl) {
     if (!card) return null;
     const title = card.querySelector('[data-qa="score-card-title"]') || card.querySelector('h3');
     const titleCs = title ? window.getComputedStyle(title) : null;
-    const composer = card.querySelector('[data-qa="score-card-composer"]') || card.querySelector('.type-card-metadata');
+    const composer = card.querySelector('[data-qa="score-card-composer"]') || card.querySelector('.type-body-small');
     const composerCs = composer ? window.getComputedStyle(composer) : null;
-    const bottomLabel = card.querySelector('.type-card-value-label');
+    const bottomLabel = card.querySelector('[data-qa="score-card-value-label"]') || card.querySelector('.type-detail');
     const bottomLabelCs = bottomLabel ? window.getComputedStyle(bottomLabel) : null;
-    const bottomValue = card.querySelector('.type-card-value');
+    const bottomValue = card.querySelector('[data-qa="score-card-value"]') || card.querySelector('.type-panel-title');
     const bottomValueCs = bottomValue ? window.getComputedStyle(bottomValue) : null;
 
     return {

@@ -9,6 +9,7 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import SettingsSection from '@/components/patterns/SettingsSection';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -276,11 +277,9 @@ export default function SecuritySettings() {
                     <div className="flex items-center gap-2">
                       <p className="type-body-small font-medium text-ink-primary truncate">{session.device}</p>
                       {session.current && (
-                        <Notice tone="chip" padding="xs" asChild>
-                          <span className="type-caption">
-                            This device
-                          </span>
-                        </Notice>
+                        <Badge variant="secondary" className="type-caption">
+                          This device
+                        </Badge>
                       )}
                     </div>
                     <p className="type-metadata text-ink-tertiary truncate">
@@ -360,18 +359,14 @@ export default function SecuritySettings() {
               </div>
             </div>
             {account?.emailVerified ? (
-              <Notice tone="pill" padding="xs" asChild>
-                <span className="gap-1 px-2.5 type-caption shrink-0">
-                  <CheckCircle2 className="h-3 w-3 text-brand" />
-                  Verified
-                </span>
-              </Notice>
+              <Badge variant="secondary" className="gap-1 shrink-0 type-caption">
+                <CheckCircle2 className="h-3 w-3 text-brand" />
+                Verified
+              </Badge>
             ) : (
-              <Notice tone="pill" padding="xs" asChild>
-                <span className="gap-1 px-2.5 type-caption text-ink-secondary shrink-0">
-                  Not verified
-                </span>
-              </Notice>
+              <Badge variant="secondary" className="shrink-0 type-caption">
+                Not verified
+              </Badge>
             )}
           </Surface>
 

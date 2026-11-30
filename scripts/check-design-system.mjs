@@ -1,42 +1,11 @@
 import fs from 'fs';
 import path from 'path';
-import { scanFile } from './lib/typography-scanner.mjs';
+import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile } from './lib/typography-scanner.mjs';
 import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
 
 // 1. Verify CSS Foundations & Token Integrity
 const INDEX_CSS_PATH = path.resolve('src/index.css');
-
-const REQUIRED_TYPOGRAPHY = [
-  'type-hero-title',
-  'type-marketing-title',
-  'type-editorial-quote',
-  'type-marketing-body',
-  'type-display',
-  'type-experience-title',
-  'type-page-title',
-  'type-section-title',
-  'type-subsection',
-  'type-body',
-  'type-body-small',
-  'type-label',
-  'type-caption',
-  'type-eyebrow',
-  'type-metadata',
-  'type-metric',
-  'type-sidebar-descriptor',
-  'type-dashboard-title',
-  'type-workspace-title',
-  'type-page-subtitle',
-  'type-stat-label',
-  'type-panel-title',
-  'type-card-title',
-  'type-card-metadata',
-  'type-card-value-label',
-  'type-card-value',
-  'type-mobile-nav',
-  'type-menu-label',
-];
 
 const CANONICAL_CONTROL_TOKENS = [
   { name: '--control-height-xs', expected: '1.75rem' },
@@ -251,7 +220,7 @@ function verifyFoundations(issues = []) {
 
   const css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
 
-  // Verify typography utilities exist
+  // Verify typography utilities match single source of truth (SEMANTIC_ROLES) 1:1
   REQUIRED_TYPOGRAPHY.forEach((role) => {
     const regex = new RegExp(`\\.${role}\\b`);
     if (!regex.test(css)) {
@@ -260,6 +229,17 @@ function verifyFoundations(issues = []) {
         line: 1,
         matched: role,
         message: `Required semantic typography utility .${role} is not defined in src/index.css.`,
+      });
+    }
+  });
+  const definedTypeRoles = [...new Set([...css.matchAll(/\.(type-[a-z0-9-]+)\s*\{/g)].map((m) => m[1]))];
+  definedTypeRoles.forEach((role) => {
+    if (!REQUIRED_TYPOGRAPHY.includes(role)) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: role,
+        message: `Extraneous typography utility .${role} defined in src/index.css is not in converged SEMANTIC_ROLES.`,
       });
     }
   });
@@ -1099,21 +1079,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
-  // 4. ImportDropzone.jsx: assert NO bg-brand-soft (drag target is not selection)
-  const importDropzonePath = path.resolve('src/components/imports/ImportDropzone.jsx');
-  if (fs.existsSync(importDropzonePath)) {
-    const code = fs.readFileSync(importDropzonePath, 'utf8');
-    if (code.includes('bg-brand-soft')) {
-      issues.push({
-        file: 'src/components/imports/ImportDropzone.jsx',
-        line: 1,
-        matched: 'bg-brand-soft in ImportDropzone',
-        message: 'ImportDropzone active drag target must not use bg-brand-soft; use bg-surface-canvas or bg-neutral-hover with border-brand.',
-      });
-    }
-  }
-
-  // 5. OptionGroup.jsx: assert NO bg-brand-soft (large selection rows use neutral hover + brand indicator)
+  // 4. OptionGroup.jsx: assert NO bg-brand-soft (large selection rows use neutral hover + brand indicator)
   const optionGroupPath = path.resolve('src/components/practice/OptionGroup.jsx');
   if (fs.existsSync(optionGroupPath)) {
     const code = fs.readFileSync(optionGroupPath, 'utf8');
@@ -1127,21 +1093,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
-  // 6. TransportControl.jsx: assert NO bg-brand-soft (loop is a toggle, not selection)
-  const transportControlPath = path.resolve('src/components/patterns/TransportControl.jsx');
-  if (fs.existsSync(transportControlPath)) {
-    const code = fs.readFileSync(transportControlPath, 'utf8');
-    if (code.includes('bg-brand-soft')) {
-      issues.push({
-        file: 'src/components/patterns/TransportControl.jsx',
-        line: 1,
-        matched: 'bg-brand-soft in TransportControl',
-        message: 'TransportControl loop toggle must not use bg-brand-soft; use neutral active control state.',
-      });
-    }
-  }
-
-  // 7. VirtualKeyboard.jsx: assert NO bg-brand-soft (sounding key is playback state)
+  // 5. VirtualKeyboard.jsx: assert NO bg-brand-soft (sounding key is playback state)
   const virtualKeyboardPath = path.resolve('src/components/practice/VirtualKeyboard.jsx');
   if (fs.existsSync(virtualKeyboardPath)) {
     const code = fs.readFileSync(virtualKeyboardPath, 'utf8');
@@ -1821,7 +1773,7 @@ if (totalViolations.length === 0) {
   console.log(`   - Verified legacy color token retirement (zero legacy tokens in application pages or active primitives)`);
   console.log(`   - Verified zero direct primitive-* token utilities consumed in application JSX`);
   console.log(`   - Verified brand-soft vs brand-wash integrity (zero arbitrary bg-brand/opacity in application code)`);
-  console.log(`   - Verified prohibited brand-soft contexts in named shared components (ChoiceCard, ImportDropzone, OptionGroup, TransportControl, VirtualKeyboard, SidebarNavItem, LibrarySubRail, Settings)`);
+  console.log(`   - Verified prohibited brand-soft contexts in named shared components (ChoiceCard, OptionGroup, VirtualKeyboard, SidebarNavItem, LibrarySubRail, Settings)`);
   console.log(`   - Verified zero dead chart-* tokens and zero retired tokens in tailwind.config.js`);
   console.log(`   - Verified planar navigation active states and planar secondary/outline buttons (Button, IconButton, Sidebar, Library, Performances, Pricing, Preview)`);
   console.log(`   - Verified planar shell & tab triggers (TabsTrigger, PublicHeader)`);

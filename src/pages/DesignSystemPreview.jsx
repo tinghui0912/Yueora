@@ -138,10 +138,6 @@ export default function DesignSystemPreview() {
             <p className="type-display text-ink-primary">Play what you love.</p>
           </div>
           <div className="py-3">
-            <span className="type-caption text-ink-secondary/70">type-experience-title (Core Musical Spaces)</span>
-            <p className="type-experience-title text-ink-primary">Your Musical Journey</p>
-          </div>
-          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-page-title</span>
             <p className="type-page-title text-ink-primary">Living Repertoire</p>
           </div>
@@ -242,7 +238,7 @@ export default function DesignSystemPreview() {
                 Item Hovered
               </TokenStateCard>
               <TokenStateCard label="Nav Active" state="nav-active" captionTone="primary">
-                <Notice tone="brand-dot" className="h-1.5 w-1.5" />
+                <StatusIndicator dot tone="brand" className="h-1.5 w-1.5" />
                 Nav Active
               </TokenStateCard>
               <TokenStateCard label="Compact Selected" state="compact-selected" captionTone="brand">
@@ -250,7 +246,7 @@ export default function DesignSystemPreview() {
               </TokenStateCard>
               <TokenStateCard label="Large Selected" state="large-selected" captionTone="primary">
                 <span>Row / Option</span>
-                <Notice tone="brand-dot" className="h-2 w-2" />
+                <StatusIndicator dot tone="brand" className="h-2 w-2" />
               </TokenStateCard>
               <TokenStateCard label="Disabled" state="disabled">
                 Item Disabled
@@ -647,9 +643,9 @@ export default function DesignSystemPreview() {
         <Surface interactive padding="md">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <Notice tone="circle" className="h-9 w-9">
-                <Sparkles className="icon-sm" />
-              </Notice>
+              <Surface tone="canvas" radius="control" className="flex h-9 w-9 items-center justify-center">
+                <Sparkles className="icon-sm text-brand" />
+              </Surface>
               <div>
                 <span className="type-caption text-brand">
                   Live Standard Panel Demo
@@ -788,7 +784,9 @@ export default function DesignSystemPreview() {
               <div className="flex flex-wrap items-center gap-2">
                 <StatusIndicator tone="neutral" label="Draft" />
                 <StatusIndicator tone="brand" label="Synced" />
-                <StatusIndicator tone="practice" label="Listening" pulse />
+                <StatusIndicator tone="danger" label="Attention" />
+                <StatusIndicator tone="brand" label="Listening" pulse />
+                <StatusIndicator dot tone="brand" />
               </div>
             </div>
           </div>

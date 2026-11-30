@@ -4,7 +4,7 @@ import { Check, ArrowRight } from 'lucide-react';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import Reveal from '@/components/public/Reveal';
@@ -154,17 +154,13 @@ export default function Pricing() {
 
             {/* Plus Plan — Featured Middle Panel (Most Popular) */}
             <Reveal delay={0.1} y={32}>
-              <Surface padding="lg" featured interactive className="relative h-full sm:p-8 md:p-9 flex flex-col justify-between">
+              <Surface padding="lg" border="brand" interactive className="relative h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-6">
                     <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <Notice tone="brand-pill" padding="xs" asChild>
-                      <span className="px-3 type-metadata font-medium">
-                        Most Popular
-                      </span>
-                    </Notice>
+                    <Badge variant="brand">Most Popular</Badge>
                   </div>
 
                   <h3 className="type-display font-medium text-ink-primary">

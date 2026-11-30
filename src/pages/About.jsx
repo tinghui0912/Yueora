@@ -4,7 +4,7 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
 import { Separator } from '@/components/ui/separator';
 import MarketingSection from '@/components/public/MarketingSection';
 import Reveal from '@/components/public/Reveal';
@@ -49,7 +49,7 @@ export default function About() {
                 <Separator />
                 <div className="pt-4 flex items-center justify-between type-metadata text-ink-tertiary">
                   <span className="flex items-center gap-1.5">
-                    <Notice tone="brand-dot" className="w-2 h-2" /> Acoustic Listener Ready
+                    <StatusIndicator dot tone="brand" className="w-2 h-2" /> Acoustic Listener Ready
                   </span>
                   <span>Personal Repertoire · Page 1</span>
                 </div>
@@ -170,9 +170,9 @@ export default function About() {
               <Reveal delay={0.05} y={28}>
                 <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <Notice tone="icon-box" className="w-10 h-10 mb-6">
-                      <Music2 className="w-5 h-5" />
-                    </Notice>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <Music2 className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Choice over curriculum</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       You decide what to play. No mandated progression, no grading hurdles, no arbitrary prerequisites.
@@ -185,9 +185,9 @@ export default function About() {
               <Reveal delay={0.1} y={28}>
                 <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <Notice tone="icon-box" className="w-10 h-10 mb-6">
-                      <Heart className="w-5 h-5" />
-                    </Notice>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <Heart className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Joy over obligation</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       Liking a piece is reason enough. You never have to justify playing a pop ballad or a favorite prelude.
@@ -200,9 +200,9 @@ export default function About() {
               <Reveal delay={0.15} y={28}>
                 <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <Notice tone="icon-box" className="w-10 h-10 mb-6">
-                      <Eye className="w-5 h-5" />
-                    </Notice>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <Eye className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Feedback without judgment</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       Acoustic cues help you listen and hear where you stopped, without humiliating red failure marks.
@@ -215,9 +215,9 @@ export default function About() {
               <Reveal delay={0.2} y={28}>
                 <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <Notice tone="icon-box" className="w-10 h-10 mb-6">
-                      <TrendingUp className="w-5 h-5" />
-                    </Notice>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <TrendingUp className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Progress without pressure</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       Progress is worth seeing, not worrying about. If you leave for two months, Yueora warmly welcomes you back.

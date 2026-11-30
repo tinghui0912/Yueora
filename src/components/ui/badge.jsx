@@ -1,4 +1,5 @@
 import * as React from "react"
+import { Slot } from "@radix-ui/react-slot"
 import { cva } from "class-variance-authority";
 
 import { cn } from "@/lib/utils"
@@ -32,6 +33,7 @@ const badgeVariants = cva(
 /**
  * @typedef {React.HTMLAttributes<HTMLDivElement> & {
  *   variant?: 'default' | 'destructive' | 'secondary' | 'danger' | 'outline' | 'neutral' | 'warning' | 'success' | 'brand';
+ *   asChild?: boolean;
  * }} BadgeProps
  */
 
@@ -41,9 +43,11 @@ const badgeVariants = cva(
 function Badge({
   className = '',
   variant = 'default',
+  asChild = false,
   ...props
 }) {
-  return (<div className={cn(badgeVariants({ variant }), className)} {...props} />);
+  const Comp = asChild ? Slot : 'div';
+  return (<Comp className={cn(badgeVariants({ variant }), className)} {...props} />);
 }
 
 export { Badge, badgeVariants }

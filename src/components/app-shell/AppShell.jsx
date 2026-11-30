@@ -39,7 +39,7 @@ export default function AppShell() {
           <NavLink to="/practice" aria-label="Yueora home">
             <Logo variant="mark" size="sm" />
           </NavLink>
-          <span className="type-sidebar-descriptor text-ink-tertiary">
+          <span className="type-detail text-ink-tertiary">
             Yueora Sanctuary
           </span>
         </div>
@@ -113,10 +113,11 @@ export default function AppShell() {
               <DropdownMenuSeparator className="bg-line-subtle" />
               <DropdownMenuItem
                 onClick={logout}
+                intent="danger"
                 data-qa="mobile-signout-button"
-                className="flex items-center gap-2 text-danger hover:text-danger cursor-pointer"
+                className="cursor-pointer"
               >
-                <LogOut className="icon-xs" />
+                <LogOut />
                 <span>Sign out</span>
               </DropdownMenuItem>
             </DropdownMenuContent>

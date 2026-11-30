@@ -16,7 +16,7 @@ export default function Settings() {
     <AppPage size="standard" className="space-y-6" data-qa="settings-page">
       <div>
         <h1 className="type-workspace-title text-ink-primary">Settings</h1>
-        <p className="mt-1 type-page-subtitle text-ink-tertiary">
+        <p className="mt-1 type-body text-ink-tertiary">
           Manage your personal profile, credentials, musical preferences, and workspace plan.
         </p>
       </div>

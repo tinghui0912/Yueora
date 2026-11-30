@@ -189,7 +189,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
                               Change to {person.pendingRole === 'Can view' ? (canEdit ? 'Can edit' : 'Can edit · Plus') : 'Can view'}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-danger focus:text-danger focus:bg-danger/10" onClick={() => { revokeInvitation(score.id, person.id); toast({ title: 'Invitation revoked', description: person.email }); }}>
+                            <DropdownMenuItem intent="danger" onClick={() => { revokeInvitation(score.id, person.id); toast({ title: 'Invitation revoked', description: person.email }); }}>
                               Revoke invitation
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -217,7 +217,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
                               Change to {person.role === 'Can view' ? (canEdit ? 'Can edit' : 'Can edit · Plus') : 'Can view'}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-danger focus:text-danger focus:bg-danger/10" onClick={() => { removeMember(score.id, person.id); toast({ title: 'Access removed', description: person.email }); }}>
+                            <DropdownMenuItem intent="danger" onClick={() => { removeMember(score.id, person.id); toast({ title: 'Access removed', description: person.email }); }}>
                               Remove access
                             </DropdownMenuItem>
                           </DropdownMenuContent>

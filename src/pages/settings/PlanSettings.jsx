@@ -9,6 +9,7 @@ import { Switch } from '@/components/ui/switch';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
@@ -253,11 +254,9 @@ export default function PlanSettings() {
         <SettingsSection title="Payment method" desc={`How you pay for ${isPaid ? currentPlan.name : 'your subscription'}.`}>
           <Surface padding="md" className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-3">
-              <Notice tone="icon-box" asChild>
-                <span className="h-10 w-10 shrink-0">
-                  <CreditCard className="icon-sm" />
-                </span>
-              </Notice>
+              <Surface tone="canvas" radius="control" className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <CreditCard className="icon-sm text-ink-primary" />
+              </Surface>
               <div>
                 <p className="type-body-small font-medium text-ink-primary">
                   {payment.brand || 'Visa'} •••• {payment.last4 || '4242'}
@@ -283,14 +282,12 @@ export default function PlanSettings() {
                 <InteractiveRow key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <p className="font-medium text-ink-primary">{b.date} · {b.amount}</p>
-                    <p className="type-metadata text-ink-tertiary">
-                      {b.plan} · {b.invoice}
-                      <Notice tone="chip" padding="xs" asChild>
-                        <span className="ml-2 type-caption">
-                          Paid
-                        </span>
-                      </Notice>
-                    </p>
+                    <div className="flex flex-wrap items-center gap-2 type-metadata text-ink-tertiary">
+                      <span>{b.plan} · {b.invoice}</span>
+                      <Badge variant="secondary" className="type-caption">
+                        Paid
+                      </Badge>
+                    </div>
                   </div>
                   <Button intent="secondary" size="sm" onClick={() => setSelectedReceipt(b)}>
                     <Receipt className="mr-1.5 icon-xs" /> View receipt
@@ -408,11 +405,9 @@ export default function PlanSettings() {
                     <p className="type-caption text-ink-tertiary">Invoice Number</p>
                     <p className="type-body-small font-mono font-medium text-ink-primary">{selectedReceipt.invoice}</p>
                   </div>
-                  <Notice tone="chip" padding="xs" asChild>
-                    <span className="px-2.5 type-caption">
-                      Paid
-                    </span>
-                  </Notice>
+                  <Badge variant="secondary" className="type-caption">
+                    Paid
+                  </Badge>
                 </div>
                 <Separator />
 

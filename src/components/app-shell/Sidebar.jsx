@@ -47,7 +47,7 @@ export default function Sidebar() {
         >
           <Logo variant="full" size="sidebar" />
         </NavLink>
-        <p data-qa="sidebar-descriptor" className="mt-1 type-sidebar-descriptor text-ink-tertiary">
+        <p data-qa="sidebar-descriptor" className="mt-1 type-detail text-ink-tertiary">
           Musical sanctuary
         </p>
       </div>
@@ -138,7 +138,7 @@ export default function Sidebar() {
           className="flex items-center gap-2.5 min-w-0 flex-1 hover:opacity-85 transition-opacity"
         >
           <Avatar className="h-8 w-8 border border-line-subtle/50 shrink-0">
-            <AvatarFallback className="bg-brand-soft text-brand text-xs font-semibold">
+            <AvatarFallback className="bg-brand-soft text-brand type-detail font-semibold">
               {initials}
             </AvatarFallback>
           </Avatar>

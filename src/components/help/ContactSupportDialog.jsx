@@ -77,7 +77,7 @@ export default function ContactSupportDialog({
             <p className="mt-1 type-metadata text-ink-secondary leading-relaxed max-w-xs mx-auto">
               Your default email application has been launched to deliver this message directly to {SUPPORT_EMAIL}.
             </p>
-            <div className="mt-4 rounded-control border border-line-subtle bg-neutral-muted/50 p-2.5 text-xs text-ink-secondary">
+            <div className="mt-4 rounded-control border border-line-subtle bg-neutral-muted/50 p-2.5 type-detail text-ink-secondary">
               <span>If your mail app didn't open, write to: </span>
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}

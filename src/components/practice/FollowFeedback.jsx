@@ -49,7 +49,7 @@ export default function FollowFeedback({
       {/* Current note & calm state */}
       <div className="flex items-center gap-3.5">
         <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-container border border-line-subtle bg-surface-panel">
-          <span className="font-display text-2xl font-medium text-ink-primary">{current}</span>
+          <span className="type-section-title font-medium text-ink-primary">{current}</span>
         </div>
         <div>
           <div className="flex items-center gap-2">
@@ -57,11 +57,11 @@ export default function FollowFeedback({
               className={`h-2.5 w-2.5 rounded-full ${paused ? 'bg-ink-tertiary' : currentPresentation.dot}`}
               aria-hidden="true"
             />
-            <p className={`text-sm font-medium ${paused ? 'text-ink-secondary' : currentPresentation.tone}`}>
+            <p className={`type-label font-medium ${paused ? 'text-ink-secondary' : currentPresentation.tone}`}>
               {paused ? 'Session paused' : currentPresentation.label}
             </p>
           </div>
-          <p className="mt-0.5 text-xs text-ink-secondary">
+          <p className="mt-0.5 type-detail text-ink-secondary">
             {paused ? 'Press Space or Resume when ready' : 'Listening quietly at your natural tempo'}
           </p>
         </div>

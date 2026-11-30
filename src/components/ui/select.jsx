@@ -100,7 +100,7 @@ SelectContent.displayName = SelectPrimitive.Content.displayName
 const SelectLabel = React.forwardRef(({ className = '', ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-1.5 type-menu-label font-semibold text-ink-primary", className)}
+    className={cn("px-2 py-1.5 type-label font-semibold text-ink-primary", className)}
     {...props} />
 ))
 SelectLabel.displayName = SelectPrimitive.Label.displayName

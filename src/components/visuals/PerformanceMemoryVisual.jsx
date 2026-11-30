@@ -15,7 +15,7 @@ export default function PerformanceMemoryVisual() {
           <span className="flex h-6 w-6 items-center justify-center rounded-full border border-line-subtle bg-surface-canvas text-brand">
             <Music2 className="h-3 w-3" />
           </span>
-          <p className="type-caption font-medium uppercase tracking-wider text-ink-tertiary">
+          <p className="type-caption text-ink-tertiary">
             Kept Performance · Repertoire Archive
           </p>
         </div>

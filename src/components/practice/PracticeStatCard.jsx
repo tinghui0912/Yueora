@@ -55,12 +55,12 @@ export default function PracticeStatCard({
           {unit && (
             <>
               {' '}
-              <span className="type-card-metadata text-ink-secondary font-normal">{unit}</span>
+              <span className="type-body-small text-ink-secondary font-normal">{unit}</span>
             </>
           )}
         </p>
         {subtitle && (
-          <p className="type-card-metadata text-ink-secondary mt-1">
+          <p className="type-body-small text-ink-secondary mt-1">
             {subtitle}
           </p>
         )}

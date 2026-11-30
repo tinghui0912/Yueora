@@ -12,7 +12,7 @@ import SectionHeader from '@/components/patterns/SectionHeader';
 import Metric from '@/components/patterns/Metric';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import ScoreCanvas from '@/components/editor/ScoreCanvas';
 import SyncPlayback from '@/components/performances/SyncPlayback';
@@ -219,11 +219,9 @@ export default function PracticeSummary() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {saved ? (
               <>
-                <Notice tone="chip" padding="none" asChild>
-                  <span className="px-4 py-2.5 type-body-small font-semibold text-ink-secondary">
-                    Saved to Performances
-                  </span>
-                </Notice>
+                <Badge variant="secondary" className="type-body-small">
+                  Saved to Performances
+                </Badge>
                 <Link to="/performances" className="type-body-small font-medium text-brand hover:underline">View Performances</Link>
               </>
             ) : (

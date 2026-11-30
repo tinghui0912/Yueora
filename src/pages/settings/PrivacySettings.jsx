@@ -8,7 +8,6 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import { downloadBlob } from '@/lib/media';
 import SettingsSection from '@/components/patterns/SettingsSection';
 import { Surface } from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
 import { useAuth } from '@/lib/AuthContext';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -91,9 +90,9 @@ export default function PrivacySettings() {
           <DialogContent className="max-w-sm">
             {deleteState === 'scheduled' ? (
               <div className="py-4 text-center">
-                <Notice tone="circle" className="mx-auto mb-3 h-12 w-12">
+                <Surface tone="canvas" radius="control" className="mx-auto mb-3 flex h-12 w-12 items-center justify-center">
                   <CheckCircle2 className="h-6 w-6 text-brand" />
-                </Notice>
+                </Surface>
                 <p className="type-body-small font-medium text-ink-primary">Account scheduled for deletion</p>
                 <p className="mt-1 type-metadata text-ink-tertiary">Your account will be removed shortly. We're sorry to see you go.</p>
                 <Button onClick={signOutAfterDelete} className="mt-5 w-full">Sign out</Button>

@@ -24,6 +24,7 @@ import { Stepper } from '@/components/patterns/Stepper';
 import { ChoiceCard } from '@/components/patterns/ChoiceCard';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import { Progress } from '@/components/ui/progress';
 import { Field } from '@/components/ui/field';
@@ -342,21 +343,17 @@ export default function AddScore() {
               <div className="space-y-4">
                 <Surface padding="md" className="p-5">
                   <div className="flex items-start gap-4">
-                    <Notice tone="icon-box" asChild>
-                      <span className="h-12 w-12 shrink-0">
-                        <Music2 className="icon-md" />
-                      </span>
-                    </Notice>
+                    <Surface tone="canvas" radius="control" className="flex h-12 w-12 shrink-0 items-center justify-center">
+                      <Music2 className="icon-md text-ink-primary" />
+                    </Surface>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="type-body-small font-medium text-ink-primary truncate">
                           {files[0]?.name || 'score.musicxml'}
                         </p>
-                        <Notice tone="chip" padding="xs" asChild>
-                          <span className="type-caption">
-                            Parsed
-                          </span>
-                        </Notice>
+                        <Badge variant="secondary" className="type-caption">
+                          Parsed
+                        </Badge>
                       </div>
                       <p className="mt-1 type-metadata text-ink-secondary">
                         Detected: Claude Debussy · Suite bergamasque · Piano
@@ -496,7 +493,7 @@ export default function AddScore() {
 
             {/* QA Testing Triggers (development-only) */}
             {import.meta.env.DEV && (
-              <Notice tone="canvas" padding="xs" className="flex flex-wrap items-center gap-2 px-3 py-2">
+              <Surface tone="canvas" radius="control" padding="sm" className="flex flex-wrap items-center gap-2">
                 <span className="type-caption text-ink-secondary">DEV QA:</span>
                 {Object.entries(errorTypes).map(([k, v]) => (
                   <Button
@@ -509,7 +506,7 @@ export default function AddScore() {
                     {v.msg.split('.')[0]}
                   </Button>
                 ))}
-              </Notice>
+              </Surface>
             )}
 
             <Separator />
@@ -633,11 +630,9 @@ export default function AddScore() {
                     {details.composer || 'Unknown composer'} · {details.instrument || 'Piano'}
                   </p>
                 </div>
-                <Notice tone="chip" padding="xs" asChild>
-                  <span className="px-2.5 py-1 type-caption">
-                    {sources.find((s) => s.id === source)?.label || 'PDF'}
-                  </span>
-                </Notice>
+                <Badge variant="secondary" className="type-caption">
+                  {sources.find((s) => s.id === source)?.label || 'PDF'}
+                </Badge>
               </div>
 
               <Separator />
@@ -685,9 +680,9 @@ export default function AddScore() {
         {step === 5 && (
           <Surface tone="panel" padding="lg" className="space-y-5 text-center sm:text-left">
             <div className="flex items-center gap-3">
-              <Notice tone="circle" className="h-10 w-10">
-                <Check className="icon-lg" />
-              </Notice>
+              <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center">
+                <Check className="icon-lg text-brand" />
+              </Surface>
               <div>
                 <h2 className="type-section-title text-ink-primary">
                   {source === 'musicxml' ? 'Interactive score ready' : 'Recognition has started'}

@@ -18,6 +18,7 @@ import { Toggle } from '@/components/ui/toggle';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
 import {
   PracticeWorkspaceHeader,
@@ -390,20 +391,16 @@ export default function PracticeSession() {
           )}
 
           {/* Session Phase Pill */}
-          <Notice tone="pill" padding="xs" className="px-3 py-1">
-            <StatusIndicator
-              tone={isPlaying ? 'brand' : 'neutral'}
-              pulse={isPlaying}
-              label={isPlaying ? 'Playing' : phase === 'countin' ? 'Count-in' : phase === 'paused' ? 'Paused' : 'Ready'}
-            />
-          </Notice>
+          <StatusIndicator
+            tone={isPlaying ? 'brand' : 'neutral'}
+            pulse={isPlaying}
+            label={isPlaying ? 'Playing' : phase === 'countin' ? 'Count-in' : phase === 'paused' ? 'Paused' : 'Ready'}
+          />
 
           {/* Current Bar Badge */}
-          <Notice tone="canvas" padding="xs" asChild>
-            <span className="px-2.5 py-1 type-caption text-ink-primary">
-              Bar {activeMeasure}
-            </span>
-          </Notice>
+          <Badge variant="outline" className="type-caption">
+            Bar {activeMeasure}
+          </Badge>
 
           <IconButton
             icon={Settings2}
@@ -610,7 +607,7 @@ export default function PracticeSession() {
                   >
                     <Timer className="icon-xs" />
                     <span>♩ = {bpm}</span>
-                    {metronome && <Notice tone="brand-dot" className="h-1.5 w-1.5" />}
+                    {metronome && <StatusIndicator dot tone="brand" className="h-1.5 w-1.5" />}
                   </Button>
                 }
               scoreTempo={score.tempo}

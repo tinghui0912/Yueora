@@ -47,7 +47,7 @@ const DialogContent = React.forwardRef(({ className, children, ...props }, ref) 
       {...props}>
       {children}
       <DialogPrimitive.Close
-        className="absolute right-4 top-4 rounded-sm opacity-70 ring-offset-surface-canvas transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:pointer-events-none text-ink-secondary hover:text-ink-primary">
+        className="absolute right-4 top-4 rounded-control opacity-70 ring-offset-surface-canvas transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:pointer-events-none text-ink-secondary hover:text-ink-primary">
         <X className="icon-sm" />
         <span className="sr-only">Close</span>
       </DialogPrimitive.Close>
@@ -105,7 +105,7 @@ DialogTitle.displayName = DialogPrimitive.Title.displayName
 const DialogDescription = React.forwardRef(({ className = '', children = null, ...props }, ref) => (
   <DialogPrimitive.Description
     ref={ref}
-    className={cn("type-card-metadata text-ink-secondary", className)}
+    className={cn("type-body-small text-ink-secondary", className)}
     {...props}>
     {children}
   </DialogPrimitive.Description>

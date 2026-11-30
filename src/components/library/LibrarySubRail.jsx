@@ -30,7 +30,7 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
   return (
     <div className="hidden w-52 shrink-0 border-r border-line-subrail bg-surface-subrail lg:block">
       <div className="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto overflow-x-hidden px-3 py-5">
-        <p className="px-2.5 type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Collections</p>
+        <p className="px-2.5 type-caption text-ink-tertiary">Collections</p>
         <div className="mt-2 space-y-0.5">
           {librarySections.map((item) => (
             <button
@@ -49,7 +49,7 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
         </div>
 
         <div className="mt-6 flex items-center justify-between px-2.5">
-          <p className="type-caption font-semibold uppercase tracking-wider text-ink-tertiary">Folders</p>
+          <p className="type-caption text-ink-tertiary">Folders</p>
           <IconButton
             icon={FolderPlus}
             size="xs"
@@ -142,7 +142,7 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
                       icon={Trash2}
                       size="xs"
                       tone="quiet"
-                      className="hover:text-destructive"
+                      className="hover:text-danger"
                       label="Delete folder"
                       onClick={() => onDeleteFolder(f.id)}
                     />

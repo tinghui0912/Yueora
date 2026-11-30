@@ -22,9 +22,9 @@ const tabs = [
 
 const statusTone = {
   processing: 'brand',
-  needs_review: 'warning',
+  needs_review: 'neutral',
   failed: 'danger',
-  completed: 'success',
+  completed: 'brand',
 };
 const statusLabel = {
   processing: 'Processing',

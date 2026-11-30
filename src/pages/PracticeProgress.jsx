@@ -10,7 +10,7 @@ import SectionHeader from '@/components/patterns/SectionHeader';
 import Metric from '@/components/patterns/Metric';
 import EmptyState from '@/components/patterns/EmptyState';
 import { Surface } from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import WeeklyMinutesChart from '@/components/practice/WeeklyMinutesChart';
 import { Separator } from '@/components/ui/separator';
@@ -45,11 +45,9 @@ export default function PracticeProgress() {
 
         <Surface className="mt-8" padding="lg">
           <div className="max-w-xl">
-            <Notice tone="pill" padding="xs" asChild>
-              <span className="gap-1.5 px-3 py-1 type-caption">
-                <Sparkles className="icon-xs text-brand" /> Plus Feature
-              </span>
-            </Notice>
+            <Badge variant="secondary" className="gap-1.5 type-caption">
+              <Sparkles className="icon-xs text-brand" /> Plus Feature
+            </Badge>
             <h2 className="mt-4 type-section-title text-ink-primary">
               See how your playing unfolds over time.
             </h2>

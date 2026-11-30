@@ -24,12 +24,9 @@ const surfaceVariants = cva(
         overlay: 'shadow-overlay',
       },
       border: {
-        true: 'border border-line-subtle/50',
-        false: 'border-0',
-      },
-      featured: {
-        true: 'border-2 border-brand',
-        false: '',
+        subtle: 'border border-line-subtle/50',
+        brand: 'border-2 border-brand',
+        none: 'border-0',
       },
       divided: {
         true: 'divide-y divide-line-subtle overflow-hidden',
@@ -50,8 +47,7 @@ const surfaceVariants = cva(
       tone: 'panel',
       radius: 'container',
       elevation: 'none',
-      border: true,
-      featured: false,
+      border: 'subtle',
       divided: false,
       padding: 'none',
       interactive: false,
@@ -64,8 +60,7 @@ const surfaceVariants = cva(
  *   tone?: 'panel' | 'canvas' | 'raised';
  *   radius?: 'container' | 'control' | 'none';
  *   elevation?: 'none' | 'raised' | 'overlay';
- *   border?: boolean;
- *   featured?: boolean;
+ *   border?: 'subtle' | 'brand' | 'none' | boolean;
  *   divided?: boolean;
  *   padding?: 'none' | 'sm' | 'md' | 'lg';
  *   interactive?: boolean;
@@ -82,8 +77,7 @@ export const Surface = React.forwardRef(
       tone = 'panel',
       radius = 'container',
       elevation = 'none',
-      border = true,
-      featured = false,
+      border = 'subtle',
       divided = false,
       padding = 'none',
       interactive = false,
@@ -95,12 +89,13 @@ export const Surface = React.forwardRef(
   ) => {
     const Comp = asChild ? Slot : 'div';
     const isInteractive = Boolean(interactive);
+    const resolvedBorder = border === false ? 'none' : border === true ? 'subtle' : border;
 
     return (
       <Comp
         ref={ref}
         className={cn(
-          surfaceVariants({ tone, radius, elevation, border, featured, divided, padding, interactive: isInteractive, className })
+          surfaceVariants({ tone, radius, elevation, border: resolvedBorder, divided, padding, interactive: isInteractive, className })
         )}
         {...props}
       >

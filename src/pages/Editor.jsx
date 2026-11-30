@@ -15,7 +15,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import BackLink from '@/components/patterns/BackLink';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -180,11 +180,9 @@ export default function Editor() {
         <div className="flex items-center gap-3">
           <BackLink to={score._pending && importId ? `/imports/${importId}` : `/score/${scoreId}`} label={score.title} />
           {activeIssue && (
-            <Notice tone="chip" padding="xs" asChild>
-              <span className="hidden items-center gap-1.5 px-2.5 py-1 type-caption sm:flex">
-                <AlertCircle className="icon-xs text-brand" /> Issue {issueIdx + 1} of {issues.length} · Measure {activeIssue.measure} · {activeIssue.type}
-              </span>
-            </Notice>
+            <Badge variant="secondary" className="hidden items-center gap-1.5 type-caption sm:inline-flex">
+              <AlertCircle className="icon-xs text-brand" /> Issue {issueIdx + 1} of {issues.length} · Measure {activeIssue.measure} · {activeIssue.type}
+            </Badge>
           )}
         </div>
         <div className="flex items-center gap-1.5 type-body-small text-ink-secondary">

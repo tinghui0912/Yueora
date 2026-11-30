@@ -1,25 +1,57 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
+import { Badge } from '@/components/ui/badge';
 
 /**
- * StatusIndicator — status badge/pill for import status, save state, live input, MIDI, sharing, invitation.
- * Sourced from canonical Numis brand, neutral, and destructive alert primitives.
+ * StatusIndicator — canonical status badge or dot indicator.
+ * Reuses Badge variants for pill tones ('neutral' | 'brand' | 'danger')
+ * and supports compact dot mode ('brand' | 'neutral' | 'muted' | 'danger').
  */
-const toneStyles = {
-  neutral: 'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
-  brand: 'border-transparent bg-brand text-brand-foreground shadow hover:bg-brand/80',
-  success: 'border-transparent bg-brand text-brand-foreground shadow hover:bg-brand/80',
-  warning: 'border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80',
-  danger: 'border-transparent bg-danger text-danger-foreground shadow hover:bg-danger/80',
-  practice: 'border-transparent bg-brand text-brand-foreground shadow hover:bg-brand/80',
+const PILL_VARIANT = /** @type {const} */ ({
+  neutral: 'secondary',
+  brand: 'brand',
+  danger: 'danger',
+});
+
+const DOT_TONES = {
+  brand: 'bg-brand',
+  neutral: 'bg-ink-primary',
+  muted: 'bg-line-strong',
+  danger: 'bg-danger',
 };
 
-export default function StatusIndicator({ tone = 'neutral', label, className = '', pulse = false }) {
-  const recipe = toneStyles[tone] || toneStyles.neutral;
+export default function StatusIndicator({
+  tone = 'neutral',
+  label = '',
+  className = '',
+  pulse = false,
+  dot = false,
+}) {
+  if (dot) {
+    return (
+      <span
+        aria-hidden={!label ? 'true' : undefined}
+        aria-label={label || undefined}
+        className={cn(
+          'inline-block h-2 w-2 shrink-0 rounded-full',
+          DOT_TONES[tone] || DOT_TONES.brand,
+          pulse && 'animate-pulse',
+          className
+        )}
+      />
+    );
+  }
+
   return (
-    <span className={cn('inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 type-body-small font-medium', recipe, className)}>
-      {pulse && <span className="h-1.5 w-1.5 rounded-full bg-brand animate-pulse" />}
-      {label}
-    </span>
+    <Badge
+      asChild
+      variant={PILL_VARIANT[tone] || 'secondary'}
+      className={cn('gap-1.5 rounded-full type-body-small font-medium', className)}
+    >
+      <span>
+        {pulse && <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />}
+        {label}
+      </span>
+    </Badge>
   );
 }

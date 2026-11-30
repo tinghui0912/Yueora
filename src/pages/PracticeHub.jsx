@@ -5,6 +5,7 @@ import { practiceWeek } from '@/lib/practiceStats';
 import ScorePreview from '@/components/library/ScorePreview';
 import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
 import PracticeStatCard from '@/components/practice/PracticeStatCard';
 import PracticeQuickLink from '@/components/practice/PracticeQuickLink';
 import { Button } from '@/components/ui/button';
@@ -39,8 +40,8 @@ export default function PracticeHub() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="type-dashboard-title text-ink-primary">Practice Dashboard</h1>
-          <p className="mt-1 type-page-subtitle text-ink-tertiary">
+          <h1 className="type-page-title text-ink-primary">Practice Dashboard</h1>
+          <p className="mt-1 type-body text-ink-tertiary">
             A calm space to play, reflect, and maintain your repertoire
           </p>
         </div>
@@ -92,7 +93,7 @@ export default function PracticeHub() {
       {/* Hero Resume Module */}
       {continueScore && (
         <section className="space-y-3" data-qa="practice-resume-section">
-          <p className="type-card-metadata text-ink-secondary">Pick up where you left off</p>
+          <p className="type-body-small text-ink-secondary">Pick up where you left off</p>
           <Surface
             interactive
             padding="md"
@@ -111,14 +112,14 @@ export default function PracticeHub() {
                 <ScorePreview id={continueScore.id} className="h-full w-full object-cover" />
               </Surface>
               <div className="min-w-0">
-                <span className="inline-flex items-center gap-1.5 type-card-value-label text-brand">
+                <span className="inline-flex items-center gap-1.5 type-detail text-brand">
                   <Sparkles className="icon-xs" />
                   <span>Ready to play</span>
                 </span>
                 <h2 className="truncate type-panel-title text-ink-primary mt-0.5">
                   {continueScore.title}
                 </h2>
-                <p className="truncate type-card-metadata text-ink-secondary mt-0.5">
+                <p className="truncate type-body-small text-ink-secondary mt-0.5">
                   {continueScore.composer} · Continue from bar {continueScore.lastMeasure} · Played {continueScore.lastPlayed}
                 </p>
               </div>
@@ -168,7 +169,7 @@ export default function PracticeHub() {
                       <Link to={`/score/${s.id}`} className="block truncate type-subsection text-ink-primary hover:text-brand">
                         {s.title}
                       </Link>
-                      <p className="truncate type-card-metadata text-ink-secondary">{s.composer}</p>
+                      <p className="truncate type-body-small text-ink-secondary">{s.composer}</p>
                     </div>
                   </div>
 
@@ -193,14 +194,15 @@ export default function PracticeHub() {
         <Surface tone="panel" padding="md" className="space-y-5">
           <div className="flex items-center justify-between">
             <h2 className="type-panel-title text-ink-primary">Weekly Rhythm</h2>
-            <span className="type-card-metadata text-ink-secondary">7-day view</span>
+            <span className="type-body-small text-ink-secondary">7-day view</span>
           </div>
 
           <Notice tone="muted" padding="md" className="flex justify-between items-center p-4">
             {week.days.map((d, i) => (
               <div key={d.key} className="flex flex-col items-center gap-2">
-                <Notice
-                  tone={thisWeekMarks[i] ? 'brand-dot' : 'muted-dot'}
+                <StatusIndicator
+                  dot
+                  tone={thisWeekMarks[i] ? 'brand' : 'muted'}
                   className="h-3 w-3"
                 />
                 <span className="type-metadata font-medium text-ink-secondary">{d.label}</span>

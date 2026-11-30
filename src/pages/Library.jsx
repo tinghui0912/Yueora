@@ -17,6 +17,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import Surface from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { Separator } from '@/components/ui/separator';
 import EmptyState from '@/components/patterns/EmptyState';
@@ -310,7 +311,7 @@ export default function Library() {
                   <SlidersHorizontal className="icon-sm" />
                   <span className="hidden sm:inline">Filter</span>
                   {(filterFav || filterInstrument !== 'all' || filterPlayed !== 'any') && (
-                    <Notice tone="brand-dot" className="h-1.5 w-1.5" />
+                    <StatusIndicator dot tone="brand" className="h-1.5 w-1.5" />
                   )}
                 </Button>
                 {showFilters && (

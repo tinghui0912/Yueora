@@ -69,13 +69,14 @@ const DropdownMenuContent = React.forwardRef(({ className, sideOffset = 4, ...pr
 DropdownMenuContent.displayName = DropdownMenuPrimitive.Content.displayName
 
 /**
- * @type {React.ForwardRefExoticComponent<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & { inset?: boolean } & React.RefAttributes<React.ElementRef<typeof DropdownMenuPrimitive.Item>>>}
+ * @type {React.ForwardRefExoticComponent<React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & { inset?: boolean, intent?: 'default' | 'danger' } & React.RefAttributes<React.ElementRef<typeof DropdownMenuPrimitive.Item>>>}
  */
-const DropdownMenuItem = React.forwardRef(({ className, inset, ...props }, ref) => (
+const DropdownMenuItem = React.forwardRef(({ className, inset, intent = 'default', ...props }, ref) => (
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
       "relative flex cursor-default select-none items-center gap-2 rounded-sm px-2 py-1.5 type-body-small text-ink-primary outline-none transition-colors focus:bg-brand-soft focus:text-brand-soft-foreground data-[disabled]:pointer-events-none data-[disabled]:opacity-50 [&>svg]:size-4 [&>svg]:shrink-0",
+      intent === 'danger' && "text-danger focus:bg-danger/10 focus:text-danger",
       inset && "pl-8",
       className
     )}
@@ -133,7 +134,7 @@ DropdownMenuRadioItem.displayName = DropdownMenuPrimitive.RadioItem.displayName
 const DropdownMenuLabel = React.forwardRef(({ className, inset, ...props }, ref) => (
   <DropdownMenuPrimitive.Label
     ref={ref}
-    className={cn("px-2 py-1.5 type-menu-label font-semibold text-ink-primary", inset && "pl-8", className)}
+    className={cn("px-2 py-1.5 type-label font-semibold text-ink-primary", inset && "pl-8", className)}
     {...props} />
 ))
 DropdownMenuLabel.displayName = DropdownMenuPrimitive.Label.displayName

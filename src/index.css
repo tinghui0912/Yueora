@@ -237,18 +237,6 @@
     line-height: 1.1;
     letter-spacing: -0.02em;
   }
-  .type-experience-title {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 2rem; /* 32px mobile */
-    line-height: 1.15;
-    letter-spacing: -0.015em;
-  }
-  @media (min-width: 768px) {
-    .type-experience-title {
-      font-size: 2.5rem; /* 40px desktop */
-    }
-  }
   .type-page-title {
     font-family: var(--font-display);
     font-weight: 600;
@@ -326,8 +314,8 @@
     }
   }
 
-  /* ---- Micro-Visual Grammar Semantic Roles ---- */
-  .type-sidebar-descriptor {
+  /* ---- Compact UI & Workspace Semantic Roles ---- */
+  .type-detail {
     font-family: var(--font-body);
     font-weight: 400;
     font-size: 0.75rem; /* 12px */
@@ -335,30 +323,12 @@
     letter-spacing: normal;
     text-transform: none;
   }
-  .type-dashboard-title {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.875rem; /* 30px mobile */
-    line-height: 1.15;
-    letter-spacing: -0.02em;
-  }
-  @media (min-width: 768px) {
-    .type-dashboard-title {
-      font-size: 2.25rem; /* 36px desktop */
-    }
-  }
   .type-workspace-title {
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 1.875rem; /* 30px */
     line-height: 1.2;
     letter-spacing: -0.015em;
-  }
-  .type-page-subtitle {
-    font-family: var(--font-body);
-    font-weight: 400;
-    font-size: 1rem; /* 16px */
-    line-height: 1.5;
   }
   .type-stat-label {
     font-family: var(--font-body);
@@ -375,46 +345,11 @@
     line-height: 1.25;
     letter-spacing: -0.01em;
   }
-  .type-card-title {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 1.125rem; /* 18px */
-    line-height: 1.25;
-    letter-spacing: -0.01em;
-  }
-  .type-card-metadata {
-    font-family: var(--font-body);
-    font-weight: 400;
-    font-size: 0.875rem; /* 14px */
-    line-height: 1.4;
-  }
-  .type-card-value-label {
-    font-family: var(--font-body);
-    font-weight: 400;
-    font-size: 0.75rem; /* 12px */
-    line-height: 1.4;
-    letter-spacing: normal;
-    text-transform: none;
-  }
-  .type-card-value {
-    font-family: var(--font-display);
-    font-weight: 700;
-    font-size: 1.125rem; /* 18px */
-    line-height: 1.2;
-  }
   .type-mobile-nav {
     font-family: var(--font-body);
     font-weight: 500;
     font-size: 0.625rem; /* 10px */
     line-height: 1.2;
-    letter-spacing: normal;
-    text-transform: none;
-  }
-  .type-menu-label {
-    font-family: var(--font-body);
-    font-weight: 600;
-    font-size: 0.875rem; /* 14px */
-    line-height: 1.4;
     letter-spacing: normal;
     text-transform: none;
   }

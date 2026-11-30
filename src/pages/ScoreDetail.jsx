@@ -12,6 +12,7 @@ import ScoreZoomViewport from '@/components/score/ScoreZoomViewport';
 import SharingDialog from '@/components/sharing/SharingDialog';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import JourneyTimeline from '@/components/patterns/JourneyTimeline';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
@@ -119,11 +120,9 @@ export default function ScoreDetail() {
           </div>
           <p className="mt-1 type-body-small text-ink-secondary font-medium">{score.composer} · {score.instrument}</p>
           <div className="mt-2 flex flex-wrap items-center gap-2 type-metadata text-ink-secondary">
-            <Notice tone="neutral" padding="xs" asChild>
-              <span className="font-medium">
-                {score.source}
-              </span>
-            </Notice>
+            <Badge variant="secondary">
+              {score.source}
+            </Badge>
             <span>·</span>
             <span>Key of {score.key || 'C'}</span>
             <span>·</span>
@@ -145,10 +144,8 @@ export default function ScoreDetail() {
               </Link>
             </Button>
           ) : (
-            <Notice tone="neutral" asChild>
-              <span className="flex h-control-md items-center gap-2 px-4 type-body-small font-semibold text-ink-secondary/70">
-                <Lock className="icon-sm" /> Practice unavailable
-              </span>
+            <Notice tone="neutral" padding="sm" className="flex items-center gap-2 type-body-small">
+              <Lock className="icon-sm" /> Practice unavailable
             </Notice>
           )}
 
@@ -374,7 +371,7 @@ export default function ScoreDetail() {
                 const isCurrent = v.isCurrent && !restoredLabel;
                 const isRestored = restoredLabel === v.label;
                 return (
-                  <Surface key={v.label} radius="control" featured={isCurrent || isRestored} className="flex items-center justify-between px-3 py-2 type-body-small">
+                  <Surface key={v.label} radius="control" border={isCurrent || isRestored ? 'brand' : 'subtle'} className="flex items-center justify-between px-3 py-2 type-body-small">
                     <div>
                       <p className="font-medium text-ink-primary">{v.label}{isRestored ? ' · Restored' : ''}</p>
                       <p className="type-metadata text-ink-tertiary">{isRestored ? `Restored ${score.versionRestoredAt}` : v.date}</p>

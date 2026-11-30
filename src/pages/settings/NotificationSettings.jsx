@@ -32,11 +32,11 @@ export default function NotificationSettings() {
       <div>
         <SettingsSection title="Notification preferences" desc="Choose what you hear about, and how. Practice reminders are gentle by default.">
           <Surface divided className="max-w-2xl overflow-hidden">
-            <Notice tone="table-header" padding="none" className="grid grid-cols-[1fr_auto_auto] gap-4 px-5 py-2.5">
+            <div className="grid grid-cols-[1fr_auto_auto] gap-4 px-5 py-2.5 type-caption text-ink-tertiary">
               <span>Category</span>
               <span className="w-16 text-center">In-app</span>
               <span className="w-16 text-center">Email</span>
-            </Notice>
+            </div>
             {categories.map((c) => (
               <div key={c.key} className="grid grid-cols-[1fr_auto_auto] items-center gap-4 px-5 py-3">
                 <div>

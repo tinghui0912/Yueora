@@ -15,7 +15,7 @@ export default function SharingVisual() {
           <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-line-subtle bg-surface-canvas text-brand">
             <ShieldCheck className="h-3.5 w-3.5" />
           </span>
-          <p className="type-caption font-medium uppercase tracking-wider text-ink-tertiary truncate">
+          <p className="type-caption text-ink-tertiary truncate">
             Selective Sharing
           </p>
         </div>

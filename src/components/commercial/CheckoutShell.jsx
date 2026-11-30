@@ -26,7 +26,7 @@ export default function CheckoutShell() {
       </main>
 
       <footer className="border-t border-line-subtle">
-        <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-2 px-5 py-5 text-sm text-ink-tertiary md:flex-row md:px-8">
+        <div className="mx-auto flex max-w-4xl flex-col items-center justify-between gap-2 px-5 py-5 type-body-small text-ink-tertiary md:flex-row md:px-8">
           <span className="flex items-center gap-2">
             <Logo variant="mark" size="sm" className="text-ink-tertiary" label="Yueora" />
             Secure checkout. Your payment details are protected.

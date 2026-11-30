@@ -4,7 +4,6 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/patterns/Surface';
-import { Notice } from '@/components/patterns/Notice';
 import StateMessage from '@/components/patterns/StateMessage';
 
 export default function CheckoutSuccess() {
@@ -42,9 +41,9 @@ export default function CheckoutSuccess() {
   return (
     <div className="mx-auto max-w-xl">
       <div className="flex items-center gap-3">
-        <Notice tone="circle" className="h-11 w-11">
-          <CheckCircle2 className="h-6 w-6" />
-        </Notice>
+        <Surface tone="canvas" radius="control" className="flex h-11 w-11 items-center justify-center">
+          <CheckCircle2 className="h-6 w-6 text-brand" />
+        </Surface>
         <div>
           <p className="type-caption text-ink-tertiary">Subscription confirmed</p>
           <h1 className="type-page-title text-ink-primary">You're on {plan.name}</h1>
