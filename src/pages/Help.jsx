@@ -7,6 +7,7 @@ import { helpArticles, helpCategories } from '@/lib/mockData';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
 import ContactSupportDialog from '@/components/help/ContactSupportDialog';
 
@@ -34,7 +35,7 @@ export default function Help() {
         <p className="mt-1 type-body text-ink-secondary">Find guides, tips, and answers about Yueora.</p>
 
         <div className="relative mt-6">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-tertiary" />
+          <Search className="pointer-events-none absolute left-3 inset-y-0 my-auto h-4 w-4 text-ink-tertiary" />
           <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search articles…" className="pl-9" />
         </div>
 
@@ -62,19 +63,23 @@ export default function Help() {
             helpCategories.filter((c) => grouped[c]).map((c) => (
               <section key={c}>
                 <h2 className="mb-2 type-caption text-ink-tertiary">{c}</h2>
-                <ul className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
-                  {grouped[c].map((a) => (
-                    <li key={a.slug}>
-                      <Link to={`/help/${a.slug}`} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-hover transition-colors">
-                        <span className="min-w-0 flex-1">
-                          <span className="block type-body-small font-medium text-ink-primary">{a.title}</span>
-                          <span className="mt-0.5 block type-body-small text-ink-secondary">{a.excerpt}</span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-ink-tertiary" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
+                <Surface asChild divided>
+                  <ul>
+                    {grouped[c].map((a) => (
+                      <li key={a.slug}>
+                        <InteractiveRow asChild>
+                          <Link to={`/help/${a.slug}`} className="flex w-full items-center gap-3 px-4 py-3 text-left">
+                            <span className="min-w-0 flex-1">
+                              <span className="block type-body-small font-medium text-ink-primary">{a.title}</span>
+                              <span className="mt-0.5 block type-body-small text-ink-secondary">{a.excerpt}</span>
+                            </span>
+                            <ChevronRight className="h-4 w-4 shrink-0 text-ink-tertiary" />
+                          </Link>
+                        </InteractiveRow>
+                      </li>
+                    ))}
+                  </ul>
+                </Surface>
               </section>
             ))
           )}

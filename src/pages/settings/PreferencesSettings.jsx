@@ -4,6 +4,7 @@ import { Slider } from '@/components/ui/slider';
 import { NativeSelect } from '@/components/ui/select';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import SettingsSection from '@/components/patterns/SettingsSection';
+import { Surface } from '@/components/patterns/Surface';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 
 export default function PreferencesSettings() {
@@ -11,8 +12,9 @@ export default function PreferencesSettings() {
   const update = usePrototypeStore((s) => s.updatePreferences);
 
   return (
-    <div className="divide-y divide-line-subtle">
-      <SettingsSection title="Practice defaults" desc="Applied when you start a new practice session.">
+    <Surface asChild divided border={false} tone="canvas" radius="none">
+      <div>
+        <SettingsSection title="Practice defaults" desc="Applied when you start a new practice session.">
         <div className="max-w-sm space-y-5">
           <Toggle label="Metronome" desc="Play a click while practicing." checked={prefs.metronome} onChange={(v) => update({ metronome: v })} />
           <Toggle label="Count-in" desc="One bar of clicks before you start." checked={prefs.countIn} onChange={(v) => update({ countIn: v })} />
@@ -56,7 +58,8 @@ export default function PreferencesSettings() {
           </NativeSelect>
         </div>
       </SettingsSection>
-    </div>
+      </div>
+    </Surface>
   );
 }
 

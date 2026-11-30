@@ -4,6 +4,10 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  optimizeDeps: {
+    entries: ['index.html', 'src/pages/**/*.jsx'],
+    include: ['cmdk', 'input-otp'],
+  },
   server: {
     watch: {
       ignored: ['**/.taste-skill/**'],

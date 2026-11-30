@@ -1062,6 +1062,150 @@ export const NUMIS_REFERENCE_RECIPES = [
       "hover:border-primary/30",
       "transition-all"
     ]
+  },
+  {
+    "id": "avatar-fallback",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/avatar.jsx",
+      "line": 28,
+      "exactSnippet": "\"flex h-full w-full items-center justify-center rounded-full bg-muted\","
+    },
+    "sourceSemanticRole": "avatar placeholder fallback fill",
+    "sourceClasses": ["flex", "h-full", "w-full", "items-center", "justify-center", "rounded-full", "bg-muted"]
+  },
+  {
+    "id": "command-panel",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/command.jsx",
+      "line": 12,
+      "exactSnippet": "\"flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground\","
+    },
+    "sourceSemanticRole": "command dialog panel surface, separator, and active item highlight",
+    "sourceClasses": ["rounded-md", "bg-popover", "text-popover-foreground", "bg-transparent", "placeholder:text-muted-foreground", "disabled:opacity-50", "text-foreground", "bg-border", "data-[selected=true]:bg-accent", "data-[selected=true]:text-accent-foreground", "data-[disabled=true]:opacity-50", "border-b", "text-muted-foreground", "opacity-50"]
+  },
+  {
+    "id": "input-otp-slot",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/input-otp.jsx",
+      "line": 29,
+      "exactSnippet": "\"relative flex h-9 w-9 items-center justify-center border-y border-r border-input text-sm shadow-sm transition-all first:rounded-l-md first:border-l last:rounded-r-md\","
+    },
+    "sourceSemanticRole": "OTP verification digit slot border, focus ring, and caret",
+    "sourceClasses": ["border-y", "border-r", "border-input", "shadow-sm", "transition-all", "ring-1", "ring-ring", "bg-foreground", "animate-caret-blink", "duration-1000"]
+  },
+  {
+    "id": "label-default",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/label.jsx",
+      "line": 8,
+      "exactSnippet": "\"text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70\""
+    },
+    "sourceSemanticRole": "form label disabled state opacity",
+    "sourceClasses": ["text-sm", "font-medium", "leading-none", "peer-disabled:cursor-not-allowed", "peer-disabled:opacity-70"]
+  },
+  {
+    "id": "progress-bar",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/progress.jsx",
+      "line": 12,
+      "exactSnippet": "\"relative h-2 w-full overflow-hidden rounded-full bg-primary/20\","
+    },
+    "sourceSemanticRole": "linear progress bar track and indicator fill",
+    "sourceClasses": ["bg-primary/20", "bg-primary", "transition-all"]
+  },
+  {
+    "id": "separator-line",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/separator.jsx",
+      "line": 15,
+      "exactSnippet": "\"shrink-0 bg-border\","
+    },
+    "sourceSemanticRole": "hairline separator fill",
+    "sourceClasses": ["shrink-0", "bg-border"]
+  },
+  {
+    "id": "sheet-content",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/sheet.jsx",
+      "line": 29,
+      "exactSnippet": "\"fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=open]:animate-in data-[state=closed]:animate-out\","
+    },
+    "sourceSemanticRole": "slide-out sheet drawer panel background and overlay shadow",
+    "sourceClasses": ["bg-background", "shadow-lg", "transition", "ease-in-out", "data-[state=closed]:duration-300", "data-[state=open]:duration-500"]
+  },
+  {
+    "id": "skeleton-pulse",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/skeleton.jsx",
+      "line": 9,
+      "exactSnippet": "className={cn(\"animate-pulse rounded-md bg-primary/10\", className)}"
+    },
+    "sourceSemanticRole": "loading skeleton pulse surface",
+    "sourceClasses": ["animate-pulse", "rounded-md", "bg-primary/10"]
+  },
+  {
+    "id": "slider-control",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/slider.jsx",
+      "line": 16,
+      "exactSnippet": "className=\"block h-4 w-4 rounded-full border border-primary/50 bg-background shadow transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50\" />"
+    },
+    "sourceSemanticRole": "range slider track, filled range, and focusable thumb",
+    "sourceClasses": ["bg-primary/20", "bg-primary", "border", "border-primary/50", "bg-background", "shadow", "transition-colors", "focus-visible:ring-1", "focus-visible:ring-ring", "disabled:opacity-50"]
+  },
+  {
+    "id": "sonner-toast-theme",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/sonner.jsx",
+      "line": 17,
+      "exactSnippet": "\"group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg\","
+    },
+    "sourceSemanticRole": "sonner toast container and action color overrides",
+    "sourceClasses": ["toaster", "group"]
+  },
+  {
+    "id": "textarea-default",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/textarea.jsx",
+      "line": 9,
+      "exactSnippet": "\"flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm\","
+    },
+    "sourceSemanticRole": "multiline textarea control border, shadow, and focus state",
+    "sourceClasses": ["border", "border-input", "bg-transparent", "shadow-sm", "placeholder:text-muted-foreground", "focus-visible:ring-1", "focus-visible:ring-ring", "disabled:opacity-50"]
+  },
+  {
+    "id": "toaster-container",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/toaster.jsx",
+      "line": 19,
+      "exactSnippet": "<div className=\"grid gap-1\">"
+    },
+    "sourceSemanticRole": "toast notification stack wrapper delegating all visual tokens to Toast primitives",
+    "sourceClasses": ["grid", "gap-1"]
   }
 ];
 
@@ -1139,36 +1283,19 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "hover:bg-brand/80"
     ],
     "allowedOwners": [
-      "src/components/ui/badge.jsx",
-      "src/components/patterns/StatusIndicator.jsx",
-      "src/components/patterns/CountBadge.jsx"
+      "src/components/ui/badge.jsx"
     ],
     "approvedYueoraRoles": [
       "default",
       "brand",
-      "success",
-      "practice",
-      "attention"
+      "success"
     ],
     "mappingType": "semantic-alias",
-    "ownerUnits": {
-      "src/components/ui/badge.jsx": {
-        "type": "cva-variant",
-        "variable": "badgeVariants",
-        "variantGroup": "variant",
-        "key": "default"
-      },
-      "src/components/patterns/StatusIndicator.jsx": {
-        "type": "object-property",
-        "variable": "toneStyles",
-        "key": "brand"
-      },
-      "src/components/patterns/CountBadge.jsx": {
-        "type": "cva-variant",
-        "variable": "countBadgeVariants",
-        "variantGroup": "tone",
-        "key": "attention"
-      }
+    "ownerUnit": {
+      "type": "cva-variant",
+      "variable": "badgeVariants",
+      "variantGroup": "variant",
+      "key": "default"
     }
   },
   {
@@ -1182,7 +1309,7 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "exactSnippet": "\"border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80\","
     },
     "sourceSemanticRole": "secondary badge visual",
-    "approvedYueoraRole": "secondary / neutral / warning / informational status badge visual",
+    "approvedYueoraRole": "secondary / neutral / warning status badge visual",
     "sourceClasses": [
       "border-transparent",
       "bg-secondary",
@@ -1196,35 +1323,19 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "hover:bg-secondary/80"
     ],
     "allowedOwners": [
-      "src/components/ui/badge.jsx",
-      "src/components/patterns/StatusIndicator.jsx",
-      "src/components/patterns/CountBadge.jsx"
+      "src/components/ui/badge.jsx"
     ],
     "approvedYueoraRoles": [
       "secondary",
       "neutral",
-      "warning",
-      "informational"
+      "warning"
     ],
     "mappingType": "semantic-alias",
-    "ownerUnits": {
-      "src/components/ui/badge.jsx": {
-        "type": "cva-variant",
-        "variable": "badgeVariants",
-        "variantGroup": "variant",
-        "key": "secondary"
-      },
-      "src/components/patterns/StatusIndicator.jsx": {
-        "type": "object-property",
-        "variable": "toneStyles",
-        "key": "neutral"
-      },
-      "src/components/patterns/CountBadge.jsx": {
-        "type": "cva-variant",
-        "variable": "countBadgeVariants",
-        "variantGroup": "tone",
-        "key": "informational"
-      }
+    "ownerUnit": {
+      "type": "cva-variant",
+      "variable": "badgeVariants",
+      "variantGroup": "variant",
+      "key": "secondary"
     }
   },
   {
@@ -1254,33 +1365,18 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "hover:bg-danger/80"
     ],
     "allowedOwners": [
-      "src/components/ui/badge.jsx",
-      "src/components/patterns/StatusIndicator.jsx",
-      "src/components/patterns/CountBadge.jsx"
+      "src/components/ui/badge.jsx"
     ],
     "approvedYueoraRoles": [
       "destructive",
       "danger"
     ],
     "mappingType": "semantic-alias",
-    "ownerUnits": {
-      "src/components/ui/badge.jsx": {
-        "type": "cva-variant",
-        "variable": "badgeVariants",
-        "variantGroup": "variant",
-        "key": "destructive"
-      },
-      "src/components/patterns/StatusIndicator.jsx": {
-        "type": "object-property",
-        "variable": "toneStyles",
-        "key": "danger"
-      },
-      "src/components/patterns/CountBadge.jsx": {
-        "type": "cva-variant",
-        "variable": "countBadgeVariants",
-        "variantGroup": "tone",
-        "key": "danger"
-      }
+    "ownerUnit": {
+      "type": "cva-variant",
+      "variable": "badgeVariants",
+      "variantGroup": "variant",
+      "key": "destructive"
     }
   },
   {
@@ -1622,40 +1718,6 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "variable": "buttonVariants",
       "variantGroup": "intent",
       "key": "link"
-    }
-  },
-  {
-    "id": "button-size-icon",
-    "sourceReferenceId": "button-size-icon",
-    "source": {
-      "repository": "tinghui0912/NumisCollection",
-      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
-      "file": "src/components/ui/button.jsx",
-      "line": 27,
-      "exactSnippet": "icon: \"h-9 w-9\","
-    },
-    "sourceSemanticRole": "icon button dimensions",
-    "approvedYueoraRole": "IconButton size=\"md\"",
-    "sourceClasses": [
-      "h-9",
-      "w-9"
-    ],
-    "yueoraClasses": [
-      "h-control-md",
-      "w-control-md"
-    ],
-    "allowedOwners": [
-      "src/components/ui/icon-button.jsx"
-    ],
-    "approvedYueoraRoles": [
-      "icon-md"
-    ],
-    "mappingType": "semantic-alias",
-    "ownerUnit": {
-      "type": "cva-variant",
-      "variable": "iconButtonVariants",
-      "variantGroup": "size",
-      "key": "md"
     }
   },
   {
@@ -3159,39 +3221,366 @@ const RAW_YUEORA_NUMIS_RECIPES = [
       "target": "Link",
       "cnArgumentIndex": 0
     }
+  },
+  {
+    "id": "avatar-fallback",
+    "sourceReferenceId": "avatar-fallback",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/avatar.jsx",
+      "line": 28,
+      "exactSnippet": "\"flex h-full w-full items-center justify-center rounded-full bg-muted\","
+    },
+    "sourceSemanticRole": "avatar placeholder fallback fill",
+    "approvedYueoraRole": "Avatar fallback surface",
+    "sourceClasses": ["flex", "h-full", "w-full", "items-center", "justify-center", "rounded-full", "bg-muted"],
+    "yueoraClasses": ["bg-neutral-muted", "text-ink-secondary"],
+    "allowedOwners": ["src/components/ui/avatar.jsx"],
+    "approvedYueoraRoles": ["avatar-fallback"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "AvatarFallback" }
+  },
+  {
+    "id": "command-panel",
+    "sourceReferenceId": "command-panel",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/command.jsx",
+      "line": 12,
+      "exactSnippet": "\"flex h-full w-full flex-col overflow-hidden rounded-md bg-popover text-popover-foreground\","
+    },
+    "sourceSemanticRole": "command dialog panel surface, separator, and active item highlight",
+    "approvedYueoraRole": "Command palette surface & item selection",
+    "sourceClasses": ["rounded-md", "bg-popover", "text-popover-foreground", "bg-transparent", "placeholder:text-muted-foreground", "disabled:opacity-50", "text-foreground", "bg-border", "data-[selected=true]:bg-accent", "data-[selected=true]:text-accent-foreground", "data-[disabled=true]:opacity-50", "border-b", "text-muted-foreground", "opacity-50"],
+    "yueoraClasses": ["bg-surface-panel", "text-ink-primary", "border-b", "border-line-subtle", "text-ink-secondary", "opacity-50", "bg-transparent", "placeholder:text-ink-tertiary", "disabled:opacity-50", "bg-line-subtle", "data-[disabled=true]:opacity-50", "data-[selected=true]:bg-neutral-hover", "data-[selected=true]:text-ink-primary"],
+    "allowedOwners": ["src/components/ui/command.jsx"],
+    "approvedYueoraRoles": ["command-panel"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component-group", "components": ["Command", "CommandInput", "CommandSeparator", "CommandItem"] }
+  },
+  {
+    "id": "input-otp-slot",
+    "sourceReferenceId": "input-otp-slot",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/input-otp.jsx",
+      "line": 29,
+      "exactSnippet": "\"relative flex h-9 w-9 items-center justify-center border-y border-r border-input text-sm shadow-sm transition-all first:rounded-l-md first:border-l last:rounded-r-md\","
+    },
+    "sourceSemanticRole": "OTP verification digit slot border, focus ring, and caret",
+    "approvedYueoraRole": "InputOTPSlot verification box",
+    "sourceClasses": ["border-y", "border-r", "border-input", "shadow-sm", "transition-all", "ring-1", "ring-ring", "bg-foreground", "animate-caret-blink", "duration-1000"],
+    "yueoraClasses": ["border-y", "border-r", "border-line-subtle", "bg-surface-panel", "text-ink-primary", "shadow-xs", "transition-all", "first:border-l", "ring-2", "ring-brand", "border-brand", "bg-brand", "animate-caret-blink", "duration-1000"],
+    "allowedOwners": ["src/components/ui/input-otp.jsx"],
+    "approvedYueoraRoles": ["input-otp-slot"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "InputOTPSlot" }
+  },
+  {
+    "id": "label-default",
+    "sourceReferenceId": "label-default",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/label.jsx",
+      "line": 8,
+      "exactSnippet": "\"text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70\""
+    },
+    "sourceSemanticRole": "form label disabled state opacity",
+    "approvedYueoraRole": "Label peer-disabled opacity",
+    "sourceClasses": ["text-sm", "font-medium", "leading-none", "peer-disabled:cursor-not-allowed", "peer-disabled:opacity-70"],
+    "yueoraClasses": ["peer-disabled:opacity-70"],
+    "allowedOwners": ["src/components/ui/label.jsx"],
+    "approvedYueoraRoles": ["label-default"],
+    "mappingType": "exact",
+    "ownerUnit": { "type": "cva-base", "variable": "labelVariants" }
+  },
+  {
+    "id": "progress-bar",
+    "sourceReferenceId": "progress-bar",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/progress.jsx",
+      "line": 12,
+      "exactSnippet": "\"relative h-2 w-full overflow-hidden rounded-full bg-primary/20\","
+    },
+    "sourceSemanticRole": "linear progress bar track and indicator fill",
+    "approvedYueoraRole": "Progress track & brand fill",
+    "sourceClasses": ["bg-primary/20", "bg-primary", "transition-all"],
+    "yueoraClasses": ["bg-neutral-muted", "bg-brand", "transition-all"],
+    "allowedOwners": ["src/components/ui/progress.jsx"],
+    "approvedYueoraRoles": ["progress-bar"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "Progress" }
+  },
+  {
+    "id": "separator-line",
+    "sourceReferenceId": "separator-line",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/separator.jsx",
+      "line": 15,
+      "exactSnippet": "\"shrink-0 bg-border\","
+    },
+    "sourceSemanticRole": "hairline separator fill",
+    "approvedYueoraRole": "Separator divider hairline",
+    "sourceClasses": ["shrink-0", "bg-border"],
+    "yueoraClasses": ["bg-line-subtle"],
+    "allowedOwners": ["src/components/ui/separator.jsx"],
+    "approvedYueoraRoles": ["separator-line"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "Separator" }
+  },
+  {
+    "id": "sheet-content",
+    "sourceReferenceId": "sheet-content",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/sheet.jsx",
+      "line": 29,
+      "exactSnippet": "\"fixed z-50 gap-4 bg-background p-6 shadow-lg transition ease-in-out data-[state=closed]:duration-300 data-[state=open]:duration-500 data-[state=open]:animate-in data-[state=closed]:animate-out\","
+    },
+    "sourceSemanticRole": "slide-out sheet drawer panel background and overlay shadow",
+    "approvedYueoraRole": "SheetContent slide-out overlay panel",
+    "sourceClasses": ["bg-background", "shadow-lg", "transition", "ease-in-out", "data-[state=closed]:duration-300", "data-[state=open]:duration-500"],
+    "yueoraClasses": ["bg-surface-raised", "shadow-overlay", "transition", "ease-in-out", "data-[state=closed]:duration-base", "data-[state=open]:duration-base"],
+    "allowedOwners": ["src/components/ui/sheet.jsx"],
+    "approvedYueoraRoles": ["sheet-content"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "cva-base", "variable": "sheetVariants" }
+  },
+  {
+    "id": "skeleton-pulse",
+    "sourceReferenceId": "skeleton-pulse",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/skeleton.jsx",
+      "line": 9,
+      "exactSnippet": "className={cn(\"animate-pulse rounded-md bg-primary/10\", className)}"
+    },
+    "sourceSemanticRole": "loading skeleton pulse surface",
+    "approvedYueoraRole": "Skeleton pulse placeholder",
+    "sourceClasses": ["animate-pulse", "rounded-md", "bg-primary/10"],
+    "yueoraClasses": ["animate-pulse", "bg-neutral-muted"],
+    "allowedOwners": ["src/components/ui/skeleton.jsx"],
+    "approvedYueoraRoles": ["skeleton-pulse"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "Skeleton" }
+  },
+  {
+    "id": "slider-control",
+    "sourceReferenceId": "slider-control",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/slider.jsx",
+      "line": 16,
+      "exactSnippet": "className=\"block h-4 w-4 rounded-full border border-primary/50 bg-background shadow transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50\" />"
+    },
+    "sourceSemanticRole": "range slider track, filled range, and focusable thumb",
+    "approvedYueoraRole": "Slider track, range & focusable thumb",
+    "sourceClasses": ["bg-primary/20", "bg-primary", "border", "border-primary/50", "bg-background", "shadow", "transition-colors", "focus-visible:ring-1", "focus-visible:ring-ring", "disabled:opacity-50"],
+    "yueoraClasses": ["bg-neutral-muted", "bg-brand", "border-2", "border-brand", "bg-surface-panel", "shadow-xs", "transition-colors", "focus-visible:ring-2", "focus-visible:ring-brand", "disabled:opacity-50"],
+    "allowedOwners": ["src/components/ui/slider.jsx"],
+    "approvedYueoraRoles": ["slider-control"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "Slider" }
+  },
+  {
+    "id": "sonner-toast-theme",
+    "sourceReferenceId": "sonner-toast-theme",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/sonner.jsx",
+      "line": 17,
+      "exactSnippet": "\"group toast group-[.toaster]:bg-background group-[.toaster]:text-foreground group-[.toaster]:border-border group-[.toaster]:shadow-lg\","
+    },
+    "sourceSemanticRole": "sonner toast container and action color overrides",
+    "approvedYueoraRole": "Sonner toast surface & theme host",
+    "sourceClasses": ["toaster", "group"],
+    "yueoraClasses": [],
+    "allowedOwners": ["src/components/ui/sonner.jsx"],
+    "approvedYueoraRoles": ["sonner-toast-theme"],
+    "mappingType": "structural-adaptation",
+    "ownerUnit": { "type": "jsx-component", "component": "Toaster" }
+  },
+  {
+    "id": "textarea-default",
+    "sourceReferenceId": "textarea-default",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/textarea.jsx",
+      "line": 9,
+      "exactSnippet": "\"flex min-h-[60px] w-full rounded-md border border-input bg-transparent px-3 py-2 text-base shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50 md:text-sm\","
+    },
+    "sourceSemanticRole": "multiline textarea control border, shadow, and focus state",
+    "approvedYueoraRole": "Textarea default control",
+    "sourceClasses": ["border", "border-input", "bg-transparent", "shadow-sm", "placeholder:text-muted-foreground", "focus-visible:ring-1", "focus-visible:ring-ring", "disabled:opacity-50"],
+    "yueoraClasses": ["border", "border-line-subtle", "bg-transparent", "text-ink-primary", "shadow-control", "placeholder:text-ink-tertiary", "focus-visible:ring-1", "focus-visible:ring-brand", "disabled:opacity-50"],
+    "allowedOwners": ["src/components/ui/textarea.jsx"],
+    "approvedYueoraRoles": ["textarea-default"],
+    "mappingType": "semantic-alias",
+    "ownerUnit": { "type": "jsx-component", "component": "Textarea" }
+  },
+  {
+    "id": "toaster-container",
+    "sourceReferenceId": "toaster-container",
+    "source": {
+      "repository": "tinghui0912/NumisCollection",
+      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
+      "file": "src/components/ui/toaster.jsx",
+      "line": 19,
+      "exactSnippet": "<div className=\"grid gap-1\">"
+    },
+    "sourceSemanticRole": "toast notification stack wrapper delegating all visual tokens to Toast primitives",
+    "approvedYueoraRole": "Toaster notification container",
+    "sourceClasses": ["grid", "gap-1"],
+    "yueoraClasses": [],
+    "allowedOwners": ["src/components/ui/toaster.jsx"],
+    "approvedYueoraRoles": ["toaster-container"],
+    "mappingType": "exact",
+    "ownerUnit": { "type": "jsx-component", "component": "Toaster", "target": "div" }
   }
 ];
 
 const NUMIS_INTERACTION_PARITY_BY_ID = {
-  'button-default': { rest: 'bg-brand text-brand-foreground shadow', hover: 'bg-brand/90', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'pointer active press', disabled: 'opacity-50 pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Consistent 5 sizes (xs..xl) across mobile & desktop' },
-  'button-secondary': { rest: 'bg-surface-panel border-line-subtle text-ink-primary shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'neutral active', disabled: 'opacity-50 pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
-  'button-outline': { rest: 'bg-surface-panel border-line-subtle text-ink-primary shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'neutral active', disabled: 'opacity-50 pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
-  'input-default': { rest: 'bg-transparent border-line-subtle rounded-control h-control-md shadow-control', hover: 'cursor-text', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'typing caret text-ink-primary', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Full container width on desktop & mobile' },
+  'toast-destructive-close': {
+    rest: 'text-red-300 inside destructive toast group',
+    hover: 'hover:text-red-50 on close pointer hover',
+    focus: 'focus:ring-red-400 focus:ring-offset-red-600',
+    active: 'triggers Radix toast dismiss action',
+    disabled: 'N/A — toast close control remains active whenever toast is mounted',
+    transition: 'inherits opacity/color transition from ToastClose base',
+    transform: 'none',
+    responsive: 'Consistent 16px close icon in mobile bottom/top and desktop viewport',
+  },
+  'badge-default': {
+    rest: 'border-transparent bg-brand text-brand-foreground shadow',
+    hover: 'hover:bg-brand/80 softened gold fill matching Numis badge.jsx',
+    focus: 'inherits focus:ring-2 focus:ring-ring from badgeVariants base',
+    active: 'N/A — non-interactive pill by default',
+    disabled: 'N/A — passive status badge',
+    transition: 'transition-colors (150ms)',
+    transform: 'none',
+    responsive: 'Inline compact rounded-control pill across mobile & desktop',
+  },
+  'badge-secondary': {
+    rest: 'border-transparent bg-secondary text-secondary-foreground',
+    hover: 'hover:bg-secondary/80 matching Numis badge.jsx',
+    focus: 'inherits focus:ring-2 focus:ring-ring from badgeVariants base',
+    active: 'N/A — passive status pill',
+    disabled: 'N/A — passive status pill',
+    transition: 'transition-colors (150ms)',
+    transform: 'none',
+    responsive: 'Inline compact pill across mobile & desktop',
+  },
+  'badge-destructive': {
+    rest: 'border-transparent bg-danger text-danger-foreground shadow',
+    hover: 'hover:bg-danger/80 softened red fill matching Numis badge.jsx',
+    focus: 'inherits focus:ring-2 focus:ring-ring from badgeVariants base',
+    active: 'N/A — passive status pill',
+    disabled: 'N/A — passive status pill',
+    transition: 'transition-colors (150ms)',
+    transform: 'none',
+    responsive: 'Inline compact pill across mobile & desktop',
+  },
+  'badge-outline': {
+    rest: 'border-line-subtle text-ink-primary on transparent background',
+    hover: 'none — transparent outline tag remains steady at rest',
+    focus: 'inherits focus:ring-2 focus:ring-ring from badgeVariants base',
+    active: 'N/A — passive outline badge',
+    disabled: 'N/A — passive outline badge',
+    transition: 'transition-colors (150ms)',
+    transform: 'none',
+    responsive: 'Inline compact outline tag across mobile & desktop',
+  },
+  'toast-destructive': {
+    rest: 'destructive group border-danger bg-danger text-danger-foreground',
+    hover: 'delegates row close opacity reveal via group-hover:opacity-100 on ToastClose',
+    focus: 'delegates focus ring to ToastAction / ToastClose controls inside toast',
+    active: 'Swipeable Radix toast gesture active offset',
+    disabled: 'N/A — alert banner cannot be disabled while mounted',
+    transition: 'transition-all swipe & mount transitions from ToastRoot',
+    transform: 'Radix swipe transform along horizontal drag axis only',
+    responsive: 'Full width on mobile viewport; sm:max-w-[420px] viewport anchoring on desktop',
+  },
+  'toast-action': {
+    rest: 'border-line-subtle bg-transparent with destructive group hover/focus overrides',
+    hover: 'hover:bg-secondary; destructive toast hover:border-line-subtle/30 hover:bg-danger hover:text-danger-foreground',
+    focus: 'focus:ring-1 focus:ring-ring; destructive focus:ring-danger',
+    active: 'standard button click closes or triggers action callback',
+    disabled: 'disabled:pointer-events-none disabled:opacity-50',
+    transition: 'transition-colors (150ms)',
+    transform: 'none',
+    responsive: 'Compact h-control-sm action chip inside toast footer',
+  },
+  'button-default': { rest: 'bg-brand text-brand-foreground shadow', hover: 'hover:bg-brand/90', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'pointer active press', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Consistent 5 sizes (xs..xl) across mobile & desktop' },
+  'button-destructive': { rest: 'bg-danger text-danger-foreground shadow-control', hover: 'hover:bg-danger/90', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'pointer active press', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
+  'button-outline': { rest: 'bg-surface-panel border-line-subtle text-ink-primary shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'neutral active', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
+  'button-secondary': { rest: 'bg-surface-panel border-line-subtle text-ink-primary shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'neutral active', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across desktop & mobile' },
+  'button-ghost': { rest: 'bg-transparent text-ink-primary border-transparent flat surface', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'standard pointer press', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Identical across mobile & desktop' },
+  'button-link': { rest: 'text-brand underline-offset-4 transparent flat link button', hover: 'hover:underline', focus: 'focus-visible:ring-1 focus-visible:ring-ring', active: 'standard anchor/button press', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Inline link styling scales cleanly across viewports' },
+  'input-default': { rest: 'bg-transparent border-line-subtle rounded-control h-control-md shadow-control file:text-ink-primary placeholder:text-ink-tertiary', hover: 'cursor-text on input surface', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'typing caret text-ink-primary', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Full container width on desktop & mobile' },
+  'select-trigger': { rest: 'h-control-md rounded-control border-line-subtle bg-transparent text-ink-primary shadow-control data-[placeholder]:text-ink-tertiary', hover: 'cursor-pointer with stable hairline border', focus: 'focus:outline-none focus:ring-1 focus:ring-brand', active: 'opens Radix select listbox on click/Space', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'none — instant crisp focus ring transition', transform: 'none', responsive: 'Full field width with line-clamp-1 trigger label' },
+  'select-content': { rest: 'bg-surface-panel text-ink-primary border-line-subtle rounded-control shadow-overlay', hover: 'none on overlay frame', focus: 'managed internally by Radix Select Viewport', active: 'Radix data-[state=open] zoom/fade portal entry', disabled: 'N/A — portal container', transition: 'Radix portal animate-in/animate-out states', transform: 'Popper placement offset only; zero decorative lift', responsive: 'Constrained cleanly within viewport collision bounds' },
+  'select-item': { rest: 'text-ink-primary rounded-sm on transparent bg', hover: 'focus:bg-brand-soft focus:text-brand-soft-foreground', focus: 'focus:bg-brand-soft focus:text-brand-soft-foreground', active: 'displays Check indicator when selected', disabled: 'data-[disabled]:opacity-50 data-[disabled]:pointer-events-none', transition: 'none', transform: 'none', responsive: 'Single-line row inside SelectContent viewport' },
+  'checkbox-default': { rest: 'h-4 w-4 rounded-sm border border-brand bg-transparent shadow-xs', hover: 'cursor-pointer', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'data-[state=checked]:bg-brand data-[state=checked]:text-brand-foreground', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'none', transform: 'none', responsive: 'Fixed 16x16 square target across mobile & desktop' },
+  'radio-item': { rest: 'h-4 w-4 rounded-full border border-brand text-brand shadow-xs', hover: 'cursor-pointer', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'Circle 14x14 center dot visible when data-[state=checked]', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'none', transform: 'none', responsive: 'Fixed 16x16 circle target across mobile & desktop' },
+  'switch-root': { rest: '36x20px rounded-full data-[state=unchecked]:bg-input shadow-sm border-2 border-transparent', hover: 'cursor-pointer', focus: 'focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background', active: 'data-[state=checked]:bg-brand', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'transition-colors (150ms)', transform: 'none on root track', responsive: 'Fixed 36x20 switch track on mobile & desktop' },
+  'switch-thumb': { rest: '16x16px rounded-full bg-surface-canvas shadow-lg data-[state=unchecked]:translate-x-0', hover: 'follows parent Switch cursor', focus: 'focus ring owned by SwitchPrimitive.Root', active: 'data-[state=checked]:translate-x-4 (16px horizontal slide)', disabled: 'inherits parent Root 0.5 opacity', transition: 'transition-transform (150ms)', transform: 'translateX(0px) unchecked -> translateX(16px) checked', responsive: 'Fixed 16x16 thumb inside 36x20 track' },
+  'dialog-overlay': { rest: 'bg-black/80 fixed inset-0 z-50 backdrop scrim', hover: 'none on full-screen backdrop', focus: 'N/A — modal focus traps inside DialogContent', active: 'data-[state=open]:animate-in data-[state=closed]:animate-out fade', disabled: 'N/A', transition: 'fade-in-0 / fade-out-0 overlay transition', transform: 'none', responsive: 'Covers 100vw x 100dvh on mobile and desktop' },
+  'dialog-content': { rest: 'bg-surface-panel rounded-overlay border border-line-subtle shadow-overlay', hover: 'none on container surface', focus: 'focus trap stays inside modal panel', active: 'data-[state=open]:zoom-in-95 / slide-in transition (200ms)', disabled: 'N/A', transition: 'duration-base (200ms)', transform: '-translate-x-1/2 -translate-y-1/2 centered modal positioning', responsive: 'max-w-lg with 100% viewport gutter on small screens' },
+  'popover-content': { rest: 'bg-surface-panel text-ink-primary rounded-control border border-line-subtle shadow-md', hover: 'none on container surface', focus: 'outline-none with inner focusable controls', active: 'data-[state=open]:animate-in zoom-in-95', disabled: 'N/A', transition: 'Radix portal zoom/fade animation', transform: 'Popper anchor collision positioning only', responsive: 'Auto-adjusts collision side across 390px and 1440px' },
+  'dropdown-menu-content': { rest: 'bg-surface-panel text-ink-primary rounded-control border border-line-subtle shadow-md', hover: 'none on menu container', focus: 'outline-none while Radix manages active item focus', active: 'data-[state=open]:animate-in fade/zoom', disabled: 'N/A', transition: 'Radix portal fade/zoom', transform: 'Popper menu placement only', responsive: 'Collision-aware viewport fitting' },
+  'dropdown-menu-item': { rest: 'rounded-sm px-2 py-1.5 text-sm bg-transparent text-ink-primary', hover: 'focus:bg-brand-soft focus:text-brand-soft-foreground', focus: 'focus:bg-brand-soft focus:text-brand-soft-foreground', active: 'executes menu item onSelect callback', disabled: 'data-[disabled]:opacity-50 data-[disabled]:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Uniform compact menu item height across viewports' },
+  'tooltip-content': { rest: 'rounded-control bg-brand px-3 py-1.5 text-xs text-brand-foreground (no drop shadow)', hover: 'appears automatically on TooltipTrigger hover', focus: 'appears on keyboard focus of TooltipTrigger', active: 'animate-in fade-in-0 zoom-in-95', disabled: 'N/A', transition: 'Radix tooltip zoom/fade', transform: 'Popper tooltip placement only', responsive: 'Collision-aware side placement with overflow-hidden' },
+  'tabs-list': { rest: 'h-9 rounded-overlay bg-neutral-muted p-1 text-ink-tertiary', hover: 'none on track surface', focus: 'roving tabindex handled by TabsPrimitive.List', active: 'hosts active TabsTrigger card', disabled: 'N/A', transition: 'none', transform: 'none', responsive: 'Inline-flex tab bar adapting to container width' },
+  'tabs-trigger': { rest: 'rounded-control px-3 py-1 text-sm font-medium text-ink-tertiary flat unselected trigger', hover: 'hover:text-ink-primary', focus: 'focus-visible:ring-2 focus-visible:ring-brand', active: 'data-[state=active]:bg-surface-panel data-[state=active]:text-ink-primary (planar in Tabs)', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-all (150ms)', transform: 'none', responsive: 'Compact tab pill across mobile & desktop' },
+  'toggle-default': { rest: 'bg-transparent text-ink-secondary flat toggle button', hover: 'hover:bg-neutral-hover hover:text-ink-primary', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'data-[state=on]:bg-brand-soft data-[state=on]:text-brand-soft-foreground', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Uniform compact height across viewports' },
+  'toggle-outline': { rest: 'border border-line-subtle bg-transparent shadow-control', hover: 'hover:bg-brand-soft hover:text-brand-soft-foreground', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'data-[state=on]:bg-brand-soft data-[state=on]:text-brand-soft-foreground', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Uniform compact height across viewports' },
+  'empty-state': { rest: 'py-20 px-6 text-center with 96px bg-brand/5 circle, 48px text-brand/40 icon, 20px serif title, mb-6 description when action exists', hover: 'delegates pointer hover exclusively to nested CTA Button', focus: 'delegates focus cleanly to optional action Button', active: 'static empty collection container', disabled: 'N/A', transition: 'none (static display container matching Numis EmptyState)', transform: 'none', responsive: 'Centers inside parent scroll region at 390px and 1440px' },
   'dashboard-segmented-toggle': { rest: '32px track bg-neutral-muted; 24px inactive item text-ink-tertiary', hover: 'inactive item text-ink-primary on transparent hover bg', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'bg-surface-panel text-ink-primary shadow aria-pressed=true', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors duration-150 (0.15s)', transform: 'none', responsive: '32px compact height across desktop & 390px mobile' },
   'estimation-segmented-toggle': { rest: '44px track bg-neutral-muted; 36px inactive item text-ink-tertiary px-4 py-2 text-sm 16px icon', hover: 'inactive item text-ink-primary on transparent hover bg', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'bg-surface-panel text-ink-primary shadow aria-pressed=true', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors duration-150 (0.15s)', transform: 'none', responsive: '44px regular height across desktop & 390px mobile' },
+  'flat-content-panel': { rest: 'bg-surface-panel rounded-container border border-line-subtle/50 box-shadow none', hover: 'none — flat static container', focus: 'inner focusable elements own focus rings', active: 'N/A', disabled: 'N/A', transition: 'none', transform: 'none', responsive: 'Responds cleanly via AppPage padding/width grids' },
   'statcard-interactive-panel': { rest: 'bg-surface-panel rounded-container border-line-subtle/50 box-shadow none', hover: 'border-brand/30 shadow-lg shadow-brand/5 transform none (deltaTop 0)', focus: 'inner focusable elements use focus-visible:ring-brand', active: 'none', disabled: 'N/A', transition: 'transition-all duration-300 (0.3s)', transform: 'none at rest & hover (matches Numis StatCard)', responsive: 'Single column mobile to desktop panel widths' },
+  'practice-stat-card-hover': { rest: 'bg-surface-panel rounded-container border-line-subtle/50 cursor-default box-shadow none', hover: 'border-brand/30 shadow-lg shadow-brand/5 transform none (deltaTop 0)', focus: 'N/A — non-actionable metric card', active: 'N/A', disabled: 'N/A', transition: 'transition-all duration-300 (0.3s)', transform: 'none at rest & hover matching Numis StatCard', responsive: '2-col tablet -> 4-col desktop metrics row' },
+  'itemcard-interactive-card': { rest: 'bg-surface-panel rounded-container border-line-subtle/50 box-shadow none', hover: 'border-brand/40 shadow-xl shadow-brand/5 title text-brand transform none (deltaTop 0 matching Numis motion.div)', focus: 'stretched link focus-visible ring on card link and checkbox ring', active: 'selected border-brand ring-2 ring-brand when checkbox checked', disabled: 'N/A', transition: 'transition-all duration-300 (0.3s)', transform: 'none at rest & hover (matches frozen Numis ItemCard motion.div inline transform: none)', responsive: '1-col 390px mobile -> 4-col 1440px repertoire grid' },
+  'sidebar-active-navigation': { rest: 'rounded-overlay px-4 py-3 text-ink-secondary flat row', hover: 'hover:bg-neutral-hover hover:text-ink-primary without icon transform', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'bg-nav-active text-brand font-medium (planar, zero drop shadow)', disabled: 'N/A', transition: 'transition-all (150ms) color/background', transform: 'none', responsive: 'Desktop Sidebar rail (>=768px)' },
   'dashboard-quick-link': { rest: 'bg-gradient-to-br from-brand/10 to-brand/5 border-brand/10 rounded-container', hover: 'hover:border-brand/30 box-shadow none; inner ArrowRight group-hover:translate-x-1', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'native link activation', disabled: 'N/A', transition: 'transition-all (0.15s) / transition-transform on arrow', transform: 'container none; arrow translateX(4px) on hover', responsive: 'Stacks 1-col mobile -> 2-col sm+ grid' },
+  'avatar-fallback': { rest: 'rounded-full bg-neutral-muted text-ink-secondary centered fallback initials', hover: 'none', focus: 'inherits parent trigger focus ring when interactive', active: 'N/A', disabled: 'N/A', transition: 'none', transform: 'none', responsive: 'Scales symmetrically via h-10 w-10 aspect-square' },
+  'command-panel': { rest: 'bg-surface-panel text-ink-primary rounded-container border-line-subtle', hover: 'highlighted CommandItem uses data-[selected=true]:bg-neutral-hover text-ink-primary', focus: 'CommandInput manages cmdk active item highlight', active: 'data-[selected=true]:bg-neutral-hover text-ink-primary', disabled: 'data-[disabled=true]:opacity-50 pointer-events-none', transition: 'none — instant keyboard search highlight', transform: 'none', responsive: 'Renders inside CommandDialog max-h-[300px] scrollable list' },
+  'input-otp-slot': { rest: 'h-9 w-9 border-y border-r border-line-subtle bg-surface-panel text-ink-primary shadow-xs', hover: 'cursor-text on digit slot', focus: 'isActive slot renders ring-2 ring-brand border-brand + blinking bg-brand caret', active: 'animate-caret-blink duration-1000 while active cursor awaits digit', disabled: 'parent OTPInput applies has-[:disabled]:opacity-50', transition: 'transition-all (150ms)', transform: 'none', responsive: 'Compact horizontal 6-digit group across 390px and 1440px' },
+  'label-default': { rest: 'text-sm font-medium leading-none', hover: 'cursor-pointer when paired with bound control', focus: 'transfers browser focus to bound control id', active: 'N/A', disabled: 'peer-disabled:cursor-not-allowed peer-disabled:opacity-70', transition: 'none', transform: 'none', responsive: 'Inline form label text' },
+  'progress-bar': { rest: 'h-2 rounded-full bg-neutral-muted track with bg-brand indicator', hover: 'none — read-only telemetry bar', focus: 'N/A', active: 'ProgressIndicator dynamically translates fill percentage via bg-brand', disabled: 'N/A', transition: 'transition-all on ProgressIndicator', transform: 'translateX(-100%..0%) internal indicator slide', responsive: 'w-full linear bar fills parent card cleanly at any viewport width' },
+  'separator-line': { rest: 'shrink-0 bg-line-subtle 1px horizontal or vertical rule', hover: 'none', focus: 'none — decorative separator', active: 'N/A', disabled: 'N/A', transition: 'none', transform: 'none', responsive: 'h-[1px] w-full horizontally or h-full w-[1px] vertically' },
+  'sheet-content': { rest: 'bg-surface-raised p-6 shadow-overlay with edge border-line-subtle', hover: 'close button hover:opacity-100 hover:text-ink-primary', focus: 'close button focus:ring-2 focus:ring-brand', active: 'data-[state=open] slide-in over duration-base', disabled: 'N/A', transition: 'transition ease-in-out duration-base', transform: 'Radix directional slide transition on mount/unmount', responsive: 'w-3/4 sm:max-w-sm drawers on left/right; inset-x-0 on top/bottom with safe-area padding' },
+  'skeleton-pulse': { rest: 'animate-pulse rounded-control bg-neutral-muted placeholder block', hover: 'none', focus: 'none', active: 'pulse opacity shimmer during loading', disabled: 'N/A', transition: 'animate-pulse (2000ms)', transform: 'none', responsive: 'Size controlled by parent layout constraints' },
+  'slider-control': { rest: 'h-1.5 rounded-full bg-neutral-muted track, bg-brand range, 16px border-2 border-brand bg-surface-panel shadow-xs thumb', hover: 'cursor-pointer on interactive thumb/track', focus: 'focus-visible:ring-2 focus-visible:ring-brand on thumb', active: 'continuous range adjustment updates bg-brand width', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Full track width across mobile & desktop settings' },
+  'sonner-toast-theme': { rest: 'bg-surface-panel text-ink-primary border-line-subtle shadow-overlay rounded-overlay', hover: 'Sonner native hover expansion stack', focus: 'Sonner action button accessible focus', active: 'Sonner dismiss & action callbacks', disabled: 'N/A', transition: 'Sonner mount slide/fade transition', transform: 'Sonner stack offset only', responsive: 'Bottom-right desktop / top-center mobile toast stack' },
+  'textarea-default': { rest: 'min-h-[60px] rounded-control border border-line-subtle bg-transparent text-ink-primary shadow-control placeholder:text-ink-tertiary', hover: 'cursor-text', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'typing text in text-ink-primary', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'none', transform: 'none', responsive: 'Full container width on mobile & desktop' },
+  'toaster-container': { rest: 'grid gap-1 internal toast title/description stack composing Toast primitives', hover: 'delegated to ToastRoot / ToastClose', focus: 'delegated to ToastClose / ToastAction', active: 'delegated to useToast state queue', disabled: 'N/A', transition: 'delegated to Toast primitive', transform: 'none', responsive: 'Viewport-anchored toast container' },
 };
 
-function buildDefaultNumisParity(r) {
-  const cls = (r.yueoraClasses || []).join(' ');
+export const YUEORA_NUMIS_RECIPES = RAW_YUEORA_NUMIS_RECIPES.map((r) => {
+  const parity = r.interactionParity || NUMIS_INTERACTION_PARITY_BY_ID[r.id];
+  if (!parity) {
+    throw new Error(`Numis-reference recipe '${r.id}' lacks explicit NUMIS_INTERACTION_PARITY_BY_ID entry (generic fallback generation is banned).`);
+  }
   return {
-    rest: `Frozen Numis recipe classes: ${cls}`,
-    hover: cls.includes('hover:') ? (r.yueoraClasses || []).filter((c) => c.includes('hover:')).join(' ') : 'none',
-    focus: cls.includes('focus') ? (r.yueoraClasses || []).filter((c) => c.includes('focus')).join(' ') : 'inherits component focus ring or non-focusable',
-    active: cls.includes('state=checked') || cls.includes('state=active') || cls.includes('state=on') ? 'Radix data-state checked/active/on state preserved' : 'standard trigger activation',
-    disabled: 'disabled:opacity-50 disabled:pointer-events-none where interactive; N/A for static containers',
-    transition: cls.includes('transition') ? (r.yueoraClasses || []).find((c) => c.startsWith('transition')) : 'none',
-    transform: cls.includes('translate-x-4') ? 'switch thumb translateX(16px) when checked' : 'none',
-    responsive: 'Preserved verbatim across mobile (390px) and desktop (1440px)',
+    origin: 'numis-reference',
+    ...r,
+    interactionParity: parity,
   };
-}
-
-export const YUEORA_NUMIS_RECIPES = RAW_YUEORA_NUMIS_RECIPES.map((r) => ({
-  origin: 'numis-reference',
-  ...r,
-  interactionParity: r.interactionParity || NUMIS_INTERACTION_PARITY_BY_ID[r.id] || buildDefaultNumisParity(r),
-}));
+});
 
 export const YUEORA_AUTHORIZED_RECIPES = [
   ...YUEORA_NUMIS_RECIPES,
@@ -3212,6 +3601,11 @@ export const YUEORA_VISUAL_RECIPE_MANIFEST = YUEORA_AUTHORIZED_RECIPES;
 
 const VALID_ORIGINS = new Set(['numis-reference', 'yueora-native']);
 const REQUIRED_SPEC_KEYS = ['base', 'hover', 'focus', 'active', 'disabled', 'motion', 'responsive'];
+const FORBIDDEN_DEFAULT_PARITY_SNIPPETS = [
+  'Frozen Numis recipe classes:',
+  'where interactive; N/A for static containers',
+  'inherits component focus ring or non-focusable',
+];
 
 // Manifest Self-Validation Asserts:
 // 1. Reference recipes must have non-empty source file, line (> 0), sourceSemanticRole, and sourceClasses.
@@ -3229,11 +3623,13 @@ for (const recipe of NUMIS_REFERENCE_RECIPES) {
 
 // 2. Active authorized recipes must declare origin ('numis-reference' | 'yueora-native'), complete metadata, and existing owners.
 const SEEN_RECIPE_IDS = new Set();
+const RECIPE_BY_ID = new Map();
 for (const recipe of YUEORA_AUTHORIZED_RECIPES) {
   if (!recipe.id || SEEN_RECIPE_IDS.has(recipe.id)) {
     throw new Error(`Duplicate or missing authorized recipe id '${recipe.id}'.`);
   }
   SEEN_RECIPE_IDS.add(recipe.id);
+  RECIPE_BY_ID.set(recipe.id, recipe);
 
   if (!VALID_ORIGINS.has(recipe.origin)) {
     throw new Error(`Recipe '${recipe.id}' has missing or invalid origin '${recipe.origin}'. Must be 'numis-reference' or 'yueora-native'.`);
@@ -3252,20 +3648,26 @@ for (const recipe of YUEORA_AUTHORIZED_RECIPES) {
   if (recipe.origin === 'numis-reference') {
     const reqNumisParity = ['rest', 'hover', 'focus', 'active', 'disabled', 'transition', 'transform', 'responsive'];
     for (const k of reqNumisParity) {
-      if (!recipe.interactionParity?.[k]) {
+      const val = recipe.interactionParity?.[k];
+      if (!val || typeof val !== 'string') {
         throw new Error(`Numis-reference recipe '${recipe.id}' is missing interactionParity.${k}.`);
+      }
+      for (const banned of FORBIDDEN_DEFAULT_PARITY_SNIPPETS) {
+        if (val.includes(banned)) {
+          throw new Error(`Numis-reference recipe '${recipe.id}' uses prohibited auto-generated parity snippet '${banned}'.`);
+        }
       }
     }
   } else if (recipe.origin === 'yueora-native') {
-    if (!recipe.sourceSearch?.searchedRepository || !recipe.sourceSearch?.conclusion) {
-      throw new Error(`Yueora-native recipe '${recipe.id}' is missing documented sourceSearch against NumisCollection.`);
+    if (!recipe.sourceSearch?.searchedRepository || !recipe.sourceSearch?.conclusion || !Array.isArray(recipe.sourceSearch?.searchedFiles)) {
+      throw new Error(`Yueora-native recipe '${recipe.id}' is missing complete auditable sourceSearch against NumisCollection.`);
     }
     if (!recipe.rationale || !recipe.intendedUsage) {
       throw new Error(`Yueora-native recipe '${recipe.id}' is missing rationale or intendedUsage.`);
     }
     for (const k of REQUIRED_SPEC_KEYS) {
-      if (!recipe.specs?.[k]) {
-        throw new Error(`Yueora-native recipe '${recipe.id}' is missing specs.${k}.`);
+      if (!recipe.specs?.[k] || typeof recipe.specs[k] !== 'object') {
+        throw new Error(`Yueora-native recipe '${recipe.id}' is missing structured specs.${k} object.`);
       }
     }
     if (!recipe.previewAnchor || typeof recipe.previewAnchor !== 'string') {
@@ -3281,15 +3683,27 @@ for (const [compPath, entry] of Object.entries(COMPONENT_PROVENANCE_INDEX)) {
   if (!VALID_ORIGINS.has(entry.origin)) {
     throw new Error(`COMPONENT_PROVENANCE_INDEX['${compPath}'] has invalid origin '${entry.origin}'.`);
   }
-  if (entry.origin === 'numis-reference' && !entry.frozenNumisFile && (!entry.recipeIds || entry.recipeIds.length === 0)) {
-    throw new Error(`Numis-reference component '${compPath}' lacks both frozenNumisFile and recipeIds.`);
+  if (!Array.isArray(entry.recipeIds) || entry.recipeIds.length === 0) {
+    throw new Error(`Visual component '${compPath}' has empty recipeIds. Visual components must link to >= 1 valid central recipe.`);
   }
-  if (entry.origin === 'yueora-native' && (!Array.isArray(entry.recipeIds) || entry.recipeIds.length === 0)) {
-    throw new Error(`Yueora-native component '${compPath}' must reference at least one recipe in YUEORA_NATIVE_RECIPES.`);
-  }
-  for (const rid of entry.recipeIds || []) {
-    if (!SEEN_RECIPE_IDS.has(rid)) {
+  for (const rid of entry.recipeIds) {
+    const r = RECIPE_BY_ID.get(rid);
+    if (!r) {
       throw new Error(`COMPONENT_PROVENANCE_INDEX['${compPath}'] references unknown recipe '${rid}'.`);
+    }
+    if (r.origin !== entry.origin) {
+      throw new Error(`COMPONENT_PROVENANCE_INDEX['${compPath}'] origin '${entry.origin}' conflicts with recipe '${rid}' origin '${r.origin}'.`);
+    }
+    if (!r.allowedOwners.includes(compPath)) {
+      throw new Error(`Bidirectional violation: component '${compPath}' cites '${rid}', but recipe '${rid}' allowedOwners omits '${compPath}'.`);
+    }
+  }
+}
+for (const recipe of YUEORA_AUTHORIZED_RECIPES) {
+  for (const owner of recipe.allowedOwners) {
+    const entry = COMPONENT_PROVENANCE_INDEX[owner];
+    if (!entry || !entry.recipeIds.includes(recipe.id)) {
+      throw new Error(`Bidirectional violation: recipe '${recipe.id}' lists owner '${owner}', which does not link back to '${recipe.id}' in COMPONENT_PROVENANCE_INDEX.`);
     }
   }
 }

@@ -6,6 +6,7 @@ const traverse = traverseModule.default || traverseModule;
 // Canonical protected primitives & registered patterns set
 export const SURFACE_COMPOSITION_PATTERNS = new Set([
   'Surface',
+  'StretchedSurfaceLink',
   'ChoiceCard',
   'Stepper',
   'BackLink',
@@ -19,6 +20,28 @@ export const SURFACE_COMPOSITION_PATTERNS = new Set([
   'PracticeStatCard',
   'PracticeQuickLink',
   'ScoreCard',
+  'Notice',
+  'InteractiveRow',
+  'WeeklyMinutesChart',
+  'ScoreZoomViewport',
+  'MarketingSection',
+  'HeroScrollIndicator',
+  'HeroMediaBadge',
+  'MarketingStatStrip',
+  'MarketingFaqList',
+  'TokenSwatch',
+  'TokenStateCard',
+  'ToggleSpecimen',
+  'Progress',
+  'Separator',
+  'Badge',
+  'Avatar',
+  'PlanComparisonTable',
+  'PracticeWorkspaceHeader',
+  'PracticeCountInOverlay',
+  'PracticeRecBadge',
+  'PracticeStatusBand',
+  'LibraryMobileSubRail',
 ]);
 
 export const PROTECTED_PRIMITIVES = new Set([
@@ -49,11 +72,15 @@ export const ALLOWED_SEGMENTED_CONTROL_SIZES = new Set(['regular', 'compact']);
 // Allowed composition utilities on DialogContent, DropdownMenuContent, PopoverContent
 export const ALLOWED_OVERLAY_COMPOSITION = /^(?:w-|min-w-|max-w-|h-|min-h-|max-h-|overflow-(?:hidden|auto|scroll|visible|x-auto|y-auto|x-hidden|y-hidden)$|-?m(?:t|b|l|r|x|y)?-)/;
 
-// Banned appearance and motion properties on Surface
-export const BANNED_SURFACE_APPEARANCE = /^(?:bg-|border(?:-|$)|rounded(?:-|$)|shadow(?:-|$)|ring(?:-|$)|backdrop-|opacity-|transition(?:-|$)|duration(?:-|$)|ease(?:-|$)|-?translate-(?:x|y)-|scale(?:-|$)|rotate(?:-|$)|animate(?:-|$))/;
+// Banned appearance and motion properties on Surface & lowercase page DOM nodes
+export const BANNED_SURFACE_APPEARANCE = /^(?:bg-|border(?:-|$)|divide(?:-|$)|rounded(?:-|$)|shadow(?:-|$)|ring(?:-|$)|outline(?:-|$)|backdrop-|opacity-|transition(?:-|$)|duration(?:-|$)|ease(?:-|$)|-?translate-(?:x|y)-|scale(?:-|$)|rotate(?:-|$)|animate(?:-|$)|fill(?:-|$)|stroke(?:-|$))/;
 
-// Allowed composition utilities on Surface
-export const ALLOWED_SURFACE_COMPOSITION = /^(?:relative$|absolute$|fixed$|sticky$|inset-|top-|bottom-|left-|right-|z-|w-|min-w-|max-w-|h-|min-h-|max-h-|aspect-|-?m(?:t|b|l|r|x|y)?-|p(?:t|b|l|r|x|y)?-|space-(?:x|y)-|grid$|grid-cols-|col-span-|col-start-|col-end-|row-span-|row-start-|row-end-|flex$|inline-flex$|inline-grid$|inline-block$|block$|inline$|flex-col$|flex-row$|flex-wrap$|flex-nowrap$|flex-1$|flex-initial$|flex-auto$|flex-none$|shrink-0$|shrink$|grow-0$|grow$|items-|justify-|content-|self-|gap-|select-none$|truncate$|text-(?:left|center|right|justify)$|overflow-)/;
+export const BANNED_DOM_VISUAL_BASE = /^(?:bg-|border(?:-|$)|divide(?:-|$)|rounded(?:-|$)|shadow(?:-|$)|ring(?:-|$)|outline(?:-|$)|transition(?:-|$)|duration(?:-|$)|ease(?:-|$)|-?translate(?:-|$)|scale(?:-|$)|rotate(?:-|$)|animate(?:-|$)|backdrop(?:-|$)|opacity(?:-|$)|fill(?:-|$)|stroke(?:-|$))/;
+
+const ALLOWED_TEXT_LINK_HOVER = /^(?:hover:(?:underline|text-(?:ink-primary|ink-secondary|brand))|focus-visible:outline-none)$/;
+
+// Allowed composition utilities on Surface & registered patterns (layout, grid, flex, spacing, visibility, semantic type roles; zero visual paint/border/radius/shadow/motion)
+export const ALLOWED_SURFACE_COMPOSITION = /^(?:relative$|absolute$|fixed$|sticky$|inset-|top-|bottom-|left-|right-|z-|hidden$|w-|min-w-|max-w-|h-|min-h-|max-h-|aspect-|-?m(?:t|b|l|r|x|y)?-|p(?:t|b|l|r|x|y)?-|space-(?:x|y)-|grid$|grid-cols-|col-span-|col-start-|col-end-|row-span-|row-start-|row-end-|flex$|inline-flex$|inline-grid$|inline-block$|block$|inline$|flex-col$|flex-row$|flex-wrap$|flex-nowrap$|flex-1$|flex-initial$|flex-auto$|flex-none$|flex-shrink-0$|shrink-0$|shrink$|grow-0$|grow$|items-|justify-|content-|self-|gap-|select-none$|pointer-events-none$|no-scrollbar$|truncate$|text-(?:left|center|right|justify)$|overflow-|type-(?:hero-title|marketing-title|eyebrow|editorial-quote|display|experience-title|page-title|section-title|subsection|body|body-small|label|caption|metadata|metric|workspace-title|dashboard-title|page-subtitle|panel-title|card-title|card-value-label|card-metadata|mobile-nav)$)/;
 
 // Generic Tailwind radius regex (allowed: rounded-control, rounded-container, rounded-overlay, rounded-full)
 export const GENERIC_RADIUS_REGEX = /(?<![a-zA-Z0-9_-])(rounded|rounded-(?:none|sm|md|lg|xl|2xl|3xl)|rounded-(?:t|b|l|r|tl|tr|bl|br)(?:-(?:none|sm|md|lg|xl|2xl|3xl))?)(?![a-zA-Z0-9_-])/;
@@ -701,15 +728,25 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
         }
       }
 
-      // 2. Reject spread attributes on protected primitives (Fail Closed)
-      if (canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) {
+      // 2. Reject spread attributes on protected primitives & page DOM/Link nodes (Fail Closed)
+      const rawTagName = path.node.name.type === 'JSXIdentifier' ? path.node.name.name : null;
+      const isPageDomOrLink = isPageFile && rawTagName && (/^[a-z]/.test(rawTagName) || rawTagName === 'Link');
+
+      if ((canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) || isPageDomOrLink) {
         for (const attr of path.node.attributes) {
           if (attr.type === 'JSXSpreadAttribute') {
             issues.push({
               file: filePath,
               line: attr.loc?.start?.line || elemLine,
               matched: `{...${attr.argument?.name || 'props'}}`,
-              message: `JSX spread attribute on protected primitive <${canonicalPrimitive}> is prohibited. Pages compose; <${canonicalPrimitive}> appearance must be statically verifiable without spread evasion.`,
+              message: `JSX spread attribute on ${canonicalPrimitive ? `protected primitive <${canonicalPrimitive}>` : `page element <${rawTagName}>`} is prohibited. Pages compose; appearance must be statically verifiable without spread evasion.`,
+            });
+          } else if (isPageDomOrLink && attr.type === 'JSXAttribute' && attr.name.name === 'style') {
+            issues.push({
+              file: filePath,
+              line: attr.loc?.start?.line || elemLine,
+              matched: 'style={...}',
+              message: `Inline style={{...}} on page element <${rawTagName}> is banned. Encapsulate visual behavior in a registered Design System primitive or pattern.`,
             });
           }
         }
@@ -720,13 +757,14 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
         if (attr.type === 'JSXAttribute' && attr.name.name === 'className') {
           const classData = extractClassTokens(attr.value);
 
-          // Fail Closed: Dynamic unanalyzable className on ANY protected primitive is rejected
-          if (classData.isDynamic && canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) {
+          // Fail Closed: Dynamic unanalyzable className on ANY protected primitive or page DOM/Link element is rejected
+          if (classData.isDynamic && ((canonicalPrimitive && PROTECTED_PRIMITIVES.has(canonicalPrimitive)) || isPageDomOrLink)) {
+            const targetDesc = canonicalPrimitive ? `protected primitive <${canonicalPrimitive}>` : `page element <${rawTagName}>`;
             issues.push({
               file: filePath,
               line: attr.loc?.start?.line || elemLine,
               matched: classData.dynamicExpr || 'dynamic expression',
-              message: `Dynamic unanalyzable className on protected primitive <${canonicalPrimitive}> (${classData.dynamicExpr || 'expression'}) is banned. Pages compose; <${canonicalPrimitive}> appearance must be statically verifiable composition utilities only.`,
+              message: `Dynamic unanalyzable className on ${targetDesc} (${classData.dynamicExpr || 'expression'}) is banned. Pages compose; appearance must remain statically verifiable.`,
             });
           }
 
@@ -735,6 +773,36 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx') {
             const token = item.token;
             const line = item.loc?.start?.line || elemLine;
             const { base, modifiers, hasArbitraryVariant } = parseTokenModifiers(token);
+
+            // C-dom. Page-level Visual Invention Guard on lowercase DOM elements & <Link>
+            if (isPageDomOrLink) {
+              const isLinkElement = rawTagName === 'a' || rawTagName === 'Link';
+              const nonResponsive = modifiers.find((m) => !ALLOWED_RESPONSIVE_MODIFIERS.has(m));
+              const isApprovedLinkHover = isLinkElement && ALLOWED_TEXT_LINK_HOVER.test(token);
+
+              if (hasArbitraryVariant) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Arbitrary selector variant on page <${rawTagName}>: [${token}] is prohibited. Descendant and arbitrary visual styling belongs in Design System components.`,
+                });
+              } else if (nonResponsive && !isApprovedLinkHover) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Page-level interaction styling on <${rawTagName}>: [${token}]. Interactive visuals, hover states, transitions, and focus rings must come from Design System primitives/patterns.`,
+                });
+              } else if (BANNED_DOM_VISUAL_BASE.test(base) || /^text-\[#[^\]]+\]$/.test(base)) {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: token,
+                  message: `Page-level visual invention on <${rawTagName}>: [${token}]. Pages compose structure and spacing; surfaces, borders, dividers, radii, shadows, motion, and paint utilities must come from registered Design System components.`,
+                });
+              }
+            }
 
             // A. Button & IconButton Composition Allowlist
             if (canonicalPrimitive === 'Button' || canonicalPrimitive === 'IconButton') {

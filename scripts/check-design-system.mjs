@@ -1198,7 +1198,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
   const landingPath = path.resolve('src/pages/Landing.jsx');
   if (fs.existsSync(landingPath)) {
     const code = fs.readFileSync(landingPath, 'utf8');
-    const sectionTags = code.match(/<section[^>]*>/g) || [];
+    const sectionTags = code.match(/<(?:section|MarketingSection)[^>]*>/g) || [];
     const BANNED_SECTION_SURFACES = [
       'bg-brand-wash',
       'bg-surface-paper',
@@ -1219,6 +1219,15 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
           });
         }
       });
+      const toneMatch = tag.match(/\btone\s*=\s*["']([^"']+)["']/);
+      if (toneMatch && toneMatch[1] !== 'canvas' && toneMatch[1] !== 'panel') {
+        issues.push({
+          file: 'src/pages/Landing.jsx',
+          line: 1,
+          matched: tag,
+          message: `Landing MarketingSection uses non-canonical tone '${toneMatch[1]}'. Must alternate strictly between canvas and panel.`,
+        });
+      }
     });
   }
 
@@ -1554,6 +1563,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'hover:-translate-y-1 hover:border-brand/40 hover:shadow-raised',
       'All 39 authorized recipes',
       'All 40 authorized recipes',
+      'All 57 authorized recipes',
     ];
     forbiddenAgentsPatterns.forEach((p) => {
       if (code.includes(p)) {

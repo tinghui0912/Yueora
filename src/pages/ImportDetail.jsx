@@ -6,6 +6,10 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
+import { Progress } from '@/components/ui/progress';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -61,7 +65,12 @@ export default function ImportDetail() {
           <h1 className="type-page-title text-ink-primary">{imp.title}</h1>
           <p className="mt-1 type-caption text-ink-secondary">Started {imp.started} · {imp.source} · {imp.pages} pages</p>
         </div>
-        <span className={`shrink-0 type-body-small font-medium ${meta.color}`}>{meta.label}</span>
+        <StatusIndicator
+          tone={imp.status === 'processing' || imp.status === 'needs_review' ? 'brand' : imp.status === 'failed' ? 'danger' : 'neutral'}
+          label={meta.label}
+          pulse={imp.status === 'processing'}
+          className="shrink-0"
+        />
       </div>
 
       {/* Progress / status */}
@@ -69,7 +78,7 @@ export default function ImportDetail() {
         {imp.status === 'processing' && (
           <>
             <div className="mb-1 flex justify-between type-body-small"><span className="text-ink-secondary">Recognizing notation…</span><span>{imp.progress}%</span></div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-neutral-muted"><div className="h-full rounded-full bg-brand transition-all" style={{ width: `${imp.progress}%` }} /></div>
+            <Progress value={imp.progress} />
             <p className="mt-3 type-body-small text-ink-secondary">You can leave this page. We’ll let you know when it’s ready.</p>
           </>
         )}
@@ -103,11 +112,11 @@ export default function ImportDetail() {
         <h2 className="type-caption text-ink-tertiary">Source files</h2>
         <div className="mt-2 space-y-2">
           {Array.from({ length: imp.pages }).map((_, i) => (
-            <div key={i} className="flex items-center gap-3 rounded-container border border-line-subtle bg-surface-panel p-3">
+            <Surface key={i} padding="sm" className="flex items-center gap-3 p-3">
               <FileThumbnail seed={importId + '-page-' + (i + 1)} className="h-14 w-12" />
               <span className="flex-1 type-body-small text-ink-primary">Page {i + 1}.pdf</span>
               <IconButton icon={RefreshCw} label="Replace" tone="quiet" size="sm" onClick={() => setReplaceOpen(true)} />
-            </div>
+            </Surface>
           ))}
         </div>
       </div>
@@ -116,10 +125,12 @@ export default function ImportDetail() {
       {imp.status === 'completed' && imp.scoreId && (
         <Surface className="mt-6" padding="md">
           <p className="type-caption text-ink-tertiary">Resulting score</p>
-          <Link to={`/score/${imp.scoreId}`} className="mt-2 flex items-center justify-between rounded-control p-2 hover:bg-neutral-hover transition-colors">
-            <span className="type-body-small font-medium text-ink-primary">{imp.title}</span>
-            <span className="flex items-center gap-1 type-body-small text-brand">Open score <ArrowRight className="h-4 w-4" /></span>
-          </Link>
+          <InteractiveRow asChild>
+            <Link to={`/score/${imp.scoreId}`} className="mt-2 flex items-center justify-between p-2">
+              <span className="type-body-small font-medium text-ink-primary">{imp.title}</span>
+              <span className="flex items-center gap-1 type-body-small text-brand">Open score <ArrowRight className="h-4 w-4" /></span>
+            </Link>
+          </InteractiveRow>
         </Surface>
       )}
 
@@ -154,10 +165,10 @@ export default function ImportDetail() {
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Replace source file</DialogTitle></DialogHeader>
           <p className="type-body-small text-ink-secondary">Choose a replacement file. Recognition will start over with the new source.</p>
-          <div className="mt-3 rounded-control border border-dashed border-line-subtle bg-surface-canvas p-6 text-center">
+          <Notice tone="dashed" padding="lg" className="mt-3 text-center">
             <FileMusic className="mx-auto h-8 w-8 text-ink-secondary" />
             <p className="mt-2 type-caption text-ink-secondary">Drop a file here, or click to browse</p>
-          </div>
+          </Notice>
           <DialogFooter>
             <Button intent="secondary" onClick={() => setReplaceOpen(false)}>Cancel</Button>
             <Button onClick={handleReplace}>Replace and restart</Button>

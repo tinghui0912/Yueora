@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import LegalLayout from '@/components/legal/LegalLayout';
 import PublicShell from '@/components/public/PublicShell';
+import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
@@ -27,7 +28,8 @@ export default function Copyright() {
           { heading: 'Repeat infringers', paragraphs: ['We may terminate the accounts of users who repeatedly upload infringing content.'] },
         ]}
       >
-        <div className="border-t border-line-subtle pt-6">
+        <Separator />
+        <div className="pt-6">
           <p className="type-body-small text-ink-secondary">Need to report copyrighted material?</p>
           <Button className="mt-3" onClick={() => { setOpen(true); setSent(false); }}>Submit a takedown request</Button>
         </div>

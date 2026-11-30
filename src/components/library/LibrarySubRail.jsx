@@ -156,3 +156,14 @@ export default function LibrarySubRail({ active, onSelect, folders, onCreateFold
     </div>
   );
 }
+
+/**
+ * LibraryMobileSubRail — canonical mobile subrail chrome owning subrail surface tokens.
+ */
+export function LibraryMobileSubRail({ children }) {
+  return (
+    <div className="border-b border-line-subrail bg-surface-subrail px-4 py-2.5 lg:hidden">
+      {children}
+    </div>
+  );
+}

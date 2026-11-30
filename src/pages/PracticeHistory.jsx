@@ -6,6 +6,7 @@ import { dayLabel, minutesLabel, modeLabel } from '@/lib/practiceUtils';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import EmptyState from '@/components/patterns/EmptyState';
+import { Surface } from '@/components/patterns/Surface';
 import PracticeHistoryRow from '@/components/practice/PracticeHistoryRow';
 import { Button } from '@/components/ui/button';
 import {
@@ -52,7 +53,7 @@ export default function PracticeHistory() {
           {Object.entries(groups).map(([date, items]) => (
             <section key={date}>
               <h2 className="mb-2 type-caption text-ink-tertiary">{date}</h2>
-              <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel overflow-hidden">
+              <Surface divided>
                 {items.map((a) => (
                   <PracticeHistoryRow
                     key={a.id}
@@ -60,7 +61,7 @@ export default function PracticeHistory() {
                     onSelect={setDetail}
                   />
                 ))}
-              </div>
+              </Surface>
             </section>
           ))}
         </div>

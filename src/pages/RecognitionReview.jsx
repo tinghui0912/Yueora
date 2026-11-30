@@ -10,6 +10,8 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import BackLink from '@/components/patterns/BackLink';
 import Surface from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import StateMessage from '@/components/patterns/StateMessage';
 import { useToast } from '@/components/ui/use-toast';
@@ -31,14 +33,14 @@ export default function RecognitionReview() {
 
   if (!imp) {
     return (
-      <div className="flex h-dvh items-center justify-center bg-surface-canvas">
+      <Surface tone="canvas" radius="none" border={false} className="flex h-dvh items-center justify-center">
         <StateMessage
           tone="neutral"
           title="Import not found"
           description="This import may have been removed, or the link may be incorrect."
           primaryAction={<Button onClick={() => navigate('/imports')}>Back to imports</Button>}
         />
-      </div>
+      </Surface>
     );
   }
 
@@ -58,7 +60,7 @@ export default function RecognitionReview() {
   return (
     <div className="flex h-dvh flex-col">
       {/* Top bar */}
-      <div className="flex items-center justify-between border-b border-line-subtle px-4 py-2.5 bg-surface-panel">
+      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2.5">
         <BackLink to={`/imports/${importId}`} label={imp.title} />
         <div className="flex items-center gap-3">
           {active && (
@@ -83,10 +85,11 @@ export default function RecognitionReview() {
           )}
           <span className="type-body-small text-ink-secondary">Recognition review</span>
         </div>
-      </div>
+      </Surface>
+      <Separator />
 
       {/* Mobile view toggle */}
-      <div className="border-b border-line-subtle md:hidden bg-surface-panel p-1">
+      <Surface tone="panel" radius="none" border={false} className="md:hidden p-1">
         <Tabs value={mobileView} onValueChange={setMobileView} className="w-full">
           <TabsList className="grid w-full grid-cols-2">
             <TabsTrigger value="original" className="flex items-center gap-1.5">
@@ -97,50 +100,54 @@ export default function RecognitionReview() {
             </TabsTrigger>
           </TabsList>
         </Tabs>
-      </div>
+      </Surface>
+      <Separator className="md:hidden" />
 
       <div className="flex min-h-0 flex-1">
         {/* Original scan — desktop */}
-        <div className="hidden w-1/3 shrink-0 flex-col border-r border-line-subtle md:flex">
-          <p className="border-b border-line-subtle px-4 py-2 type-caption text-ink-tertiary">Original scan</p>
-          <div className="flex-1 overflow-auto bg-surface-canvas p-4">
-            <div className="mx-auto max-w-sm rounded-container border border-line-subtle bg-surface-panel p-3">
+        <div className="hidden w-1/3 shrink-0 flex-col md:flex">
+          <p className="px-4 py-2 type-caption text-ink-tertiary">Original scan</p>
+          <Separator />
+          <Surface tone="canvas" radius="none" border={false} className="flex-1 overflow-auto p-4">
+            <Surface padding="sm" className="mx-auto max-w-sm p-3">
               <MockScanPage seed={importId + '-scan'} className="aspect-[3/4] w-full" showHighlight={!!active} highlightMeasure={active?.measure} />
               <p className="mt-2 text-center type-metadata text-ink-tertiary">Page 1 (scan)</p>
               {active && <p className="mt-1 text-center type-metadata text-brand">Highlight near measure {active.measure}</p>}
-            </div>
-          </div>
+            </Surface>
+          </Surface>
         </div>
+        <Separator orientation="vertical" className="hidden md:block" />
 
         {/* Original scan — mobile */}
         {mobileView === 'original' && (
-          <div className="flex-1 overflow-auto bg-surface-canvas p-4 md:hidden">
-            <div className="mx-auto max-w-sm rounded-container border border-line-subtle bg-surface-panel p-3">
+          <Surface tone="canvas" radius="none" border={false} className="flex-1 overflow-auto p-4 md:hidden">
+            <Surface padding="sm" className="mx-auto max-w-sm p-3">
               <MockScanPage seed={importId + '-scan'} className="aspect-[3/4] w-full" showHighlight={!!active} highlightMeasure={active?.measure} />
               <p className="mt-2 text-center type-metadata text-ink-tertiary">Page 1 (scan)</p>
               {active && <p className="mt-1 text-center type-metadata text-brand">Highlight near measure {active.measure}</p>}
-            </div>
-          </div>
+            </Surface>
+          </Surface>
         )}
 
         {/* Recognized score */}
         {(mobileView === 'recognized' || typeof window !== 'undefined') && (
-          <div className={`min-w-0 flex-1 overflow-auto bg-surface-canvas p-6 ${mobileView === 'original' ? 'hidden md:block' : ''}`}>
+          <Surface tone="canvas" radius="none" border={false} className={mobileView === 'original' ? 'min-w-0 flex-1 overflow-auto p-6 hidden md:block' : 'min-w-0 flex-1 overflow-auto p-6'}>
             <p className="mb-3 type-caption text-ink-tertiary">Recognized score</p>
             <Surface padding="lg" className="mx-auto max-w-3xl">
               <ScoreCanvas notes={notes} selectedIds={new Set()} onSelect={() => {}} zoom={1} activeIssueMeasure={active?.measure} />
               {active && (
-                <div className="mt-3 rounded-control border border-line-subtle bg-neutral-muted/50 px-3 py-2 text-ink-primary">
+                <Notice tone="muted" padding="sm" className="mt-3 px-3 py-2">
                   <p className="type-body-small font-medium">Measure {active.measure}: {active.type}</p>
                   <p className="type-metadata text-ink-secondary">{active.detail}</p>
-                </div>
+                </Notice>
               )}
             </Surface>
-          </div>
+          </Surface>
         )}
 
         {/* Issues panel — desktop */}
-        <div className="hidden w-72 shrink-0 overflow-y-auto border-l border-line-subtle p-4 md:block">
+        <Separator orientation="vertical" className="hidden md:block" />
+        <div className="hidden w-72 shrink-0 overflow-y-auto p-4 md:block">
           <IssuesPanel issues={issues} activeIssue={activeIssue} setActiveIssue={setActiveIssue} active={active} onMarkFixed={handleMarkFixed} onFixInEditor={() => navigate(`/score/${imp.scoreId}/edit`, { state: { importId, activeIssueId: active?.id } })} />
         </div>
       </div>
@@ -168,7 +175,8 @@ export default function RecognitionReview() {
             ))}
           </div>
           {active && (
-            <div className="mt-3 border-t border-line-subtle pt-3">
+            <div className="mt-3 pt-3">
+              <Separator className="mb-3" />
               <Button intent="secondary" size="sm" className="w-full" onClick={handleMarkFixed}>{active.resolved ? 'Mark as unresolved' : 'Mark as fixed'}</Button>
               <Button intent="secondary" size="sm" className="mt-2 w-full" onClick={() => navigate(`/score/${imp.scoreId}/edit`, { state: { importId, activeIssueId: active?.id } })}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Fix in editor</Button>
             </div>
@@ -177,7 +185,8 @@ export default function RecognitionReview() {
       </Sheet>
 
       {/* Bottom actions — desktop */}
-      <div className="hidden items-center justify-between border-t border-line-subtle px-4 py-3 md:flex bg-surface-panel">
+      <Separator className="hidden md:block" />
+      <Surface tone="panel" radius="none" border={false} className="hidden items-center justify-between px-4 py-3 md:flex">
         <span className="type-body-small text-ink-secondary">{reviewed} of {issues.length} reviewed</span>
         <div className="flex gap-2">
           <Link to={`/score/${imp.scoreId}/edit`} state={{ importId, activeIssueId: active?.id }}>
@@ -185,16 +194,17 @@ export default function RecognitionReview() {
           </Link>
           <Button intent="primary" onClick={handleLooksGood}><Check className="mr-1.5 icon-sm" /> Looks good</Button>
         </div>
-      </div>
+      </Surface>
 
       {/* Mobile bottom actions */}
-      <div className="flex items-center justify-between border-t border-line-subtle px-4 py-3 md:hidden bg-surface-panel" style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}>
+      <Separator className="md:hidden" />
+      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
         <span className="type-body-small text-ink-secondary">{reviewed}/{issues.length}</span>
         <div className="flex gap-2">
           <Link to={`/score/${imp.scoreId}/edit`} state={{ importId, activeIssueId: active?.id }}><Button intent="secondary" size="sm"><Pencil className="mr-1 icon-xs" /> Editor</Button></Link>
           <Button intent="primary" size="sm" onClick={handleLooksGood}><Check className="mr-1 icon-xs" /> Looks good</Button>
         </div>
-      </div>
+      </Surface>
     </div>
   );
 }
@@ -215,7 +225,8 @@ function IssuesPanel({ issues, activeIssue, setActiveIssue, active, onMarkFixed,
         ))}
       </div>
       {active && (
-        <div className="mt-4 border-t border-line-subtle pt-3 space-y-2">
+        <div className="mt-4 pt-3 space-y-2">
+          <Separator className="mb-3" />
           <Button intent="secondary" size="sm" className="w-full" onClick={onMarkFixed}>{active.resolved ? 'Mark as unresolved' : 'Mark as fixed'}</Button>
           <Button intent="secondary" size="sm" className="w-full" onClick={onFixInEditor}><Pencil className="mr-1.5 icon-xs" /> Fix in editor</Button>
         </div>

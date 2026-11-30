@@ -6,7 +6,10 @@ import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import EmptyState from '@/components/patterns/EmptyState';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
+import { Surface } from '@/components/patterns/Surface';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
+import { Progress } from '@/components/ui/progress';
 import { Button } from '@/components/ui/button';
 
 const tabs = [
@@ -84,30 +87,32 @@ export default function Imports() {
           />
         </div>
       ) : (
-        <div className="mt-4 divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel overflow-hidden">
+        <Surface divided className="mt-4">
           {list.map((imp) => (
-            <Link key={imp.id} to={`/imports/${imp.id}`} className="block p-4 transition-colors hover:bg-neutral-hover">
-              <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-ink-primary">{imp.title}</p>
-                  <p className="type-body-small text-ink-tertiary">Started {imp.started} · {imp.pages} pages · {imp.source}</p>
+            <InteractiveRow asChild key={imp.id}>
+              <Link to={`/imports/${imp.id}`} className="block p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-ink-primary">{imp.title}</p>
+                    <p className="type-body-small text-ink-tertiary">Started {imp.started} · {imp.pages} pages · {imp.source}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <StatusIndicator tone={statusTone[imp.status]} label={statusLabel[imp.status]} pulse={imp.status === 'processing'} />
+                    <ChevronRight className="h-4 w-4 text-ink-tertiary" />
+                  </div>
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <StatusIndicator tone={statusTone[imp.status]} label={statusLabel[imp.status]} pulse={imp.status === 'processing'} />
-                  <ChevronRight className="h-4 w-4 text-ink-tertiary" />
-                </div>
-              </div>
-              {imp.status === 'processing' && (
-                <div className="mt-3">
-                  <div className="mb-1 flex justify-between type-metadata text-ink-tertiary"><span>Recognizing notation…</span><span>{imp.progress}%</span></div>
-                  <div className="h-1.5 w-full overflow-hidden rounded-full bg-neutral-muted"><div className="h-full rounded-full bg-brand transition-all duration-1000" style={{ width: `${imp.progress}%` }} /></div>
-                </div>
-              )}
-              {imp.status === 'failed' && <p className="mt-2 type-body-small text-danger">{imp.failure}</p>}
-              <p className="mt-2 type-body-small text-brand">{nextAction[imp.status]}</p>
-            </Link>
+                {imp.status === 'processing' && (
+                  <div className="mt-3">
+                    <div className="mb-1 flex justify-between type-metadata text-ink-tertiary"><span>Recognizing notation…</span><span>{imp.progress}%</span></div>
+                    <Progress value={imp.progress} className="h-1.5" />
+                  </div>
+                )}
+                {imp.status === 'failed' && <p className="mt-2 type-body-small text-danger">{imp.failure}</p>}
+                <p className="mt-2 type-body-small text-brand">{nextAction[imp.status]}</p>
+              </Link>
+            </InteractiveRow>
           ))}
-        </div>
+        </Surface>
       )}
     </AppPage>
   );

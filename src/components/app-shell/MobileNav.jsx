@@ -4,13 +4,17 @@ import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/
 
 const navTabBase = 'flex flex-col items-center justify-center gap-1 min-h-12 py-1.5 type-mobile-nav font-medium transition-colors select-none min-w-0';
 
-export default function MobileNav() {
+export default function MobileNav({ embedded = false }) {
   return (
     <nav
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-line-subtle/50 bg-surface-panel/95 backdrop-blur-lg md:hidden"
-      style={{ paddingBottom: 'max(0.35rem, env(safe-area-inset-bottom))' }}
+      className={
+        embedded
+          ? 'grid grid-cols-5 items-center border-t border-line-subtle/50 bg-surface-panel/95'
+          : 'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-line-subtle/50 bg-surface-panel/95 backdrop-blur-lg md:hidden'
+      }
+      style={{ paddingBottom: embedded ? undefined : 'max(0.35rem, env(safe-area-inset-bottom))' }}
       aria-label="Mobile navigation"
-      data-qa="mobile-navigation"
+      data-qa={embedded ? 'mobile-navigation-preview' : 'mobile-navigation'}
     >
       <NavLink
         to="/practice"

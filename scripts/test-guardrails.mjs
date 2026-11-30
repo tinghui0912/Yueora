@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
-import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens } from './lib/visual-recipe-guard.mjs';
+import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
@@ -10,6 +10,8 @@ import {
   YUEORA_VISUAL_RECIPE_MANIFEST,
   YUEORA_AUTHORIZED_RECIPES,
   YUEORA_NATIVE_RECIPES,
+  YUEORA_NUMIS_RECIPES,
+  COMPONENT_PROVENANCE_INDEX,
 } from './lib/numis-visual-provenance-manifest.mjs';
 
 console.log('🧪 Running Design System Guardrail Regression Tests...\n');
@@ -3018,19 +3020,30 @@ if (checkDocTruth(agentsMutatedBtn).length > 0) {
 }
 
 totalTests++;
+const expectedTotalStr = String(YUEORA_AUTHORIZED_RECIPES.length);
+const expectedNumisStr = String(YUEORA_NUMIS_RECIPES.length);
+const expectedNativeStr = String(YUEORA_NATIVE_RECIPES.length);
+const expectedComponentCountStr = String(Object.keys(COMPONENT_PROVENANCE_INDEX).length);
+
 if (
   realAgentsContent.includes('size="regular|compact"') &&
-  realAgentsContent.includes('All 57 authorized recipes') &&
+  realAgentsContent.includes(expectedTotalStr) &&
+  realAgentsContent.includes(expectedNumisStr) &&
+  realAgentsContent.includes(expectedNativeStr) &&
+  realAgentsContent.includes(expectedComponentCountStr) &&
+  realAgentsContent.includes('BANNED_DOM_VISUAL_BASE') &&
   realAgentsContent.includes('numis-reference') &&
   realAgentsContent.includes('yueora-native') &&
   realDocsContent.includes('size="regular"') &&
   realDocsContent.includes('size="compact"') &&
   realDocsContent.includes('FilterTabs') &&
   realDocsContent.includes('COMPONENT_PROVENANCE_INDEX') &&
+  realDocsContent.includes(expectedTotalStr) &&
+  realDocsContent.includes(expectedComponentCountStr) &&
   checkDocTruth(realAgentsContent).length === 0 &&
   checkDocTruth(realDocsContent).length === 0
 ) {
-  console.log('  ✓ [PASS as expected] Real AGENTS.md & docs/design-system.md match 57 recipes (41 numis-reference, 16 yueora-native) and 2 SegmentedControl sizes');
+  console.log(`  ✓ [PASS as expected] Real AGENTS.md & docs/design-system.md match ${expectedTotalStr} recipes (${expectedNumisStr} numis-reference, ${expectedNativeStr} yueora-native), ${expectedComponentCountStr} components, and 2 SegmentedControl sizes`);
   passedTests++;
 } else {
   console.error('  ❌ [FAIL] Real AGENTS.md or docs/design-system.md switcher/recipe documentation out of sync');
@@ -3365,6 +3378,264 @@ assertNegative(
   `import PracticeStatCard from '@/components/practice/PracticeStatCard'; export default function P(){ return <PracticeStatCard className="shadow-md" title="T" value={1} />; }`,
   'PracticeStatCard appearance override'
 );
+
+// -----------------------------------------------------------------------------
+// 13. Native Recipe AST Mutations, Page Visual Invention & Provenance Integrity
+// -----------------------------------------------------------------------------
+console.log('\n🧪 Testing Native Recipe AST Mutations, Page Visual Invention & Provenance Integrity:');
+
+function assertNativeRecipeMutation(name, mutatedContent, expectedMessageSubstr, recipeId = 'native-field', ownerPath = 'src/components/ui/field.jsx') {
+  totalTests++;
+  const recipe = YUEORA_NATIVE_RECIPES.find((r) => r.id === recipeId);
+  if (!recipe) {
+    console.error(`  ❌ [TEST SETUP ERROR] Recipe '${recipeId}' not found`);
+    failedTests++;
+    return;
+  }
+  const issues = verifyVisualRecipes([recipe], {
+    contentOverrides: { [ownerPath]: mutatedContent },
+  });
+  const hit = issues.some((i) => !expectedMessageSubstr || String(i.message || '').includes(expectedMessageSubstr) || String(i.matched || '').includes(expectedMessageSubstr));
+  if (issues.length > 0 && hit) {
+    console.log(`  ✓ [FAIL as expected] ${name}`);
+    passedTests++;
+  } else {
+    console.error(`  ❌ [UNEXPECTED PASS] ${name}`);
+    console.error(`     Expected issue matching: ${expectedMessageSubstr}`);
+    console.error(`     Actual issues: ${JSON.stringify(issues)}`);
+    failedTests++;
+  }
+}
+
+const fieldCode = fs.readFileSync('src/components/ui/field.jsx', 'utf8');
+
+// 13a. Native recipe AST positive & negative mutations on real owner source
+totalTests++;
+{
+  const recipe = YUEORA_NATIVE_RECIPES.find((r) => r.id === 'native-field');
+  const issues = verifyVisualRecipes([recipe]);
+  if (issues.length === 0) {
+    console.log('  ✓ [PASS as expected] Unmodified native-field passes native AST recipe enforcement');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED FAIL] Unmodified native-field failed:', issues);
+    failedTests++;
+  }
+}
+
+assertNativeRecipeMutation(
+  'Native owner dropping required visual token (text-danger) rejected fail-closed',
+  fieldCode.replace(/text-danger/g, 'text-ink-primary'),
+  'missing required visual token'
+);
+assertNativeRecipeMutation(
+  'Native owner injecting unregistered arbitrary visual token (bg-amber-500) rejected fail-closed',
+  fieldCode.replace('text-danger', 'text-danger bg-amber-500'),
+  'unregistered visual token'
+);
+assertNativeRecipeMutation(
+  'Native owner injecting forbidden visual token (shadow-xs) rejected fail-closed',
+  fieldCode.replace('text-danger', 'text-danger shadow-xs'),
+  'forbidden visual token'
+);
+assertNativeRecipeMutation(
+  'Native owner injecting retired legacy token (text-muted-foreground) rejected fail-closed',
+  fieldCode.replace('text-ink-secondary', 'text-muted-foreground'),
+  'retired legacy token'
+);
+assertNativeRecipeMutation(
+  'Native owner injecting unanalyzable dynamic className expression rejected fail-closed',
+  fieldCode.replace("className={cn('space-y-1.5', className)}", "className={dynamicStyleFn()}"),
+  'unanalyzable dynamic className'
+);
+assertNativeRecipeMutation(
+  'Native owner injecting unauthorized inline style={{ transform }} rejected fail-closed',
+  fieldCode.replace("className={cn('space-y-1.5', className)}", "className={cn('space-y-1.5', className)} style={{ transform: 'translateY(-4px)' }}"),
+  'unregistered inline style property'
+);
+
+// 13b. Page-level visual invention & inline style/dynamic class/spread mutations
+assertNegative(
+  'Page inventing raw panel styling on <div> rejected fail-closed',
+  `export default function P(){ return <div className="bg-surface-panel rounded-container border border-line-subtle p-6">Custom box</div>; }`,
+  'Page-level visual invention on <div>',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page adding shadow-md or hover:-translate-y-1 on <div> rejected fail-closed',
+  `export default function P(){ return <div className="shadow-md hover:-translate-y-1">Lift</div>; }`,
+  'Page-level interaction styling on <div>',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page injecting inline style={{ backgroundColor }} on <div> rejected fail-closed',
+  `export default function P(){ return <div style={{ backgroundColor: '#ffffff' }}>Styled</div>; }`,
+  'Inline style={{...}} on page element <div> is banned',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page passing dynamic variable className on <div> rejected fail-closed',
+  `export default function P(){ const c = 'bg-brand'; return <div className={c}>Dyn</div>; }`,
+  'Dynamic unanalyzable className on page element <div>',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page passing JSX spread attribute {...props} on <div> rejected fail-closed',
+  `export default function P(props){ return <div {...props}>Spread</div>; }`,
+  'JSX spread attribute on page element <div> is prohibited',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page styling <Link> directly with visual background/radius rejected fail-closed',
+  `import { Link } from 'react-router-dom'; export default function P(){ return <Link to="/help" className="bg-brand text-brand-foreground rounded-control px-4 py-2">Go</Link>; }`,
+  'Page-level visual invention on <Link>',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page overriding <Surface> with custom border/bg rejected fail-closed',
+  `import { Surface } from '@/components/patterns/Surface'; export default function P(){ return <Surface className="bg-brand border-danger">Panel</Surface>; }`,
+  'Surface appearance override',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page overriding <Notice> with custom bg-emerald-500 rejected fail-closed',
+  `import { Notice } from '@/components/patterns/Notice'; export default function P(){ return <Notice tone="muted" className="bg-emerald-500">Hi</Notice>; }`,
+  'Notice appearance override',
+  'src/pages/TestPage.jsx'
+);
+assertNegative(
+  'Page overriding <MarketingSection> with shadow-lg rejected fail-closed',
+  `import { MarketingSection } from '@/components/public/MarketingSection'; export default function P(){ return <MarketingSection className="shadow-lg">Hi</MarketingSection>; }`,
+  'MarketingSection appearance override',
+  'src/pages/TestPage.jsx'
+);
+assertPositive(
+  'Page composing layout grids, spacing, and Surface/Notice primitives cleanly passes',
+  `import { Surface } from '@/components/patterns/Surface'; import { Notice } from '@/components/patterns/Notice'; export default function P(){ return <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-4"><Surface tone="panel" padding="md" className="space-y-3"><Notice tone="muted">Ok</Notice></Surface></div>; }`,
+  'src/pages/TestPage.jsx'
+);
+
+// 13c. Manifest & provenance integrity mutation tests
+totalTests++;
+{
+  const n0 = YUEORA_NATIVE_RECIPES[0];
+  const n1 = YUEORA_NATIVE_RECIPES[1];
+  const dupNative = {
+    ...n1,
+    sourceSearch: {
+      ...n1.sourceSearch,
+      searchedFiles: [...n0.sourceSearch.searchedFiles],
+      searchTerms: [...n0.sourceSearch.searchTerms],
+      conclusion: n0.sourceSearch.conclusion,
+    },
+  };
+  const issues = verifyVisualRecipes([n0, dupNative]);
+  if (issues.some((i) => i.message.includes('identical'))) {
+    console.log('  ✓ [FAIL as expected] Duplicated sourceSearch evidence across two native recipes rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Duplicated sourceSearch evidence was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const n0 = YUEORA_NATIVE_RECIPES[0];
+  const badSearchFile = {
+    ...n0,
+    sourceSearch: {
+      ...n0.sourceSearch,
+      searchedFiles: [n0.sourceSearch.searchedFiles[0], 'src/components/NonExistentFrozenFile.jsx'],
+    },
+  };
+  const issues = verifyVisualRecipes([badSearchFile]);
+  if (issues.some((i) => i.message.includes('missing from frozen Numis metadata'))) {
+    console.log('  ✓ [FAIL as expected] Native sourceSearch referencing missing frozen snapshot file rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Missing frozen snapshot file in sourceSearch was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const n0 = YUEORA_NATIVE_RECIPES[0];
+  const badSpec = {
+    ...n0,
+    specs: {
+      ...n0.specs,
+      focus: { applicable: true },
+    },
+  };
+  const issues = verifyVisualRecipes([badSpec]);
+  if (issues.some((i) => i.message.includes('specs.focus') && i.message.includes('missing required machine-checkable'))) {
+    console.log('  ✓ [FAIL as expected] Malformed structured 7-part specs.focus without required fields rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Malformed structured spec was not rejected:', issues);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const badIndex = {
+    ...COMPONENT_PROVENANCE_INDEX,
+    'src/components/patterns/Notice.jsx': {
+      origin: 'yueora-native',
+      recipeIds: [],
+    },
+  };
+  const report = getComponentProvenanceReport({ provenanceIndex: badIndex });
+  if (report.issues.some((i) => i.message.includes('has empty recipeIds'))) {
+    console.log('  ✓ [FAIL as expected] Visual component in COMPONENT_PROVENANCE_INDEX with empty recipeIds rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Empty recipeIds on component was not rejected:', report.issues);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const badIndex = {
+    ...COMPONENT_PROVENANCE_INDEX,
+    'src/components/patterns/Notice.jsx': {
+      origin: 'numis-reference',
+      recipeIds: ['native-notice-callout'],
+    },
+  };
+  const report = getComponentProvenanceReport({ provenanceIndex: badIndex });
+  if (report.issues.some((i) => i.message.includes('missing or wrong-origin recipe'))) {
+    console.log('  ✓ [FAIL as expected] Origin mismatch between COMPONENT_PROVENANCE_INDEX and recipe rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Origin mismatch was not rejected:', report.issues);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const numis0 = YUEORA_NUMIS_RECIPES[0];
+  const brokenParity = {
+    ...numis0,
+    interactionParity: {
+      ...numis0.interactionParity,
+      hover: '',
+    },
+  };
+  const issues = verifyVisualRecipes([brokenParity]);
+  if (issues.some((i) => i.message.includes('missing required interactionParity.hover'))) {
+    console.log('  ✓ [FAIL as expected] Missing interactionParity.hover on Numis recipe rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] Missing interactionParity.hover was not rejected:', issues);
+    failedTests++;
+  }
+}
 
 // -----------------------------------------------------------------------------
 // SUMMARY

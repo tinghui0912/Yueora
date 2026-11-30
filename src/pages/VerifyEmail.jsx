@@ -6,6 +6,7 @@ import ExternalShell from '@/components/external/ExternalShell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Notice } from '@/components/patterns/Notice';
 import { toast } from '@/components/ui/use-toast';
 
 export default function VerifyEmail() {
@@ -64,9 +65,9 @@ export default function VerifyEmail() {
   return (
     <ExternalShell>
       <div className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center md:px-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-line-subtle bg-surface-panel text-brand">
+        <Notice tone="circle" className="h-12 w-12">
           <MailCheck className="icon-xl" aria-hidden="true" />
-        </div>
+        </Notice>
         <h1 className="mt-5 type-page-title text-ink-primary">Check your email</h1>
         <p className="mt-2 type-body-small text-ink-secondary">
           We sent a 6-digit code to {email || 'your email'}. Enter it below to verify your account.

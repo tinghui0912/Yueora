@@ -2,8 +2,13 @@
   "repository": "tinghui0912/NumisCollection",
   "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
   "tree": "9602c27dce5c2625c0e7251acfae8c1be6b5c725",
-  "fileCount": 37,
+  "fileCount": 58,
   "files": {
+    "src/App.jsx": {
+      "sha256": "05fb48c7d1d89e6be791db0f6ce679df672e1ef2abfd91127349a3b92a09a77e",
+      "gitBlobSha": "01db8e3b7ceca8fa863312188a806b54215b5ba5",
+      "bytes": 2456
+    },
     "src/components/AuthLayout.jsx": {
       "sha256": "27191e5279ab7a6d30609f7954c64edf586ce11817ca50ca63ed03bd432629ce",
       "gitBlobSha": "93f70ef0423a0cfc0e548452574a59cdcdabec3a",
@@ -19,20 +24,70 @@
       "gitBlobSha": "e2ef8d0cde869ca35e8b734a8eb0843bf107713d",
       "bytes": 4094
     },
+    "src/components/collection/CollectionFilters.jsx": {
+      "sha256": "32b089933b2bc49bd87f9f7ccb6bb634cea626b600cd77363e35d464f1bf8838",
+      "gitBlobSha": "210e3929c48f58d3d7c13e5d7d01044eda59ecb9",
+      "bytes": 1792
+    },
     "src/components/collection/EmptyState.jsx": {
       "sha256": "84382cb70b63509eae5f805346ff5122c812f3ae3ac232e66bfe668f75b0c05d",
       "gitBlobSha": "f87d027ab4f09eba1f0b48a446bd5bfe60b220d6",
       "bytes": 873
+    },
+    "src/components/collection/EstimationTab.jsx": {
+      "sha256": "c561385ffb71a2c7479e1770363c27aa2e85ea51acc839d27630b57ff1c8b245",
+      "gitBlobSha": "f9d867e440bd443b60f0243a4a3c0828e588a5e7",
+      "bytes": 13284
     },
     "src/components/collection/ItemCard.jsx": {
       "sha256": "82ce6da0b3cdf137c3c6dae041870f2c912ed85cf539c3ebd4d4c03bbd85f5eb",
       "gitBlobSha": "838a92bd6881f215451f0c2b738c3dcaf9ca83b2",
       "bytes": 4028
     },
+    "src/components/collection/ItemDetailDialog.jsx": {
+      "sha256": "575e878597bfd78cbb3f871b143827238e9f0c1076e86003973e74dcefc739ef",
+      "gitBlobSha": "3a3cb590f39d583ce3890efd1ebd2a5bc555f48d",
+      "bytes": 4233
+    },
+    "src/components/collection/ItemFormDialog.jsx": {
+      "sha256": "c2f8adec9621beaeb7c2ebe0a4297eb49701c7240b1ee4f7ad4a0b668f919b03",
+      "gitBlobSha": "9d88e1e2abd3c24544e7dc77850d7da070a36e08",
+      "bytes": 14189
+    },
+    "src/components/collection/NumistaImagePicker.jsx": {
+      "sha256": "3335923f90ba495f12d9c668d1a0b984f85d89986c3a8efc0a18f6f9533dfafb",
+      "gitBlobSha": "a9d42526451b90981b1e6ecdb98aa196007d0f47",
+      "bytes": 4156
+    },
+    "src/components/collection/NumistaSearch.jsx": {
+      "sha256": "c1fe72b6f707f89c381aa0688f6c09c5c1346eeed8061ba14d4e87732e0449c5",
+      "gitBlobSha": "53429edf5dbc7fd8552f6e328657e122b3c77649",
+      "bytes": 8948
+    },
     "src/components/collection/StatCard.jsx": {
       "sha256": "8a95d14ca1be080da8c5d750371791b543cbf067c0e8fba4c535286e335a29eb",
       "gitBlobSha": "d8707b993152b3aab181b6f191b03f25878cb406",
       "bytes": 1033
+    },
+    "src/components/collections/CollectionCard.jsx": {
+      "sha256": "c95fa417c764d3baf37823bc2c392d9ed7fd1ed5ee430aa2b189c1fb88426230",
+      "gitBlobSha": "608bf82e76276db94645d20cdfbe219a4e8aff37",
+      "bytes": 3773
+    },
+    "src/components/collections/CollectionDetailDialog.jsx": {
+      "sha256": "f526ae744d12fe556e07d4ee9ca11ff4942b96cebeda73d4c84f3a08bd113b33",
+      "gitBlobSha": "263361d278d121e46f5f3e15924b37865715eb9d",
+      "bytes": 5163
+    },
+    "src/components/collections/CollectionFormDialog.jsx": {
+      "sha256": "cc4c6a682b60bd668b21a7458bac463cafd7f58c1b53ee5ff483d016b9eb7023",
+      "gitBlobSha": "66e3fe610976fd30ec739ef32364c1bd0de84c36",
+      "bytes": 7758
+    },
+    "src/components/layout/AppLayout.jsx": {
+      "sha256": "9bb2d6045116d0b7bf584fb4e439e04b4c37bc3ad8298b7f3b6c1af6e96e9228",
+      "gitBlobSha": "f63542dab00813d849d21bbd8fdd42d78f271832",
+      "bytes": 365
     },
     "src/components/layout/MobileNav.jsx": {
       "sha256": "f0141daacba9424292eda033218b88389b94e1cb8c419f7f6127b2ac9825afbd",
@@ -44,6 +99,11 @@
       "gitBlobSha": "cd68b1d64fcd69b470d1f19ac6ab9f446ab21200",
       "bytes": 2353
     },
+    "src/components/ui/alert.jsx": {
+      "sha256": "c5baf27fb6a4bf130236fa0f336c21084fee192e8215bb6b20c87436c27f3b38",
+      "gitBlobSha": "28597e84ffa7ba757fb992076bc5340fd9d567a0",
+      "bytes": 1335
+    },
     "src/components/ui/avatar.jsx": {
       "sha256": "703fb6852952bd039b68dc494c004eee1d835fa12647b851722ab9b6b3058b32",
       "gitBlobSha": "4920324321522fb9ac382a6898083bbd641f154b",
@@ -54,10 +114,20 @@
       "gitBlobSha": "a687ebad024768896157580c5884e8c6c0c0f502",
       "bytes": 990
     },
+    "src/components/ui/breadcrumb.jsx": {
+      "sha256": "4c0972765dc0212c5101446cb931db44b7db68a21ef9d7bc8a75c46f9bb96e42",
+      "gitBlobSha": "4d782a4ab4de4d6aeca4c53ca081a14d63eb2bc2",
+      "bytes": 2271
+    },
     "src/components/ui/button.jsx": {
       "sha256": "6c28699c64ff8c36ec5a2baf835d6bfa141cedeaf472b97d64671dac6cf7cbf8",
       "gitBlobSha": "7383248a80c7da8bf84784431e9a7e3d1a8cbaf5",
       "bytes": 1679
+    },
+    "src/components/ui/card.jsx": {
+      "sha256": "8ab6f42e722e9c51752ce2f14aabb2696bddc0b6818041fb8f313f670955c2c4",
+      "gitBlobSha": "2985cca80f03eae3175a3ee94936204141e38b6f",
+      "bytes": 1440
     },
     "src/components/ui/checkbox.jsx": {
       "sha256": "b0260cb7767493d8273f5def1b7d32e844d068db5f5760258d333ae6ad88f0d8",
@@ -108,6 +178,11 @@
       "sha256": "10ced1e6932e4fe53d6c18201f50b8bb4b334b4372f01ce5f0993aa2a6bb9110",
       "gitBlobSha": "9d9b615d5c68f561819c076f631c4aeeb3641ac6",
       "bytes": 1135
+    },
+    "src/components/ui/scroll-area.jsx": {
+      "sha256": "3de4bed34be51a940243b0fbf8c6d9324ecb416a91a919d65ca18d15a7ba32a1",
+      "gitBlobSha": "dc3d3840ca9a57627ec2edcc938111a877c67761",
+      "bytes": 1362
     },
     "src/components/ui/select.jsx": {
       "sha256": "15c7a0e4c45b655ffa8d3f3be8bdaab727a19fd6baa95b34056bf02c7254243e",
@@ -164,6 +239,11 @@
       "gitBlobSha": "2298a763f012cf28438b4842d0bb984da153453d",
       "bytes": 785
     },
+    "src/components/ui/toggle-group.jsx": {
+      "sha256": "1c7566b9f2aa00f0afdf161527be90588a11386158dca55425ea0d8c0e3883e4",
+      "gitBlobSha": "c1cfc9a1441c3c1d72f3085b328ad29893642dea",
+      "bytes": 1284
+    },
     "src/components/ui/toggle.jsx": {
       "sha256": "e8fe6de52ef73d6fa868229ae7a21e681fb3088975847d6ee65a8387731c1c79",
       "gitBlobSha": "49d072c2bc04281405a6c1c613ec4ed222e42bf3",
@@ -174,6 +254,21 @@
       "gitBlobSha": "4cca6c16c89d36cfbd5015cc4a887d6865477296",
       "bytes": 1091
     },
+    "src/index.css": {
+      "sha256": "f19d261014026d847e9d0cb13779e5690852ff4274c2c0d1e3fd6765682aefff",
+      "gitBlobSha": "954d16252425b64383a330e37967cf6bdffd676c",
+      "bytes": 2531
+    },
+    "src/pages/CoinsCollection.jsx": {
+      "sha256": "7b19ff9ee35c3e55ed3afaf63e02180483c93859ac84f94f285f745ff192794e",
+      "gitBlobSha": "1fc868f449964f382198ea2014f8144a0d8e9572",
+      "bytes": 4921
+    },
+    "src/pages/Collections.jsx": {
+      "sha256": "50e61cd7875f7d25d8a407039da87e17dc601652804b55e32d8c627db5b29f86",
+      "gitBlobSha": "c27a22a12fcadaf462c4c1b40fb2f6beb765b465",
+      "bytes": 4075
+    },
     "src/pages/Dashboard.jsx": {
       "sha256": "eba5b49250466a20cf5976872b8fd158c153e26a3d1eb61ec8d52727c32111f8",
       "gitBlobSha": "bcc97a097bf827a960886e0621e0096fa7e07805",
@@ -183,6 +278,16 @@
       "sha256": "5e6d3a4aa443fecb2776ba50d48c94c3ff93b70ee0db0a98f1045285e0835c32",
       "gitBlobSha": "f873d44cea07022196f1a5edae5b078b58575473",
       "bytes": 3968
+    },
+    "src/pages/OAuthConsent.jsx": {
+      "sha256": "010ab0d83bb6b84c371b7895c99b8ae6fa21b06253c4a705bf3edea4d18d030a",
+      "gitBlobSha": "8fb9ca5abd3b8f23158e3254c90d27ce80bd6ca7",
+      "bytes": 9904
+    },
+    "src/pages/PriceAlerts.jsx": {
+      "sha256": "8b0b29228f9e008bc219452c8ac6c93e11d9d158155f3d1f59fb7d498eab90c1",
+      "gitBlobSha": "36b4d97211f0dfc89bddb97165b40342752fa99f",
+      "bytes": 6271
     },
     "src/pages/UserProfile.jsx": {
       "sha256": "0dbba3208962cf2e80d5b78f528b226b94bb70f7d778205b4370d9f3bc287e36",

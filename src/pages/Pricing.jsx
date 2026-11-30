@@ -4,6 +4,9 @@ import { Check, ArrowRight } from 'lucide-react';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Separator } from '@/components/ui/separator';
+import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import Reveal from '@/components/public/Reveal';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
@@ -86,7 +89,7 @@ export default function Pricing() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Free Plan (White Panel) */}
             <Reveal delay={0.05} y={32}>
-              <div className="h-full rounded-container p-6 sm:p-8 md:p-9 bg-surface-panel border border-line-subtle flex flex-col justify-between hover:border-line-strong hover:-translate-y-1 transition-all duration-300">
+              <Surface padding="lg" interactive className="h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-6">
                     <span className="type-eyebrow text-ink-tertiary">
@@ -112,7 +115,8 @@ export default function Pricing() {
                     Free forever. No credit card required.
                   </p>
 
-                  <div className="mt-7 pt-5 border-t border-line-subtle">
+                  <Separator className="mt-7" />
+                  <div className="pt-5">
                     <ul className="space-y-3 type-body-small text-ink-secondary">
                       <li className="flex items-start gap-2.5">
                         <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
@@ -145,20 +149,22 @@ export default function Pricing() {
                     </Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             </Reveal>
 
             {/* Plus Plan — Featured Middle Panel (Most Popular) */}
             <Reveal delay={0.1} y={32}>
-              <div className="relative h-full rounded-container p-6 sm:p-8 md:p-9 bg-surface-panel text-ink-primary border-2 border-brand flex flex-col justify-between hover:-translate-y-1 transition-all duration-300">
+              <Surface padding="lg" featured interactive className="relative h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-6">
                     <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <span className="rounded-full bg-brand-soft px-3 py-0.5 type-metadata font-medium text-brand-soft-foreground">
-                      Most Popular
-                    </span>
+                    <Notice tone="brand-pill" padding="xs" asChild>
+                      <span className="px-3 type-metadata font-medium">
+                        Most Popular
+                      </span>
+                    </Notice>
                   </div>
 
                   <h3 className="type-display font-medium text-ink-primary">
@@ -182,7 +188,8 @@ export default function Pricing() {
                       : 'Billed monthly. Change or cancel anytime.'}
                   </p>
 
-                  <div className="mt-7 pt-5 border-t border-line-subtle">
+                  <Separator className="mt-7" />
+                  <div className="pt-5">
                     <ul className="space-y-3 type-body-small text-ink-primary">
                       <li className="flex items-start gap-2.5">
                         <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
@@ -237,12 +244,12 @@ export default function Pricing() {
                     </>
                   )}
                 </div>
-              </div>
+              </Surface>
             </Reveal>
 
             {/* Pro Plan — Highest Capability Tier (White Panel) */}
             <Reveal delay={0.15} y={32}>
-              <div className="h-full rounded-container p-6 sm:p-8 md:p-9 bg-surface-panel border border-line-subtle flex flex-col justify-between hover:border-line-strong hover:-translate-y-1 transition-all duration-300">
+              <Surface padding="lg" interactive className="h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-6">
                     <span className="type-eyebrow text-ink-tertiary">
@@ -274,7 +281,8 @@ export default function Pricing() {
                       : 'Billed monthly. Change or cancel anytime.'}
                   </p>
 
-                  <div className="mt-7 pt-5 border-t border-line-subtle">
+                  <Separator className="mt-7" />
+                  <div className="pt-5">
                     <ul className="space-y-3 type-body-small text-ink-secondary">
                       <li className="flex items-start gap-2.5">
                         <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
@@ -333,7 +341,7 @@ export default function Pricing() {
                     </>
                   )}
                 </div>
-              </div>
+              </Surface>
             </Reveal>
           </div>
 
@@ -347,28 +355,7 @@ export default function Pricing() {
                 </h2>
               </div>
 
-              <Surface className="overflow-x-auto">
-                <table className="w-full type-body-small">
-                  <thead>
-                    <tr className="border-b border-line-subtle bg-neutral-muted/40">
-                      <th className="px-6 py-4 text-left font-medium text-ink-secondary">Feature</th>
-                      <th className="px-6 py-4 text-center font-medium text-ink-primary">Free</th>
-                      <th className="px-6 py-4 text-center font-medium text-ink-primary bg-neutral-muted/30">Plus</th>
-                      <th className="px-6 py-4 text-center font-medium text-ink-primary">Pro</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line-subtle">
-                    {features.map((f) => (
-                      <tr key={f.key} className="hover:bg-neutral-hover transition-colors">
-                        <td className="px-6 py-4 text-ink-secondary">{f.label}</td>
-                        <td className="px-6 py-4 text-center text-ink-primary">{renderVal(plans.free[f.key])}</td>
-                        <td className="px-6 py-4 text-center font-medium text-ink-primary bg-neutral-muted/30">{renderVal(plans.plus[f.key])}</td>
-                        <td className="px-6 py-4 text-center font-medium text-ink-primary">{renderVal(plans.pro[f.key])}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Surface>
+              <PlanComparisonTable features={features} plans={plans} />
             </Reveal>
 
             {/* Prototype and Legal Footnote */}
@@ -394,10 +381,4 @@ export default function Pricing() {
       </AppPage>
     </PublicShell>
   );
-}
-
-function renderVal(v) {
-  if (v === true) return <Check className="mx-auto h-4 w-4 text-ink-primary" />;
-  if (v === false) return <span className="text-ink-tertiary">—</span>;
-  return v;
 }

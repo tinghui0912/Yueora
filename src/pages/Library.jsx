@@ -9,13 +9,16 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import { getScoreQuota, getEffectiveScoreUsage } from '@/lib/commercialEntitlements';
 import ScoreCard from '@/components/library/ScoreCard';
 import ScorePreview from '@/components/library/ScorePreview';
-import LibrarySubRail from '@/components/library/LibrarySubRail';
+import LibrarySubRail, { LibraryMobileSubRail } from '@/components/library/LibrarySubRail';
 import RepertoireGrid from '@/components/library/RepertoireGrid';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
 import Surface from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import { Separator } from '@/components/ui/separator';
 import EmptyState from '@/components/patterns/EmptyState';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
@@ -186,7 +189,7 @@ export default function Library() {
 
       <div className="min-w-0 flex-1">
         {/* Mobile folio filter rail */}
-        <div className="border-b border-line-subrail bg-surface-subrail px-4 py-2.5 lg:hidden">
+        <LibraryMobileSubRail>
           <FilterTabs aria-label="Collections and folders" className="overflow-x-auto no-scrollbar flex-nowrap">
             {librarySections.map((item) => (
               <FilterTab
@@ -221,16 +224,16 @@ export default function Library() {
               Trash
             </FilterTab>
           </FilterTabs>
-        </div>
+        </LibraryMobileSubRail>
 
         {/* Hero: "Pick up where you left off" - Resume Playing Card */}
         {!isTrash && !search && active === 'all' && continueScore && (
           <div className="mx-4 mt-6 md:mx-8">
             <Surface interactive padding="none" className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-4 min-w-0">
-                <div className="hidden h-14 w-20 shrink-0 overflow-hidden rounded-control border border-line-subtle bg-surface-panel/90 sm:block">
+                <Surface radius="control" className="hidden h-14 w-20 shrink-0 overflow-hidden sm:block">
                   <ScorePreview id={continueScore.id} className="h-full w-full object-cover" />
-                </div>
+                </Surface>
                 <div className="min-w-0">
                   <span className="inline-flex items-center gap-1.5 type-caption text-brand">
                     <Sparkles className="icon-xs" />
@@ -263,7 +266,7 @@ export default function Library() {
         )}
 
         {/* Repertoire Header & Toolbars */}
-        <div className="border-b border-line-subtle px-4 py-5 md:px-8">
+        <div className="px-4 py-5 md:px-8">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h1 className="type-workspace-title text-ink-primary">
@@ -307,7 +310,7 @@ export default function Library() {
                   <SlidersHorizontal className="icon-sm" />
                   <span className="hidden sm:inline">Filter</span>
                   {(filterFav || filterInstrument !== 'all' || filterPlayed !== 'any') && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-brand" />
+                    <Notice tone="brand-dot" className="h-1.5 w-1.5" />
                   )}
                 </Button>
                 {showFilters && (
@@ -388,7 +391,7 @@ export default function Library() {
 
           {/* Multi-select bar */}
           {selected.length > 0 && !isTrash && (
-            <div className="mt-3 flex flex-wrap items-center gap-2 rounded-control border border-line-subtle bg-neutral-muted px-3 py-2">
+            <Notice tone="neutral" padding="sm" className="mt-3 flex flex-wrap items-center gap-2 px-3 py-2">
               <span className="type-body-small font-semibold text-ink-primary">
                 <span className="text-brand font-bold mr-1.5">●</span>
                 {selected.length} piece{selected.length > 1 ? 's' : ''} selected
@@ -423,9 +426,10 @@ export default function Library() {
                   onClick={clearSelect}
                 />
               </div>
-            </div>
+            </Notice>
           )}
         </div>
+        <Separator />
 
         {/* Repertoire Content Grid / List */}
         <div
@@ -437,21 +441,23 @@ export default function Library() {
           ) : isTrash ? (
             <div className="space-y-3">
               {isAtScoreLimit && (
-                <p className="type-metadata text-ink-primary bg-surface-panel px-4 py-2.5 rounded-control border border-line-subtle">
-                  Your repertoire is full ({effectiveCount} of {scoreQuota.limit} scores). Delete a score permanently or upgrade to restore music from Trash.
-                </p>
+                <Surface radius="control" padding="sm" asChild>
+                  <p className="type-metadata text-ink-primary px-4 py-2.5">
+                    Your repertoire is full ({effectiveCount} of {scoreQuota.limit} scores). Delete a score permanently or upgrade to restore music from Trash.
+                  </p>
+                </Surface>
               )}
               <div className="flex justify-end">
                 <Button intent="secondary" size="sm" onClick={emptyTrash}>
                   <Trash2 className="mr-1.5" /> Empty trash
                 </Button>
               </div>
-              <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
+              <Surface divided>
                 {filtered.map((s) => (
                   <div key={s.id} className="flex items-center gap-4 p-3.5">
-                    <div className="h-12 w-16 shrink-0 overflow-hidden rounded-control border border-line-subtle bg-surface-panel">
+                    <Surface radius="control" className="h-12 w-16 shrink-0 overflow-hidden">
                       <ScorePreview id={s.id} className="h-full w-full object-cover" />
-                    </div>
+                    </Surface>
                     <div className="min-w-0 flex-1">
                       <p className="truncate type-subsection text-ink-primary">{s.title}</p>
                       <p className="truncate type-metadata text-ink-secondary">{s.composer} · deleted {s.deletedAt}</p>
@@ -474,7 +480,7 @@ export default function Library() {
                     </Button>
                   </div>
                 ))}
-              </div>
+              </Surface>
             </div>
           ) : view === 'grid' ? (
             <RepertoireGrid>
@@ -488,13 +494,12 @@ export default function Library() {
               ))}
             </RepertoireGrid>
           ) : (
-            <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
+            <Surface divided>
               {filtered.map((s) => (
-                <div
+                <InteractiveRow
                   key={s.id}
-                  className={`flex items-center gap-4 p-3.5 transition-colors hover:bg-neutral-hover ${
-                    selected.includes(s.id) ? 'bg-neutral-muted/50' : ''
-                  }`}
+                  selected={selected.includes(s.id)}
+                  className="flex items-center gap-4 p-3.5"
                 >
                   <Checkbox
                     checked={selected.includes(s.id)}
@@ -504,9 +509,9 @@ export default function Library() {
                   />
 
                   <Link to={`/score/${s.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                    <div className="h-11 w-14 shrink-0 overflow-hidden rounded-control border border-line-subtle bg-surface-panel">
+                    <Surface radius="control" className="h-11 w-14 shrink-0 overflow-hidden">
                       <ScorePreview id={s.id} className="h-full w-full object-cover" />
-                    </div>
+                    </Surface>
                     <div className="min-w-0 flex-1">
                       <p className="truncate type-subsection text-ink-primary">{s.title}</p>
                       <p className="truncate type-metadata text-ink-secondary">{s.composer} · {s.instrument}</p>
@@ -528,9 +533,9 @@ export default function Library() {
                       <span>Practice</span>
                     </Link>
                   </Button>
-                </div>
+                </InteractiveRow>
               ))}
-            </div>
+            </Surface>
           )}
         </div>
       </div>
@@ -591,7 +596,7 @@ export default function Library() {
           <div className="space-y-2 mt-2">
             {folders.length === 0 && <p className="py-4 text-center type-metadata text-ink-tertiary">No folders created yet.</p>}
             {folders.map((f) => (
-              <div key={f.id} className="flex items-center gap-2 rounded-control border border-line-subtle px-3 py-2">
+              <Surface key={f.id} radius="control" className="flex items-center gap-2 px-3 py-2">
                 {editingFolderId === f.id ? (
                   <>
                     <Input
@@ -636,7 +641,7 @@ export default function Library() {
                     />
                   </>
                 )}
-              </div>
+              </Surface>
             ))}
             <div className="flex items-center gap-2 pt-2">
               <Input

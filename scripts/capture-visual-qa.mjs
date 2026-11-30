@@ -31,6 +31,8 @@ function getPngDimensions(filePath) {
 
 const PORT = process.env.PORT || 5350;
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
+const HARNESS_PORT = process.env.HARNESS_PORT || 5351;
+const HARNESS_URL = process.env.HARNESS_URL || `http://127.0.0.1:${HARNESS_PORT}`;
 
 const TARGETS = [
   // Public & Commercial Pages across calibrated viewports
@@ -79,6 +81,7 @@ const TARGETS = [
   { name: 'editor-desktop', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 1440, h: 900 },
   { name: 'editor-mobile', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 390, h: 844 },
   { name: 'settings-preferences-mobile', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 390, h: 844 },
+  { name: 'design-system-desktop', category: 'DEV Demo', path: '/design-system?demo=true', w: 1440, h: 900 },
 
   // Interactive Component State Captures (Visual QA Verification)
   { name: 'hover-button-primary', category: 'Interaction', path: '/design-system?demo=true', w: 1440, h: 900, isInteraction: 'hover-button-primary' },
@@ -163,8 +166,16 @@ async function ensureServerRunning(port) {
   console.log(`  ⏳ Spawning Vite development server on port ${port}...`);
   const isWin = process.platform === 'win32';
   const serverProc = isWin
-    ? spawn('cmd.exe', ['/d', '/s', '/c', `npx.cmd vite --host 127.0.0.1 --port ${port} --strictPort`], { stdio: 'ignore' })
-    : spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+    ? spawn('cmd.exe', ['/d', '/s', '/c', `npx.cmd vite --host 127.0.0.1 --port ${port} --strictPort`], { stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  serverProc.stdout?.on('data', (d) => {
+    const s = String(d);
+    if (s.includes('optimiz') || s.includes('error') || s.includes('504')) console.log(`  [vite:${port}] ${s.trim()}`);
+  });
+  serverProc.stderr?.on('data', (d) => {
+    const s = String(d);
+    if (s.includes('optimiz') || s.includes('error') || s.includes('504')) console.error(`  [vite:${port} err] ${s.trim()}`);
+  });
 
   const healthy = await waitForHealthy(`http://127.0.0.1:${port}/`, 15000);
   if (!healthy) {
@@ -174,6 +185,29 @@ async function ensureServerRunning(port) {
 
   console.log(`  ✓ Dev server ready on port ${port}\n`);
   return serverProc;
+}
+
+async function ensureHarnessRunning(port) {
+  const isRunning = await checkHealthy(`http://127.0.0.1:${port}/`);
+  if (isRunning) {
+    console.log(`  ✓ Detected existing frozen Numis harness server running on port ${port}`);
+    return null;
+  }
+
+  console.log(`  ⏳ Spawning Frozen Numis Reference Harness server on port ${port}...`);
+  const isWin = process.platform === 'win32';
+  const harnessProc = isWin
+    ? spawn('cmd.exe', ['/d', '/s', '/c', `npx.cmd vite --config scripts/harness/vite.config.mjs --host 127.0.0.1 --port ${port} --strictPort`], { stdio: 'ignore' })
+    : spawn('npx', ['vite', '--config', 'scripts/harness/vite.config.mjs', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+
+  const healthy = await waitForHealthy(`http://127.0.0.1:${port}/`, 20000);
+  if (!healthy) {
+    killProcess(harnessProc);
+    throw new Error(`Failed to start Frozen Numis harness server on port ${port}`);
+  }
+
+  console.log(`  ✓ Frozen Numis harness ready on port ${port}\n`);
+  return harnessProc;
 }
 
 async function createCdpClient() {
@@ -274,6 +308,22 @@ async function createCdpClient() {
 
   await S('Page.enable');
   await S('Runtime.enable');
+  await S('Network.enable');
+  subs.push((m) => {
+    if (m.method === 'Runtime.exceptionThrown') {
+      const ex = m.params?.exceptionDetails;
+      console.error('  [browser exception]', ex?.text, ex?.exception?.description || ex?.exception?.value || '');
+    } else if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
+      const text = (m.params.args || []).map((a) => a.value || a.description || '').join(' ');
+      if (!text.includes('[Base44 SDK Error] 404')) {
+        console.error('  [browser console error]', text);
+      }
+    } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400 && !m.params.response.url.includes('/api/')) {
+      console.error('  [browser http error]', m.params.response.status, m.params.response.url);
+    } else if (m.method === 'Network.loadingFailed') {
+      console.error('  [browser net fail]', m.params?.type, m.params?.errorText, m.params?.canceled);
+    }
+  });
 
   return {
     chromeProc,
@@ -299,7 +349,7 @@ async function verifyLandingViewports(client, baseUrl) {
 
   // Wait until React mounts the application header
   let headerMounted = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 120; i++) {
     await new Promise((r) => setTimeout(r, 500));
     const hasHeader = await ev('Boolean(document.querySelector("header a[aria-label=\'Yueora home\']"))');
     if (hasHeader) {
@@ -311,7 +361,8 @@ async function verifyLandingViewports(client, baseUrl) {
     }
   }
   if (!headerMounted) {
-    throw new Error('Timed out waiting for Landing header to mount in DOM.');
+    const debugState = await ev('({ url: window.location.href, title: document.title, text: document.body ? document.body.innerText.slice(0, 400) : "", rootHtml: document.querySelector("#root") ? document.querySelector("#root").innerHTML.slice(0, 400) : "" })');
+    throw new Error(`Timed out waiting for Landing header to mount in DOM. Debug state: ${JSON.stringify(debugState)}`);
   }
 
   await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
@@ -2413,21 +2464,30 @@ async function verifyPageStructure(client, baseUrl) {
   console.log(`  ✓ ScoreCard Desktop Hover Parity (/library vs Numis /banknotes): transform=none, deltaTop=0px, border=${scHover.borderColor}, title=${scHover.titleColor}, duration=${scHover.transitionDuration}`);
 
   // 1c. ScoreCard keyboard focus treatment & exact Enter navigation test via CDP
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
   const cardData = await ev(`(() => {
     const card = document.querySelector('[data-qa="score-card"]');
     const link = card ? card.querySelector('[data-qa="score-card-link"]') : null;
     if (!link) return null;
     link.focus();
     const cs = window.getComputedStyle(link);
+    const hasVisibleOutline = Boolean(cs.outlineStyle && cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0);
+    const hasVisibleRing = Boolean(cs.boxShadow && cs.boxShadow !== 'none');
     return {
       scoreId: card.getAttribute('data-score-id'),
       isFocused: document.activeElement === link,
-      hasOutlineOrRing: cs.outline !== 'none' || (cs.boxShadow && cs.boxShadow !== 'none'),
+      boxShadow: cs.boxShadow,
+      outline: cs.outline,
+      hasOutlineOrRing: hasVisibleOutline || hasVisibleRing,
     };
   })()`);
   if (!cardData || !cardData.isFocused) throw new Error('Failed to focus score-card-link');
   if (!cardData.scoreId) throw new Error('data-score-id missing on score-card');
-  console.log(`  ✓ ScoreCard link focused (scoreId: ${cardData.scoreId}, hasFocusTreatment: ${cardData.hasOutlineOrRing})`);
+  if (!cardData.hasOutlineOrRing) {
+    throw new Error(`ScoreCard link must render a visible focus outline or ring, got outline='${cardData.outline}', boxShadow='${cardData.boxShadow}'`);
+  }
+  console.log(`  ✓ ScoreCard link focused (scoreId: ${cardData.scoreId}, ring/outline: ${cardData.boxShadow})`);
 
   await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
   await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
@@ -2744,6 +2804,7 @@ async function verifyPageStructure(client, baseUrl) {
       arrow: arrowRect ? {
         width: Math.round(arrowRect.width),
         height: Math.round(arrowRect.height),
+        left: arrowRect.left,
         transform: arrowCs.transform,
       } : null,
     };
@@ -2798,9 +2859,16 @@ async function verifyPageStructure(client, baseUrl) {
     const cs = window.getComputedStyle(ql);
     const arrow = ql.querySelector('[data-qa="practice-quick-link-arrow"]');
     const arrowCs = arrow ? window.getComputedStyle(arrow) : null;
+    const arrowRect = arrow ? arrow.getBoundingClientRect() : null;
+    let matrixTx = 0;
+    if (arrowCs && arrowCs.transform && arrowCs.transform !== 'none') {
+      matrixTx = new DOMMatrix(arrowCs.transform).m41;
+    }
     return {
       borderColor: cs.borderColor,
       arrowTransform: arrowCs ? arrowCs.transform : null,
+      matrixTx,
+      rectDeltaX: arrowRect ? (arrowRect.left - ${quickLinkVisual.arrow.left}) : 0,
     };
   })()`);
 
@@ -2811,7 +2879,10 @@ async function verifyPageStructure(client, baseUrl) {
   if (!quickLinkHover.arrowTransform || quickLinkHover.arrowTransform === 'none' || quickLinkHover.arrowTransform === quickLinkVisual.arrow.transform) {
     throw new Error(`QuickLink arrow must translate rightward on hover, got transform: '${quickLinkHover.arrowTransform}'`);
   }
-  console.log(`  ✓ PracticeQuickLink: 16px radius, 24px padding, 32px direct icon, 16px title, 14px description, 20px arrow, hover border & arrow translation verified.`);
+  if (quickLinkHover.matrixTx < 3 || quickLinkHover.matrixTx > 5 || quickLinkHover.rectDeltaX < 3 || quickLinkHover.rectDeltaX > 5) {
+    throw new Error(`QuickLink arrow must translate rightward by ~4px (translate-x-1), got matrixTx=${quickLinkHover.matrixTx}px, rectDeltaX=${quickLinkHover.rectDeltaX}px`);
+  }
+  console.log(`  ✓ PracticeQuickLink: 16px radius, 24px padding, 32px direct icon, 16px title, 14px description, 20px arrow, hover border & arrow +${quickLinkHover.matrixTx.toFixed(1)}px X-translation verified.`);
 
   // Reset mouse position & scroll back to top
   await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
@@ -3094,12 +3165,31 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   await S('Page.navigate', { url: fullUrl });
   await Promise.race([loaded, new Promise((r) => setTimeout(r, 12000))]);
 
-  // Wait for fonts and app rendering
+  // Wait for fonts and app rendering (ignore Suspense RouteLoading text; reload once if Vite optimizeDeps invalidated a lazy chunk)
+  const isRouteMountedExpr = `(() => {
+    const root = document.querySelector("#root");
+    if (!root || root.children.length === 0) return false;
+    const t = document.body ? document.body.innerText.trim() : "";
+    return t.length > 0 && t !== "Opening score…" && t !== "Preparing your music space…";
+  })()`;
   await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
-  for (let i = 0; i < 40; i++) {
-    const mounted = await ev('Boolean(document.querySelector("#root")?.children?.length > 0)');
+  let mounted = false;
+  for (let i = 0; i < 60; i++) {
+    mounted = await ev(isRouteMountedExpr);
     if (mounted) break;
     await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!mounted) {
+    await new Promise((r) => setTimeout(r, 1200));
+    const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+    await S('Page.reload', { ignoreCache: true });
+    await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    for (let i = 0; i < 60; i++) {
+      mounted = await ev(isRouteMountedExpr);
+      if (mounted) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
   await new Promise((r) => setTimeout(r, 300));
 
@@ -3486,8 +3576,382 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   };
 }
 
+async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
+  console.log('\n🔬 Running Dual-Runtime Visual Parity Verification (Yueora vs Live Frozen NumisCollection Harness)...');
+  const { S, ev } = client;
+
+  const setViewport = async (width, height, mobile) => {
+    await S('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile,
+      dontSetVisibleSize: false,
+    });
+    await new Promise((r) => setTimeout(r, 150));
+  };
+
+  const navigateAndSettle = async (url, readySelector, extraMs = 750) => {
+    await S('Page.navigate', { url });
+    let ready = false;
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      ready = await ev(`Boolean(document.querySelector(${JSON.stringify(readySelector)}))`);
+      if (ready) break;
+    }
+    if (!ready) {
+      throw new Error(`Timed out waiting for selector '${readySelector}' at ${url}`);
+    }
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    await new Promise((r) => setTimeout(r, extraMs));
+  };
+
+  const resetMouse = async () => {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+    await new Promise((r) => setTimeout(r, 150));
+  };
+
+  const probeCard = async (cardSelector, titleSelector) => {
+    await resetMouse();
+    await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      if (card) card.scrollIntoView({ behavior: 'instant', block: 'center' });
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+
+    const rest = await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      if (!card) return null;
+      const title = ${JSON.stringify(titleSelector)} ? card.querySelector(${JSON.stringify(titleSelector)}) : null;
+      const cs = window.getComputedStyle(card);
+      const r = card.getBoundingClientRect();
+      return {
+        top: Math.round(r.top * 100) / 100,
+        cx: Math.round(r.left + r.width / 2),
+        cy: Math.round(r.top + Math.min(48, Math.max(12, r.height / 2))),
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        borderRadius: Math.round(parseFloat(cs.borderRadius)),
+        boxShadow: cs.boxShadow,
+        transform: cs.transform,
+        transitionDuration: cs.transitionDuration,
+        cursor: cs.cursor,
+        titleColor: title ? window.getComputedStyle(title).color : null,
+      };
+    })()`);
+    if (!rest) throw new Error(`Card missing for dual parity probe: ${cardSelector}`);
+
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.max(1, rest.cx - 4), y: Math.max(1, rest.cy - 4) });
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rest.cx, y: rest.cy });
+    await new Promise((r) => setTimeout(r, 500));
+
+    const hover = await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      if (!card) return null;
+      const title = ${JSON.stringify(titleSelector)} ? card.querySelector(${JSON.stringify(titleSelector)}) : null;
+      const cs = window.getComputedStyle(card);
+      const r = card.getBoundingClientRect();
+      const hitEl = document.elementFromPoint(${rest.cx}, ${rest.cy});
+      return {
+        deltaTop: Math.round(Math.abs(r.top - ${rest.top}) * 100) / 100,
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        boxShadow: cs.boxShadow,
+        transform: cs.transform,
+        transitionDuration: cs.transitionDuration,
+        cursor: cs.cursor,
+        titleColor: title ? window.getComputedStyle(title).color : null,
+        debugPoint: {
+          cx: ${rest.cx},
+          cy: ${rest.cy},
+          scrollY: window.scrollY,
+          cardTop: Math.round(r.top),
+          cardBottom: Math.round(r.bottom),
+          hitTag: hitEl ? hitEl.tagName : null,
+          insideCard: hitEl ? card.contains(hitEl) : false,
+        },
+      };
+    })()`);
+    await resetMouse();
+    return { rest, hover };
+  };
+
+  const probeQuickLink = async (hoverSelector, cardSelector, arrowSelector) => {
+    await resetMouse();
+    const rest = await ev(`(() => {
+      const target = document.querySelector(${JSON.stringify(hoverSelector)});
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      const arrow = document.querySelector(${JSON.stringify(arrowSelector)});
+      if (!target || !card || !arrow) return null;
+      target.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const r = target.getBoundingClientRect();
+      const cardCs = window.getComputedStyle(card);
+      const arrowRect = arrow.getBoundingClientRect();
+      const arrowCs = window.getComputedStyle(arrow);
+      return {
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+        borderRadius: Math.round(parseFloat(cardCs.borderRadius)),
+        paddingTop: Math.round(parseFloat(cardCs.paddingTop)),
+        paddingLeft: Math.round(parseFloat(cardCs.paddingLeft)),
+        borderColor: cardCs.borderColor,
+        arrowWidth: Math.round(arrowRect.width),
+        arrowHeight: Math.round(arrowRect.height),
+        arrowLeft: arrowRect.left,
+        arrowTransform: arrowCs.transform,
+      };
+    })()`);
+    if (!rest) throw new Error(`QuickLink missing for dual parity probe: ${cardSelector}`);
+
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rest.cx, y: rest.cy });
+    await new Promise((r) => setTimeout(r, 380));
+
+    const hover = await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      const arrow = document.querySelector(${JSON.stringify(arrowSelector)});
+      if (!card || !arrow) return null;
+      const cardCs = window.getComputedStyle(card);
+      const arrowCs = window.getComputedStyle(arrow);
+      const arrowRect = arrow.getBoundingClientRect();
+      const matrixTx = arrowCs.transform && arrowCs.transform !== 'none'
+        ? new DOMMatrix(arrowCs.transform).m41
+        : 0;
+      return {
+        borderColor: cardCs.borderColor,
+        arrowTransform: arrowCs.transform,
+        arrowTranslateX: Math.round(matrixTx * 100) / 100,
+        rectDeltaX: Math.round((arrowRect.left - ${rest.arrowLeft}) * 100) / 100,
+      };
+    })()`);
+    await resetMouse();
+    return { rest, hover };
+  };
+
+  const probeSwitcher = async (containerSelector) => {
+    const metrics = await ev(`(() => {
+      const root = document.querySelector(${JSON.stringify(containerSelector)});
+      if (!root) return null;
+      root.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const rootCs = window.getComputedStyle(root);
+      const rootRect = root.getBoundingClientRect();
+      const active = root.querySelector('[data-active="true"], [aria-pressed="true"]');
+      const activeCs = active ? window.getComputedStyle(active) : null;
+      const activeRect = active ? active.getBoundingClientRect() : null;
+      return {
+        track: {
+          height: Math.round(rootRect.height),
+          borderRadius: Math.round(parseFloat(rootCs.borderRadius)),
+          backgroundColor: rootCs.backgroundColor,
+          paddingTop: Math.round(parseFloat(rootCs.paddingTop)),
+          paddingLeft: Math.round(parseFloat(rootCs.paddingLeft)),
+        },
+        active: activeCs && activeRect ? {
+          height: Math.round(activeRect.height),
+          borderRadius: Math.round(parseFloat(activeCs.borderRadius)),
+          backgroundColor: activeCs.backgroundColor,
+          boxShadow: activeCs.boxShadow,
+          color: activeCs.color,
+          fontSize: Math.round(parseFloat(activeCs.fontSize)),
+          fontWeight: parseInt(activeCs.fontWeight, 10),
+          paddingLeft: Math.round(parseFloat(activeCs.paddingLeft)),
+          paddingTop: Math.round(parseFloat(activeCs.paddingTop)),
+        } : null,
+      };
+    })()`);
+    if (!metrics || !metrics.active) {
+      throw new Error(`Switcher or active item missing for ${containerSelector}`);
+    }
+    return metrics;
+  };
+
+  const collectViewportRuntime = async ({ width, height, mobile }) => {
+    // A. Measure Frozen Numis Reference Harness
+    await setViewport(width, height, mobile);
+    await navigateAndSettle(`${harnessBaseUrl}/`, '[data-qa="frozen-harness-ready"]', 750);
+    const frozen = {
+      statCard: await probeCard('[data-qa="frozen-stat-card-wrap"] > div', null),
+      itemCard: await probeCard('[data-qa="frozen-item-card-wrap"] > div', 'h3'),
+      quickLink: await probeQuickLink(
+        '[data-qa="frozen-quick-link-group"]',
+        '[data-qa="frozen-quick-link-card"]',
+        '[data-qa="frozen-quick-link-arrow"]'
+      ),
+      switcherCompact: await probeSwitcher('[data-qa="frozen-compact-switcher"]'),
+      switcherRegular: await probeSwitcher('[data-qa="frozen-regular-switcher"]'),
+    };
+
+    // B. Measure Live Yueora Application
+    await navigateAndSettle(`${yueoraBaseUrl}/practice?demo=true`, '[data-qa="practice-stat-card"]', 650);
+    const yueoraStatCard = await probeCard('[data-qa="practice-stat-card"]', null);
+    const yueoraQuickLink = await probeQuickLink(
+      '[data-qa="practice-quick-link"]',
+      '[data-qa="practice-quick-link"]',
+      '[data-qa="practice-quick-link-arrow"]'
+    );
+
+    await navigateAndSettle(`${yueoraBaseUrl}/library?demo=true`, '[data-qa="score-card"]', 650);
+    const yueoraScoreCard = await probeCard('[data-qa="score-card"]', '[data-qa="score-card-title"]');
+
+    await navigateAndSettle(`${yueoraBaseUrl}/design-system?demo=true`, '[data-qa="design-system-segmented-regular"]', 500);
+    const yueoraSwitcherRegular = await probeSwitcher('[data-qa="design-system-segmented-regular"]');
+    const yueoraSwitcherCompact = await probeSwitcher('[data-qa="design-system-segmented-compact"]');
+
+    const yueora = {
+      statCard: yueoraStatCard,
+      scoreCard: yueoraScoreCard,
+      quickLink: yueoraQuickLink,
+      switcherCompact: yueoraSwitcherCompact,
+      switcherRegular: yueoraSwitcherRegular,
+    };
+
+    // C. Strict Frozen Numis <-> Yueora Equality Assertions
+    const label = `${width}x${height}`;
+
+    // 1. StatCard <-> PracticeStatCard
+    if (yueora.statCard.rest.backgroundColor !== frozen.statCard.rest.backgroundColor) {
+      throw new Error(`[${label}] PracticeStatCard bg '${yueora.statCard.rest.backgroundColor}' !== Frozen StatCard '${frozen.statCard.rest.backgroundColor}'`);
+    }
+    if (yueora.statCard.rest.borderRadius !== frozen.statCard.rest.borderRadius) {
+      throw new Error(`[${label}] PracticeStatCard radius ${yueora.statCard.rest.borderRadius}px !== Frozen StatCard ${frozen.statCard.rest.borderRadius}px`);
+    }
+    if (yueora.statCard.hover.transform !== frozen.statCard.hover.transform || yueora.statCard.hover.deltaTop > 0.5) {
+      throw new Error(`[${label}] PracticeStatCard hover transform mismatch: yueora=${yueora.statCard.hover.transform} (deltaTop=${yueora.statCard.hover.deltaTop}) vs frozen=${frozen.statCard.hover.transform}`);
+    }
+    if (yueora.statCard.hover.borderColor !== frozen.statCard.hover.borderColor) {
+      throw new Error(`[${label}] PracticeStatCard hover border '${yueora.statCard.hover.borderColor}' !== Frozen StatCard '${frozen.statCard.hover.borderColor}'`);
+    }
+    if (yueora.statCard.hover.transitionDuration !== frozen.statCard.hover.transitionDuration) {
+      throw new Error(`[${label}] PracticeStatCard duration '${yueora.statCard.hover.transitionDuration}' !== Frozen StatCard '${frozen.statCard.hover.transitionDuration}'`);
+    }
+    if (yueora.statCard.hover.boxShadow === 'none' || yueora.statCard.hover.boxShadow === yueora.statCard.rest.boxShadow) {
+      throw new Error(`[${label}] PracticeStatCard hover must apply warm shadow matching Frozen StatCard`);
+    }
+
+    // 2. ItemCard <-> ScoreCard
+    if (yueora.scoreCard.rest.backgroundColor !== frozen.itemCard.rest.backgroundColor) {
+      throw new Error(`[${label}] ScoreCard bg '${yueora.scoreCard.rest.backgroundColor}' !== Frozen ItemCard '${frozen.itemCard.rest.backgroundColor}'`);
+    }
+    if (yueora.scoreCard.rest.borderRadius !== frozen.itemCard.rest.borderRadius) {
+      throw new Error(`[${label}] ScoreCard radius ${yueora.scoreCard.rest.borderRadius}px !== Frozen ItemCard ${frozen.itemCard.rest.borderRadius}px`);
+    }
+    if (yueora.scoreCard.hover.transform !== frozen.itemCard.hover.transform || yueora.scoreCard.hover.deltaTop > 0.5 || frozen.itemCard.hover.deltaTop > 0.5) {
+      throw new Error(`[${label}] ScoreCard hover runtime transform mismatch: yueora=${yueora.scoreCard.hover.transform} (deltaTop=${yueora.scoreCard.hover.deltaTop}) vs frozen=${frozen.itemCard.hover.transform} (deltaTop=${frozen.itemCard.hover.deltaTop})`);
+    }
+    if (yueora.scoreCard.hover.borderColor !== frozen.itemCard.hover.borderColor) {
+      throw new Error(`[${label}] ScoreCard hover border '${yueora.scoreCard.hover.borderColor}' !== Frozen ItemCard '${frozen.itemCard.hover.borderColor}' (frozenDebug=${JSON.stringify(frozen.itemCard.hover.debugPoint)}, yueoraDebug=${JSON.stringify(yueora.scoreCard.hover.debugPoint)})`);
+    }
+    if (yueora.scoreCard.hover.titleColor !== frozen.itemCard.hover.titleColor) {
+      throw new Error(`[${label}] ScoreCard hover titleColor '${yueora.scoreCard.hover.titleColor}' !== Frozen ItemCard '${frozen.itemCard.hover.titleColor}'`);
+    }
+    if (yueora.scoreCard.hover.transitionDuration !== frozen.itemCard.hover.transitionDuration) {
+      throw new Error(`[${label}] ScoreCard duration '${yueora.scoreCard.hover.transitionDuration}' !== Frozen ItemCard '${frozen.itemCard.hover.transitionDuration}'`);
+    }
+
+    // 3. QuickLink <-> PracticeQuickLink
+    if (yueora.quickLink.rest.borderRadius !== frozen.quickLink.rest.borderRadius) {
+      throw new Error(`[${label}] PracticeQuickLink radius ${yueora.quickLink.rest.borderRadius}px !== Frozen QuickLink ${frozen.quickLink.rest.borderRadius}px`);
+    }
+    if (yueora.quickLink.rest.paddingTop !== frozen.quickLink.rest.paddingTop || yueora.quickLink.rest.paddingLeft !== frozen.quickLink.rest.paddingLeft) {
+      throw new Error(`[${label}] PracticeQuickLink padding ${yueora.quickLink.rest.paddingTop}/${yueora.quickLink.rest.paddingLeft} !== Frozen ${frozen.quickLink.rest.paddingTop}/${frozen.quickLink.rest.paddingLeft}`);
+    }
+    if (yueora.quickLink.rest.arrowWidth !== frozen.quickLink.rest.arrowWidth || yueora.quickLink.rest.arrowHeight !== frozen.quickLink.rest.arrowHeight) {
+      throw new Error(`[${label}] PracticeQuickLink arrow size ${yueora.quickLink.rest.arrowWidth}x${yueora.quickLink.rest.arrowHeight} !== Frozen ${frozen.quickLink.rest.arrowWidth}x${frozen.quickLink.rest.arrowHeight}`);
+    }
+    if (Math.abs(yueora.quickLink.hover.arrowTranslateX - frozen.quickLink.hover.arrowTranslateX) > 0.5 || yueora.quickLink.hover.arrowTranslateX < 3) {
+      throw new Error(`[${label}] PracticeQuickLink arrow translateX (${yueora.quickLink.hover.arrowTranslateX}px) does not match Frozen QuickLink (${frozen.quickLink.hover.arrowTranslateX}px)`);
+    }
+    if (yueora.quickLink.hover.borderColor === yueora.quickLink.rest.borderColor || frozen.quickLink.hover.borderColor === frozen.quickLink.rest.borderColor) {
+      throw new Error(`[${label}] QuickLink hover border must change from resting border in both Yueora and Frozen harness`);
+    }
+
+    // 4. Compact & Regular Switchers <-> SegmentedControl
+    for (const [key, sizeLabel] of [['switcherCompact', 'compact'], ['switcherRegular', 'regular']]) {
+      const f = frozen[key];
+      const y = yueora[key];
+      if (Math.abs(y.track.height - f.track.height) > 1) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) track height ${y.track.height}px !== Frozen ${f.track.height}px`);
+      }
+      if (Math.abs(y.active.height - f.active.height) > 1) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active item height ${y.active.height}px !== Frozen ${f.active.height}px`);
+      }
+      if (y.active.backgroundColor !== f.active.backgroundColor) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active bg '${y.active.backgroundColor}' !== Frozen '${f.active.backgroundColor}'`);
+      }
+      if (y.active.boxShadow !== f.active.boxShadow) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active boxShadow '${y.active.boxShadow}' !== Frozen '${f.active.boxShadow}'`);
+      }
+      if (y.active.fontSize !== f.active.fontSize) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active fontSize ${y.active.fontSize}px !== Frozen ${f.active.fontSize}px`);
+      }
+    }
+
+    console.log(`  ✓ Dual-Runtime Parity [${label}]: StatCard, ItemCard/ScoreCard, QuickLink (+${frozen.quickLink.hover.arrowTranslateX}px arrow), and Regular/Compact Switchers matched Frozen NumisCollection live.`);
+    return { viewport: label, frozen, yueora };
+  };
+
+  const desktop = await collectViewportRuntime({ width: 1440, height: 900, mobile: false });
+  const mobile = await collectViewportRuntime({ width: 390, height: 844, mobile: true });
+
+  // D. Audit all Yueora-native previewAnchor specimens rendered on /design-system?demo=true (at 1440x900)
+  await setViewport(1440, 900, false);
+  await new Promise((r) => setTimeout(r, 350));
+
+  const anchorList = YUEORA_NATIVE_RECIPES.map((r) => ({
+    id: r.id,
+    component: r.component,
+    previewAnchor: r.previewAnchor,
+    expectedMinRadius: r.specs?.geometry?.borderRadius || null,
+  }));
+
+  const nativeSpecimens = await ev(`(() => {
+    const anchors = ${JSON.stringify(anchorList)};
+    return anchors.map((item) => {
+      const el = document.querySelector('[data-qa="' + item.previewAnchor + '"]');
+      if (!el) return { ...item, found: false };
+      el.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const cs = window.getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return {
+        ...item,
+        found: true,
+        width: Math.round(r.width * 100) / 100,
+        height: Math.round(r.height * 100) / 100,
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        borderRadius: cs.borderRadius,
+        color: cs.color,
+        boxShadow: cs.boxShadow,
+      };
+    });
+  })()`);
+
+  const missingNative = nativeSpecimens.filter((s) => !s.found || s.width <= 0 || s.height <= 0);
+  if (missingNative.length > 0) {
+    throw new Error(`Yueora-native preview specimen audit failed for anchors: ${missingNative.map((m) => `${m.previewAnchor}(found=${m.found},w=${m.width},h=${m.height})`).join(', ')}`);
+  }
+  console.log(`  ✓ Verified all ${nativeSpecimens.length} Yueora-native previewAnchor specimens on /design-system rendered with non-zero geometry & computed styles.`);
+
+  const report = {
+    generatedAt: new Date().toISOString(),
+    frozenReference: {
+      repository: 'tinghui0912/NumisCollection',
+      commit: 'efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c',
+      harnessUrl: harnessBaseUrl,
+    },
+    desktop,
+    mobile,
+    nativeSpecimensCount: nativeSpecimens.length,
+    nativeSpecimens,
+  };
+
+  const reportPath = path.join(OUT_DIR, 'runtime-parity-report.json');
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+  console.log(`  ✓ Wrote dual-runtime parity report: ${path.relative(process.cwd(), reportPath)}\n`);
+}
+
 async function main() {
   let serverProcess = null;
+  let harnessProcess = null;
   let client = null;
   let failures = 0;
   const assertionResults = [];
@@ -3504,6 +3968,10 @@ async function main() {
 
     // 3. Verify Page-Level Visual Transplant structure (Section 32-36)
     await verifyPageStructure(client, BASE_URL);
+
+    // 4. Verify Dual-Runtime Visual Parity (Yueora vs Live Frozen NumisCollection Harness + Native Specimens)
+    harnessProcess = await ensureHarnessRunning(HARNESS_PORT);
+    await verifyDualRuntimeParity(client, BASE_URL, HARNESS_URL);
 
     // 4. Capture screenshot suite and assert semantic DOM invariants
     console.log(`\n📸 Capturing & Asserting ${TARGETS.length} Visual QA targets...`);
@@ -3558,6 +4026,10 @@ async function main() {
     if (serverProcess) {
       console.log('\n  🧹 Terminating spawned dev server...');
       killProcess(serverProcess);
+    }
+    if (harnessProcess) {
+      console.log('  🧹 Terminating frozen Numis harness server...');
+      killProcess(harnessProcess);
     }
   }
 

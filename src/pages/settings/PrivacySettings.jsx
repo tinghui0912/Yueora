@@ -7,6 +7,8 @@ import { Input } from '@/components/ui/input';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { downloadBlob } from '@/lib/media';
 import SettingsSection from '@/components/patterns/SettingsSection';
+import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import { useAuth } from '@/lib/AuthContext';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
@@ -57,59 +59,61 @@ export default function PrivacySettings() {
   };
 
   return (
-    <div className="divide-y divide-line-subtle">
-      <SettingsSection title="Data sharing" desc="Control how your data is used to improve Yueora.">
-        <div className="max-w-sm space-y-5">
-          <div className="flex items-center justify-between">
-            <div><Label>Anonymous analytics</Label><p className="type-metadata text-ink-tertiary">Help improve Yueora with usage data — no personal content.</p></div>
-            <Switch checked={analytics} onCheckedChange={setAnalytics} />
-          </div>
-          <div className="flex items-center justify-between">
-            <div><Label>Share practice stats with collaborators</Label><p className="type-metadata text-ink-tertiary">Let editors see your tempo and progress.</p></div>
-            <Switch checked={practiceShare} onCheckedChange={setPracticeShare} />
-          </div>
-        </div>
-      </SettingsSection>
-
-      <SettingsSection title="Your data" desc="Download a copy of your scores, folders, practice history, and saved performance metadata.">
-        {exported ? (
-          <p className="type-body-small text-brand">Export ready — we've saved a copy to your downloads.</p>
-        ) : (
-          <Button intent="secondary" onClick={exportData} disabled={exporting}>{exporting ? 'Preparing export…' : 'Export my data'}</Button>
-        )}
-      </SettingsSection>
-
-      <SettingsSection title="Delete account" desc="Permanently delete your account, scores, and practice history.">
-        <p className="type-body-small text-ink-secondary">This can't be undone. If you just want a break, you can sign out instead.</p>
-        <Button intent="danger" size="md" className="mt-3" onClick={() => setDeleteOpen(true)}>Delete account</Button>
-      </SettingsSection>
-
-      <Dialog open={deleteOpen} onOpenChange={(o) => { if (!o && deleteState !== 'scheduled') setDeleteOpen(false); }}>
-        <DialogContent className="max-w-sm">
-          {deleteState === 'scheduled' ? (
-            <div className="py-4 text-center">
-              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-line-subtle bg-surface-canvas">
-                <CheckCircle2 className="h-6 w-6 text-brand" />
-              </div>
-              <p className="type-body-small font-medium text-ink-primary">Account scheduled for deletion</p>
-              <p className="mt-1 type-metadata text-ink-tertiary">Your account will be removed shortly. We're sorry to see you go.</p>
-              <Button onClick={signOutAfterDelete} className="mt-5 w-full">Sign out</Button>
+    <Surface asChild divided border={false} tone="canvas" radius="none">
+      <div>
+        <SettingsSection title="Data sharing" desc="Control how your data is used to improve Yueora.">
+          <div className="max-w-sm space-y-5">
+            <div className="flex items-center justify-between">
+              <div><Label>Anonymous analytics</Label><p className="type-metadata text-ink-tertiary">Help improve Yueora with usage data — no personal content.</p></div>
+              <Switch checked={analytics} onCheckedChange={setAnalytics} />
             </div>
+            <div className="flex items-center justify-between">
+              <div><Label>Share practice stats with collaborators</Label><p className="type-metadata text-ink-tertiary">Let editors see your tempo and progress.</p></div>
+              <Switch checked={practiceShare} onCheckedChange={setPracticeShare} />
+            </div>
+          </div>
+        </SettingsSection>
+
+        <SettingsSection title="Your data" desc="Download a copy of your scores, folders, practice history, and saved performance metadata.">
+          {exported ? (
+            <p className="type-body-small text-brand">Export ready — we've saved a copy to your downloads.</p>
           ) : (
-            <>
-              <DialogHeader><DialogTitle>Delete account?</DialogTitle></DialogHeader>
-              <p className="type-body-small text-ink-secondary">This permanently deletes your scores, practice history, and account. To confirm, type <strong>DELETE</strong> below.</p>
-              <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="DELETE" className="mt-3" disabled={deleteState === 'processing'} />
-              <DialogFooter>
-                <Button intent="secondary" onClick={() => setDeleteOpen(false)} disabled={deleteState === 'processing'}>Cancel</Button>
-                <Button intent="danger" onClick={doDelete} disabled={confirmText !== 'DELETE' || deleteState === 'processing'}>
-                  {deleteState === 'processing' ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Processing…</> : 'Delete account'}
-                </Button>
-              </DialogFooter>
-            </>
+            <Button intent="secondary" onClick={exportData} disabled={exporting}>{exporting ? 'Preparing export…' : 'Export my data'}</Button>
           )}
-        </DialogContent>
-      </Dialog>
-    </div>
+        </SettingsSection>
+
+        <SettingsSection title="Delete account" desc="Permanently delete your account, scores, and practice history.">
+          <p className="type-body-small text-ink-secondary">This can't be undone. If you just want a break, you can sign out instead.</p>
+          <Button intent="danger" size="md" className="mt-3" onClick={() => setDeleteOpen(true)}>Delete account</Button>
+        </SettingsSection>
+
+        <Dialog open={deleteOpen} onOpenChange={(o) => { if (!o && deleteState !== 'scheduled') setDeleteOpen(false); }}>
+          <DialogContent className="max-w-sm">
+            {deleteState === 'scheduled' ? (
+              <div className="py-4 text-center">
+                <Notice tone="circle" className="mx-auto mb-3 h-12 w-12">
+                  <CheckCircle2 className="h-6 w-6 text-brand" />
+                </Notice>
+                <p className="type-body-small font-medium text-ink-primary">Account scheduled for deletion</p>
+                <p className="mt-1 type-metadata text-ink-tertiary">Your account will be removed shortly. We're sorry to see you go.</p>
+                <Button onClick={signOutAfterDelete} className="mt-5 w-full">Sign out</Button>
+              </div>
+            ) : (
+              <>
+                <DialogHeader><DialogTitle>Delete account?</DialogTitle></DialogHeader>
+                <p className="type-body-small text-ink-secondary">This permanently deletes your scores, practice history, and account. To confirm, type <strong>DELETE</strong> below.</p>
+                <Input value={confirmText} onChange={(e) => setConfirmText(e.target.value)} placeholder="DELETE" className="mt-3" disabled={deleteState === 'processing'} />
+                <DialogFooter>
+                  <Button intent="secondary" onClick={() => setDeleteOpen(false)} disabled={deleteState === 'processing'}>Cancel</Button>
+                  <Button intent="danger" onClick={doDelete} disabled={confirmText !== 'DELETE' || deleteState === 'processing'}>
+                    {deleteState === 'processing' ? <><Loader2 className="mr-1.5 h-4 w-4 animate-spin" /> Processing…</> : 'Delete account'}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      </div>
+    </Surface>
   );
 }

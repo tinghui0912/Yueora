@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import { Separator } from '@/components/ui/separator';
 import ContactSupportDialog from '@/components/help/ContactSupportDialog';
 
 export default function HelpArticle() {
@@ -48,22 +50,27 @@ export default function HelpArticle() {
         </div>
 
         {article.related.length > 0 && (
-          <div className="mt-10 border-t border-line-subtle pt-6">
+          <div className="mt-10">
+            <Separator className="mb-6" />
             <p className="type-caption text-ink-tertiary">Related articles</p>
-            <ul className="mt-3 divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
-              {article.related.map((r) => {
-                const a = getHelpArticle(r);
-                if (!a) return null;
-                return (
-                  <li key={r}>
-                    <Link to={`/help/${r}`} className="flex items-center justify-between px-4 py-3 hover:bg-neutral-hover transition-colors">
-                      <span className="type-body-small font-medium text-ink-primary">{a.title}</span>
-                      <ChevronRight className="h-4 w-4 text-ink-tertiary" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+            <Surface asChild divided className="mt-3">
+              <ul>
+                {article.related.map((r) => {
+                  const a = getHelpArticle(r);
+                  if (!a) return null;
+                  return (
+                    <li key={r}>
+                      <InteractiveRow asChild>
+                        <Link to={`/help/${r}`} className="flex items-center justify-between px-4 py-3">
+                          <span className="type-body-small font-medium text-ink-primary">{a.title}</span>
+                          <ChevronRight className="h-4 w-4 text-ink-tertiary" />
+                        </Link>
+                      </InteractiveRow>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Surface>
           </div>
         )}
 

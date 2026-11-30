@@ -63,11 +63,47 @@ try {
   // Remote check is optional (e.g. detached clones or local mirrors)
 }
 
-const files = new Set();
+const NUMIS_SEARCH_AND_HARNESS_FIXTURES = [
+  'src/index.css',
+  'src/App.jsx',
+  'src/components/layout/AppLayout.jsx',
+  'src/components/collection/CollectionFilters.jsx',
+  'src/components/collection/ItemFormDialog.jsx',
+  'src/components/collection/ItemDetailDialog.jsx',
+  'src/components/collection/BulkEstimateButton.jsx',
+  'src/components/collection/EstimationTab.jsx',
+  'src/components/collection/NumistaSearch.jsx',
+  'src/components/collections/CollectionCard.jsx',
+  'src/components/collections/CollectionDetailDialog.jsx',
+  'src/components/collections/CollectionFormDialog.jsx',
+  'src/components/ui/alert.jsx',
+  'src/components/ui/breadcrumb.jsx',
+  'src/components/ui/card.jsx',
+  'src/components/ui/scroll-area.jsx',
+  'src/components/ui/toggle-group.jsx',
+  'src/pages/CoinsCollection.jsx',
+  'src/pages/Collections.jsx',
+  'src/pages/PriceAlerts.jsx',
+];
+
+const files = new Set(NUMIS_SEARCH_AND_HARNESS_FIXTURES);
 const scan = (arr) => {
   if (Array.isArray(arr)) {
     arr.forEach((r) => {
       if (r?.source?.file) files.add(r.source.file.replace(/\\/g, '/'));
+      if (Array.isArray(r?.sourceSearch?.searchedFiles)) {
+        r.sourceSearch.searchedFiles.forEach((f) => files.add(f.replace(/\\/g, '/')));
+      }
+      if (Array.isArray(r?.sourceSearch?.candidateComponents)) {
+        r.sourceSearch.candidateComponents.forEach((c) => {
+          if (c?.file) files.add(c.file.replace(/\\/g, '/'));
+        });
+      }
+      if (Array.isArray(r?.sourceSearch?.rejectedCandidates)) {
+        r.sourceSearch.rejectedCandidates.forEach((c) => {
+          if (c?.file) files.add(c.file.replace(/\\/g, '/'));
+        });
+      }
     });
   }
 };

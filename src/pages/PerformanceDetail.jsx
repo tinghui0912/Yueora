@@ -15,6 +15,7 @@ import StateMessage from '@/components/patterns/StateMessage';
 import AppPage from '@/components/patterns/AppPage';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { Separator } from '@/components/ui/separator';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -206,7 +207,8 @@ export default function PerformanceDetail() {
       </section>
 
       {isOwner ? (
-        <div className="mt-8 border-t border-line-subtle pt-6">
+        <div className="mt-8">
+          <Separator className="mb-6" />
           <PerformanceSharing
             performance={performance}
             members={members}
@@ -217,7 +219,8 @@ export default function PerformanceDetail() {
           />
         </div>
       ) : (
-        <div className="mt-8 border-t border-line-subtle pt-6">
+        <div className="mt-8">
+          <Separator className="mb-6" />
           <SectionHeader title="Access" />
           <p className="mt-2 type-body-small text-ink-secondary">
             This performance was shared with you by {ownerName}. Your access to the score is separate and unchanged.
@@ -225,7 +228,8 @@ export default function PerformanceDetail() {
         </div>
       )}
 
-      <div className="mt-8 border-t border-line-subtle pt-6">
+      <div className="mt-8">
+        <Separator className="mb-6" />
         <PerformanceComments performance={performance} />
       </div>
 

@@ -8,10 +8,14 @@ import {
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { generateNotes } from '@/lib/mockData';
 import ScoreCanvas from '@/components/editor/ScoreCanvas';
+import MockScanPage from '@/components/visuals/MockScanPage';
 import EditorInspector from '@/components/editor/EditorInspector';
 import SharingDialog from '@/components/sharing/SharingDialog';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { Separator } from '@/components/ui/separator';
+import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import BackLink from '@/components/patterns/BackLink';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -172,13 +176,15 @@ export default function Editor() {
   return (
     <div className="flex h-dvh flex-col">
       {/* Top bar */}
-      <div className="flex items-center justify-between border-b border-line-subtle bg-surface-panel px-3 py-2">
+      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-3 py-2">
         <div className="flex items-center gap-3">
           <BackLink to={score._pending && importId ? `/imports/${importId}` : `/score/${scoreId}`} label={score.title} />
           {activeIssue && (
-            <span className="hidden items-center gap-1.5 rounded-control bg-brand-soft px-2.5 py-1 type-caption text-brand-soft-foreground sm:flex">
-              <AlertCircle className="icon-xs" /> Issue {issueIdx + 1} of {issues.length} · Measure {activeIssue.measure} · {activeIssue.type}
-            </span>
+            <Notice tone="chip" padding="xs" asChild>
+              <span className="hidden items-center gap-1.5 px-2.5 py-1 type-caption sm:flex">
+                <AlertCircle className="icon-xs text-brand" /> Issue {issueIdx + 1} of {issues.length} · Measure {activeIssue.measure} · {activeIssue.type}
+              </span>
+            </Notice>
           )}
         </div>
         <div className="flex items-center gap-1.5 type-body-small text-ink-secondary">
@@ -193,47 +199,54 @@ export default function Editor() {
             </Button>
           )}
         </div>
-      </div>
+      </Surface>
+      <Separator />
 
       {/* Recovered unsaved changes banner */}
       {recovered && (
-        <div className="flex items-center justify-between border-b border-line-subtle bg-surface-panel px-4 py-2 type-body-small">
-          <span className="flex items-center gap-2 text-brand"><Check className="icon-sm" aria-hidden="true" /> Recovered unsaved changes from your recognition review.</span>
-          <IconButton icon={X} label="Dismiss banner" tone="quiet" size="xs" onClick={() => setRecovered(false)} />
-        </div>
+        <>
+          <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2 type-body-small">
+            <span className="flex items-center gap-2 text-brand"><Check className="icon-sm" aria-hidden="true" /> Recovered unsaved changes from your recognition review.</span>
+            <IconButton icon={X} label="Dismiss banner" tone="quiet" size="xs" onClick={() => setRecovered(false)} />
+          </Surface>
+          <Separator />
+        </>
       )}
 
       {/* Recognition issue nav bar */}
       {activeIssue && (
-        <div className="flex items-center justify-between border-b border-line-subtle bg-surface-panel px-4 py-2">
-          <div className="flex items-center gap-2 type-body-small">
-            <span className="font-medium text-brand">Recognition issue {issueIdx + 1} of {issues.length}</span>
-            <span className="text-ink-secondary">· Measure {activeIssue.measure} · {activeIssue.type}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <IconButton
-              icon={ChevronLeft}
-              label="Previous issue"
-              tone="outline"
-              size="xs"
-              onClick={goPrevIssue}
-              disabled={issueIdx === 0}
-            />
-            <IconButton
-              icon={ChevronRight}
-              label="Next issue"
-              tone="outline"
-              size="xs"
-              onClick={goNextIssue}
-              disabled={issueIdx >= issues.length - 1}
-            />
-            <Button size="sm" intent="secondary" onClick={markIssueFixed}>{activeIssue.resolved ? 'Unmark' : 'Mark fixed'}</Button>
-          </div>
-        </div>
+        <>
+          <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2">
+            <div className="flex items-center gap-2 type-body-small">
+              <span className="font-medium text-brand">Recognition issue {issueIdx + 1} of {issues.length}</span>
+              <span className="text-ink-secondary">· Measure {activeIssue.measure} · {activeIssue.type}</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <IconButton
+                icon={ChevronLeft}
+                label="Previous issue"
+                tone="outline"
+                size="xs"
+                onClick={goPrevIssue}
+                disabled={issueIdx === 0}
+              />
+              <IconButton
+                icon={ChevronRight}
+                label="Next issue"
+                tone="outline"
+                size="xs"
+                onClick={goNextIssue}
+                disabled={issueIdx >= issues.length - 1}
+              />
+              <Button size="sm" intent="secondary" onClick={markIssueFixed}>{activeIssue.resolved ? 'Unmark' : 'Mark fixed'}</Button>
+            </div>
+          </Surface>
+          <Separator />
+        </>
       )}
 
       {/* Mobile tool bar */}
-      <div className="flex items-center gap-1 overflow-x-auto border-b border-line-subtle bg-surface-panel px-2 py-1.5 md:hidden no-scrollbar">
+      <Surface tone="panel" radius="none" border={false} className="flex items-center gap-1 overflow-x-auto px-2 py-1.5 md:hidden no-scrollbar">
         {tools.map((t) => (
           <EditorToolButton
             key={t.id}
@@ -247,10 +260,11 @@ export default function Editor() {
           <span className="type-metadata font-medium text-ink-secondary">{Math.round(zoom * 100)}%</span>
           <IconButton icon={ZoomIn} label="Zoom in" tone="quiet" size="xs" onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))} />
         </div>
-      </div>
+      </Surface>
+      <Separator className="md:hidden" />
 
       {/* View toggle */}
-      <div className="flex items-center gap-1 border-b border-line-subtle bg-surface-canvas px-4 py-1.5">
+      <Surface tone="canvas" radius="none" border={false} className="flex items-center gap-1 px-4 py-1.5">
         <SegmentedControl value={view} onValueChange={setView} size="regular" aria-label="View mode">
           <SegmentedControlItem value="score">
             <Music2 className="icon-sm" />
@@ -265,11 +279,12 @@ export default function Editor() {
             <span>Side by side</span>
           </SegmentedControlItem>
         </SegmentedControl>
-      </div>
+      </Surface>
+      <Separator />
 
       <div className="flex min-h-0 flex-1">
         {/* Tool rail */}
-        <div className="hidden w-16 shrink-0 flex-col items-center gap-1.5 border-r border-line-subtle bg-surface-panel py-3 md:flex">
+        <Surface tone="panel" radius="none" border={false} className="hidden w-16 shrink-0 flex-col items-center gap-1.5 py-3 md:flex">
           {tools.map((t) => (
             <EditorToolButton
               key={t.id}
@@ -284,43 +299,46 @@ export default function Editor() {
             <span className="type-metadata font-medium text-ink-secondary">{Math.round(zoom * 100)}%</span>
             <IconButton icon={ZoomOut} label="Zoom out" tone="quiet" size="xs" onClick={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))} />
           </div>
-        </div>
+        </Surface>
+        <Separator orientation="vertical" className="hidden md:block" />
 
         {/* Canvas area */}
-        <div className="min-w-0 flex-1 overflow-auto bg-surface-canvas p-6">
+        <Surface tone="canvas" radius="none" border={false} className="min-w-0 flex-1 overflow-auto p-6">
           {view === 'original' ? (
-            <div className="mx-auto max-w-sm rounded-container border border-line-subtle bg-surface-panel p-4">
-              <div className="staff-bg aspect-[3/4] w-full rounded-control border border-line-subtle opacity-60" />
+            <Surface padding="sm" className="mx-auto max-w-sm">
+              <MockScanPage seed={scoreId + '-orig'} className="aspect-[3/4] w-full" />
               <p className="mt-2 text-center type-metadata text-ink-secondary">Original scan · Page 1</p>
-            </div>
+            </Surface>
           ) : view === 'split' ? (
             <div className="flex gap-4">
               <div className="flex-1">
                 <p className="mb-2 type-caption text-ink-secondary/70">Original</p>
-                <div className="rounded-container border border-line-subtle bg-surface-panel p-4">
-                  <div className="staff-bg aspect-[3/4] w-full rounded-control border border-line-subtle opacity-60" />
-                </div>
+                <Surface padding="sm">
+                  <MockScanPage seed={scoreId + '-orig'} className="aspect-[3/4] w-full" />
+                </Surface>
               </div>
               <div className="flex-1">
                 <p className="mb-2 type-caption text-ink-secondary/70">Score</p>
-                <div className="mx-auto max-w-3xl rounded-container border border-line-subtle bg-surface-panel p-6">
+                <Surface padding="md" className="mx-auto max-w-3xl p-6">
                   <ScoreCanvas notes={notes} selectedIds={selectedIds} onSelect={handleSelect} onAddNote={addNote} onDelete={deleteNote} tool={tool} zoom={zoom} activeIssueMeasure={activeIssue?.measure} />
-                </div>
+                </Surface>
               </div>
             </div>
           ) : (
-            <div className="mx-auto max-w-3xl rounded-container border border-line-subtle bg-surface-panel p-6">
+            <Surface padding="md" className="mx-auto max-w-3xl p-6">
               <ScoreCanvas notes={notes} selectedIds={selectedIds} onSelect={handleSelect} onAddNote={addNote} onDelete={deleteNote} tool={tool} zoom={zoom} activeIssueMeasure={activeIssue?.measure} />
               <p className="mt-4 text-center type-body-small text-ink-secondary">Page 1 of {score.pages}</p>
-            </div>
+            </Surface>
           )}
-        </div>
+        </Surface>
 
         {/* Inspector — desktop */}
-        <div className="hidden w-64 shrink-0 overflow-y-auto border-l border-line-subtle bg-surface-panel p-4 lg:block">
+        <Separator orientation="vertical" className="hidden lg:block" />
+        <Surface tone="panel" radius="none" border={false} className="hidden w-64 shrink-0 overflow-y-auto p-4 lg:block">
           <EditorInspector note={firstSelected} onChange={updateNote} />
           {selectedIds.size > 1 && (
-            <div className="mt-4 space-y-2.5 border-t border-line-subtle pt-3.5">
+            <div className="mt-4 space-y-2.5 pt-3.5">
+              <Separator className="mb-3.5" />
               <p className="type-caption text-ink-secondary/70">{selectedIds.size} notes selected</p>
               <Button intent="secondary" size="sm" className="w-full" onClick={deleteSelected}><Trash2 className="mr-1.5" /> Delete selected</Button>
               <Button intent="secondary" size="sm" className="w-full" onClick={copySelected}><Copy className="mr-1.5" /> Copy selected</Button>
@@ -331,7 +349,7 @@ export default function Editor() {
               </div>
             </div>
           )}
-        </div>
+        </Surface>
       </div>
 
       {/* Mobile inspector trigger */}
@@ -343,7 +361,8 @@ export default function Editor() {
       )}
 
       {/* Playback bar */}
-      <div className="flex items-center justify-between border-t border-line-subtle bg-surface-panel px-4 py-2.5 type-body-small">
+      <Separator />
+      <Surface tone="panel" radius="none" border={false} className="flex items-center justify-between px-4 py-2.5 type-body-small">
         <div className="flex items-center gap-2">
           <IconButton icon={Play} label="Play" tone="primary" size="md" />
           <span className="font-medium text-ink-primary">Playback</span>
@@ -353,7 +372,7 @@ export default function Editor() {
           <span className="type-metadata font-medium text-ink-secondary">Measure {measure} / {score.measures || 16}</span>
           <IconButton icon={ChevronRight} label="Next measure" tone="outline" size="xs" onClick={() => setMeasure((m) => Math.min(score.measures || 16, m + 1))} />
         </div>
-      </div>
+      </Surface>
 
       <SharingDialog open={sharingOpen} onOpenChange={setSharingOpen} score={score} />
 

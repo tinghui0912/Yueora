@@ -7,6 +7,8 @@ import { Label } from "@/components/ui/label";
 import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
 import GoogleIcon from "@/components/GoogleIcon";
+import { Separator } from "@/components/ui/separator";
+import { Notice } from "@/components/patterns/Notice";
 import { safeReturnTo } from "@/lib/authReturnTo";
 
 export default function Register() {
@@ -72,26 +74,23 @@ export default function Register() {
         Continue with Google
       </Button>
 
-      <div className="relative mb-6">
-        <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-line-subtle" />
-        </div>
-        <div className="relative flex justify-center type-caption">
-          <span className="bg-surface-canvas px-3 text-ink-secondary/70">or</span>
-        </div>
+      <div className="mb-6 flex items-center gap-3">
+        <Separator className="flex-1" />
+        <span className="type-caption text-ink-secondary/70">or</span>
+        <Separator className="flex-1" />
       </div>
 
       {error && (
-        <div className="mb-4 p-3 rounded-control bg-danger/10 text-danger type-caption">
+        <Notice tone="danger" padding="sm" className="mb-4 type-caption">
           {error}
-        </div>
+        </Notice>
       )}
 
       <form onSubmit={handleSubmit} className="space-y-4 text-left">
         <div className="space-y-1.5">
           <Label htmlFor="email" className="type-label text-ink-primary">Email</Label>
           <div className="relative">
-            <Mail className="absolute left-3 top-1/2 -translate-y-1/2 icon-sm text-ink-tertiary" aria-hidden="true" />
+            <Mail className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary" aria-hidden="true" />
             <Input
               id="email"
               type="email"
@@ -108,7 +107,7 @@ export default function Register() {
         <div className="space-y-1.5">
           <Label htmlFor="password" className="type-label text-ink-primary">Password</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 icon-sm text-ink-tertiary" aria-hidden="true" />
+            <Lock className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary" aria-hidden="true" />
             <Input
               id="password"
               type="password"
@@ -124,7 +123,7 @@ export default function Register() {
         <div className="space-y-1.5">
           <Label htmlFor="confirm" className="type-label text-ink-primary">Confirm Password</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 icon-sm text-ink-tertiary" aria-hidden="true" />
+            <Lock className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary" aria-hidden="true" />
             <Input
               id="confirm"
               type="password"

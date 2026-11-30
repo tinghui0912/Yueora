@@ -59,7 +59,7 @@ export function isNonVisualInfrastructure(base) {
   if (base.startsWith('pointer-events-')) return true;
   if (base === 'outline-none') return true;
   if (base.startsWith('ring-offset-')) return true;
-  if (base === 'select-none') return true;
+  if (base === 'select-none' || base === 'touch-none' || base === 'no-scrollbar' || base === 'appearance-none') return true;
   // Standard Radix UI portal animation boilerplate (when not part of a component motion recipe)
   if (
     base === 'animate-in' ||
@@ -126,6 +126,23 @@ export function isProtectedBase(base) {
     return true;
   }
 
+  return false;
+}
+
+export function isNativeVisualToken(token) {
+  if (!token || typeof token !== 'string') return false;
+  const { modifiers, base } = parseTailwindToken(token);
+  if (!base) return false;
+  if (isNonVisualInfrastructure(base)) return false;
+  if (isProtectedBase(base)) return true;
+  if (base === 'rounded' || base.startsWith('rounded-')) return true;
+  if (base === 'backdrop-blur' || base.startsWith('backdrop-')) return true;
+  if (base.startsWith('accent-') || base.startsWith('decoration-')) return true;
+  if (base.startsWith('divide-line-') || base.startsWith('divide-brand') || base.startsWith('divide-danger')) return true;
+  const hasStateModifier = modifiers.some((m) =>
+    /^(?:hover|focus|focus-visible|focus-within|active|disabled|group-hover|group-focus|group-focus-within|peer-disabled|data-\[state=)/.test(m)
+  );
+  if (hasStateModifier) return true;
   return false;
 }
 
@@ -520,29 +537,245 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
       }
     }
   } else if (unitDef.type === 'native-component-module') {
-    traverse(ast, {
-      JSXAttribute(p) {
-        if (p.node.name?.name === 'className') {
-          addNode(p.node.value);
-        }
-      },
-      VariableDeclarator(p) {
-        if (p.node.init?.type === 'CallExpression' && p.node.init.callee?.name === 'cva') {
-          addNode(p.node.init);
-        } else if (p.node.init?.type === 'ObjectExpression') {
-          for (const prop of p.node.init.properties) {
-            if (prop.type === 'ObjectProperty' && prop.value?.type === 'StringLiteral') {
-              addString(prop.value.value);
-            }
-          }
-        }
-      },
-    });
+    const inspect = extractNativeModuleVisualInspection(normPath, fileContent, recipe);
+    for (const tok of inspect.allTokens) {
+      rawTokens.add(tok);
+    }
   } else {
     throw new Error(`Unsupported ownerUnit type '${unitDef.type}' for recipe '${recipe.id}'`);
   }
 
   return rawTokens;
+}
+
+const VALID_CLASS_PROP_PASSTHROUGHS = new Set(['className', 'cls', 'containerClassName', 'itemClassName']);
+
+/**
+ * Full AST visual extractor for native Yueora component modules.
+ * Resolves multi-hop const bindings, CVA calls, template literals, ternaries, logicals, cn/clsx,
+ * detects unanalyzable dynamic className expressions, and audits inline style & spread attributes.
+ */
+export function extractNativeModuleVisualInspection(filePath, fileContent, recipe = {}) {
+  const normPath = filePath.replace(/\\/g, '/');
+  const ast = parser.parse(fileContent, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+
+  const cvaHelpers = new Set();
+  const constBindings = new Map();
+
+  function evalNodeToStrings(node, depth = 0, outDynamic = []) {
+    const out = [];
+    if (!node || depth > 8) return out;
+    if (node.type === 'StringLiteral') {
+      out.push(node.value);
+    } else if (node.type === 'TemplateLiteral') {
+      for (const q of node.quasis) {
+        if (q.value?.raw) out.push(q.value.raw);
+      }
+      for (const ex of node.expressions) {
+        out.push(...evalNodeToStrings(ex, depth + 1, outDynamic));
+      }
+    } else if (node.type === 'JSXExpressionContainer') {
+      out.push(...evalNodeToStrings(node.expression, depth + 1, outDynamic));
+    } else if (node.type === 'ConditionalExpression') {
+      out.push(...evalNodeToStrings(node.consequent, depth + 1, outDynamic));
+      out.push(...evalNodeToStrings(node.alternate, depth + 1, outDynamic));
+    } else if (node.type === 'LogicalExpression') {
+      if (node.operator === '&&') {
+        out.push(...evalNodeToStrings(node.right, depth + 1, outDynamic));
+      } else {
+        out.push(...evalNodeToStrings(node.left, depth + 1, outDynamic));
+        out.push(...evalNodeToStrings(node.right, depth + 1, outDynamic));
+      }
+    } else if (node.type === 'ArrayExpression') {
+      for (const el of node.elements) {
+        out.push(...evalNodeToStrings(el, depth + 1, outDynamic));
+      }
+    } else if (node.type === 'ObjectExpression') {
+      for (const prop of node.properties) {
+        if (prop.type === 'ObjectProperty') {
+          if (prop.value?.type === 'BooleanLiteral' || prop.value?.type === 'Identifier' || prop.value?.type === 'BinaryExpression') {
+            if (prop.key?.type === 'StringLiteral') out.push(prop.key.value);
+            else if (prop.key?.type === 'Identifier') out.push(prop.key.name);
+          } else {
+            out.push(...evalNodeToStrings(prop.value, depth + 1, outDynamic));
+            if (prop.key?.type === 'StringLiteral' && /\s|bg-|text-|border|rounded|hover:|focus/.test(prop.key.value)) {
+              out.push(prop.key.value);
+            }
+          }
+        }
+      }
+    } else if (node.type === 'CallExpression') {
+      const callee = node.callee?.name;
+      if (callee === 'cn' || callee === 'clsx' || callee === 'cva' || cvaHelpers.has(callee)) {
+        for (const arg of node.arguments) {
+          out.push(...evalNodeToStrings(arg, depth + 1, outDynamic));
+        }
+      } else {
+        outDynamic.push({ type: 'call', detail: callee || 'CallExpression', line: node.loc?.start?.line || 1 });
+      }
+    } else if (node.type === 'Identifier') {
+      if (node.name === 'undefined') {
+        // Explicit no-class fallback
+      } else if (VALID_CLASS_PROP_PASSTHROUGHS.has(node.name) && recipe.allowedDynamicExceptions?.classNameProps !== false) {
+        // Allowed prop forwarding
+      } else if (constBindings.has(node.name)) {
+        out.push(...evalNodeToStrings(constBindings.get(node.name), depth + 1, outDynamic));
+      } else if (recipe.allowedDynamicExceptions?.classNames?.includes(node.name)) {
+        // Explicitly allowlisted dynamic variable
+      } else {
+        outDynamic.push({ type: 'identifier', detail: node.name, line: node.loc?.start?.line || 1 });
+      }
+    } else if (node.type === 'MemberExpression') {
+      const rootObj = node.object?.type === 'Identifier' ? node.object.name : null;
+      const propName = node.property?.type === 'Identifier' && !node.computed ? node.property.name : null;
+      if (rootObj && (rootObj === 'props' || rootObj === 'rest') && VALID_CLASS_PROP_PASSTHROUGHS.has(propName)) {
+        // Allowed props.className forwarding
+      } else if (rootObj && constBindings.has(rootObj)) {
+        const bound = constBindings.get(rootObj);
+        if (bound.type === 'ObjectExpression' && propName) {
+          const found = findObjectProp(bound, propName);
+          if (found) out.push(...evalNodeToStrings(found, depth + 1, outDynamic));
+          else out.push(...evalNodeToStrings(bound, depth + 1, outDynamic));
+        } else if (bound.type === 'MemberExpression' && bound.object?.type === 'Identifier' && constBindings.has(bound.object.name)) {
+          out.push(...evalNodeToStrings(constBindings.get(bound.object.name), depth + 1, outDynamic));
+        } else {
+          out.push(...evalNodeToStrings(bound, depth + 1, outDynamic));
+        }
+      } else {
+        outDynamic.push({ type: 'member', detail: rootObj ? `${rootObj}.${propName || '?'}` : 'MemberExpression', line: node.loc?.start?.line || 1 });
+      }
+    } else if (node.type === 'NullLiteral' || node.type === 'BooleanLiteral' || node.type === 'NumericLiteral') {
+      // Safe non-string literals
+    } else if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') {
+      if (node.body?.type === 'BlockStatement') {
+        for (const stmt of node.body.body) {
+          if (stmt.type === 'ReturnStatement') out.push(...evalNodeToStrings(stmt.argument, depth + 1, outDynamic));
+        }
+      } else {
+        out.push(...evalNodeToStrings(node.body, depth + 1, outDynamic));
+      }
+    } else if (node.type === 'TSAsExpression' || node.type === 'ParenthesizedExpression') {
+      out.push(...evalNodeToStrings(node.expression, depth + 1, outDynamic));
+    } else {
+      outDynamic.push({ type: node.type, detail: node.type, line: node.loc?.start?.line || 1 });
+    }
+    return out;
+  }
+
+  traverse(ast, {
+    VariableDeclarator(p) {
+      if (p.node.id?.type === 'Identifier' && p.node.init) {
+        const name = p.node.id.name;
+        if (p.node.init.type === 'CallExpression' && p.node.init.callee?.name === 'cva') {
+          cvaHelpers.add(name);
+        }
+        if (!constBindings.has(name)) {
+          constBindings.set(name, p.node.init);
+        }
+      }
+    },
+  });
+
+  const allTokens = new Set();
+  const visualTokens = new Set();
+  const dynamicClassViolations = [];
+  const inlineStyleViolations = [];
+  const spreadViolations = [];
+
+  const allowedStylePropsSet = new Set(
+    recipe.allowedDynamicExceptions?.styleProps?.[normPath] ||
+      recipe.allowedDynamicExceptions?.styleProps?.['*'] ||
+      []
+  );
+  const allowedSpreadsSet = new Set(recipe.allowedDynamicExceptions?.spreads || []);
+
+  function addRawString(str) {
+    if (!str || typeof str !== 'string') return;
+    for (const tok of str.trim().split(/\s+/)) {
+      if (!tok) continue;
+      allTokens.add(tok);
+      if (isNativeVisualToken(tok)) {
+        visualTokens.add(tok);
+      }
+    }
+  }
+
+  // Extract from top-level CVA variants and static style maps (ensures all variants are verified!)
+  for (const [, initNode] of constBindings) {
+    if (initNode.type === 'CallExpression' && initNode.callee?.name === 'cva') {
+      evalNodeToStrings(initNode, 0, []).forEach(addRawString);
+    }
+  }
+
+  traverse(ast, {
+    JSXAttribute(p) {
+      const attrName = p.node.name?.name;
+      const line = p.node.loc?.start?.line || 1;
+      if (attrName === 'className') {
+        const dyn = [];
+        const strs = evalNodeToStrings(p.node.value, 0, dyn);
+        strs.forEach(addRawString);
+        for (const d of dyn) {
+          dynamicClassViolations.push(d);
+        }
+      } else if (attrName === 'style') {
+        const val = p.node.value;
+        if (val?.type === 'JSXExpressionContainer') {
+          const expr = val.expression;
+          if (expr.type === 'ObjectExpression') {
+            for (const prop of expr.properties) {
+              if (prop.type === 'ObjectProperty') {
+                const key = prop.key?.type === 'Identifier' ? prop.key.name : prop.key?.value;
+                if (!allowedStylePropsSet.has(key)) {
+                  inlineStyleViolations.push({ prop: String(key), line });
+                }
+              } else if (prop.type === 'SpreadElement') {
+                const spreadName = prop.argument?.name || 'spread';
+                if (!(spreadName === 'style' && allowedStylePropsSet.has('stylePassthrough'))) {
+                  inlineStyleViolations.push({ prop: `...${spreadName}`, line });
+                }
+              }
+            }
+          } else if (expr.type === 'Identifier' && expr.name === 'style' && allowedStylePropsSet.has('stylePassthrough')) {
+            // Allowed forwardRef style passthrough
+          } else if (
+            expr.type === 'ConditionalExpression' &&
+            allowedStylePropsSet.has('stylePassthrough')
+          ) {
+            // Allowed conditional style passthrough (e.g. sheet.jsx side === "bottom")
+            for (const side of [expr.consequent, expr.alternate]) {
+              if (side.type === 'ObjectExpression') {
+                for (const prop of side.properties) {
+                  if (prop.type === 'ObjectProperty') {
+                    const key = prop.key?.type === 'Identifier' ? prop.key.name : prop.key?.value;
+                    if (!allowedStylePropsSet.has(key)) inlineStyleViolations.push({ prop: String(key), line });
+                  }
+                }
+              }
+            }
+          } else {
+            inlineStyleViolations.push({ prop: expr.name || expr.type, line });
+          }
+        } else {
+          inlineStyleViolations.push({ prop: 'raw-style', line });
+        }
+      }
+    },
+    JSXSpreadAttribute(p) {
+      const argName = p.node.argument?.name;
+      if (argName !== 'props' && argName !== 'rest' && !allowedSpreadsSet.has(argName)) {
+        spreadViolations.push({ name: argName || p.node.argument?.type || 'spread', line: p.node.loc?.start?.line || 1 });
+      }
+    },
+  });
+
+  return {
+    allTokens,
+    visualTokens,
+    dynamicClassViolations,
+    inlineStyleViolations,
+    spreadViolations,
+  };
 }
 
 const VALID_ORIGINS = new Set(['numis-reference', 'yueora-native']);
@@ -890,21 +1123,63 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
         });
       }
     } else if (recipe.origin === 'yueora-native') {
-      // 2-native. Native recipe completeness (source search, rationale, intended usage, 7-part specs, preview)
+      // 2-native. Native recipe auditable sourceSearch (independent per recipe)
+      const ss = recipe.sourceSearch;
       if (
-        !recipe.sourceSearch ||
-        recipe.sourceSearch.searchedRepository !== NUMIS_REFERENCE_META.repository ||
-        recipe.sourceSearch.searchedCommit !== NUMIS_REFERENCE_META.commit ||
-        !recipe.sourceSearch.conclusion ||
-        typeof recipe.sourceSearch.conclusion !== 'string'
+        !ss ||
+        ss.searchedRepository !== NUMIS_REFERENCE_META.repository ||
+        ss.searchedCommit !== NUMIS_REFERENCE_META.commit ||
+        !Array.isArray(ss.searchedDirectories) ||
+        ss.searchedDirectories.length === 0 ||
+        !Array.isArray(ss.searchedFiles) ||
+        ss.searchedFiles.length < 2 ||
+        !Array.isArray(ss.searchTerms) ||
+        ss.searchTerms.length < 2 ||
+        !Array.isArray(ss.candidateComponents) ||
+        ss.candidateComponents.length === 0 ||
+        !Array.isArray(ss.rejectedCandidates) ||
+        ss.rejectedCandidates.length === 0 ||
+        typeof ss.rejectionReasons !== 'string' ||
+        ss.rejectionReasons.trim().length < 20 ||
+        typeof ss.conclusion !== 'string' ||
+        ss.conclusion.trim().length < 30
       ) {
         issues.push({
           file: 'scripts/lib/yueora-native-provenance.mjs',
           line: 1,
           matched: recipe.id,
-          message: `Yueora-native recipe '${recipe.id}' lacks documented sourceSearch conclusion against frozen NumisCollection.`,
+          message: `Yueora-native recipe '${recipe.id}' has incomplete auditable sourceSearch (requires searchedDirectories, >=2 searchedFiles, >=2 searchTerms, candidateComponents, rejectedCandidates with reasons, rejectionReasons, and substantive conclusion).`,
         });
+      } else if (frozenMetadata?.files) {
+        const allCited = new Set([
+          ...ss.searchedFiles,
+          ...ss.candidateComponents.map((c) => c?.file).filter(Boolean),
+          ...ss.rejectedCandidates.map((c) => c?.file).filter(Boolean),
+        ]);
+        for (const sf of allCited) {
+          if (!frozenMetadata.files[sf]) {
+            issues.push({
+              file: 'scripts/lib/yueora-native-provenance.mjs',
+              line: 1,
+              matched: sf,
+              message: `Yueora-native recipe '${recipe.id}' cites sourceSearch file '${sf}' missing from frozen Numis metadata. Fail closed.`,
+            });
+          } else {
+            verifyFrozenFixtureHash(issues, frozenMetadata.files[sf], sf, `${recipe.id}:sourceSearch`);
+          }
+        }
+        for (const rc of ss.rejectedCandidates) {
+          if (!rc?.file || typeof rc.reason !== 'string' || rc.reason.trim().length < 15) {
+            issues.push({
+              file: 'scripts/lib/yueora-native-provenance.mjs',
+              line: 1,
+              matched: recipe.id,
+              message: `Yueora-native recipe '${recipe.id}' rejectedCandidate '${rc?.file || 'unknown'}' lacks substantive rejection reason.`,
+            });
+          }
+        }
       }
+
       if (!recipe.rationale || !recipe.intendedUsage) {
         issues.push({
           file: 'scripts/lib/yueora-native-provenance.mjs',
@@ -913,16 +1188,101 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
           message: `Yueora-native recipe '${recipe.id}' must document rationale and intendedUsage.`,
         });
       }
+
+      // Machine-checkable 7-part structured specs validation
       for (const specKey of REQUIRED_NATIVE_SPEC_KEYS) {
-        if (!recipe.specs?.[specKey] || typeof recipe.specs[specKey] !== 'string') {
+        const specObj = recipe.specs?.[specKey];
+        if (!specObj || typeof specObj !== 'object' || Array.isArray(specObj)) {
           issues.push({
             file: 'scripts/lib/yueora-native-provenance.mjs',
             line: 1,
             matched: recipe.id,
-            message: `Yueora-native recipe '${recipe.id}' is missing specs.${specKey}.`,
+            message: `Yueora-native recipe '${recipe.id}' specs.${specKey} must be a machine-checkable structured object (not free text).`,
+          });
+          continue;
+        }
+        if (typeof specObj.applicable !== 'boolean') {
+          issues.push({
+            file: 'scripts/lib/yueora-native-provenance.mjs',
+            line: 1,
+            matched: recipe.id,
+            message: `Yueora-native recipe '${recipe.id}' specs.${specKey}.applicable must be boolean.`,
+          });
+        } else if (specObj.applicable === false) {
+          if (
+            typeof specObj.reason !== 'string' ||
+            specObj.reason.trim().length < 15 ||
+            /^(no hover|standard behavior|n\/a)\.?$/i.test(specObj.reason.trim())
+          ) {
+            issues.push({
+              file: 'scripts/lib/yueora-native-provenance.mjs',
+              line: 1,
+              matched: recipe.id,
+              message: `Yueora-native recipe '${recipe.id}' specs.${specKey} marked applicable=false requires substantive explanation reason (>= 15 chars).`,
+            });
+          }
+        }
+        if (
+          !Array.isArray(specObj.requiredClasses) ||
+          !Array.isArray(specObj.allowedClasses) ||
+          !Array.isArray(specObj.forbiddenClasses) ||
+          typeof specObj.expectedComputedStyles !== 'object' ||
+          typeof specObj.expectedAttributes !== 'object' ||
+          !Array.isArray(specObj.behaviorAssertions) ||
+          specObj.behaviorAssertions.length === 0
+        ) {
+          issues.push({
+            file: 'scripts/lib/yueora-native-provenance.mjs',
+            line: 1,
+            matched: recipe.id,
+            message: `Yueora-native recipe '${recipe.id}' specs.${specKey} is missing required machine-checkable arrays/objects.`,
           });
         }
+        if (specKey === 'motion') {
+          if (
+            !Array.isArray(specObj.transitionProperties) ||
+            typeof specObj.duration !== 'string' ||
+            typeof specObj.easing !== 'string' ||
+            typeof specObj.transform !== 'string' ||
+            typeof specObj.reducedMotion !== 'string'
+          ) {
+            issues.push({
+              file: 'scripts/lib/yueora-native-provenance.mjs',
+              line: 1,
+              matched: recipe.id,
+              message: `Yueora-native recipe '${recipe.id}' specs.motion must specify transitionProperties, duration, easing, transform, and reducedMotion.`,
+            });
+          }
+        }
+        if (specKey === 'responsive') {
+          const rc = specObj.responsiveConditions;
+          if (
+            !rc ||
+            !Array.isArray(rc.breakpoints) ||
+            rc.breakpoints.length === 0 ||
+            !rc.layoutBehavior ||
+            !rc.visibilityBehavior ||
+            !rc.sizeConstraints
+          ) {
+            issues.push({
+              file: 'scripts/lib/yueora-native-provenance.mjs',
+              line: 1,
+              matched: recipe.id,
+              message: `Yueora-native recipe '${recipe.id}' specs.responsive.responsiveConditions must specify breakpoints, layoutBehavior, visibilityBehavior, and sizeConstraints.`,
+            });
+          }
+        }
       }
+
+      if (!Array.isArray(recipe.requiredVisualTokens) || !Array.isArray(recipe.allowedVisualTokens) || !Array.isArray(recipe.forbiddenVisualTokens)) {
+        issues.push({
+          file: 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: recipe.id,
+          message: `Yueora-native recipe '${recipe.id}' must explicitly define requiredVisualTokens, allowedVisualTokens, and forbiddenVisualTokens.`,
+        });
+      }
+
       if (!recipe.previewAnchor || typeof recipe.previewAnchor !== 'string') {
         issues.push({
           file: 'scripts/lib/yueora-native-provenance.mjs',
@@ -955,6 +1315,8 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
       continue;
     }
 
+    const aggregatedNativeVisualTokens = new Set();
+
     for (const ownerPath of recipe.allowedOwners) {
       const normPath = ownerPath.replace(/\\/g, '/');
       if (!fs.existsSync(normPath)) {
@@ -974,11 +1336,59 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
             ? contentOverrides[normPath]
             : fs.readFileSync(normPath, 'utf8');
         const unitDef = recipe.ownerUnits ? recipe.ownerUnits[normPath] : recipe.ownerUnit;
-        const unitTokens = extractRecipeUnitTokens(normPath, ownerContent, recipe);
 
         if (unitDef?.type === 'native-component-module') {
+          const inspect = extractNativeModuleVisualInspection(normPath, ownerContent, recipe);
           const exemptHexes = EXTERNAL_BRAND_EXCEPTIONS[normPath];
-          for (const tok of unitTokens) {
+          const allowedSet = new Set(recipe.allowedVisualTokens || []);
+          const forbiddenSet = new Set(recipe.forbiddenVisualTokens || []);
+
+          for (const d of inspect.dynamicClassViolations) {
+            issues.push({
+              file: normPath,
+              line: d.line,
+              matched: d.detail,
+              message: `Yueora-native owner '${normPath}' (${recipe.id}) contains unanalyzable dynamic className expression '${d.detail}'. Fail closed.`,
+            });
+          }
+          for (const st of inspect.inlineStyleViolations) {
+            issues.push({
+              file: normPath,
+              line: st.line,
+              matched: st.prop,
+              message: `Yueora-native owner '${normPath}' (${recipe.id}) uses unregistered inline style property '${st.prop}'. Register visual styling via tokens or explicit exception. Fail closed.`,
+            });
+          }
+          for (const sp of inspect.spreadViolations) {
+            issues.push({
+              file: normPath,
+              line: sp.line,
+              matched: sp.name,
+              message: `Yueora-native owner '${normPath}' (${recipe.id}) uses unregistered JSX spread attribute '{...${sp.name}}'. Fail closed.`,
+            });
+          }
+
+          for (const tok of inspect.visualTokens) {
+            aggregatedNativeVisualTokens.add(tok);
+            if (!allowedSet.has(tok)) {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Yueora-native owner '${normPath}' (${recipe.id}) uses unregistered visual token '${tok}' outside central allowedVisualTokens.`,
+              });
+            }
+            if (forbiddenSet.has(tok)) {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Yueora-native owner '${normPath}' (${recipe.id}) uses forbidden visual token '${tok}'.`,
+              });
+            }
+          }
+
+          for (const tok of inspect.allTokens) {
             const { base } = parseTailwindToken(tok);
             if (LEGACY_SHADCN_TOKENS.has(base)) {
               issues.push({
@@ -1009,6 +1419,7 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
             }
           }
         } else {
+          const unitTokens = extractRecipeUnitTokens(normPath, ownerContent, recipe);
           const actualProtected = Array.from(unitTokens).filter(isProtectedToken);
           const expectedProtected = (recipe.yueoraClasses || []).filter(isProtectedToken);
 
@@ -1041,17 +1452,58 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
         });
       }
     }
+
+    if (recipe.origin === 'yueora-native' && Array.isArray(recipe.requiredVisualTokens)) {
+      const missingReq = recipe.requiredVisualTokens.filter((t) => !aggregatedNativeVisualTokens.has(t));
+      if (missingReq.length > 0) {
+        issues.push({
+          file: recipe.allowedOwners[0] || 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: missingReq.join(' '),
+          message: `Yueora-native recipe '${recipe.id}' owners are missing required visual token(s): ${missingReq.join(', ')}.`,
+        });
+      }
+    }
+  }
+
+  // Enforce non-duplicated sourceSearch evidence across distinct native recipes
+  const nativeRecipesChecked = recipes.filter((r) => r.origin === 'yueora-native' && r.sourceSearch);
+  if (nativeRecipesChecked.length > 1) {
+    const seenConclusions = new Map();
+    const seenSignatures = new Map();
+    for (const r of nativeRecipesChecked) {
+      const cKey = String(r.sourceSearch.conclusion || '').trim();
+      const sKey = `${JSON.stringify(r.sourceSearch.searchedFiles || [])}::${JSON.stringify(r.sourceSearch.searchTerms || [])}`;
+      if (seenConclusions.has(cKey)) {
+        issues.push({
+          file: 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: r.id,
+          message: `Yueora-native recipe '${r.id}' reuses identical sourceSearch.conclusion as '${seenConclusions.get(cKey)}'. Each native recipe must maintain independent search evidence.`,
+        });
+      } else {
+        seenConclusions.set(cKey, r.id);
+      }
+      if (seenSignatures.has(sKey)) {
+        issues.push({
+          file: 'scripts/lib/yueora-native-provenance.mjs',
+          line: 1,
+          matched: r.id,
+          message: `Yueora-native recipe '${r.id}' copies identical (searchedFiles + searchTerms) as '${seenSignatures.get(sKey)}'. Each native recipe requires independent search evidence.`,
+        });
+      } else {
+        seenSignatures.set(sKey, r.id);
+      }
+    }
   }
 
   return issues;
 }
 
 /**
- * Verifies 100% component design provenance coverage across src/components/**.
- * Fails closed when any active component file lacks a registered origin ('numis-reference' or 'yueora-native')
- * or when a NON_VISUAL_UTILITY_COMPONENTS file introduces JSX visual attributes (className / style).
+ * Computes exact 8-metric Component Design Provenance Classification & Verification report.
  */
-export function verifyComponentProvenanceCoverage(options = {}) {
+export function getComponentProvenanceReport(options = {}) {
   const {
     provenanceIndex = COMPONENT_PROVENANCE_INDEX,
     nonVisualAllowlist = NON_VISUAL_UTILITY_COMPONENTS,
@@ -1059,6 +1511,7 @@ export function verifyComponentProvenanceCoverage(options = {}) {
     contentOverrides = {},
     extraFiles = [],
     metadataOverride = null,
+    previewContentOverride = null,
   } = options;
   const issues = [];
   const frozenMetadata = readFrozenMetadata(issues, metadataOverride);
@@ -1090,15 +1543,38 @@ export function verifyComponentProvenanceCoverage(options = {}) {
   if (fs.existsSync(compsRoot)) walk(compsRoot);
   for (const ef of extraFiles) discoveredFiles.add(ef.replace(/\\/g, '/'));
 
+  let classifiedComponentFiles = 0;
+  let numisReferenceVisualOwners = 0;
+  let yueoraNativeVisualOwners = 0;
+  let nonVisualUtilities = 0;
+  let unmappedVisualComponents = 0;
+  const unverifiedComponentSet = new Set();
+
   for (const relPath of [...discoveredFiles].sort()) {
-    if (nonVisualSet.has(relPath)) {
+    const inNonVisual = nonVisualSet.has(relPath);
+    const entry = provenanceIndex[relPath];
+
+    if (inNonVisual && entry) {
+      issues.push({
+        file: relPath,
+        line: 1,
+        matched: 'dual-classification',
+        message: `Component '${relPath}' cannot appear in both NON_VISUAL_UTILITY_COMPONENTS and COMPONENT_PROVENANCE_INDEX.`,
+      });
+      unverifiedComponentSet.add(relPath);
+      continue;
+    }
+
+    if (inNonVisual) {
       const content = contentOverrides[relPath] !== undefined ? contentOverrides[relPath] : fs.readFileSync(relPath, 'utf8');
+      let hasStyling = false;
       try {
         const ast = parser.parse(content, { sourceType: 'module', plugins: ['jsx'] });
         traverse(ast, {
           JSXAttribute(p) {
             const attrName = p.node.name?.name;
             if (attrName === 'className' || attrName === 'style') {
+              hasStyling = true;
               issues.push({
                 file: relPath,
                 line: p.node.loc?.start?.line || 1,
@@ -1107,15 +1583,34 @@ export function verifyComponentProvenanceCoverage(options = {}) {
               });
             }
           },
+          CallExpression(p) {
+            if (p.node.callee?.name === 'cva') {
+              hasStyling = true;
+              issues.push({
+                file: relPath,
+                line: p.node.loc?.start?.line || 1,
+                matched: 'cva',
+                message: `File '${relPath}' is listed in NON_VISUAL_UTILITY_COMPONENTS but defines cva() visual variants.`,
+              });
+            }
+          },
         });
       } catch (err) {
+        hasStyling = true;
         issues.push({ file: relPath, line: 1, matched: 'parse-error', message: `AST check failed on '${relPath}': ${err.message}` });
+      }
+      if (!hasStyling) {
+        classifiedComponentFiles++;
+        nonVisualUtilities++;
+      } else {
+        unverifiedComponentSet.add(relPath);
       }
       continue;
     }
 
-    const entry = provenanceIndex[relPath];
     if (!entry) {
+      unmappedVisualComponents++;
+      unverifiedComponentSet.add(relPath);
       issues.push({
         file: relPath,
         line: 1,
@@ -1126,6 +1621,8 @@ export function verifyComponentProvenanceCoverage(options = {}) {
     }
 
     if (!VALID_ORIGINS.has(entry.origin)) {
+      unmappedVisualComponents++;
+      unverifiedComponentSet.add(relPath);
       issues.push({
         file: relPath,
         line: 1,
@@ -1135,10 +1632,34 @@ export function verifyComponentProvenanceCoverage(options = {}) {
       continue;
     }
 
+    if (!Array.isArray(entry.recipeIds) || entry.recipeIds.length === 0) {
+      unmappedVisualComponents++;
+      unverifiedComponentSet.add(relPath);
+      issues.push({
+        file: relPath,
+        line: 1,
+        matched: 'empty-recipeIds',
+        message: `Visual component '${relPath}' has empty recipeIds. Every visual component must link >= 1 valid central recipe (empty recipeIds forbidden).`,
+      });
+      continue;
+    }
+
+    let compHealthy = true;
+    const ownerRoles = new Set();
+
     if (entry.origin === 'numis-reference') {
-      if (entry.frozenNumisFile && frozenMetadata?.files) {
+      if (!entry.frozenNumisFile) {
+        compHealthy = false;
+        issues.push({
+          file: relPath,
+          line: 1,
+          matched: 'missing-frozenNumisFile',
+          message: `Numis-reference component '${relPath}' must cite frozenNumisFile.`,
+        });
+      } else if (frozenMetadata?.files) {
         const fMeta = frozenMetadata.files[entry.frozenNumisFile];
         if (!fMeta) {
+          compHealthy = false;
           issues.push({
             file: FROZEN_METADATA_PATH,
             line: 1,
@@ -1146,52 +1667,111 @@ export function verifyComponentProvenanceCoverage(options = {}) {
             message: `Numis-reference component '${relPath}' cites frozen file '${entry.frozenNumisFile}' which is missing from frozen metadata.`,
           });
         } else {
+          const prevCount = issues.length;
           verifyFrozenFixtureHash(issues, fMeta, entry.frozenNumisFile, relPath);
+          if (issues.length > prevCount) compHealthy = false;
         }
       }
-      for (const rid of entry.recipeIds || []) {
-        const r = recipeMap.get(rid);
-        if (!r || r.origin !== 'numis-reference') {
-          issues.push({
-            file: relPath,
-            line: 1,
-            matched: rid,
-            message: `Numis-reference component '${relPath}' links to missing or non-numis-reference recipe '${rid}'.`,
-          });
-        }
-      }
-    } else if (entry.origin === 'yueora-native') {
-      if (!Array.isArray(entry.recipeIds) || entry.recipeIds.length === 0) {
+    }
+
+    for (const rid of entry.recipeIds) {
+      const r = recipeMap.get(rid);
+      if (!r || r.origin !== entry.origin) {
+        compHealthy = false;
         issues.push({
           file: relPath,
           line: 1,
-          matched: 'missing-native-recipe',
-          message: `Yueora-native component '${relPath}' has no linked central recipe in YUEORA_NATIVE_RECIPES.`,
+          matched: rid,
+          message: `Component '${relPath}' (${entry.origin}) links to missing or wrong-origin recipe '${rid}'.`,
         });
-        continue;
+      } else if (!Array.isArray(r.allowedOwners) || !r.allowedOwners.includes(relPath)) {
+        compHealthy = false;
+        issues.push({
+          file: relPath,
+          line: 1,
+          matched: rid,
+          message: `Bidirectional integrity failure: recipe '${rid}' does not authorize owner '${relPath}'.`,
+        });
+      } else if (entry.origin === 'yueora-native') {
+        ownerRoles.add(rid);
       }
-      for (const rid of entry.recipeIds) {
-        const r = recipeMap.get(rid);
-        if (!r || r.origin !== 'yueora-native') {
-          issues.push({
-            file: relPath,
-            line: 1,
-            matched: rid,
-            message: `Yueora-native component '${relPath}' references missing or non-native recipe '${rid}'.`,
-          });
-        } else if (!r.allowedOwners.includes(relPath)) {
-          issues.push({
-            file: relPath,
-            line: 1,
-            matched: rid,
-            message: `Yueora-native recipe '${rid}' does not authorize owner '${relPath}'.`,
-          });
-        }
+    }
+
+    // Forbid unauthorized multiple visual ownership across separate native recipes on one component
+    if (entry.origin === 'yueora-native' && ownerRoles.size > 1) {
+      compHealthy = false;
+      issues.push({
+        file: relPath,
+        line: 1,
+        matched: [...ownerRoles].join(', '),
+        message: `Component '${relPath}' claims multiple yueora-native visual recipes (${[...ownerRoles].join(', ')}). One visual component must belong to one central recipe.`,
+      });
+    }
+
+    if (compHealthy) {
+      classifiedComponentFiles++;
+      if (entry.origin === 'numis-reference') numisReferenceVisualOwners++;
+      else yueoraNativeVisualOwners++;
+    } else {
+      unverifiedComponentSet.add(relPath);
+    }
+  }
+
+  // Reverse check: every recipe allowedOwner exists in provenanceIndex with reverse link,
+  // and zero orphan recipes (unless intentionally scoped check omits preview).
+  let verifiedVisualRecipeMappings = 0;
+  for (const r of recipes) {
+    if (!Array.isArray(r.allowedOwners) || r.allowedOwners.length === 0) {
+      issues.push({
+        file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
+        line: 1,
+        matched: r.id,
+        message: `Orphan visual recipe '${r.id}' has no allowedOwners.`,
+      });
+      continue;
+    }
+    for (const owner of r.allowedOwners) {
+      const normOwner = owner.replace(/\\/g, '/');
+      const idxEntry = provenanceIndex[normOwner];
+      if (!idxEntry || idxEntry.origin !== r.origin || !(idxEntry.recipeIds || []).includes(r.id)) {
+        unverifiedComponentSet.add(normOwner);
+        issues.push({
+          file: normOwner,
+          line: 1,
+          matched: r.id,
+          message: `Bidirectional integrity failure: recipe '${r.id}' references owner '${normOwner}' which does not link back to '${r.id}' with matching origin in COMPONENT_PROVENANCE_INDEX.`,
+        });
+      } else {
+        verifiedVisualRecipeMappings++;
       }
     }
   }
 
-  return issues;
+  // Also ensure active recipe checks pass when previewContentOverride isn't skipped
+  if (previewContentOverride !== undefined && previewContentOverride !== null) {
+    // caller handles verifyVisualRecipes separately if desired
+  }
+
+  return {
+    issues,
+    stats: {
+      totalComponentFiles: discoveredFiles.size,
+      classifiedComponentFiles,
+      numisReferenceVisualOwners,
+      yueoraNativeVisualOwners,
+      nonVisualUtilities,
+      verifiedVisualRecipeMappings,
+      unmappedVisualComponents,
+      unverifiedComponents: unverifiedComponentSet.size,
+    },
+  };
+}
+
+/**
+ * Verifies 100% component design provenance classification across src/components/**.
+ */
+export function verifyComponentProvenanceCoverage(options = {}) {
+  return getComponentProvenanceReport(options).issues;
 }
 
 export default verifyVisualRecipes;

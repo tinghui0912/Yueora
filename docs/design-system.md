@@ -420,7 +420,7 @@ import { Upload } from 'lucide-react';
 - Use `<Surface tone="panel">` for general application containers, dialogs, summaries, score workspaces, and cards (flat by default, zero resting shadow, derived directly from Numis `Dashboard.jsx:121`; use `elevation="raised"` or `elevation="overlay"` only when contextual elevation is required).
 - `<Surface interactive>` (derived from Numis StatCard): `hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300` (flat at rest, zero resting shadow, no translate/lift).
 - `ScoreCard` (derived from Numis ItemCard): `hover:border-brand/40 hover:shadow-xl hover:shadow-brand/5 transition-all duration-300` (zero vertical lift `transform: none`, matching frozen Numis `motion.div` runtime behavior).
-- **Two Authorized Design Sources Governance:** Every active component in `src/components/**` is registered in `COMPONENT_PROVENANCE_INDEX` under either `numis-reference` (runtime + source parity against frozen NumisCollection) or `yueora-native` (`YUEORA_NATIVE_RECIPES` with documented `sourceSearch`, `rationale`, `intendedUsage`, 7-part `specs`, `allowedOwners`, `previewAnchor`, and automated guardrails).
+- **Two Authorized Design Sources Governance:** Every active component in `src/components/**` is registered in `COMPONENT_PROVENANCE_INDEX` under either `numis-reference` (`52` recipes with runtime + source parity against `58` checked-in frozen NumisCollection fixtures and live Dual-Runtime Harness `scripts/harness/`) or `yueora-native` (`22` recipes in `YUEORA_NATIVE_RECIPES` with independent frozen `sourceSearch`, `rationale`, `intendedUsage`, structured 7-part `specs`, AST token/style/dynamic-class enforcement, `allowedOwners`, and `previewAnchor` specimens). (`74` authorized recipes across `122` registered components at `100%` coverage.)
 - Musical notation is domain content and renders within the standard `Surface` container.
 - **Do not** wrap every trivial element in a card. Let whitespace separate content naturally.
 
@@ -454,6 +454,10 @@ import { Upload } from 'lucide-react';
    - Switcher primitives own background, active card shadow, padding, typography, radius, and transition states.
    - Page consumers may ONLY pass layout composition utilities (`w-*`, `min-w-*`, `max-w-*`, `flex-1`, `flex-nowrap`, `flex-wrap`, `shrink-0`, `self-*`, `m-*`, `overflow-x-auto`, `no-scrollbar`) and valid `SegmentedControl` `size` (`"regular"` | `"compact"`). Dynamic unanalyzable values and spread props fail closed.
 
+6. **Page-Level Visual Invention, Inline Style, Dynamic Class & Spread Guard (`src/pages/**`):**
+   - Lowercase DOM elements and `<Link>` inside `src/pages/**` must NOT declare paint, surface, border, divider, radius, shadow, or motion classes (`BANNED_DOM_VISUAL_BASE`) or non-responsive interaction modifiers (`hover:`, `focus:`, `active:`, etc.).
+   - Inline `style={{...}}`, dynamic/unanalyzable `className` expressions, and JSX spread attributes (`{...props}`) on page DOM elements and `<Link>` fail closed in `scripts/lib/appearance-guard.mjs`. Pages own strictly layout grids, flex, alignment, and local spacing; visual treatments reside in registered components (`Notice`, `InteractiveRow`, `Surface`, `MarketingSection`, `PlanComparisonTable`, `WeeklyMinutesChart`, `ScoreZoomViewport`, `PracticeSessionChrome`, `LibrarySubRail`, etc.).
+
 ## 5. Verification & Automated Guardrails
 
 To verify Design System compliance:
@@ -464,6 +468,9 @@ npm run check:design-system
 
 # Guardrail AST regression test suite (negative + positive production-guard fixtures; executed in CI)
 npm run test:design-system-guardrails
+
+# Dual-Runtime Visual Parity & CDP screenshot verification (live Frozen Numis harness vs live Yueora)
+npm run capture:shots
 
 # Codebase ESLint verification
 npm run lint

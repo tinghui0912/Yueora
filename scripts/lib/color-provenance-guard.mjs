@@ -217,7 +217,7 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
     if (namedUtilsOnLine.length > 0) {
       // Find matching recipe in NUMIS_STATUS_RECIPES
       const matchedRecipe = NUMIS_STATUS_RECIPES.find((r) => {
-        if (r.yueoraClasses.length !== namedUtilsOnLine.length) return false;
+        if (!Array.isArray(r.yueoraClasses) || r.yueoraClasses.length !== namedUtilsOnLine.length) return false;
         return r.yueoraClasses.every((c) => namedUtilsOnLine.includes(c));
       });
 
@@ -305,11 +305,17 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
       let matchedBadgeRecipe = null;
 
       if (hasBorderTransparent && hasBrand && hasBrandFg && hasShadow && hasHoverBrand && !hasBrandSoft && !hasStatusBorder && !hasInkPri) {
-        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-default');
+        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-default' && r.allowedOwners?.includes(normPath))
+          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.allowedOwners?.includes(normPath) && (r.id === 'native-count-badge' || r.id === 'native-status-indicator'))
+          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-default');
       } else if (hasBorderTransparent && hasSecondary && hasSecondaryFg && hasHoverSec && !hasBrand && !hasStatusBorder && !hasInkPri) {
-        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-secondary');
+        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-secondary' && r.allowedOwners?.includes(normPath))
+          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.allowedOwners?.includes(normPath) && (r.id === 'native-count-badge' || r.id === 'native-status-indicator'))
+          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-secondary');
       } else if (hasBorderTransparent && hasDanger && hasDangerFg && hasShadow && hasHoverDanger && !hasBrand && !hasStatusBorder) {
-        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-destructive');
+        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-destructive' && r.allowedOwners?.includes(normPath))
+          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.allowedOwners?.includes(normPath) && (r.id === 'native-count-badge' || r.id === 'native-status-indicator'))
+          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-destructive');
       }
 
       if (matchedBadgeRecipe) {

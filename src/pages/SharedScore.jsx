@@ -6,6 +6,8 @@ import ExternalShell from '@/components/external/ExternalShell';
 import ScorePreview from '@/components/library/ScorePreview';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
+import { Separator } from '@/components/ui/separator';
+import { Surface } from '@/components/patterns/Surface';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -102,9 +104,10 @@ export default function SharedScore() {
           </Button>
         </div>
 
-        <div className="mt-6 rounded-container border border-line-subtle bg-surface-panel p-4">
+        <Surface className="mt-6" padding="md">
           <div className="aspect-[16/10]"><ScorePreview id={score.id} className="h-full w-full" /></div>
-          <div className="mt-3 flex items-center justify-between border-t border-line-subtle pt-3 type-body-small text-ink-secondary">
+          <Separator className="mt-3" />
+          <div className="flex items-center justify-between pt-3 type-body-small text-ink-secondary">
             <span>Page {page} of {score.pages}</span>
             <div className="flex items-center gap-2">
               <IconButton
@@ -130,7 +133,7 @@ export default function SharedScore() {
               />
             </div>
           </div>
-        </div>
+        </Surface>
 
         <div className="mt-6 flex flex-wrap gap-2">
           {canPractice ? (

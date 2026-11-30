@@ -3,7 +3,8 @@ import { Play, Clock, Sparkles, Music, BarChart2 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { practiceWeek } from '@/lib/practiceStats';
 import ScorePreview from '@/components/library/ScorePreview';
-import { Surface } from '@/components/patterns/Surface';
+import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import PracticeStatCard from '@/components/practice/PracticeStatCard';
 import PracticeQuickLink from '@/components/practice/PracticeQuickLink';
 import { Button } from '@/components/ui/button';
@@ -99,17 +100,16 @@ export default function PracticeHub() {
             data-qa="practice-resume-module"
           >
             {/* Semantic Stretched Link so clicking the resume module anywhere launches practice setup */}
-            <Link
+            <StretchedSurfaceLink
               to={`/score/${continueScore.id}/setup`}
               data-qa="practice-resume-link"
-              className="absolute inset-0 z-0 rounded-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2"
               aria-label={`Resume playing ${continueScore.title} by ${continueScore.composer}`}
             />
 
             <div className="flex items-center gap-4 min-w-0 pointer-events-none">
-              <div className="hidden h-16 w-24 shrink-0 overflow-hidden rounded-control border border-line-subtle/50 bg-surface-panel/95 sm:block">
+              <Surface radius="control" className="hidden h-16 w-24 shrink-0 overflow-hidden sm:block">
                 <ScorePreview id={continueScore.id} className="h-full w-full object-cover" />
-              </div>
+              </Surface>
               <div className="min-w-0">
                 <span className="inline-flex items-center gap-1.5 type-card-value-label text-brand">
                   <Sparkles className="icon-xs" />
@@ -156,35 +156,37 @@ export default function PracticeHub() {
             </Link>
           </div>
 
-          <div className="divide-y divide-line-subtle/50">
-            {recentPieces.map((s) => (
-              <div key={s.id} className="flex items-center justify-between py-3 gap-3">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="h-10 w-14 shrink-0 overflow-hidden rounded-control border border-line-subtle/50 bg-surface-panel">
-                    <ScorePreview id={s.id} className="h-full w-full object-cover" />
+          <Surface asChild divided border={false}>
+            <div>
+              {recentPieces.map((s) => (
+                <div key={s.id} className="flex items-center justify-between py-3 gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <Surface radius="control" className="h-10 w-14 shrink-0 overflow-hidden">
+                      <ScorePreview id={s.id} className="h-full w-full object-cover" />
+                    </Surface>
+                    <div className="min-w-0">
+                      <Link to={`/score/${s.id}`} className="block truncate type-subsection text-ink-primary hover:text-brand">
+                        {s.title}
+                      </Link>
+                      <p className="truncate type-card-metadata text-ink-secondary">{s.composer}</p>
+                    </div>
                   </div>
-                  <div className="min-w-0">
-                    <Link to={`/score/${s.id}`} className="block truncate type-subsection text-ink-primary hover:text-brand transition-colors">
-                      {s.title}
-                    </Link>
-                    <p className="truncate type-card-metadata text-ink-secondary">{s.composer}</p>
-                  </div>
-                </div>
 
-                <Button intent="subtle" size="xs" asChild className="shrink-0">
-                  <Link to={`/score/${s.id}/setup`}>
-                    <Play className="icon-xs fill-current" />
-                    <span>Play</span>
-                  </Link>
-                </Button>
-              </div>
-            ))}
-            {recentPieces.length === 0 && (
-              <p className="py-6 text-center type-body-small text-ink-tertiary">
-                No scores in repertoire yet.
-              </p>
-            )}
-          </div>
+                  <Button intent="subtle" size="xs" asChild className="shrink-0">
+                    <Link to={`/score/${s.id}/setup`}>
+                      <Play className="icon-xs fill-current" />
+                      <span>Play</span>
+                    </Link>
+                  </Button>
+                </div>
+              ))}
+              {recentPieces.length === 0 && (
+                <p className="py-6 text-center type-body-small text-ink-tertiary">
+                  No scores in repertoire yet.
+                </p>
+              )}
+            </div>
+          </Surface>
         </Surface>
 
         {/* Right Column: Weekly Rhythm & Reflective Stats */}
@@ -194,18 +196,17 @@ export default function PracticeHub() {
             <span className="type-card-metadata text-ink-secondary">7-day view</span>
           </div>
 
-          <div className="flex justify-between items-center rounded-control bg-neutral-muted/50 p-4 border border-line-subtle/50">
+          <Notice tone="muted" padding="md" className="flex justify-between items-center p-4">
             {week.days.map((d, i) => (
               <div key={d.key} className="flex flex-col items-center gap-2">
-                <span
-                  className={`h-3 w-3 rounded-full transition-colors ${
-                    thisWeekMarks[i] ? 'bg-brand' : 'bg-line-strong'
-                  }`}
+                <Notice
+                  tone={thisWeekMarks[i] ? 'brand-dot' : 'muted-dot'}
+                  className="h-3 w-3"
                 />
                 <span className="type-metadata font-medium text-ink-secondary">{d.label}</span>
               </div>
             ))}
-          </div>
+          </Notice>
 
           <div className="space-y-2">
             <p className="type-body-small text-ink-secondary">

@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import EmptyState from '@/components/patterns/EmptyState';
+import { Surface } from '@/components/patterns/Surface';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
 import NotificationRow from '@/components/notifications/NotificationRow';
 import {
@@ -112,17 +113,19 @@ function Group({ label, items, onOpen, navigate }) {
   return (
     <div>
       <h2 className="mb-2 type-caption text-ink-tertiary">{label}</h2>
-      <ul className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel overflow-hidden">
-        {items.map((n) => (
-          <li key={n.id}>
-            <NotificationRow
-              item={n}
-              onOpen={onOpen}
-              onNavigate={navigate}
-            />
-          </li>
-        ))}
-      </ul>
+      <Surface asChild divided>
+        <ul>
+          {items.map((n) => (
+            <li key={n.id}>
+              <NotificationRow
+                item={n}
+                onOpen={onOpen}
+                onNavigate={navigate}
+              />
+            </li>
+          ))}
+        </ul>
+      </Surface>
     </div>
   );
 }

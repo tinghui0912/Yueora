@@ -10,7 +10,15 @@ import {
 import PublicShell from '@/components/public/PublicShell';
 import Reveal from '@/components/public/Reveal';
 import ContinuumStep from '@/components/public/ContinuumStep';
+import MarketingSection, {
+  HeroScrollIndicator,
+  HeroMediaBadge,
+  MarketingStatStrip,
+  MarketingFaqList,
+} from '@/components/public/MarketingSection';
 import Surface from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Separator } from '@/components/ui/separator';
 import ScorePreview from '@/components/library/ScorePreview';
 import HeroProductVisual from '@/components/visuals/HeroProductVisual';
 import PracticeWorkspaceVisual from '@/components/visuals/PracticeWorkspaceVisual';
@@ -224,9 +232,7 @@ export default function Landing() {
               >
                 <HeroProductVisual />
                 <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between">
-                  <span className="px-3.5 py-1.5 rounded-full bg-surface-panel/90 text-ink-primary type-eyebrow backdrop-blur border border-line-subtle">
-                    Clair de Lune
-                  </span>
+                  <HeroMediaBadge>Clair de Lune</HeroMediaBadge>
                   <span className="type-metadata font-medium font-serif italic text-ink-secondary">Debussy</span>
                 </div>
               </Surface>
@@ -235,27 +241,11 @@ export default function Landing() {
         </div>
 
         {/* Scroll indicator */}
-        <motion.a
-          href="#trust"
-          aria-label="Scroll to content"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ delay: 1.1 }}
-          className="absolute bottom-8 left-1/2 -translate-x-1/2 hidden md:flex flex-col items-center gap-2 text-ink-tertiary"
-        >
-          <span className="type-eyebrow">Scroll</span>
-          <span className="w-px h-8 bg-line-subtle overflow-hidden relative">
-            <motion.span
-              className="absolute inset-x-0 top-0 h-1/2 bg-ink-primary"
-              animate={{ y: [-16, 32] }}
-              transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-            />
-          </span>
-        </motion.a>
+        <HeroScrollIndicator href="#trust" />
       </section>
 
       {/* 2. REASSURANCE / PHILOSOPHY STRIP — UGC BrandTrustBar Parity */}
-      <section id="trust" className="py-20 md:py-24 border-y border-line-subtle bg-surface-panel">
+      <MarketingSection id="trust" tone="panel" border="y" className="py-20 md:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <p className="text-center type-eyebrow text-ink-tertiary mb-10">
@@ -264,35 +254,17 @@ export default function Landing() {
           </Reveal>
 
           <Reveal delay={0.05}>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-px bg-line-subtle rounded-container overflow-hidden border border-line-subtle">
-              <div className="bg-surface-canvas px-6 py-8 text-center">
-                <div className="type-display text-brand">0</div>
-                <div className="mt-2 type-eyebrow text-ink-secondary">
-                  Streak pressure
-                </div>
-              </div>
-              <div className="bg-surface-canvas px-6 py-8 text-center">
-                <div className="type-display text-brand">Any</div>
-                <div className="mt-2 type-eyebrow text-ink-secondary">
-                  Score format accepted
-                </div>
-              </div>
-              <div className="bg-surface-canvas px-6 py-8 text-center">
-                <div className="type-display text-brand">Mic</div>
-                <div className="mt-2 type-eyebrow text-ink-secondary">
-                  Acoustic phrase listening
-                </div>
-              </div>
-              <div className="bg-surface-canvas px-6 py-8 text-center">
-                <div className="type-display text-brand">100%</div>
-                <div className="mt-2 type-eyebrow text-ink-secondary">
-                  Private by default
-                </div>
-              </div>
-            </div>
+            <MarketingStatStrip
+              stats={[
+                { value: '0', label: 'Streak pressure' },
+                { value: 'Any', label: 'Score format accepted' },
+                { value: 'Mic', label: 'Acoustic phrase listening' },
+                { value: '100%', label: 'Private by default' },
+              ]}
+            />
           </Reveal>
         </div>
-      </section>
+      </MarketingSection>
 
       {/* 3. THE CONNECTED LIFECYCLE — UGC CaseStudies Parity */}
       <section id="lifecycle" className="py-24 md:py-36">
@@ -334,16 +306,17 @@ export default function Landing() {
 
             {/* Dynamic Stage Preview Visual — 7 columns */}
             <div className="lg:col-span-7">
-              <div className="rounded-container border border-line-subtle bg-surface-panel p-6 sm:p-8">
+              <Surface padding="md" className="sm:p-8">
                 {activeStep === 0 && (
                   <div>
-                    <div className="flex items-center justify-between border-b border-line-subtle pb-4">
+                    <div className="flex items-center justify-between pb-4">
                       <p className="type-eyebrow text-ink-tertiary">Step 01 · Original Paper Scan</p>
                       <span className="type-body-small font-medium text-ink-primary">Debussy · Clair de Lune</span>
                     </div>
-                    <div className="mt-6 overflow-hidden rounded-container border border-line-subtle bg-surface-canvas">
+                    <Separator />
+                    <Surface tone="canvas" className="mt-6 overflow-hidden">
                       <MockScanPage seed="step-scan-original" className="aspect-[16/10] w-full" />
-                    </div>
+                    </Surface>
                     <p className="mt-4 text-center type-metadata text-ink-tertiary italic">
                       Physical sheet photographed on the music stand
                     </p>
@@ -352,15 +325,18 @@ export default function Landing() {
 
                 {activeStep === 1 && (
                   <div>
-                    <div className="flex items-center justify-between border-b border-line-subtle pb-4">
+                    <div className="flex items-center justify-between pb-4">
                       <p className="type-eyebrow text-ink-tertiary">Step 02 · Interactive Score Review</p>
-                      <span className="rounded-full border border-line-subtle bg-surface-canvas px-3 py-0.5 type-metadata font-semibold text-ink-primary">
-                        OMR Recognized
-                      </span>
+                      <Notice tone="canvas-pill" padding="xs" asChild>
+                        <span className="px-3 type-metadata font-semibold">
+                          OMR Recognized
+                        </span>
+                      </Notice>
                     </div>
-                    <div className="mt-6 overflow-hidden rounded-container border border-line-subtle bg-surface-panel">
+                    <Separator />
+                    <Surface className="mt-6 overflow-hidden">
                       <ScorePreview id="step-score-review" className="aspect-[16/10] w-full" />
-                    </div>
+                    </Surface>
                     <div className="mt-4 flex items-center justify-between type-metadata text-ink-secondary">
                       <span>Key: D♭ Major · 9/8 Time</span>
                       <span className="text-ink-primary font-semibold">Ready to play</span>
@@ -370,11 +346,12 @@ export default function Landing() {
 
                 {activeStep === 2 && (
                   <div>
-                    <div className="flex items-center justify-between border-b border-line-subtle pb-4">
+                    <div className="flex items-center justify-between pb-4">
                       <p className="type-eyebrow text-ink-tertiary">Step 03 · Living Repertoire</p>
                       <span className="type-body-small font-medium text-ink-primary">Curated Collection</span>
                     </div>
-                    <div className="mt-6 rounded-container border border-line-subtle bg-surface-canvas p-5">
+                    <Separator />
+                    <Surface tone="canvas" padding="md" className="mt-6 p-5">
                       <div className="flex items-start justify-between">
                         <div>
                           <h4 className="type-subsection text-ink-primary">
@@ -382,39 +359,41 @@ export default function Landing() {
                           </h4>
                           <p className="type-body-small text-ink-secondary">Claude Debussy</p>
                         </div>
-                        <span className="rounded-full border border-line-subtle bg-surface-panel px-3 py-1 type-metadata font-semibold text-ink-primary">
-                          Active Study
-                        </span>
+                        <Notice tone="canvas-pill" padding="xs" asChild>
+                          <span className="px-3 py-1 type-metadata font-semibold">
+                            Active Study
+                          </span>
+                        </Notice>
                       </div>
                       <div className="mt-4 flex items-center gap-4 type-metadata text-ink-tertiary">
                         <span>Last played Sunday</span>
                         <span>·</span>
                         <span className="text-ink-primary font-medium">Continue from bar 14</span>
                       </div>
-                    </div>
-                    <div className="mt-4 aspect-[16/8] overflow-hidden rounded-container border border-line-subtle bg-surface-panel">
+                    </Surface>
+                    <Surface className="mt-4 aspect-[16/8] overflow-hidden">
                       <ScorePreview id="step-score-view" className="h-full w-full" />
-                    </div>
+                    </Surface>
                   </div>
                 )}
 
                 {activeStep === 3 && <PracticeWorkspaceVisual />}
                 {activeStep === 4 && <PerformanceMemoryVisual />}
                 {activeStep === 5 && <SharingVisual />}
-              </div>
+              </Surface>
             </div>
           </div>
         </div>
       </section>
 
       {/* 4. THE PRACTICE STAND — UGC 5/7 Editorial Asymmetry */}
-      <section id="practice" className="py-24 md:py-36 bg-surface-panel border-y border-line-subtle">
+      <MarketingSection id="practice" tone="panel" border="y" className="py-24 md:py-36">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           {/* Left 5 Columns — Visual */}
           <Reveal className="lg:col-span-5" y={36}>
-            <div className="relative aspect-[4/5] rounded-container overflow-hidden border border-line-subtle bg-surface-panel p-4">
+            <Surface className="relative aspect-[4/5] overflow-hidden p-4">
               <PracticeWorkspaceVisual />
-            </div>
+            </Surface>
           </Reveal>
 
           {/* Right 7 Columns — Content */}
@@ -465,10 +444,10 @@ export default function Landing() {
             </Reveal>
           </div>
         </div>
-      </section>
+      </MarketingSection>
 
       {/* 5. PERSONAL REPERTOIRE — UGC SelectedWork Parity */}
-      <section id="repertoire" className="py-24 md:py-36">
+      <MarketingSection id="repertoire" tone="canvas" className="py-24 md:py-36">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-16">
@@ -492,15 +471,15 @@ export default function Landing() {
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8">
             <Reveal delay={0}>
               <Surface padding="lg" interactive>
-                <div className="aspect-[4/3] overflow-hidden rounded-container border border-line-subtle bg-surface-canvas">
+                <Surface tone="canvas" className="aspect-[4/3] overflow-hidden">
                   <ScorePreview id="rep-clair" className="h-full w-full object-cover" />
-                </div>
+                </Surface>
                 <div className="mt-5">
                   <span className="type-caption text-ink-tertiary">Debussy</span>
                   <h3 className="type-subsection text-ink-primary mt-1">Clair de Lune</h3>
                   <p className="mt-2 type-body-small text-ink-secondary">Suite bergamasque · Bar 14</p>
                   <div className="mt-4 flex items-center gap-2 type-metadata text-ink-primary font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-ink-primary shrink-0" />
+                    <Notice tone="ink-dot" className="w-1.5 h-1.5 shrink-0" />
                     <span>Active study · 2 takes preserved</span>
                   </div>
                 </div>
@@ -509,15 +488,15 @@ export default function Landing() {
 
             <Reveal delay={0.08}>
               <Surface padding="lg" interactive>
-                <div className="aspect-[4/3] overflow-hidden rounded-container border border-line-subtle bg-surface-canvas">
+                <Surface tone="canvas" className="aspect-[4/3] overflow-hidden">
                   <ScorePreview id="rep-gymno" className="h-full w-full object-cover" />
-                </div>
+                </Surface>
                 <div className="mt-5">
                   <span className="type-caption text-ink-tertiary">Satie</span>
                   <h3 className="type-subsection text-ink-primary mt-1">Gymnopédie No. 1</h3>
                   <p className="mt-2 type-body-small text-ink-secondary">Lent et douloureux</p>
                   <div className="mt-4 flex items-center gap-2 type-metadata text-ink-primary font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-ink-primary shrink-0" />
+                    <Notice tone="ink-dot" className="w-1.5 h-1.5 shrink-0" />
                     <span>Polishing · 3 takes preserved</span>
                   </div>
                 </div>
@@ -526,19 +505,19 @@ export default function Landing() {
 
             <Reveal delay={0.16}>
               <Surface padding="lg" interactive>
-                <div className="aspect-[4/3] overflow-hidden rounded-container border border-line-subtle bg-surface-canvas flex items-center justify-center">
+                <Surface tone="canvas" className="aspect-[4/3] overflow-hidden flex items-center justify-center">
                   <div className="text-center p-6">
                     <ScoreSheetGlyph className="h-8 w-8 text-ink-primary mx-auto mb-3" />
                     <p className="type-subsection text-ink-primary">Your Next Piece</p>
                     <p className="type-metadata text-ink-tertiary mt-1">Drop a scan or PDF anytime</p>
                   </div>
-                </div>
+                </Surface>
                 <div className="mt-5">
                   <span className="type-caption text-ink-tertiary">Open Repertoire</span>
                   <h3 className="type-subsection text-ink-primary mt-1">Ready to explore</h3>
                   <p className="mt-2 type-body-small text-ink-secondary">Add whatever you feel like playing</p>
                   <div className="mt-4 flex items-center gap-2 type-metadata text-ink-primary font-medium">
-                    <span className="w-1.5 h-1.5 rounded-full bg-line-strong shrink-0" />
+                    <Notice tone="muted-dot" className="w-1.5 h-1.5 shrink-0" />
                     <span>No subscription limit to begin</span>
                   </div>
                 </div>
@@ -546,10 +525,10 @@ export default function Landing() {
             </Reveal>
           </div>
         </div>
-      </section>
+      </MarketingSection>
 
       {/* 6. PRESERVED PERFORMANCES & INTIMATE SHARING */}
-      <section id="performances" className="py-24 md:py-36 bg-surface-panel border-y border-line-subtle">
+      <MarketingSection id="performances" tone="panel" border="y" className="py-24 md:py-36">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-16">
@@ -571,21 +550,21 @@ export default function Landing() {
 
           <div className="grid gap-8 lg:grid-cols-2 min-w-0">
             <Reveal delay={0.05} className="min-w-0">
-              <div className="rounded-container border border-line-subtle bg-surface-panel p-3 sm:p-8 min-w-0 overflow-hidden">
+              <Surface padding="sm" className="p-3 sm:p-8 min-w-0 overflow-hidden">
                 <p className="type-eyebrow text-ink-tertiary mb-4">Reflective Immersion</p>
                 <ProgressVisual />
-              </div>
+              </Surface>
             </Reveal>
 
             <Reveal delay={0.1} className="min-w-0">
-              <div className="rounded-container border border-line-subtle bg-surface-panel p-3 sm:p-8 min-w-0 overflow-hidden">
+              <Surface padding="sm" className="p-3 sm:p-8 min-w-0 overflow-hidden">
                 <p className="type-eyebrow text-ink-tertiary mb-4">Intimate Sharing Door</p>
                 <SharingVisual />
-              </div>
+              </Surface>
             </Reveal>
           </div>
         </div>
-      </section>
+      </MarketingSection>
 
       {/* 7. TRANSPARENT PRICING — UGC Services Parity */}
       <section id="pricing" className="py-24 md:py-36">
@@ -607,7 +586,7 @@ export default function Landing() {
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-7xl">
             {/* Free Plan (White Panel) */}
             <Reveal delay={0.05}>
-              <div className="h-full rounded-container p-8 md:p-9 flex flex-col justify-between bg-surface-panel border border-line-subtle hover:border-line-strong transition-all duration-300">
+              <Surface padding="lg" interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <span className="type-eyebrow text-ink-tertiary">
                     Starter
@@ -623,7 +602,8 @@ export default function Landing() {
                     <span className="type-metadata font-normal text-ink-tertiary ml-2">free forever</span>
                   </div>
 
-                  <ul className="mt-8 space-y-3.5 border-t border-line-subtle pt-6 type-body-small text-ink-secondary">
+                  <Separator className="mt-8" />
+                  <ul className="space-y-3.5 pt-6 type-body-small text-ink-secondary">
                     <li className="flex items-center gap-3">
                       <Check className="h-4 w-4 text-brand shrink-0" /> {plans.free.scores} in your library
                     </li>
@@ -647,20 +627,22 @@ export default function Landing() {
                     <Link to={freeDestination}>Get Started Free</Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             </Reveal>
 
             {/* Plus Plan — Featured Middle Panel (Most Popular) */}
             <Reveal delay={0.1}>
-              <div className="h-full rounded-container p-8 md:p-9 flex flex-col justify-between bg-surface-panel text-ink-primary border-2 border-brand transition-all duration-300 hover:-translate-y-1">
+              <Surface padding="lg" featured interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <span className="rounded-full bg-brand text-brand-foreground px-3 py-1 type-caption">
-                      Most Popular
-                    </span>
+                    <Notice tone="brand-pill" padding="xs" asChild>
+                      <span className="px-3 py-1 type-caption">
+                        Most Popular
+                      </span>
+                    </Notice>
                   </div>
                   <h3 className="type-display text-ink-primary mt-4">
                     {plans.plus.name}
@@ -673,7 +655,8 @@ export default function Landing() {
                     <span className="type-metadata font-normal text-ink-tertiary ml-2">/ month</span>
                   </div>
 
-                  <ul className="mt-8 space-y-3.5 border-t border-line-subtle pt-6 type-body-small text-ink-primary">
+                  <Separator className="mt-8" />
+                  <ul className="space-y-3.5 pt-6 type-body-small text-ink-primary">
                     <li className="flex items-center gap-3">
                       <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.plus.scores}</strong> in your library
                     </li>
@@ -697,12 +680,12 @@ export default function Landing() {
                     <Link to={plusDestination}>Start Plus</Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             </Reveal>
 
             {/* Pro Plan — Highest Capability Tier (White Panel) */}
             <Reveal delay={0.15}>
-              <div className="h-full rounded-container p-8 md:p-9 flex flex-col justify-between bg-surface-panel border border-line-subtle hover:border-line-strong transition-all duration-300">
+              <Surface padding="lg" interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between">
                     <span className="type-eyebrow text-ink-tertiary">
@@ -723,7 +706,8 @@ export default function Landing() {
                     <span className="type-metadata font-normal text-ink-tertiary ml-2">/ month</span>
                   </div>
 
-                  <ul className="mt-8 space-y-3.5 border-t border-line-subtle pt-6 type-body-small text-ink-secondary">
+                  <Separator className="mt-8" />
+                  <ul className="space-y-3.5 pt-6 type-body-small text-ink-secondary">
                     <li className="flex items-center gap-3">
                       <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.pro.scores}</strong> in your library
                     </li>
@@ -747,14 +731,14 @@ export default function Landing() {
                     <Link to={proDestination}>Start Pro</Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             </Reveal>
           </div>
         </div>
       </section>
 
       {/* 8. EDITORIAL FAQ */}
-      <section className="py-24 md:py-36 border-t border-line-subtle bg-surface-panel">
+      <MarketingSection tone="panel" border="t" className="py-24 md:py-36">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <div className="text-center">
@@ -767,28 +751,14 @@ export default function Landing() {
             </div>
           </Reveal>
 
-          <div className="mt-14 divide-y divide-line-subtle border-y border-line-subtle">
-            {faqs.map((f) => (
-              <details key={f.q} className="group py-6 transition-colors">
-                <summary className="flex cursor-pointer items-center justify-between type-subsection text-ink-primary focus:outline-hidden">
-                  <span>{f.q}</span>
-                  <span className="ml-4 font-mono text-ink-tertiary group-open:rotate-45 transition-transform duration-300">
-                    +
-                  </span>
-                </summary>
-                <p className="mt-4 type-body text-ink-secondary">
-                  {f.a}
-                </p>
-              </details>
-            ))}
-          </div>
+          <MarketingFaqList faqs={faqs} />
         </div>
-      </section>
+      </MarketingSection>
 
       {/* 9. FINAL CONVERSION BLOCK — UGC ContactCTA Parity */}
       <section className="py-24 md:py-36">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
-          <div className="rounded-container bg-surface-panel border border-line-subtle overflow-hidden relative">
+          <Surface className="overflow-hidden relative">
             <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-12 p-8 md:p-14 lg:p-20 items-center">
               {/* Left 7 Columns — Pitch */}
               <div className="lg:col-span-7">
@@ -810,7 +780,7 @@ export default function Landing() {
               {/* Right 5 Columns — Action Card */}
               <div className="lg:col-span-5 flex flex-col justify-center">
                 <Reveal delay={0.1}>
-                  <div className="rounded-container border border-line-subtle p-8 md:p-10 bg-surface-canvas">
+                  <Surface tone="canvas" padding="lg" className="md:p-10">
                     <p className="type-caption text-ink-tertiary mb-2">
                       Get Started Today
                     </p>
@@ -831,11 +801,11 @@ export default function Landing() {
                         Encrypted · Private by Default · Cancel Anytime
                       </p>
                     </div>
-                  </div>
+                  </Surface>
                 </Reveal>
               </div>
             </div>
-          </div>
+          </Surface>
         </div>
       </section>
     </PublicShell>

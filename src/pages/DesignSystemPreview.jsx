@@ -14,10 +14,18 @@ import { SectionHeader } from '@/components/patterns/SectionHeader';
 import { Stepper } from '@/components/patterns/Stepper';
 import { ChoiceCard } from '@/components/patterns/ChoiceCard';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import BackLink from '@/components/patterns/BackLink';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import EmptyState from '@/components/patterns/EmptyState';
+import { Separator } from '@/components/ui/separator';
+import { TokenSwatch, TokenStateCard, ToggleSpecimen } from '@/components/design-system/TokenSwatch';
+import MobileNav from '@/components/app-shell/MobileNav';
+import AuthLayout from '@/components/AuthLayout';
+import ListenControl from '@/components/score/ListenControl';
+import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Field } from '@/components/ui/field';
@@ -85,7 +93,7 @@ export default function DesignSystemPreview() {
 
   return (
     <AppPage size="standard" className="space-y-12">
-      <div className="border-b border-line-subtle pb-6" data-qa="ds-native-layout-patterns">
+      <div className="pb-6" data-qa="ds-native-layout-patterns">
         <PageHeader
           title="Yueora Design System"
           description="Foundations, semantic tokens, and reusable primitives for sustainable UI engineering."
@@ -99,6 +107,7 @@ export default function DesignSystemPreview() {
             </Button>
           }
         />
+        <Separator className="mt-6" />
       </div>
 
       {/* 1. Typography Scale */}
@@ -107,68 +116,68 @@ export default function DesignSystemPreview() {
           title="Semantic Typography Scale"
           description="Every role owns font family, weight, size, line-height, and responsive optical scaling."
         />
-        <Surface tone="panel" padding="md" className="space-y-4">
-          <div className="border-b border-line-subtle pb-3">
+        <Surface tone="panel" padding="md" divided className="space-y-4">
+          <div className="pb-3">
             <span className="type-caption text-ink-secondary/70">type-hero-title (Editorial / Marketing Hero)</span>
             <p className="type-hero-title text-ink-primary">Play what you love.</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-marketing-title (Marketing Section Titles)</span>
             <p className="type-marketing-title text-ink-primary">Your music, not ours.</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-eyebrow (Public &amp; Editorial Overline)</span>
             <p className="type-eyebrow text-ink-tertiary">01 · Personal Repertoire Archive</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-editorial-quote (Philosophy &amp; Brand Quotes)</span>
             <p className="type-editorial-quote text-ink-primary">&ldquo;The music already on your piano stand is the music that deserves your devotion.&rdquo;</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-display</span>
             <p className="type-display text-ink-primary">Play what you love.</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-experience-title (Core Musical Spaces)</span>
             <p className="type-experience-title text-ink-primary">Your Musical Journey</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-page-title</span>
             <p className="type-page-title text-ink-primary">Living Repertoire</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-section-title</span>
             <p className="type-section-title text-ink-primary">Recent Practice Sessions</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-subsection</span>
             <p className="type-subsection text-ink-primary">Clair de Lune · Suite bergamasque</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-body</span>
             <p className="type-body text-ink-primary">
               Yueora listens quietly to acoustic piano through your microphone, tracking where you are on the score.
             </p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-body-small</span>
             <p className="type-body-small text-ink-secondary">
               Optical music recognition that understands phrasing, dynamics, and fingering.
             </p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-label</span>
             <p className="type-label text-ink-primary">Piece Title or Folder Name</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-caption</span>
             <p className="type-caption text-brand">Paced Following · Bar 14</p>
           </div>
-          <div className="border-b border-line-subtle pb-3">
+          <div className="py-3">
             <span className="type-caption text-ink-secondary/70">type-metadata</span>
             <p className="type-metadata text-ink-secondary">Last played Sunday · 2 takes preserved</p>
           </div>
-          <div>
+          <div className="pt-3">
             <span className="type-caption text-ink-secondary/70">type-metric</span>
             <p className="type-metric text-ink-primary">3.5 hrs</p>
           </div>
@@ -186,83 +195,66 @@ export default function DesignSystemPreview() {
           <div className="space-y-2">
             <span className="type-caption text-ink-secondary/70">Canonical Color Roles</span>
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 md:grid-cols-4">
-              <div className="rounded-control border border-line-subtle bg-surface-canvas p-3 text-center">
+              <TokenSwatch variant="canvas">
                 <span className="type-caption text-ink-secondary">Canvas</span>
                 <p className="type-metadata text-ink-tertiary">surface-canvas</p>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
+              </TokenSwatch>
+              <TokenSwatch variant="panel">
                 <span className="type-caption text-ink-primary">Panel</span>
                 <p className="type-metadata text-ink-tertiary">surface-panel</p>
-              </div>
-              <Surface tone="raised" elevation="overlay" padding="none" className="p-3 text-center">
+              </TokenSwatch>
+              <Surface tone="raised" elevation="overlay" radius="control" padding="none" className="p-3 text-center">
                 <span className="type-caption text-ink-primary">Raised</span>
                 <p className="type-metadata text-ink-tertiary">Overlay / Menu</p>
               </Surface>
-              <div className="rounded-control border border-brand bg-brand p-3 text-center text-brand-foreground">
+              <TokenSwatch variant="brand">
                 <span className="type-caption text-brand-foreground">Brand Primary</span>
                 <p className="type-metadata text-brand-foreground">Primary Gold</p>
-              </div>
-              <div className="rounded-control border border-brand bg-brand-soft p-3 text-center">
+              </TokenSwatch>
+              <TokenSwatch variant="brand-soft">
                 <span className="type-caption text-brand-soft-foreground">Brand Soft</span>
                 <p className="type-metadata text-brand-soft-foreground">Compact Selection</p>
-              </div>
-              <div className="rounded-control border border-line-subrail bg-surface-subrail p-3 text-center">
+              </TokenSwatch>
+              <TokenSwatch variant="subrail">
                 <span className="type-caption text-ink-primary font-medium">SubRail</span>
                 <p className="type-metadata text-ink-tertiary">Secondary Nav</p>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-neutral-muted p-3 text-center">
+              </TokenSwatch>
+              <TokenSwatch variant="neutral-muted">
                 <span className="type-caption text-ink-secondary">Neutral Muted</span>
                 <p className="type-metadata text-ink-tertiary">Passive / Track</p>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-neutral-hover p-3 text-center">
+              </TokenSwatch>
+              <TokenSwatch variant="neutral-hover">
                 <span className="type-caption text-ink-primary">Neutral Hover</span>
                 <p className="type-metadata text-ink-tertiary">Hover / Focus</p>
-              </div>
+              </TokenSwatch>
             </div>
           </div>
 
           {/* State Matrix */}
-          <div className="space-y-3 border-t border-line-subtle pt-4">
+          <Separator />
+          <div className="space-y-3">
             <span className="type-caption text-ink-secondary/70">Component State Matrix</span>
             <div className="grid gap-3 sm:grid-cols-3 lg:grid-cols-6">
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
-                <p className="type-caption text-ink-tertiary">Default</p>
-                <div className="mt-2 rounded-control border border-line-subtle bg-surface-panel px-3 py-1.5 type-body-small text-ink-primary">
-                  Item Default
-                </div>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
-                <p className="type-caption text-ink-tertiary">Hover (Neutral)</p>
-                <div className="mt-2 rounded-control border border-line-subtle bg-neutral-hover px-3 py-1.5 type-body-small text-ink-primary">
-                  Item Hovered
-                </div>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
-                <p className="type-caption text-ink-primary">Nav Active</p>
-                <div className="mt-2 flex items-center justify-center gap-1.5 rounded-control bg-nav-active px-3 py-1.5 type-body-small font-medium text-brand">
-                  <span className="h-1.5 w-1.5 rounded-full bg-brand" />
-                  Nav Active
-                </div>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
-                <p className="type-caption text-brand">Compact Selected</p>
-                <div className="mt-2 rounded-control border border-brand bg-brand-soft px-3 py-1.5 type-body-small font-medium text-brand-soft-foreground">
-                  Badge / Chip
-                </div>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
-                <p className="type-caption text-ink-primary">Large Selected</p>
-                <div className="mt-2 flex items-center justify-between rounded-control border border-brand bg-neutral-hover px-3 py-1.5 type-body-small font-medium text-ink-primary">
-                  <span>Row / Option</span>
-                  <span className="h-2 w-2 rounded-full bg-brand" />
-                </div>
-              </div>
-              <div className="rounded-control border border-line-subtle bg-surface-panel p-3 text-center">
-                <p className="type-caption text-ink-tertiary">Disabled</p>
-                <div className="mt-2 rounded-control border border-line-subtle bg-neutral-muted/50 px-3 py-1.5 type-body-small text-ink-tertiary opacity-60">
-                  Item Disabled
-                </div>
-              </div>
+              <TokenStateCard label="Default" state="default">
+                Item Default
+              </TokenStateCard>
+              <TokenStateCard label="Hover (Neutral)" state="hover">
+                Item Hovered
+              </TokenStateCard>
+              <TokenStateCard label="Nav Active" state="nav-active" captionTone="primary">
+                <Notice tone="brand-dot" className="h-1.5 w-1.5" />
+                Nav Active
+              </TokenStateCard>
+              <TokenStateCard label="Compact Selected" state="compact-selected" captionTone="brand">
+                Badge / Chip
+              </TokenStateCard>
+              <TokenStateCard label="Large Selected" state="large-selected" captionTone="primary">
+                <span>Row / Option</span>
+                <Notice tone="brand-dot" className="h-2 w-2" />
+              </TokenStateCard>
+              <TokenStateCard label="Disabled" state="disabled">
+                Item Disabled
+              </TokenStateCard>
             </div>
           </div>
         </Surface>
@@ -324,10 +316,7 @@ export default function DesignSystemPreview() {
             <div className="flex flex-wrap items-center gap-3">
               <Button intent="primary">Primary Control</Button>
               <Button intent="secondary">Secondary Control</Button>
-              <div className="inline-flex items-center gap-1 rounded-control border border-line-subtle bg-surface-panel p-1">
-                <span className="rounded-control bg-brand-soft px-4 py-1.5 type-caption text-ink-primary">Active Toggle</span>
-                <span className="rounded-control px-4 py-1.5 type-caption font-medium text-ink-secondary">Inactive</span>
-              </div>
+              <ToggleSpecimen />
             </div>
           </div>
         </Surface>
@@ -445,7 +434,8 @@ export default function DesignSystemPreview() {
           </div>
 
           {/* Popover & Tooltip & FilterTabs */}
-          <div className="border-t border-line-subtle pt-6 grid gap-6 sm:grid-cols-3">
+          <Separator />
+          <div className="pt-2 grid gap-6 sm:grid-cols-3">
             {/* Popover specimen */}
             <div className="space-y-3">
               <span className="type-caption text-ink-secondary/70">Popover (shadow-md, rounded-md)</span>
@@ -505,7 +495,8 @@ export default function DesignSystemPreview() {
           </div>
 
           {/* Badges specimen */}
-          <div className="border-t border-line-subtle pt-6 space-y-3">
+          <Separator />
+          <div className="pt-2 space-y-3">
             <span className="type-caption text-ink-secondary/70">Badges (AA Contrast &amp; Semantic Statuses)</span>
             <div className="flex flex-wrap items-center gap-2" data-qa="design-system-badge-group">
               <Badge variant="default" data-qa="design-system-badge">Default Brand (AA)</Badge>
@@ -519,7 +510,8 @@ export default function DesignSystemPreview() {
           </div>
 
           {/* Overlays: Dialog & DropdownMenu Specimen */}
-          <div className="border-t border-line-subtle pt-6 grid gap-6 sm:grid-cols-2">
+          <Separator />
+          <div className="pt-2 grid gap-6 sm:grid-cols-2">
             <div className="space-y-3">
               <span className="type-caption text-ink-secondary/70">Dialog Specimen (12px radius, shadow-lg, full border)</span>
               <div>
@@ -565,7 +557,8 @@ export default function DesignSystemPreview() {
           </div>
 
           {/* Toast Specimens (Default & Destructive) */}
-          <div className="border-t border-line-subtle pt-6 space-y-3">
+          <Separator />
+          <div className="pt-2 space-y-3">
             <span className="type-caption text-ink-secondary/70">Toast Specimens (Default &amp; Destructive)</span>
             <ToastProvider>
               <Toast variant="default" data-qa="design-system-toast">
@@ -631,17 +624,17 @@ export default function DesignSystemPreview() {
           description="Same product, same visual grammar. Standard Panel is flat by default."
         />
         <div className="grid gap-4 sm:grid-cols-3">
-          <div className="rounded-container border border-line-subtle bg-surface-canvas p-4">
+          <Surface tone="canvas" padding="sm">
             <span className="type-caption text-ink-tertiary">1. App Canvas</span>
             <p className="type-subsection text-ink-primary mt-1">Surface Canvas</p>
             <p className="type-metadata text-ink-secondary mt-1">Warm ivory app backdrop (surface-canvas).</p>
-          </div>
+          </Surface>
 
-          <div className="rounded-container border border-line-subtle bg-surface-panel p-4">
+          <Surface tone="panel" padding="sm">
             <span className="type-caption text-brand">2. Universal Container</span>
             <p className="type-subsection text-ink-primary mt-1">Standard Panel</p>
             <p className="type-metadata text-ink-secondary mt-1">All cards, lists, forms, and musical notation containers (surface-panel). Flat by default.</p>
-          </div>
+          </Surface>
 
           <Surface tone="raised" elevation="overlay" padding="none" className="p-4">
             <span className="type-caption text-ink-tertiary">3. Elevated Overlay</span>
@@ -651,12 +644,12 @@ export default function DesignSystemPreview() {
         </div>
 
         {/* Live Pick up where you left off sample */}
-        <div className="rounded-container border border-line-subtle bg-surface-panel p-5 transition-colors hover:border-line-strong">
+        <Surface interactive padding="md">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex items-center gap-3">
-              <span className="flex h-9 w-9 items-center justify-center rounded-full border border-line-subtle bg-surface-panel text-brand">
+              <Notice tone="circle" className="h-9 w-9">
                 <Sparkles className="icon-sm" />
-              </span>
+              </Notice>
               <div>
                 <span className="type-caption text-brand">
                   Live Standard Panel Demo
@@ -674,7 +667,7 @@ export default function DesignSystemPreview() {
               <Button intent="secondary" size="sm">Score details</Button>
             </div>
           </div>
-        </div>
+        </Surface>
       </section>
 
       {/* 6. Shell Controls */}
@@ -691,7 +684,8 @@ export default function DesignSystemPreview() {
             <Badge variant="warning">Syncing</Badge>
             <Badge variant="neutral">Draft</Badge>
           </div>
-          <div className="border-t border-line-subtle pt-3" data-qa="ds-native-back-link">
+          <Separator />
+          <div className="pt-1" data-qa="ds-native-back-link">
             <span className="type-caption text-ink-secondary/70 mb-2 block">BackLink Primitive</span>
             <BackLink to="/design-system" label="Back to Repertoire preview" />
           </div>
@@ -704,7 +698,7 @@ export default function DesignSystemPreview() {
           title="Editorial Surface (Conversion Pattern)"
           description="Standard content panel container (bg-surface-panel border-line-subtle) with ambient background typography and tactile compact actions."
         />
-        <div className="relative rounded-container bg-surface-panel border border-line-subtle p-8 md:p-10 overflow-hidden">
+        <Surface padding="lg" className="relative md:p-10 overflow-hidden">
           <div aria-hidden className="pointer-events-none absolute -bottom-6 -right-6 select-none">
             {/* ds-allow: ambient oversized background typography showcase */}
             <span className="font-display italic text-8xl text-ink-primary/[0.04]">music</span>
@@ -724,7 +718,7 @@ export default function DesignSystemPreview() {
               </Button>
             </div>
           </div>
-        </div>
+        </Surface>
       </section>
 
       {/* 8. Pattern Primitives: SegmentedControl & EmptyState */}
@@ -757,16 +751,17 @@ export default function DesignSystemPreview() {
             </div>
           </div>
 
-          <div className="border-t border-line-subtle pt-6 space-y-3">
+          <Separator />
+          <div className="pt-2 space-y-3">
             <span className="type-caption text-ink-secondary/70">EmptyState Pattern</span>
-            <div className="rounded-container border border-line-subtle bg-surface-panel p-6">
+            <Surface padding="lg">
               <EmptyState
                 icon={Music}
                 title="No preserved takes yet"
                 description="When a practice take feels worth keeping, you can preserve it to revisit anytime."
                 action={<Button intent="primary" size="md">Choose a piece to play</Button>}
               />
-            </div>
+            </Surface>
           </div>
         </Surface>
       </section>
@@ -798,7 +793,8 @@ export default function DesignSystemPreview() {
             </div>
           </div>
 
-          <div className="grid gap-6 sm:grid-cols-2 border-t border-line-subtle pt-4">
+          <Separator />
+          <div className="grid gap-6 sm:grid-cols-2 pt-1">
             <div className="space-y-2" data-qa="ds-native-metric">
               <span className="type-caption text-ink-secondary/70">Metric (Flat Editorial Display)</span>
               <Metric label="Calm session time" value="42 min" context="This week across 3 pieces" />
@@ -806,15 +802,39 @@ export default function DesignSystemPreview() {
 
             <div className="space-y-2" data-qa="ds-native-progressive-image">
               <span className="type-caption text-ink-secondary/70">Progressive Image Primitive</span>
-              <Image
-                src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='64' viewBox='0 0 160 64'><rect width='160' height='64' rx='8' fill='%23F3EFE8'/><path d='M16 24h128M16 32h128M16 40h128' stroke='%23C38322' stroke-width='1.5'/></svg>"
-                alt="Notation staff specimen"
-                className="h-16 w-40 rounded-control border border-line-subtle"
-              />
+              <Surface radius="control" className="inline-block overflow-hidden">
+                <Image
+                  src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='64' viewBox='0 0 160 64'><rect width='160' height='64' rx='8' fill='%23F3EFE8'/><path d='M16 24h128M16 32h128M16 40h128' stroke='%23C38322' stroke-width='1.5'/></svg>"
+                  alt="Notation staff specimen"
+                  className="h-16 w-40"
+                />
+              </Surface>
             </div>
           </div>
 
-          <div className="space-y-2 border-t border-line-subtle pt-4" data-qa="ds-native-public-continuum">
+          <Separator />
+          <div className="space-y-2 pt-1" data-qa="ds-native-notice-row">
+            <span className="type-caption text-ink-secondary/70">Notice &amp; InteractiveRow Patterns</span>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Notice tone="neutral" padding="sm" className="type-body-small">
+                Calm notice banner — neutral paper band for quota &amp; status copy.
+              </Notice>
+              <Notice tone="danger" padding="sm" className="type-body-small">
+                Action notice banner — clear error communication using danger surface.
+              </Notice>
+            </div>
+            <Surface divided>
+              <InteractiveRow className="px-4 py-2.5 type-body-small">
+                Planar interactive list row (neutral hover transition)
+              </InteractiveRow>
+              <InteractiveRow selected className="px-4 py-2.5 type-body-small">
+                Planar selected list row
+              </InteractiveRow>
+            </Surface>
+          </div>
+
+          <Separator />
+          <div className="space-y-2 pt-1" data-qa="ds-native-public-continuum">
             <span className="type-caption text-ink-secondary/70">Public ContinuumStep Pattern</span>
             <div className="max-w-sm">
               <ContinuumStep
@@ -828,9 +848,10 @@ export default function DesignSystemPreview() {
             </div>
           </div>
 
-          <div className="grid gap-6 md:grid-cols-2 border-t border-line-subtle pt-4">
+          <Separator />
+          <div className="grid gap-6 md:grid-cols-2 pt-1">
             <div className="space-y-3" data-qa="ds-native-repertoire-editor">
-              <span className="type-caption text-ink-secondary/70">Repertoire & Editor Controls</span>
+              <span className="type-caption text-ink-secondary/70">Repertoire &amp; Editor Controls</span>
               <div className="flex items-center gap-2">
                 <EditorToolButton
                   tool={{ id: 'select', label: 'Select', icon: Music }}
@@ -847,7 +868,7 @@ export default function DesignSystemPreview() {
             </div>
 
             <div className="space-y-3" data-qa="ds-native-practice-recognition">
-              <span className="type-caption text-ink-secondary/70">Practice & Recognition Patterns</span>
+              <span className="type-caption text-ink-secondary/70">Practice &amp; Recognition Patterns</span>
               <OptionGroup
                 ariaLabel="Preview session scope"
                 value={optionValue}
@@ -865,29 +886,67 @@ export default function DesignSystemPreview() {
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-line-subtle pt-4" data-qa="ds-native-domain-showcase">
-            <span className="type-caption text-ink-secondary/70">Brand & Domain Feed Row Specimen</span>
+          <Separator />
+          <div className="grid gap-6 md:grid-cols-2 pt-1">
+            <div className="space-y-2" data-qa="ds-native-mobile-nav">
+              <span className="type-caption text-ink-secondary/70">Mobile Bottom Navigation Specimen</span>
+              <Surface className="overflow-hidden">
+                <MobileNav embedded />
+              </Surface>
+            </div>
+
+            <div className="space-y-2" data-qa="ds-native-auth-shell">
+              <span className="type-caption text-ink-secondary/70">Auth Layout Framing Specimen</span>
+              <Surface className="overflow-hidden">
+                <AuthLayout embedded title="Welcome back" subtitle="Archival auth shell specimen">
+                  <p className="type-body-small text-ink-secondary">Minimal hairline authentication container.</p>
+                </AuthLayout>
+              </Surface>
+            </div>
+          </div>
+
+          <Separator />
+          <div className="space-y-4 pt-1" data-qa="ds-native-domain-showcase">
+            <span className="type-caption text-ink-secondary/70">Brand, Feed, Playback &amp; Commercial Specimens</span>
             <div className="flex items-center gap-4">
               <Logo />
               <PracticeGlyph className="h-6 w-6 text-brand" />
             </div>
-            <div className="rounded-container border border-line-subtle overflow-hidden">
-              <NotificationRow
-                item={{
-                  id: 'ntf-preview',
-                  category: 'practice',
-                  title: 'Weekly calm practice milestone reached',
-                  body: 'Four sessions recorded this week.',
-                  time: 'Today',
-                  read: false,
+            <div data-qa="ds-native-notification-feed">
+              <Surface divided>
+                <NotificationRow
+                  item={{
+                    id: 'ntf-preview',
+                    category: 'practice',
+                    title: 'Weekly calm practice milestone reached',
+                    body: 'Four sessions recorded this week.',
+                    time: 'Today',
+                    read: false,
+                  }}
+                  onOpen={() => {}}
+                  onNavigate={() => {}}
+                />
+              </Surface>
+            </div>
+            <div data-qa="ds-native-media-playback">
+              <Surface padding="sm">
+                <ListenControl score={{ id: 'ds-preview', title: 'Clair de Lune', measures: 32, tempo: 80 }} />
+              </Surface>
+            </div>
+            <div data-qa="ds-native-sharing-commercial">
+              <PlanComparisonTable
+                features={[{ key: 'scores', label: 'Scores in library' }]}
+                plans={{
+                  free: { scores: '3 scores' },
+                  plus: { scores: '25 scores' },
+                  pro: { scores: 'Unlimited' },
                 }}
-                onOpen={() => {}}
-                onNavigate={() => {}}
               />
             </div>
           </div>
 
-          <div className="space-y-3 border-t border-line-subtle pt-4" data-qa="ds-card-parity-specimens">
+          <Separator />
+          <div className="space-y-3 pt-1" data-qa="ds-card-parity-specimens">
             <span className="type-caption text-ink-secondary/70">Numis Runtime Card Parity (Practice StatCard, QuickLink & Repertoire ScoreCard — Zero Hover Lift)</span>
             <div className="grid gap-4 md:grid-cols-2">
               <PracticeStatCard title="Weekly Sessions" value="4" subtitle="Numis StatCard parity" icon={Music} />

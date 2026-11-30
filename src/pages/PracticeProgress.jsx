@@ -10,6 +10,10 @@ import SectionHeader from '@/components/patterns/SectionHeader';
 import Metric from '@/components/patterns/Metric';
 import EmptyState from '@/components/patterns/EmptyState';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import WeeklyMinutesChart from '@/components/practice/WeeklyMinutesChart';
+import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Sparkles, BarChart2, Calendar, Music } from 'lucide-react';
 
@@ -41,9 +45,11 @@ export default function PracticeProgress() {
 
         <Surface className="mt-8" padding="lg">
           <div className="max-w-xl">
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-neutral-muted px-3 py-1 type-caption text-ink-primary">
-              <Sparkles className="icon-xs text-brand" /> Plus Feature
-            </span>
+            <Notice tone="pill" padding="xs" asChild>
+              <span className="gap-1.5 px-3 py-1 type-caption">
+                <Sparkles className="icon-xs text-brand" /> Plus Feature
+              </span>
+            </Notice>
             <h2 className="mt-4 type-section-title text-ink-primary">
               See how your playing unfolds over time.
             </h2>
@@ -51,7 +57,8 @@ export default function PracticeProgress() {
               Practice insights offer calm, reflective visibility into your music: time spent playing, pieces you keep returning to, and your weekly playing rhythms — never grades or streaks.
             </p>
 
-            <div className="mt-6 grid gap-4 sm:grid-cols-3 border-y border-line-subtle py-5">
+            <Separator className="mt-6" />
+            <div className="grid gap-4 sm:grid-cols-3 py-5">
               <div className="flex items-start gap-2.5">
                 <BarChart2 className="icon-sm text-ink-secondary shrink-0 mt-0.5" />
                 <div>
@@ -74,6 +81,7 @@ export default function PracticeProgress() {
                 </div>
               </div>
             </div>
+            <Separator />
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Button intent="primary" asChild>
@@ -140,43 +148,30 @@ export default function PracticeProgress() {
         </div>
       ) : (
         <>
-          <dl className="mt-6 grid grid-cols-3 gap-4 sm:gap-0 sm:divide-x sm:divide-line-subtle">
-            <div className="sm:px-5 sm:first:pl-0"><Metric label="Practice time" value={`${totalMinutes}`} context="minutes" /></div>
+          <dl className="mt-6 grid grid-cols-3 gap-4 sm:gap-0">
+            <div className="sm:pr-5"><Metric label="Practice time" value={`${totalMinutes}`} context="minutes" /></div>
             <div className="sm:px-5"><Metric label="Pieces played" value={`${pieces.length}`} /></div>
             <div className="sm:px-5"><Metric label="Sessions" value={`${activities.length}`} /></div>
           </dl>
 
           <section className="mt-8">
             <SectionHeader title="Last seven days" />
-            <div className="mt-3 border-y border-line-subtle py-5">
-              <div className="flex h-40 items-end justify-between gap-2">
-                {days.map((d, i) => (
-                  <div key={i} className="flex flex-1 flex-col items-center gap-1">
-                    <span className="type-metadata tabular-nums text-ink-secondary/70">{d.minutes > 0 ? d.minutes : ''}</span>
-                    <div
-                      className={`w-full rounded-t-control transition-colors ${d.isToday ? 'bg-brand' : 'bg-neutral-muted hover:bg-neutral-hover'}`}
-                      style={{ height: `${(d.minutes / max) * 100}%`, minHeight: d.minutes > 0 ? 3 : 0 }}
-                    />
-                    <span className="type-metadata font-medium text-ink-secondary">{d.label}</span>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <WeeklyMinutesChart days={days} max={max} />
           </section>
 
           <section className="mt-8">
             <SectionHeader title="Pieces you return to" />
-            <div className="mt-3 divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel overflow-hidden">
+            <Surface divided className="mt-3">
               {pieces.map((p) => (
-                <div key={p.id} className="flex items-center justify-between gap-3 p-4 transition-colors hover:bg-neutral-hover">
+                <InteractiveRow key={p.id} className="flex items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <p className="font-medium text-ink-primary">{p.title}</p>
                     <p className="type-metadata text-ink-tertiary">{p.sessions} {p.sessions === 1 ? 'session' : 'sessions'} · {minutesLabel(p.minutes * 60)} total · last {p.lastLabel}</p>
                   </div>
                   <Link to={`/score/${p.id}`} className="shrink-0 type-body-small font-medium text-brand hover:underline">Open</Link>
-                </div>
+                </InteractiveRow>
               ))}
-            </div>
+            </Surface>
           </section>
         </>
       )}

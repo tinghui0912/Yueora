@@ -23,6 +23,9 @@ import { SectionHeader } from '@/components/patterns/SectionHeader';
 import { Stepper } from '@/components/patterns/Stepper';
 import { ChoiceCard } from '@/components/patterns/ChoiceCard';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Separator } from '@/components/ui/separator';
+import { Progress } from '@/components/ui/progress';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { NativeSelect } from '@/components/ui/select';
@@ -200,7 +203,7 @@ export default function AddScore() {
           <div className="space-y-6">
             {/* Score Quota Warning Banner */}
             {isAtScoreLimit && (
-              <div className="rounded-container border border-line-subtle bg-surface-panel p-5 space-y-3">
+              <Surface padding="md" className="p-5 space-y-3">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="icon-sm text-ink-primary shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
@@ -220,12 +223,12 @@ export default function AddScore() {
                     <Link to="/library">Manage Repertoire</Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             )}
 
             {/* Import Quota Warning Banner */}
             {!isAtScoreLimit && isAtImportLimit && (
-              <div className="rounded-container border border-line-subtle bg-surface-panel p-5 space-y-3">
+              <Surface padding="md" className="p-5 space-y-3">
                 <div className="flex items-start gap-3">
                   <AlertCircle className="icon-sm text-ink-primary shrink-0 mt-0.5" />
                   <div className="flex-1 min-w-0">
@@ -242,7 +245,7 @@ export default function AddScore() {
                     <Link to={checkoutPath('plus', 'monthly')}>Upgrade to continue importing</Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             )}
 
             <div>
@@ -272,18 +275,18 @@ export default function AddScore() {
 
             {/* Quota Indicators */}
             <div className="grid gap-2 sm:grid-cols-2">
-              <div className="flex items-center justify-between rounded-control border border-line-subtle bg-surface-panel px-4 py-3 type-metadata">
+              <Surface radius="control" className="flex items-center justify-between px-4 py-3 type-metadata">
                 <span className="text-ink-secondary">Monthly imports</span>
                 <span className="font-medium text-ink-primary">
                   {importsCount} of {importQuota.label}
                 </span>
-              </div>
-              <div className="flex items-center justify-between rounded-control border border-line-subtle bg-surface-panel px-4 py-3 type-metadata">
+              </Surface>
+              <Surface radius="control" className="flex items-center justify-between px-4 py-3 type-metadata">
                 <span className="text-ink-secondary">Cloud storage</span>
                 <span className="font-medium text-ink-primary">
                   {subscription?.usage?.storage || '1.2 GB'} of {storageQuota.limit}
                 </span>
-              </div>
+              </Surface>
             </div>
           </div>
         )}
@@ -310,10 +313,7 @@ export default function AddScore() {
 
             {/* Simulated file error banner */}
             {fileError && (
-              <div
-                role="alert"
-                className="flex items-start gap-2.5 rounded-container border border-line-subtle bg-surface-panel p-4"
-              >
+              <Surface role="alert" padding="sm" className="flex items-start gap-2.5 p-4">
                 <AlertCircle className="mt-0.5 icon-sm shrink-0 text-danger" />
                 <div className="flex-1">
                   <p className="type-body-small font-medium text-danger">{errorTypes[fileError].msg}</p>
@@ -334,25 +334,29 @@ export default function AddScore() {
                   label="Dismiss error"
                   onClick={clearFileError}
                 />
-              </div>
+              </Surface>
             )}
 
             {/* Source: MusicXML Flow */}
             {source === 'musicxml' ? (
               <div className="space-y-4">
-                <div className="rounded-container border border-line-subtle bg-surface-panel p-5">
+                <Surface padding="md" className="p-5">
                   <div className="flex items-start gap-4">
-                    <span className="flex h-12 w-12 items-center justify-center rounded-control bg-neutral-muted text-ink-primary shrink-0">
-                      <Music2 className="icon-md" />
-                    </span>
+                    <Notice tone="icon-box" asChild>
+                      <span className="h-12 w-12 shrink-0">
+                        <Music2 className="icon-md" />
+                      </span>
+                    </Notice>
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2">
                         <p className="type-body-small font-medium text-ink-primary truncate">
                           {files[0]?.name || 'score.musicxml'}
                         </p>
-                        <span className="rounded-control bg-neutral-muted px-2 py-0.5 type-caption text-ink-primary">
-                          Parsed
-                        </span>
+                        <Notice tone="chip" padding="xs" asChild>
+                          <span className="type-caption">
+                            Parsed
+                          </span>
+                        </Notice>
                       </div>
                       <p className="mt-1 type-metadata text-ink-secondary">
                         Detected: Claude Debussy · Suite bergamasque · Piano
@@ -362,7 +366,7 @@ export default function AddScore() {
                       </p>
                     </div>
                   </div>
-                </div>
+                </Surface>
 
                 <p className="type-metadata text-ink-tertiary">
                   MusicXML contains native pitch and measure vectors. Optical recognition will be bypassed and notation will render immediately.
@@ -371,13 +375,13 @@ export default function AddScore() {
             ) : source === 'camera' ? (
               /* Source: Camera Capture Flow */
               <div className="space-y-4">
-                <div className="relative aspect-[4/3] rounded-container border border-line-subtle bg-surface-canvas overflow-hidden flex flex-col items-center justify-center p-6 text-center">
+                <Surface tone="canvas" padding="lg" className="relative aspect-[4/3] overflow-hidden flex flex-col items-center justify-center text-center">
                   {/* Framing outline */}
-                  <div className="absolute inset-6 rounded-control border-2 border-dashed border-line-strong pointer-events-none flex items-center justify-center">
-                    <span className="type-caption text-ink-tertiary bg-surface-canvas px-3 py-1 rounded-full">
+                  <Notice tone="dashed" className="absolute inset-6 pointer-events-none flex items-center justify-center">
+                    <span className="type-caption text-ink-tertiary px-3 py-1">
                       Align sheet within borders
                     </span>
-                  </div>
+                  </Notice>
 
                   <Camera className="icon-xl text-ink-tertiary mb-3" />
                   <p className="type-body-small text-ink-secondary max-w-xs">
@@ -389,14 +393,14 @@ export default function AddScore() {
                       <Camera className="mr-1.5 icon-sm" /> Capture page {files.length + 1}
                     </Button>
                   </div>
-                </div>
+                </Surface>
 
                 {/* Captured photo thumbnail tray */}
                 <div>
                   <p className="type-label text-ink-primary mb-2">Captured pages ({files.length})</p>
                   <div className="flex items-center gap-3 overflow-x-auto pb-2 min-h-[5rem]">
                     {files.map((f, i) => (
-                      <div key={f.id} className="relative flex-shrink-0 rounded-control border border-line-subtle bg-surface-panel p-2 flex flex-col items-center gap-1">
+                      <Surface key={f.id} radius="control" className="relative flex-shrink-0 p-2 flex flex-col items-center gap-1">
                         <FileThumbnail seed={f.id} className="h-16 w-12 rounded-control" />
                         <span className="type-caption text-ink-secondary">Page {i + 1}</span>
                         <span className="absolute -top-1.5 -right-1.5">
@@ -408,7 +412,7 @@ export default function AddScore() {
                             label={`Remove page ${i + 1}`}
                           />
                         </span>
-                      </div>
+                      </Surface>
                     ))}
                     {files.length === 0 && (
                       <p className="type-metadata text-ink-tertiary italic py-2">
@@ -492,22 +496,24 @@ export default function AddScore() {
 
             {/* QA Testing Triggers (development-only) */}
             {import.meta.env.DEV && (
-              <div className="flex flex-wrap items-center gap-2 rounded-control border border-line-subtle bg-surface-canvas px-3 py-2">
+              <Notice tone="canvas" padding="xs" className="flex flex-wrap items-center gap-2 px-3 py-2">
                 <span className="type-caption text-ink-secondary">DEV QA:</span>
                 {Object.entries(errorTypes).map(([k, v]) => (
-                  <button
+                  <Button
                     key={k}
                     type="button"
+                    intent="link"
+                    size="xs"
                     onClick={() => simulateError(k)}
-                    className="type-metadata text-ink-secondary hover:text-ink-primary underline"
                   >
                     {v.msg.split('.')[0]}
-                  </button>
+                  </Button>
                 ))}
-              </div>
+              </Notice>
             )}
 
-            <div className="flex items-center justify-between border-t border-line-subtle pt-4">
+            <Separator />
+            <div className="flex items-center justify-between pt-4">
               <Button intent="secondary" onClick={() => setStep(1)}>
                 Back
               </Button>
@@ -593,7 +599,8 @@ export default function AddScore() {
               </Field>
             </div>
 
-            <div className="flex items-center justify-between border-t border-line-subtle pt-4">
+            <Separator />
+            <div className="flex items-center justify-between pt-4">
               <Button intent="secondary" onClick={() => setStep(2)}>
                 Back
               </Button>
@@ -626,12 +633,15 @@ export default function AddScore() {
                     {details.composer || 'Unknown composer'} · {details.instrument || 'Piano'}
                   </p>
                 </div>
-                <span className="rounded-control bg-neutral-muted px-2.5 py-1 type-caption text-ink-primary">
-                  {sources.find((s) => s.id === source)?.label || 'PDF'}
-                </span>
+                <Notice tone="chip" padding="xs" asChild>
+                  <span className="px-2.5 py-1 type-caption">
+                    {sources.find((s) => s.id === source)?.label || 'PDF'}
+                  </span>
+                </Notice>
               </div>
 
-              <div className="border-t border-line-subtle pt-3 grid grid-cols-2 gap-4 type-metadata">
+              <Separator />
+              <div className="pt-3 grid grid-cols-2 gap-4 type-metadata">
                 <div>
                   <span className="type-caption text-ink-tertiary">
                     {source === 'musicxml' ? 'Score measures' : 'Total pages'}
@@ -655,7 +665,8 @@ export default function AddScore() {
               </p>
             </Surface>
 
-            <div className="flex items-center justify-between border-t border-line-subtle pt-4">
+            <Separator />
+            <div className="flex items-center justify-between pt-4">
               <Button intent="secondary" onClick={() => setStep(3)}>
                 Back
               </Button>
@@ -674,9 +685,9 @@ export default function AddScore() {
         {step === 5 && (
           <Surface tone="panel" padding="lg" className="space-y-5 text-center sm:text-left">
             <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full border border-line-subtle bg-surface-canvas text-brand">
+              <Notice tone="circle" className="h-10 w-10">
                 <Check className="icon-lg" />
-              </span>
+              </Notice>
               <div>
                 <h2 className="type-section-title text-ink-primary">
                   {source === 'musicxml' ? 'Interactive score ready' : 'Recognition has started'}
@@ -698,9 +709,7 @@ export default function AddScore() {
                     <span>Interpreting notes and staves…</span>
                     <span>Active</span>
                   </div>
-                  <div className="h-2 w-full overflow-hidden rounded-full bg-surface-canvas">
-                    <div className="h-full w-1/3 rounded-full bg-brand animate-pulse" />
-                  </div>
+                  <Progress value={33} />
                 </div>
 
                 <p className="type-body-small text-ink-secondary">
