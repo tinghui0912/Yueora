@@ -444,10 +444,8 @@ import { Upload } from 'lucide-react';
 
 2. **Overlay Primitive Ownership (`DialogContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `PopoverContent`, `SheetContent`):**
    - Each overlay primitive owns its exact frozen Numis-derived visual surface (`DialogContent`: `bg-surface-canvas border-line-subtle shadow-lg sm:rounded-dialog`; `PopoverContent`: `bg-surface-raised border-line-subtle rounded-md shadow-md`; `DropdownMenuContent`: `bg-surface-panel border-line-subtle/50 rounded-menu shadow-md`; `DropdownMenuSubContent`: `bg-surface-panel border-line-subtle/50 rounded-menu shadow-lg`; `SheetContent`: `bg-surface-raised border-line-subtle shadow-overlay duration-base`).
-   - Enforced across both `src/pages/**` AND non-owner `src/components/**` via the **Protected Primitive Consumer Guard**: consumers may only pass approved sizing, overflow, margin, and visibility constraints (`w-*`, `min-w-*`, `max-w-*`, `h-*`, `min-h-*`, `max-h-*`, `overflow-*`, `m-*`, `hidden`, `block`, `flex`, `inline-flex`) with responsive modifiers only, and use explicit props such as `padding="none"` instead of utility overrides.
-   - JSX `style={...}` (inline object literals, variables, conditionals, or dynamic expressions), dynamic unanalyzable `className`, and JSX spread attributes (`{...props}`) on all 5 overlay primitives fail closed across named, namespace, and local variable aliases.
-
-
+   - All 5 overlay components omit `asChild` and `style` from consumer prop contracts, strip them at runtime, and force `asChild={false}` on Radix Content primitives (`SheetContent side="bottom"` additionally preserves `paddingBottom: max(1.5rem, env(safe-area-inset-bottom))`; verified `>= 24px` at `390x844` in QA while headless Chromium CI reports `env(safe-area-inset-bottom) = 0px`).
+   - Enforced across both `src/pages/**` AND non-owner `src/components/**` via the **Protected Primitive Consumer Guard**: truthy/shorthand/dynamic `asChild` (anything other than explicit `asChild={false}`), JSX `style={...}` (inline object literals, variables, conditionals, or dynamic expressions), dynamic unanalyzable `className`, and JSX spread attributes (`{...props}`) on all 5 overlay primitives fail closed across named, namespace, and local variable aliases. Consumers may only pass approved sizing, overflow, margin, and visibility constraints (`w-*`, `min-w-*`, `max-w-*`, `h-*`, `min-h-*`, `max-h-*`, `overflow-*`, `m-*`, `hidden`, `block`, `flex`, `inline-flex`) with responsive modifiers only, and use explicit props such as `padding="none"` instead of utility overrides.
 
 3. **Surface, Notice & Registered Pattern Ownership (`<Surface>`, `<Notice>`, etc.):**
    - `<Surface>` completely owns surface tones (`panel`, `canvas`, `raised`), container border (`subtle | brand | none`), radius (`container | control | none`), elevations (`none`, `raised`, `overlay`), and interaction/hover/motion identity. Boolean `border` props are retired and fail closed.
@@ -466,26 +464,25 @@ import { Upload } from 'lucide-react';
 
 2. **B. Protected Primitive Consumer Guard (`src/pages/**` + non-owner `src/components/**`):**
    - Enforced by `scripts/lib/appearance-guard.mjs` across all protected primitives (`Button`, `IconButton`, `DialogContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `PopoverContent`, `SheetContent`, `SegmentedControl`, `SegmentedControlItem`, `FilterTabs`, `FilterTab`, `Surface`, `Badge`, `Notice`, and registered patterns).
-   - Enforces composition allowlists, bans JSX `style={...}`, bans dynamic `className`, bans `{...props}` spreads, validates `Surface border`, `SegmentedControl size`, and `Notice tone` (including `dashed` consumer scope) across named, namespace, and `const` local aliases without `ds-allow` bypass.
+   - Enforces composition allowlists, bans overlay `asChild` (anything except explicit `asChild={false}`), bans JSX `style={...}`, bans dynamic `className`, bans `{...props}` spreads, validates `Surface border` (`subtle | brand | none`), `SegmentedControl size` (`regular | compact`), and `Notice tone` (`neutral | muted | dashed | danger`, with `dashed` consumer scope strictly limited to `AddScore.jsx` and `ImportDetail.jsx`) across named, namespace, and `const` local aliases without `ds-allow` bypass.
 
 3. **C. Shared Component Provenance Guard (`src/components/**`):**
    - Canonical Primitive Owners (`src/components/ui/*`, `src/components/patterns/*`) and explicitly registered provenance hosts (such as `PracticeStatCard` owning `practice-stat-card-hover` on `<Surface>`) are exempted from consumer class restrictions solely for the primitive(s) they own (`isOwnerOfPrimitive`).
    - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`115` registered components, `74` authorized recipes).
+   - **Governance Boundary Separation:** Typography Scopes (`classifyTypographyScope`), Primitive Owners (per-primitive consumer exemption in `appearance-guard.mjs` and `PRIMITIVE_TYPOGRAPHY_OWNERS`), and Component Provenance (`COMPONENT_PROVENANCE_INDEX`) are independent governance layers; reusable business components such as `PracticeSessionChrome.jsx` are strictly `component-consumer` in typography and NOT Primitive Owners.
 
 4. **D. Typography Consumer Guard (`src/pages/**` + `src/components/**`):**
    - Audited and classified by `scripts/lib/typography-scanner.mjs` across four disjoint scopes:
-     - **Page Consumer (`src/pages/**`):** Zero raw font sizes, `font-display`, raw `uppercase`, raw `tracking-*`, redundant styles, redundant `leading-*`, or unanalyzable dynamic `className` expressions.
-     - **Shared Component Consumer (non-owner production `src/components/**`, including `PracticeSessionChrome.jsx`):** Zero raw/redundant/leading/dynamic typography violations.
+     - **Page Consumer (`src/pages/**`):** Zero raw font sizes (`text-xs..7xl` and arbitrary `text-[...]` font sizes such as `text-[1.25rem]`, `text-[clamp(...)]`, `text-[length:var(...)]`), `font-display`, raw `uppercase`, raw `tracking-*`, redundant styles, redundant `leading-*`, or unanalyzable dynamic `className` expressions (`0` violations enforced).
+     - **Shared Component Consumer (non-owner production `src/components/**`, including `PracticeSessionChrome.jsx`):** Zero raw/redundant/leading/dynamic typography violations (`0` violations enforced).
      - **Canonical Primitive Owner (`src/components/ui/{button,icon-button,badge,input,textarea,label,select,dialog,dropdown-menu,sheet,popover,tooltip,command,toggle,toast,tabs}.jsx`, `SegmentedControl.jsx`, `EmptyState.jsx`, `PracticeQuickLink.jsx`):** Owns frozen Numis/CVA base font rules; audited separately in `audit:typography`.
      - **Visual Mockup (`src/components/visuals/**`, `src/components/brand/**`):** Miniature/illustrative mockup artboard text; audited separately in `audit:typography`.
-   - Traces `cva()` (`base`, `variants`, `compoundVariants`), `cn()`/`clsx()`, `ObjectExpression`, `ConditionalExpression`/`LogicalExpression`, `TemplateLiteral` (flagging adjacent `${...}` interpolations), `ArrowFunctionExpression` callbacks, multi-hop `const` bindings, and static dictionary lookups. Unanalyzable dynamic expressions fail closed. Only narrow, element-scoped `{/* ds-allow: <specific reason> */}` comments are permitted — never trivial, file-wide, or global exemptions.
-   - `<Surface>` completely owns surface tones (`panel`, `canvas`, `raised`), container border (`border-line-subtle`), radius (`rounded-container`), elevations (`none`, `raised`, `overlay`), and interaction/hover/motion identity.
-   - Page consumers MUST NOT pass background, border, radius, shadow, ring, hover, focus, active, transition, duration, ease, translate, or group utilities in `className`.
-   - Consumer `className` on `<Surface>` is strictly restricted to layout, grid, flex, position, and spacing composition with responsive modifiers only.
+   - Traces `cva()` (`base`, `variants`, `compoundVariants`), `cn()`/`clsx()`, `ObjectExpression`, `ConditionalExpression`/`LogicalExpression`, `TemplateLiteral` (flagging adjacent `${...}` interpolations), `ArrowFunctionExpression`/function callbacks (recursively traversing nested `if/else`, `switch/case`, `try/catch/finally`, loop/block returns without crossing into inner functions), parameter defaults (`AssignmentPattern`), `props.className`/`rest.className` local caller or `REGISTERED_EXTERNAL_CLASSNAME_APIS` provenance, capitalized JSX spreads (permitting ONLY className-stripped rest spreads in registered external wrapper APIs), and multi-hop `const` bindings. Dynamic or ambiguous tokens (`text-[${size}]`) fail closed.
+   - `ds-allow: <specific reason>` comments are scoped strictly to the single immediate target JSX element or individual CVA variant/compoundVariant entry — never inherited by child elements, leaked to siblings, or applied file-wide; trivial reasons (`marketing`, `custom`, `test`, `override`) fail closed.
 
-4. **Elevation Ownership (`shadow-overlay`, `shadow-raised`):**
-   - Direct usage of `shadow-overlay` or `shadow-raised` on arbitrary `<div>` or layout elements in `src/pages/**` is banned.
-   - Elevation belongs exclusively to canonical overlay primitives or `<Surface elevation="overlay|raised">`.
+4. **Elevation & Switcher Ownership (`shadow-overlay`, `shadow-raised`, `SegmentedControl`, `FilterTabs`):**
+   - Direct usage of `shadow-overlay` or `shadow-raised` on arbitrary `<div>` or layout elements in `src/pages/**` is banned; elevation belongs exclusively to canonical overlay primitives or `<Surface elevation="overlay|raised">`.
+   - `<SegmentedControl>`, `<SegmentedControlItem>`, `<FilterTabs>`, and `<FilterTab>` own their visual appearance, states, and shadows. Consumers may ONLY pass switcher layout composition utilities (`w-*`, `min-w-*`, `max-w-*`, `flex-1`, `flex-nowrap`, `flex-wrap`, `shrink-0`, `self-*`, `m-*`, `overflow-x-auto`, `no-scrollbar`) and valid `SegmentedControl` `size` (`"regular"` | `"compact"`). Dynamic unanalyzable values and spread props fail closed.
 
 ---
 
@@ -508,7 +505,8 @@ npm run check:design-system
 # Guardrail AST regression test suite (negative + positive production-guard fixtures; executed in CI)
 npm run test:design-system-guardrails
 
-# Dual-Runtime Visual Parity & CDP screenshot verification (live Frozen Numis harness vs live Yueora)
+# Dual-Runtime Visual Parity, CDP telemetry gate (exceptions, React hooks, console errors, HTTP >=400, network failures), & screenshot verification
+# Note: SheetContent mobile 390x844 safe-area paddingBottom >= 24px is verified; headless Chromium CI reports env(safe-area-inset-bottom) = 0px
 npm run capture:shots
 
 # Codebase ESLint verification

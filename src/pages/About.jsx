@@ -122,10 +122,12 @@ export default function About() {
                 <h2 className="type-marketing-title text-ink-primary text-balance">
                   Why &ldquo;Yueora&rdquo;
                 </h2>
-                {/* ds-allow: decorative brand hanzi glyph artwork */}
                 <div className="mt-6 flex items-baseline gap-4">
+                  {/* ds-allow: decorative brand hanzi glyph artwork */}
                   <span className="font-display text-6xl md:text-7xl text-ink-primary font-medium">乐</span>
+                  {/* ds-allow: decorative brand hanzi glyph artwork */}
                   <span className="text-xl text-ink-tertiary font-serif italic">+</span>
+                  {/* ds-allow: decorative brand hanzi glyph artwork */}
                   <span className="font-display text-6xl md:text-7xl text-ink-primary font-medium">悦</span>
                 </div>
               </Reveal>

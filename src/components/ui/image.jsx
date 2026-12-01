@@ -149,6 +149,7 @@ const Image = React.forwardRef(
       focalPointY,
       quality = 90,
       onError,
+      className,
       ...props
     },
     ref
@@ -169,17 +170,12 @@ const Image = React.forwardRef(
       if (nextMode === IMAGE_LOAD_MODE.FALLBACK) onError?.(event)
     }
 
-    const imageProps = {
-      ...props,
-      onError: handleError,
-    }
-
     if (!src) {
       // Renders as a real <img> (not a <div>) — the visual editor's
       // click-to-edit toolbar keys its "Replace Image" action off the DOM
       // tag being `img`, so a placeholder div would be unrecoverable in the
       // editor. FALLBACK_IMAGE_URL doubles as the "no image chosen" graphic.
-      return <img ref={ref} src={FALLBACK_IMAGE_URL} {...imageProps} data-empty-image />
+      return <img ref={ref} src={FALLBACK_IMAGE_URL} className={className} onError={handleError} {...props} data-empty-image />
     }
 
     // A failed transform retries the underlying original as a plain image.
@@ -190,7 +186,7 @@ const Image = React.forwardRef(
       const isErrorMode = mode === IMAGE_LOAD_MODE.FALLBACK
       const imageSrc = isErrorMode ? FALLBACK_IMAGE_URL : getOriginalImageUrl(src, parsedSource)
       return (
-        <img ref={ref} src={imageSrc} {...imageProps} data-error-image={isErrorMode || undefined} />
+        <img ref={ref} src={imageSrc} className={className} onError={handleError} {...props} data-error-image={isErrorMode || undefined} />
       )
     }
 
@@ -211,7 +207,9 @@ const Image = React.forwardRef(
         focalPoint={focalPoint}
         quality={quality}
         aspectRatio={aspectRatio}
-        {...imageProps}
+        className={className}
+        onError={handleError}
+        {...props}
       />
     )
   }

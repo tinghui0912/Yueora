@@ -40,18 +40,11 @@ export default function PublicHeader() {
 
   const isHome = location.pathname === '/';
 
-  const HeaderTag = shouldReduceMotion ? 'header' : motion.header;
-  const headerMotionProps = shouldReduceMotion
-    ? {}
-    : {
-        initial: { y: -80, opacity: 0 },
-        animate: { y: 0, opacity: 1 },
-        transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
-      };
-
   return (
-    <HeaderTag
-      {...headerMotionProps}
+    <motion.header
+      initial={shouldReduceMotion ? false : { y: -80, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed top-0 inset-x-0 z-50 transition-colors duration-500 ${
         scrolled || mobileOpen
           ? 'border-b border-line-subtle bg-surface-canvas backdrop-blur-xl'
@@ -177,6 +170,6 @@ export default function PublicHeader() {
 
       {/* Header-owned expanding mobile panel */}
       <PublicMobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} />
-    </HeaderTag>
+    </motion.header>
   );
 }

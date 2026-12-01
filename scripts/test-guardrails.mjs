@@ -3,6 +3,7 @@ import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './li
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
 import { SEMANTIC_ROLES, classifyTypographyScope, scanFile as scanTypographyFile } from './lib/typography-scanner.mjs';
 import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
+import { evaluateQaTelemetry, matchAllowlistedQaEvent } from './capture-visual-qa.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
@@ -4151,6 +4152,422 @@ totalTests++;
     failedTests++;
   }
 }
+
+// -----------------------------------------------------------------------------
+// SECTION 16: Final Guard Closure & Regression-Proven Hardening
+// -----------------------------------------------------------------------------
+console.log('\n📋 [Section 16] Final Guard Closure & Regression-Proven Hardening Fixtures...');
+
+function assertCompAppNegative(name, code, expectedMatch, filePath = 'src/components/features/TestComp.jsx') {
+  totalTests++;
+  const issues = scanComponentConsumerAppearance(code, filePath);
+  const found = issues.some(
+    (i) =>
+      !expectedMatch ||
+      (i.matched && i.matched.includes(expectedMatch)) ||
+      (i.message && i.message.includes(expectedMatch))
+  );
+  if (issues.length > 0 && found) {
+    console.log(`  ✓ [FAIL as expected] ${name}`);
+    passedTests++;
+  } else {
+    console.error(`  ❌ [UNEXPECTED PASS] ${name}`, { expectedMatch, issues });
+    failedTests++;
+  }
+}
+
+function assertQaCase(name, fn) {
+  totalTests++;
+  try {
+    const ok = fn();
+    if (ok) {
+      console.log(`  ✓ [PASS as expected] ${name}`);
+      passedTests++;
+    } else {
+      console.error(`  ❌ [FAIL] ${name}`);
+      failedTests++;
+    }
+  } catch (err) {
+    console.error(`  ❌ [FAIL] ${name}: ${err.message}`);
+    failedTests++;
+  }
+}
+
+// 16a. Overlay asChild Closure (all 5 active Overlays, namespaces, aliases, dynamic & runtime enforcement)
+assertNegative(
+  'PopoverContent asChild with rounded-none rejected on page',
+  `import { PopoverContent } from '@/components/ui/popover';
+   export default function BadOverlay() {
+     return <PopoverContent asChild><div style={{ borderRadius: 0 }} className="rounded-none">Hi</div></PopoverContent>;
+   }`,
+  'asChild',
+  'src/pages/BadPopover.jsx'
+);
+assertNegative(
+  'DropdownMenuContent asChild rejected on page',
+  `import { DropdownMenuContent } from '@/components/ui/dropdown-menu';
+   export default function BadMenu() {
+     return <DropdownMenuContent asChild><div className="bg-red-500">Item</div></DropdownMenuContent>;
+   }`,
+  'asChild',
+  'src/pages/BadMenu.jsx'
+);
+assertNegative(
+  'DropdownMenuSubContent asChild rejected on page',
+  `import { DropdownMenuSubContent } from '@/components/ui/dropdown-menu';
+   export default function BadSubMenu() {
+     return <DropdownMenuSubContent asChild><div className="bg-red-500">Sub</div></DropdownMenuSubContent>;
+   }`,
+  'asChild',
+  'src/pages/BadSubMenu.jsx'
+);
+assertNegative(
+  'DialogContent asChild rejected on page',
+  `import { DialogContent } from '@/components/ui/dialog';
+   export default function BadDialog() {
+     return <DialogContent asChild><div className="bg-red-500">Dialog</div></DialogContent>;
+   }`,
+  'asChild',
+  'src/pages/BadDialog.jsx'
+);
+assertNegative(
+  'SheetContent asChild rejected on page',
+  `import { SheetContent } from '@/components/ui/sheet';
+   export default function BadSheet() {
+     return <SheetContent asChild><div className="bg-red-500">Sheet</div></SheetContent>;
+   }`,
+  'asChild',
+  'src/pages/BadSheet.jsx'
+);
+assertCompAppNegative(
+  'Overlay PopoverContent asChild rejected in shared component via namespace import',
+  `import * as Pop from '@/components/ui/popover';
+   export default function CompOverlay() {
+     return <Pop.PopoverContent asChild><div className="rounded-none">X</div></Pop.PopoverContent>;
+   }`,
+  'asChild',
+  'src/components/features/CompOverlay.jsx'
+);
+assertCompAppNegative(
+  'Overlay DialogContent asChild rejected in shared component via local const alias',
+  `import { DialogContent } from '@/components/ui/dialog';
+   const ModalBox = DialogContent;
+   export default function AliasedOverlay() {
+     return <ModalBox asChild><div /></ModalBox>;
+   }`,
+  'asChild',
+  'src/components/features/AliasedOverlay.jsx'
+);
+assertNegative(
+  'Overlay dynamic asChild={flag} fails closed',
+  `import { PopoverContent } from '@/components/ui/popover';
+   export default function DynOverlay({ flag }) {
+     return <PopoverContent asChild={flag}><div>Body</div></PopoverContent>;
+   }`,
+  'asChild',
+  'src/pages/DynOverlay.jsx'
+);
+assertPositive(
+  'Overlay explicit asChild={false} allowed cleanly',
+  `import { PopoverContent } from '@/components/ui/popover';
+   export default function SafeOverlay() {
+     return <PopoverContent asChild={false} className="w-72">Body</PopoverContent>;
+   }`,
+  'src/pages/SafeOverlay.jsx'
+);
+assertQaCase('All 5 overlay source files omit asChild/style props and enforce asChild={false}', () => {
+  const overlayChecks = [
+    ['src/components/ui/dialog.jsx', /DialogPrimitive\.Content[\s\S]*?asChild=\{false\}/],
+    ['src/components/ui/popover.jsx', /PopoverPrimitive\.Content[\s\S]*?asChild=\{false\}/],
+    ['src/components/ui/dropdown-menu.jsx', /DropdownMenuPrimitive\.Content[\s\S]*?asChild=\{false\}/],
+    ['src/components/ui/dropdown-menu.jsx', /DropdownMenuPrimitive\.SubContent[\s\S]*?asChild=\{false\}/],
+    ['src/components/ui/sheet.jsx', /SheetPrimitive\.Content[\s\S]*?asChild=\{false\}/],
+  ];
+  return overlayChecks.every(([file, rx]) => {
+    const src = fs.readFileSync(file, 'utf8');
+    return rx.test(src) && /_ignoredAsChild/.test(src) && /_ignored(?:Consumer)?Style/.test(src);
+  });
+});
+
+// 16b. Arbitrary Tailwind text-[...] font-size utilities & color exclusion
+assertTypographyCase(
+  'Arbitrary CSS font-size forms caught in JSX, cn(), and cva()',
+  'src/pages/ArbFonts.jsx',
+  `import { cva } from 'class-variance-authority';
+   const v = cva('text-[0.875rem]', { variants: { s: { a: 'text-[120%]', b: 'text-[length:var(--custom-size)]' } } });
+   export default function ArbFonts() {
+     return (
+       <div>
+         <p className="text-[13px] text-[1.25rem]" />
+         <p className={cn('text-[clamp(1rem,2vw,1.5rem)]', 'text-[calc(1rem+2px)]')} />
+         <p className={v({ s: 'a' })} />
+       </div>
+     );
+   }`,
+  (r) =>
+    ['text-[0.875rem]', 'text-[120%]', 'text-[length:var(--custom-size)]', 'text-[13px]', 'text-[1.25rem]', 'text-[clamp(1rem,2vw,1.5rem)]', 'text-[calc(1rem+2px)]'].every(
+      (tok) => r.rawFindings.some((f) => f.matched === tok)
+    )
+);
+assertTypographyCase(
+  'Ambiguous interpolated text-[${size}] fails closed as dynamic',
+  'src/pages/ArbDynFont.jsx',
+  'export default function ArbDyn({ size }) { return <span className={`text-[${size}]`} />; }',
+  (r) => r.dynamicFindings.length >= 1
+);
+assertTypographyCase(
+  'Arbitrary color tokens (hex, rgb, hsl, --color var) and semantic type-* roles are not flagged as raw font sizes',
+  'src/pages/ArbColorsSafe.jsx',
+  `export default function ArbColorsSafe() {
+     return (
+       <div>
+         <span className="type-body text-[#123456]" />
+         <span className="type-page-title text-[rgb(1,2,3)] text-[hsl(var(--brand))] text-[var(--ink-color)]" />
+       </div>
+     );
+   }`,
+  (r) => r.rawFindings.length === 0 && r.dynamicFindings.length === 0 && r.semanticUsages.length === 2
+);
+
+// 16c. Callback Nested Return Scanning (nested control flow without inner function leakage)
+assertTypographyCase(
+  'Callback single-expression arrow return caught',
+  'src/components/features/CbExpr.jsx',
+  `import { NavLink } from 'react-router-dom';
+   export function CbExpr() { return <NavLink className={() => 'text-xs'} />; }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+assertTypographyCase(
+  'Callback block nested if/else return caught',
+  'src/components/features/CbNestedIf.jsx',
+  `import { NavLink } from 'react-router-dom';
+   export function CbNestedIf({ condensed }) {
+     return (
+       <NavLink
+         className={({ isActive }) => {
+           if (isActive) {
+             if (condensed) { return 'text-xs font-medium'; }
+             return 'type-label bg-nav-active text-brand';
+           }
+           return 'type-body-small';
+         }}
+       />
+     );
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+assertTypographyCase(
+  'Callback switch/case and try/catch/finally returns caught',
+  'src/components/features/CbSwitchTry.jsx',
+  `import { NavLink } from 'react-router-dom';
+   export function CbSwitchTry({ mode }) {
+     return (
+       <>
+         <NavLink className={({ isActive }) => { switch (mode) { case 'a': return 'text-sm'; default: return isActive ? 'type-label' : 'type-body'; } }} />
+         <NavLink className={() => { try { return 'text-lg'; } catch { return 'type-body'; } finally {} }} />
+       </>
+     );
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-sm') && r.rawFindings.some((f) => f.matched === 'text-lg')
+);
+assertTypographyCase(
+  'Callback nested inner function return does not leak into outer callback return, and valid semantic callbacks pass',
+  'src/components/features/CbInnerIsolated.jsx',
+  `import { NavLink } from 'react-router-dom';
+   export function CbInnerIsolated() {
+     return (
+       <NavLink
+         className={({ isActive }) => {
+           const ignoredInner = () => { return 'text-7xl'; };
+           void ignoredInner;
+           return isActive ? 'bg-nav-active text-brand type-label' : 'type-body-small';
+         }}
+       />
+     );
+   }`,
+  (r) =>
+    !r.rawFindings.some((f) => f.matched === 'text-7xl') &&
+    r.dynamicFindings.length === 0 &&
+    r.semanticUsages.some((s) => s.role === 'type-label')
+);
+assertTypographyCase(
+  'Callback empty/unresolvable control flow branch fails closed',
+  'src/components/features/CbEmptyBranch.jsx',
+  `import { NavLink } from 'react-router-dom';
+   export function CbEmptyBranch({ ok }) {
+     return <NavLink className={() => { if (ok) { return; } }} />;
+   }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+// 16d. Dynamic className Parameter Flow (AssignmentPattern, caller tracing, spreads, unregistered API fail-closed)
+assertTypographyCase(
+  'Parameter default expression getDynamicDefault() caught even with zero local callers',
+  'src/components/features/ParamDefaultDyn.jsx',
+  `function Box({ className = getDynamicDefault() }) {
+     return <div className={className} />;
+   }
+   export default function Host() { return <div />; }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+assertTypographyCase(
+  'Parameter raw string default text-xs caught even with zero local callers',
+  'src/components/features/ParamDefaultRaw.jsx',
+  `function Box({ className = 'text-xs' }) {
+     return <div className={className} />;
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+assertTypographyCase(
+  'Forwarded props.className aliased local variable traced and fails closed in unregistered helper',
+  'src/components/features/PropsForward.jsx',
+  `export function CustomUnregistered(props) {
+     const forwarded = props.className;
+     return <div className={forwarded} />;
+   }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+assertTypographyCase(
+  'Local component called with dynamic className or JSX spread fails closed',
+  'src/components/features/LocalSpreadCaller.jsx',
+  `function SubCard({ className }) { return <div className={className} />; }
+   export default function PageBox(extra) {
+     return (
+       <>
+         <SubCard className={computeClass()} />
+         <SubCard {...extra} />
+       </>
+     );
+   }`,
+  (r) => r.dynamicFindings.length >= 2
+);
+assertTypographyCase(
+  'Multi-layer local component forwarding dynamic className fails closed',
+  'src/components/features/MultiLayerParam.jsx',
+  `function Inner({ className }) { return <div className={className} />; }
+   function Middle({ className }) { return <Inner className={className} />; }
+   export default function Outer() { return <Middle className={getBad()} />; }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+assertTypographyCase(
+  'Unregistered component accepting external className in page fails closed while registered Surface wrapper with stripped rest spread passes',
+  'src/components/patterns/Surface.jsx',
+  `export function Surface({ className = '', ...props }) {
+     return <div className={cn('bg-surface-panel', className)} {...props} />;
+   }`,
+  (r) => r.rawFindings.length === 0 && r.dynamicFindings.length === 0
+);
+
+// 16e. Strict Node-Local ds-allow Scoping
+assertTypographyCase(
+  'Parent div ds-allow never exempts child elements',
+  'src/pages/AllowParentLeak.jsx',
+  `export default function AllowParentLeak() {
+     return (
+       <div>
+         {/* ds-allow: parent container layout only */}
+         <div>
+           <span className="text-xs">Should still fail</span>
+         </div>
+       </div>
+     );
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+assertTypographyCase(
+  'Sibling ds-allow never leaks to adjacent sibling JSX element',
+  'src/pages/AllowSiblingLeak.jsx',
+  `export default function AllowSiblingLeak() {
+     return (
+       <div>
+         {/* ds-allow: decorative first badge */}
+         <span className="text-xs">Allowed</span>
+         <span className="text-sm">Should fail</span>
+       </div>
+     );
+   }`,
+  (r) => r.rawFindings.length === 1 && r.rawFindings[0].matched === 'text-sm'
+);
+assertTypographyCase(
+  'CVA single-variant ds-allow does not exempt adjacent variants or compoundVariants',
+  'src/components/features/AllowCvaScope.jsx',
+  `import { cva } from 'class-variance-authority';
+   const v = cva('type-label', {
+     variants: {
+       size: {
+         // ds-allow: deliberate compact micro variant
+         sm: 'text-[10px]',
+         lg: 'text-2xl',
+       },
+     },
+     compoundVariants: [
+       // ds-allow: deliberate special combo
+       { size: 'sm', className: 'text-xs' },
+       { size: 'lg', className: 'text-3xl' },
+     ],
+   });
+   export default function AllowCvaScope() { return <div className={v({ size: 'lg' })} />; }`,
+  (r) =>
+    !r.rawFindings.some((f) => f.matched === 'text-[10px]') &&
+    !r.rawFindings.some((f) => f.matched === 'text-xs') &&
+    r.rawFindings.some((f) => f.matched === 'text-2xl') &&
+    r.rawFindings.some((f) => f.matched === 'text-3xl')
+);
+assertTypographyCase(
+  'File-top ds-allow comment does not globally exempt downstream elements',
+  'src/pages/AllowFileTop.jsx',
+  `/* ds-allow: attempting file-wide waiver */
+   export default function AllowFileTop() {
+     return (
+       <div>
+         <p className="text-xs">Blocked</p>
+       </div>
+     );
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+
+// 16f. Browser QA Telemetry Evaluator Mutation Tests
+assertQaCase('Telemetry fails closed on unhandled runtime exception', () => {
+  const res = evaluateQaTelemetry({ exceptions: [{ kind: 'exception', text: 'Uncaught ReferenceError: x is not defined' }] });
+  return !res.passed && res.blocking.exceptions.length === 1;
+});
+assertQaCase('Telemetry fails closed on React Invalid hook call / useRef error', () => {
+  const res = evaluateQaTelemetry({ consoleErrors: ['Warning: Invalid hook call. Cannot read properties of null (reading useRef)'] });
+  return !res.passed && res.reactHookErrors.length === 1;
+});
+assertQaCase('Telemetry fails closed on non-allowlisted console.error', () => {
+  const res = evaluateQaTelemetry({ consoleErrors: ['TypeError: Cannot read properties of undefined'] });
+  return !res.passed && res.blocking.consoleErrors.length === 1;
+});
+assertQaCase('Telemetry fails closed on HTTP 500 or non-allowlisted 404 (/assets/missing.js)', () => {
+  const res500 = evaluateQaTelemetry({ httpErrors: ['500 http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch'] });
+  const res404 = evaluateQaTelemetry({ httpErrors: ['404 http://127.0.0.1:5350/assets/missing.js'] });
+  return !res500.passed && !res404.passed;
+});
+assertQaCase('Telemetry fails closed on unexpected Network.loadingFailed (non-Google-Fonts stylesheet / ERR_FAILED)', () => {
+  const res = evaluateQaTelemetry({
+    netFailures: [{ kind: 'netFailure', resourceType: 'Stylesheet', url: 'http://127.0.0.1:5350/assets/index.css', errorText: 'net::ERR_FAILED', canceled: false }],
+  });
+  return !res.passed && res.blocking.netFailures.length === 1;
+});
+assertQaCase('Telemetry rejects orphan [Base44 SDK Error] 404 when no offline Base44 HTTP 404 occurred', () => {
+  const res = evaluateQaTelemetry({ consoleErrors: ['[Base44 SDK Error] 404: Request failed with status code 404'] });
+  return !res.passed && res.blocking.consoleErrors.length === 1;
+});
+assertQaCase('Telemetry allowlists ONLY exact offline local Base44 SDK 404 + external Google Fonts + canceled abort when isLocalOfflineEnv=true', () => {
+  const telemetry = {
+    httpErrors: ['404 http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch'],
+    consoleErrors: ['[Base44 SDK Error] 404: Request failed with status code 404'],
+    netFailures: [
+      { kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.googleapis.com/css2?family=Inter', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+      { kind: 'netFailure', resourceType: 'Document', url: 'http://127.0.0.1:5350/library', errorText: 'net::ERR_ABORTED', canceled: true },
+    ],
+  };
+  const offlinePass = evaluateQaTelemetry(telemetry, { isLocalOfflineEnv: true });
+  const prodFail = evaluateQaTelemetry(telemetry, { isLocalOfflineEnv: false });
+  return offlinePass.passed && offlinePass.allowlisted.length === 4 && !prodFail.passed;
+});
 
 // -----------------------------------------------------------------------------
 // SUMMARY

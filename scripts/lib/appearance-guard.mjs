@@ -44,14 +44,18 @@ export const SURFACE_COMPOSITION_PATTERNS = new Set([
   'LibraryMobileSubRail',
 ]);
 
-export const PROTECTED_PRIMITIVES = new Set([
-  'Button',
-  'IconButton',
+export const OVERLAY_PRIMITIVES = new Set([
   'DialogContent',
   'DropdownMenuContent',
   'DropdownMenuSubContent',
   'PopoverContent',
   'SheetContent',
+]);
+
+export const PROTECTED_PRIMITIVES = new Set([
+  'Button',
+  'IconButton',
+  ...OVERLAY_PRIMITIVES,
   'SegmentedControl',
   'SegmentedControlItem',
   'FilterTabs',
@@ -903,6 +907,37 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx', o
                   message: `Dynamic Notice 'tone' expression is prohibited. Notice tone must be statically verifiable ('neutral' | 'muted' | 'dashed' | 'danger').`,
                 });
               }
+            }
+          }
+        }
+      }
+
+      // 1e. Overlay asChild ownership closure (fail closed on truthy/dynamic asChild across consumers)
+      if (shouldEnforcePrimitive && OVERLAY_PRIMITIVES.has(canonicalPrimitive)) {
+        for (const attr of path.node.attributes) {
+          if (attr.type === 'JSXAttribute' && attr.name.name === 'asChild') {
+            const line = attr.loc?.start?.line || elemLine;
+            let isExplicitFalse = false;
+            let matched = 'asChild';
+            if (attr.value?.type === 'JSXExpressionContainer') {
+              const expr = unwrapExpression(attr.value.expression);
+              if (expr?.type === 'BooleanLiteral' && expr.value === false) {
+                isExplicitFalse = true;
+              } else if (expr?.type === 'BooleanLiteral' && expr.value === true) {
+                matched = 'asChild={true}';
+              } else {
+                matched = 'asChild={dynamic}';
+              }
+            } else if (attr.value) {
+              matched = 'asChild={dynamic}';
+            }
+            if (!isExplicitFalse) {
+              issues.push({
+                file: filePath,
+                line,
+                matched,
+                message: `Protected overlay primitive <${canonicalPrimitive}> prohibits '${matched}' in consumers. Overlay visual ownership cannot be delegated via Slot/asChild.`,
+              });
             }
           }
         }

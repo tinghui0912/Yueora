@@ -4,18 +4,152 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { YUEORA_NATIVE_RECIPES } from './lib/numis-visual-provenance-manifest.mjs';
 
 const OUT_DIR = path.resolve('.taste-skill/shots');
-if (!fs.existsSync(OUT_DIR)) {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-} else {
-  // Clean previous run screenshots so count is exact and truthful
-  for (const file of fs.readdirSync(OUT_DIR)) {
-    if (file.endsWith('.png')) {
-      try { fs.unlinkSync(path.join(OUT_DIR, file)); } catch { /* ignore */ }
+const IS_MAIN_MODULE = Boolean(
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+);
+
+function prepareOutputDir() {
+  if (!fs.existsSync(OUT_DIR)) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+  } else {
+    // Clean previous run screenshots so count is exact and truthful
+    for (const file of fs.readdirSync(OUT_DIR)) {
+      if (file.endsWith('.png')) {
+        try { fs.unlinkSync(path.join(OUT_DIR, file)); } catch { /* ignore */ }
+      }
     }
   }
+}
+
+export function matchAllowlistedQaEvent(event, context = {}) {
+  if (context.isLocalOfflineEnv !== true) {
+    return { allowlisted: false, reason: null };
+  }
+  const kind = event?.kind;
+  const text = String(event?.text || '');
+  const url = String(event?.url || '');
+  const status = Number(event?.status || 0);
+  const resourceType = String(event?.resourceType || '');
+
+  // Never allowlist React hook errors, uncaught JS error signatures, or non-404 statuses
+  if (/Invalid hook call|useRef|TypeError|ReferenceError|SyntaxError/i.test(text)) {
+    return { allowlisted: false, reason: null };
+  }
+
+  if (kind === 'httpError') {
+    if (
+      status === 404 &&
+      /^http:\/\/127\.0\.0\.1:\d+\/api\/apps\/(?:public\/prod\/public-settings\/by-id\/[^/?#]+|undefined\/(?:analytics\/track\/batch|integration-endpoints\/Core\/CreateFileSignedUrl))$/.test(
+        url
+      )
+    ) {
+      return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
+    }
+    return { allowlisted: false, reason: null };
+  }
+
+  if (kind === 'consoleError') {
+    if (
+      /^\[Base44 SDK Error\] 404: Request failed with status code 404$/.test(text) &&
+      context.hasAllowlistedOfflineBase44_404 === true
+    ) {
+      return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
+    }
+    return { allowlisted: false, reason: null };
+  }
+
+  if (kind === 'netFailure') {
+    if (event?.canceled === true && String(event?.errorText || '') === 'net::ERR_ABORTED') {
+      return { allowlisted: true, reason: 'canceled-navigation-abort' };
+    }
+    if (
+      resourceType === 'Stylesheet' &&
+      /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//.test(url)
+    ) {
+      return { allowlisted: true, reason: 'offline-external-google-fonts' };
+    }
+    return { allowlisted: false, reason: null };
+  }
+
+  return { allowlisted: false, reason: null };
+}
+
+export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEnv: true }) {
+  const rawExceptions = telemetry.exceptions || [];
+  const rawConsoleErrors = telemetry.consoleErrors || [];
+  const rawHttpErrors = telemetry.httpErrors || [];
+  const rawNetFailures = telemetry.netFailures || [];
+
+  const allowlisted = [];
+  const blocking = {
+    exceptions: [],
+    consoleErrors: [],
+    httpErrors: [],
+    netFailures: [],
+  };
+
+  for (const item of rawExceptions) {
+    const text = typeof item === 'string' ? item : item?.text || String(item);
+    blocking.exceptions.push({ kind: 'exception', text });
+  }
+
+  let allowlistedOfflineBase44Count = 0;
+  for (const item of rawHttpErrors) {
+    let evObj;
+    if (typeof item === 'string') {
+      const sp = item.match(/^(\d{3})\s+(.+)$/);
+      evObj = { kind: 'httpError', status: sp ? Number(sp[1]) : 0, url: sp ? sp[2] : item, text: item };
+    } else {
+      evObj = { kind: 'httpError', ...item };
+    }
+    const m = matchAllowlistedQaEvent(evObj, context);
+    if (m.allowlisted) {
+      allowlisted.push({ ...evObj, reason: m.reason });
+      if (m.reason === 'offline-local-base44-sdk-404') {
+        allowlistedOfflineBase44Count++;
+      }
+    } else {
+      blocking.httpErrors.push(evObj);
+    }
+  }
+
+  const consoleCtx = {
+    ...context,
+    hasAllowlistedOfflineBase44_404:
+      context.hasAllowlistedOfflineBase44_404 === true || allowlistedOfflineBase44Count > 0,
+  };
+  for (const item of rawConsoleErrors) {
+    const evObj = typeof item === 'string' ? { kind: 'consoleError', text: item } : { kind: 'consoleError', ...item };
+    const m = matchAllowlistedQaEvent(evObj, consoleCtx);
+    if (m.allowlisted) allowlisted.push({ ...evObj, reason: m.reason });
+    else blocking.consoleErrors.push(evObj);
+  }
+
+  for (const item of rawNetFailures) {
+    const evObj = typeof item === 'string' ? { kind: 'netFailure', text: item } : { kind: 'netFailure', ...item };
+    const m = matchAllowlistedQaEvent(evObj, context);
+    if (m.allowlisted) allowlisted.push({ ...evObj, reason: m.reason });
+    else blocking.netFailures.push(evObj);
+  }
+
+  const reactHookErrors = blocking.consoleErrors.filter((e) => /Invalid hook call|useRef/i.test(e.text));
+  const failureCount =
+    blocking.exceptions.length +
+    blocking.consoleErrors.length +
+    blocking.httpErrors.length +
+    blocking.netFailures.length;
+
+  return {
+    passed: failureCount === 0,
+    failureCount,
+    allowlisted,
+    blocking,
+    reactHookErrors,
+  };
 }
 
 function getPngDimensions(filePath) {
@@ -95,9 +229,6 @@ const TARGETS = [
   { name: 'mobile-account-menu-open', category: 'Interaction', path: '/practice?demo=true', w: 390, h: 844, isInteraction: 'mobile-account-menu-open' },
   { name: 'mobile-search-open', category: 'Interaction', path: '/practice?demo=true', w: 390, h: 844, isInteraction: 'mobile-search-open' },
 ];
-
-console.log('📸 Starting Yueora Automated Visual QA Screenshot Capture...');
-console.log(`Target server: ${BASE_URL}\n`);
 
 function findChrome() {
   const local = process.env.LOCALAPPDATA
@@ -315,24 +446,60 @@ async function createCdpClient() {
     httpErrors: [],
     netFailures: [],
   };
+  const requestUrls = new Map();
+  let seenAllowlistedOfflineBase44_404 = false;
   subs.push((m) => {
-    if (m.method === 'Runtime.exceptionThrown') {
+    if (m.method === 'Network.requestWillBeSent' && m.params?.requestId) {
+      requestUrls.set(m.params.requestId, m.params.request?.url || '');
+      if (requestUrls.size > 1000) {
+        const firstKey = requestUrls.keys().next().value;
+        requestUrls.delete(firstKey);
+      }
+    } else if (m.method === 'Runtime.exceptionThrown') {
       const ex = m.params?.exceptionDetails;
       const msg = `${ex?.text || 'exception'} ${ex?.exception?.description || ex?.exception?.value || ''}`.trim();
-      runtimeTelemetry.exceptions.push(msg);
+      runtimeTelemetry.exceptions.push({ kind: 'exception', text: msg });
       console.error('  [browser exception]', ex?.text, ex?.exception?.description || ex?.exception?.value || '');
     } else if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
       const text = (m.params.args || []).map((a) => a.value || a.description || '').join(' ');
-      if (!text.includes('[Base44 SDK Error] 404')) {
-        runtimeTelemetry.consoleErrors.push(text);
+      const evObj = { kind: 'consoleError', text };
+      runtimeTelemetry.consoleErrors.push(evObj);
+      if (
+        !matchAllowlistedQaEvent(evObj, {
+          isLocalOfflineEnv: true,
+          hasAllowlistedOfflineBase44_404: seenAllowlistedOfflineBase44_404,
+        }).allowlisted
+      ) {
         console.error('  [browser console error]', text);
       }
-    } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400 && !m.params.response.url.includes('/api/')) {
-      runtimeTelemetry.httpErrors.push(`${m.params.response.status} ${m.params.response.url}`);
-      console.error('  [browser http error]', m.params.response.status, m.params.response.url);
+    } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400) {
+      const evObj = {
+        kind: 'httpError',
+        status: m.params.response.status,
+        url: m.params.response.url,
+        text: `${m.params.response.status} ${m.params.response.url}`,
+      };
+      runtimeTelemetry.httpErrors.push(evObj);
+      const mRes = matchAllowlistedQaEvent(evObj, { isLocalOfflineEnv: true });
+      if (mRes.allowlisted && mRes.reason === 'offline-local-base44-sdk-404') {
+        seenAllowlistedOfflineBase44_404 = true;
+      } else if (!mRes.allowlisted) {
+        console.error('  [browser http error]', m.params.response.status, m.params.response.url);
+      }
     } else if (m.method === 'Network.loadingFailed') {
-      runtimeTelemetry.netFailures.push(`${m.params?.type} ${m.params?.errorText}`);
-      console.error('  [browser net fail]', m.params?.type, m.params?.errorText, m.params?.canceled);
+      const reqUrl = requestUrls.get(m.params?.requestId) || '';
+      const evObj = {
+        kind: 'netFailure',
+        resourceType: m.params?.type || '',
+        url: reqUrl,
+        errorText: m.params?.errorText || '',
+        canceled: Boolean(m.params?.canceled),
+        text: `${m.params?.type} ${m.params?.errorText} canceled=${Boolean(m.params?.canceled)} ${reqUrl}`.trim(),
+      };
+      runtimeTelemetry.netFailures.push(evObj);
+      if (!matchAllowlistedQaEvent(evObj, { isLocalOfflineEnv: true }).allowlisted) {
+        console.error('  [browser net fail]', m.params?.type, m.params?.errorText, m.params?.canceled, reqUrl);
+      }
     }
   });
 
@@ -1821,7 +1988,59 @@ async function verifyComputedStyles(client, baseUrl) {
   }
   const sheetStillOpen = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
   if (sheetStillOpen) throw new Error('SheetContent failed to unmount cleanly after close click');
-  console.log(`  ✓ Sheet Primitive: surface-raised, shadow-overlay, edge border, 200ms duration, open/close lifecycle verified.`);
+
+  // 6f-sheet-mobile. Verify bottom Sheet computed paddingBottom >= 24px (1.5rem) on 390x844 mobile viewport
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  await ev(`document.querySelector('[data-qa="design-system-sheet-trigger"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const hasSheet = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
+    if (hasSheet) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  const mobileSheetStyles = await ev(`(() => {
+    const sh = document.querySelector('[data-qa="design-system-sheet"]');
+    if (!sh) return null;
+    const cs = window.getComputedStyle(sh);
+    const rect = sh.getBoundingClientRect();
+    return {
+      paddingBottom: parseFloat(cs.paddingBottom),
+      width: rect.width,
+      viewportWidth: window.innerWidth,
+    };
+  })()`);
+  if (!mobileSheetStyles) throw new Error('SheetContent did not mount on 390x844 mobile trigger click');
+  if (!(mobileSheetStyles.paddingBottom >= 24)) {
+    throw new Error(`SheetContent 390x844 computed paddingBottom is ${mobileSheetStyles.paddingBottom}px (expected >= 24px / max(1.5rem, env(safe-area-inset-bottom)))`);
+  }
+  if (mobileSheetStyles.width > mobileSheetStyles.viewportWidth) {
+    throw new Error(`SheetContent 390x844 width ${mobileSheetStyles.width}px overflows viewport ${mobileSheetStyles.viewportWidth}px`);
+  }
+  await ev(`document.querySelector('[data-qa="design-system-sheet"] button[type="button"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const isClosed = await ev('!document.querySelector(\'[data-qa="design-system-sheet"]\')');
+    if (isClosed) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))')) {
+    throw new Error('SheetContent failed to unmount cleanly on 390x844 mobile close click');
+  }
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  console.log(`  ✓ Sheet Primitive: surface-raised, shadow-overlay, edge border, 200ms duration, 390x844 paddingBottom=${mobileSheetStyles.paddingBottom}px (>=24px; desktop/headless Chromium env(safe-area-inset-bottom)=0px), open/close lifecycle verified.`);
 
   // 6g. Tooltip Assertions
   const tooltipCoords = await ev(`(() => {
@@ -4043,6 +4262,9 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
 }
 
 async function main() {
+  prepareOutputDir();
+  console.log('📸 Starting Yueora Automated Visual QA Screenshot Capture...');
+  console.log(`Target server: ${BASE_URL}\n`);
   let serverProcess = null;
   let harnessProcess = null;
   let client = null;
@@ -4109,18 +4331,18 @@ async function main() {
         }
       }
     }
-    console.log('\n🔍 Verifying browser runtime cleanliness (exceptions, React hooks, console errors)...');
-    const telemetry = client.runtimeTelemetry || { exceptions: [], consoleErrors: [] };
-    const reactHookErrors = telemetry.consoleErrors.filter((msg) => /Invalid hook call|useRef/i.test(msg));
+    console.log('\n🔍 Verifying browser runtime cleanliness (exceptions, React hooks, console errors, HTTP >=400, network failures)...');
+    const telemetryReport = evaluateQaTelemetry(client.runtimeTelemetry, { isLocalOfflineEnv: true });
+    const rawTelemetry = client.runtimeTelemetry || { exceptions: [], consoleErrors: [], httpErrors: [], netFailures: [] };
     console.log(
-      `   - Unhandled exceptions: ${telemetry.exceptions.length}, Non-SDK console errors: ${telemetry.consoleErrors.length}, React hook/useRef errors: ${reactHookErrors.length}`
+      `   - Blocking exceptions: ${telemetryReport.blocking.exceptions.length} | Console errors: ${telemetryReport.blocking.consoleErrors.length} (React hook/useRef: ${telemetryReport.reactHookErrors.length}) | HTTP >=400: ${telemetryReport.blocking.httpErrors.length} | Network failures: ${telemetryReport.blocking.netFailures.length}`
     );
-    if (telemetry.exceptions.length > 0 || reactHookErrors.length > 0) {
-      failures += telemetry.exceptions.length + reactHookErrors.length;
-      console.error('❌ Detected browser runtime exception or React hook error during QA:', {
-        exceptions: telemetry.exceptions,
-        reactHookErrors,
-      });
+    console.log(
+      `   - Allowlisted offline-dev events suppressed: ${telemetryReport.allowlisted.length} (raw counts -> ex:${rawTelemetry.exceptions.length}, console:${rawTelemetry.consoleErrors.length}, http:${rawTelemetry.httpErrors.length}, net:${rawTelemetry.netFailures.length})`
+    );
+    if (!telemetryReport.passed) {
+      failures += telemetryReport.failureCount;
+      console.error('❌ Detected blocking browser telemetry event(s) during QA:', telemetryReport.blocking);
     }
   } catch (globalErr) {
     console.error('Fatal visual QA runner error:', globalErr);
@@ -4153,4 +4375,6 @@ async function main() {
   process.exit(0);
 }
 
-main();
+if (IS_MAIN_MODULE) {
+  main();
+}
