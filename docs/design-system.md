@@ -428,7 +428,7 @@ import { Upload } from 'lucide-react';
 - **Surface `border` & `Badge` & `Notice` Converged APIs:**
   - `<Surface border>` strictly accepts `'subtle' | 'brand' | 'none'` (boolean `border={false}` compatibility is permanently retired).
   - `<Badge>` exposes strictly 4 distinct zero-duplicate visual `variant`s (`'default'`, `'secondary'`, `'destructive'`, `'outline'`) plus 3 `shape`s (`'default'`, `'pill'`, `'counter'`); `<StatusIndicator>` and `<CountBadge>` delegate pill/counter chrome via `shape`.
-  - `<Notice>` exposes strictly 4 distinct tones (`'neutral'`, `'muted'`, `'dashed'`, `'danger'`), with `'dashed'` scoped specifically to bordered placeholder dropzones (`ImportDetail`) and camera alignment guides (`AddScore`).
+  - `<Notice>` exposes strictly 4 distinct tones (`'neutral'`, `'muted'`, `'dashed'`, `'danger'`), with `'dashed'` scoped specifically to the `ImportDetail` static upload/replace placeholder banner and the `AddScore` optical camera viewfinder alignment guide (enforced fail-closed by `appearance-guard.mjs`).
 - Musical notation is domain content and renders within the standard `Surface` container.
 - **Do not** wrap every trivial element in a card. Let whitespace separate content naturally.
 
@@ -444,11 +444,41 @@ import { Upload } from 'lucide-react';
 
 2. **Overlay Primitive Ownership (`DialogContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `PopoverContent`, `SheetContent`):**
    - Each overlay primitive owns its exact frozen Numis-derived visual surface (`DialogContent`: `bg-surface-canvas border-line-subtle shadow-lg sm:rounded-dialog`; `PopoverContent`: `bg-surface-raised border-line-subtle rounded-md shadow-md`; `DropdownMenuContent`: `bg-surface-panel border-line-subtle/50 rounded-menu shadow-md`; `DropdownMenuSubContent`: `bg-surface-panel border-line-subtle/50 rounded-menu shadow-lg`; `SheetContent`: `bg-surface-raised border-line-subtle shadow-overlay duration-base`).
-   - Enforced across both `src/pages/**` AND non-owner `src/components/**` via an **Overlay Composition Allowlist**: consumers may only pass sizing/overflow/visibility constraints (`w-*`, `min-w-*`, `max-w-*`, `h-*`, `min-h-*`, `max-h-*`, `overflow-*`, `m-*`, `hidden`, `block`, `flex`, `inline-flex`) with responsive modifiers only, and use explicit props like `padding="none"` instead of utility overrides.
-   - Enforced via an **Overlay Composition Allowlist**: page consumers may only pass sizing and overflow constraints (`w-*`, `min-w-*`, `max-w-*`, `h-*`, `min-h-*`, `max-h-*`, `overflow-*`) with responsive modifiers only.
-   - Dynamic unanalyzable className and JSX spread attributes on overlay primitives fail closed across named, namespace, and local variable aliases.
+   - Enforced across both `src/pages/**` AND non-owner `src/components/**` via the **Protected Primitive Consumer Guard**: consumers may only pass approved sizing, overflow, margin, and visibility constraints (`w-*`, `min-w-*`, `max-w-*`, `h-*`, `min-h-*`, `max-h-*`, `overflow-*`, `m-*`, `hidden`, `block`, `flex`, `inline-flex`) with responsive modifiers only, and use explicit props such as `padding="none"` instead of utility overrides.
+   - JSX `style={...}` (inline object literals, variables, conditionals, or dynamic expressions), dynamic unanalyzable `className`, and JSX spread attributes (`{...props}`) on all 5 overlay primitives fail closed across named, namespace, and local variable aliases.
 
-3. **Surface Primitive Ownership (`<Surface>`):**
+
+
+3. **Surface, Notice & Registered Pattern Ownership (`<Surface>`, `<Notice>`, etc.):**
+   - `<Surface>` completely owns surface tones (`panel`, `canvas`, `raised`), container border (`subtle | brand | none`), radius (`container | control | none`), elevations (`none`, `raised`, `overlay`), and interaction/hover/motion identity. Boolean `border` props are retired and fail closed.
+   - `<Notice>` owns `neutral | muted | dashed | danger`, with `tone="dashed"` strictly limited to `AddScore.jsx` and `ImportDetail.jsx`.
+   - Page and non-owner shared component consumers MUST NOT pass background, border, radius, shadow, ring, hover, focus, active, transition, duration, ease, translate, or group utilities in `className`, nor `style={...}` or `{...props}` spread props. Consumer `className` is strictly restricted to layout, grid, flex, position, and spacing composition with responsive modifiers only.
+
+4. **Elevation Ownership (`shadow-overlay`, `shadow-raised`):**
+   - Direct usage of `shadow-overlay` or `shadow-raised` on arbitrary `<div>` or layout elements in `src/pages/**` is banned.
+   - Elevation belongs exclusively to canonical overlay primitives or `<Surface elevation="overlay|raised">`.
+
+### 4.9 Four Independent Guard Domains
+
+1. **A. Page Native DOM Guard (`src/pages/**`):**
+   - Bans raw `<button>`, `<select>`, `<textarea>`, and visible `<input>` in `src/pages/**` (except hidden `type="file"` inputs and `import.meta.env.DEV && ...` simulator triggers).
+   - Bans visual paint/surface/border/divider/radius/shadow/motion classes (`BANNED_DOM_VISUAL_BASE`), non-responsive interaction modifiers, inline `style={{...}}`, dynamic unanalyzable `className`, and `{...props}` spreads on lowercase DOM elements and `<Link>` in `src/pages/**`.
+
+2. **B. Protected Primitive Consumer Guard (`src/pages/**` + non-owner `src/components/**`):**
+   - Enforced by `scripts/lib/appearance-guard.mjs` across all protected primitives (`Button`, `IconButton`, `DialogContent`, `DropdownMenuContent`, `DropdownMenuSubContent`, `PopoverContent`, `SheetContent`, `SegmentedControl`, `SegmentedControlItem`, `FilterTabs`, `FilterTab`, `Surface`, `Badge`, `Notice`, and registered patterns).
+   - Enforces composition allowlists, bans JSX `style={...}`, bans dynamic `className`, bans `{...props}` spreads, validates `Surface border`, `SegmentedControl size`, and `Notice tone` (including `dashed` consumer scope) across named, namespace, and `const` local aliases without `ds-allow` bypass.
+
+3. **C. Shared Component Provenance Guard (`src/components/**`):**
+   - Canonical Primitive Owners (`src/components/ui/*`, `src/components/patterns/*`) and explicitly registered provenance hosts (such as `PracticeStatCard` owning `practice-stat-card-hover` on `<Surface>`) are exempted from consumer class restrictions solely for the primitive(s) they own (`isOwnerOfPrimitive`).
+   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`115` registered components, `74` authorized recipes).
+
+4. **D. Typography Consumer Guard (`src/pages/**` + `src/components/**`):**
+   - Audited and classified by `scripts/lib/typography-scanner.mjs` across four disjoint scopes:
+     - **Page Consumer (`src/pages/**`):** Zero raw font sizes, `font-display`, raw `uppercase`, raw `tracking-*`, redundant styles, redundant `leading-*`, or unanalyzable dynamic `className` expressions.
+     - **Shared Component Consumer (non-owner production `src/components/**`, including `PracticeSessionChrome.jsx`):** Zero raw/redundant/leading/dynamic typography violations.
+     - **Canonical Primitive Owner (`src/components/ui/{button,icon-button,badge,input,textarea,label,select,dialog,dropdown-menu,sheet,popover,tooltip,command,toggle,toast,tabs}.jsx`, `SegmentedControl.jsx`, `EmptyState.jsx`, `PracticeQuickLink.jsx`):** Owns frozen Numis/CVA base font rules; audited separately in `audit:typography`.
+     - **Visual Mockup (`src/components/visuals/**`, `src/components/brand/**`):** Miniature/illustrative mockup artboard text; audited separately in `audit:typography`.
+   - Traces `cva()` (`base`, `variants`, `compoundVariants`), `cn()`/`clsx()`, `ObjectExpression`, `ConditionalExpression`/`LogicalExpression`, `TemplateLiteral` (flagging adjacent `${...}` interpolations), `ArrowFunctionExpression` callbacks, multi-hop `const` bindings, and static dictionary lookups. Unanalyzable dynamic expressions fail closed. Only narrow, element-scoped `{/* ds-allow: <specific reason> */}` comments are permitted — never trivial, file-wide, or global exemptions.
    - `<Surface>` completely owns surface tones (`panel`, `canvas`, `raised`), container border (`border-line-subtle`), radius (`rounded-container`), elevations (`none`, `raised`, `overlay`), and interaction/hover/motion identity.
    - Page consumers MUST NOT pass background, border, radius, shadow, ring, hover, focus, active, transition, duration, ease, translate, or group utilities in `className`.
    - Consumer `className` on `<Surface>` is strictly restricted to layout, grid, flex, position, and spacing composition with responsive modifiers only.

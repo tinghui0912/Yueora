@@ -4,9 +4,12 @@ import { defineConfig } from 'vite'
 
 // https://vite.dev/config/
 export default defineConfig({
+  resolve: {
+    dedupe: ['react', 'react-dom'],
+  },
   optimizeDeps: {
     entries: ['index.html', 'src/pages/**/*.jsx'],
-    include: ['cmdk', 'input-otp'],
+    include: ['cmdk', 'input-otp', '@radix-ui/react-slider'],
   },
   server: {
     watch: {

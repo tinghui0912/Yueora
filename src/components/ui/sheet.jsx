@@ -51,26 +51,29 @@ const sheetVariants = cva(
 
 /**
  * @type {React.ForwardRefExoticComponent<
- *   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content> & { side?: 'top' | 'bottom' | 'left' | 'right' } & React.RefAttributes<HTMLDivElement>
+ *   Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>, 'style'> & { side?: 'top' | 'bottom' | 'left' | 'right' } & React.RefAttributes<HTMLDivElement>
  * >}
  */
-const SheetContent = React.forwardRef(({ side = "right", className, children, style, ...props }, ref) => (
-  <SheetPortal>
-    <SheetOverlay />
-    <SheetPrimitive.Content
-      ref={ref}
-      className={cn(sheetVariants({ side }), className)}
-      style={side === "bottom" ? { paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))", ...style } : style}
-      {...props}>
-      <SheetPrimitive.Close
-        className="absolute right-4 top-4 rounded-control opacity-70 ring-offset-surface-canvas transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:pointer-events-none text-ink-secondary hover:text-ink-primary">
-        <X className="icon-sm" />
-        <span className="sr-only">Close</span>
-      </SheetPrimitive.Close>
-      {children}
-    </SheetPrimitive.Content>
-  </SheetPortal>
-))
+const SheetContent = React.forwardRef(({ side = "right", className, children, ...props }, ref) => {
+  const { style: _ignoredConsumerStyle, ...safeProps } = /** @type {Record<string, any>} */ (props);
+  return (
+    <SheetPortal>
+      <SheetOverlay />
+      <SheetPrimitive.Content
+        ref={ref}
+        className={cn(sheetVariants({ side }), className)}
+        style={side === "bottom" ? { paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))" } : undefined}
+        {...safeProps}>
+        <SheetPrimitive.Close
+          className="absolute right-4 top-4 rounded-control opacity-70 ring-offset-surface-canvas transition-opacity hover:opacity-100 focus:outline-none focus:ring-2 focus:ring-brand focus:ring-offset-2 disabled:pointer-events-none text-ink-secondary hover:text-ink-primary">
+          <X className="icon-sm" />
+          <span className="sr-only">Close</span>
+        </SheetPrimitive.Close>
+        {children}
+      </SheetPrimitive.Content>
+    </SheetPortal>
+  );
+})
 SheetContent.displayName = SheetPrimitive.Content.displayName
 
 const SheetHeader = ({

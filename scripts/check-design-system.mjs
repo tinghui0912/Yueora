@@ -877,6 +877,15 @@ function verifyPageTypographyConsumption(issues = []) {
               message: `[${scope}] ${f.message}`,
             });
           }
+
+          for (const f of res.dynamicFindings || []) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
         }
 
         for (const e of res.explicitExceptions) {

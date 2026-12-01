@@ -848,6 +848,66 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx', o
         }
       }
 
+      // 1d. Notice tone contract & strictly scoped 'dashed' consumer allowlist
+      if (shouldEnforcePrimitive && canonicalPrimitive === 'Notice') {
+        const normNoticeFile = String(filePath || '').replace(/\\/g, '/');
+        const allowedNoticeTones = new Set(['neutral', 'muted', 'dashed', 'danger']);
+        const dashedAuthorized =
+          /(?:^|\/)src\/pages\/AddScore\.jsx$/.test(normNoticeFile) ||
+          /(?:^|\/)src\/pages\/ImportDetail\.jsx$/.test(normNoticeFile);
+        const checkToneValue = (val, line, matchedStr) => {
+          if (!allowedNoticeTones.has(val)) {
+            issues.push({
+              file: filePath,
+              line,
+              matched: matchedStr,
+              message: `Invalid Notice 'tone' prop (${matchedStr}). Allowed tones are strictly 'neutral' | 'muted' | 'dashed' | 'danger'.`,
+            });
+          } else if (val === 'dashed' && !dashedAuthorized) {
+            issues.push({
+              file: filePath,
+              line,
+              matched: matchedStr,
+              message: `Notice tone="dashed" is strictly scoped to AddScore (camera viewfinder alignment guide) and ImportDetail (static upload/replace placeholder).`,
+            });
+          }
+        };
+        for (const attr of path.node.attributes) {
+          if (attr.type === 'JSXAttribute' && attr.name.name === 'tone') {
+            const line = attr.loc?.start?.line || elemLine;
+            if (!attr.value) {
+              issues.push({
+                file: filePath,
+                line,
+                matched: 'tone (boolean shorthand)',
+                message: `Invalid Notice 'tone' boolean shorthand. Specify 'neutral' | 'muted' | 'dashed' | 'danger'.`,
+              });
+            } else if (attr.value.type === 'StringLiteral') {
+              checkToneValue(attr.value.value, line, `tone="${attr.value.value}"`);
+            } else if (attr.value.type === 'JSXExpressionContainer') {
+              const expr = attr.value.expression;
+              if (expr.type === 'StringLiteral') {
+                checkToneValue(expr.value, line, `tone={"${expr.value}"}`);
+              } else if (
+                expr.type === 'ConditionalExpression' &&
+                expr.consequent.type === 'StringLiteral' &&
+                expr.alternate.type === 'StringLiteral'
+              ) {
+                checkToneValue(expr.consequent.value, line, `tone="${expr.consequent.value}"`);
+                checkToneValue(expr.alternate.value, line, `tone="${expr.alternate.value}"`);
+              } else {
+                issues.push({
+                  file: filePath,
+                  line,
+                  matched: 'tone={dynamic}',
+                  message: `Dynamic Notice 'tone' expression is prohibited. Notice tone must be statically verifiable ('neutral' | 'muted' | 'dashed' | 'danger').`,
+                });
+              }
+            }
+          }
+        }
+      }
+
       // 2. Reject spread attributes on protected primitives & page DOM/Link nodes (Fail Closed)
       const rawTagName = path.node.name.type === 'JSXIdentifier' ? path.node.name.name : null;
       const isPageDomOrLink = isPageScope && rawTagName && (/^[a-z]/.test(rawTagName) || rawTagName === 'Link');
@@ -862,12 +922,14 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx', o
               matched: `{...${attr.argument?.name || 'props'}}`,
               message: `JSX spread attribute on ${canonicalPrimitive ? `protected primitive <${canonicalPrimitive}>` : `page element <${rawTagName}>`} is prohibited${isPageScope ? '' : ' in component consumers'}. Appearance must be statically verifiable without spread evasion.`,
             });
-          } else if (isPageDomOrLink && attr.type === 'JSXAttribute' && attr.name.name === 'style') {
+          } else if ((isPageDomOrLink || shouldEnforcePrimitive) && attr.type === 'JSXAttribute' && attr.name.name === 'style') {
             issues.push({
               file: filePath,
               line: attr.loc?.start?.line || elemLine,
               matched: 'style={...}',
-              message: `Inline style={{...}} on page element <${rawTagName}> is banned. Encapsulate visual behavior in a registered Design System primitive or pattern.`,
+              message: isPageDomOrLink
+                ? `Inline style={{...}} on page element <${rawTagName}> is banned. Encapsulate visual behavior in a registered Design System primitive or pattern.`
+                : `Inline style={{...}} on protected primitive <${canonicalPrimitive}> is prohibited${isPageScope ? '' : ' in component consumers'}. Consumers may not override primitive visuals via style.`,
             });
           }
         }

@@ -1055,7 +1055,7 @@ export const YUEORA_NATIVE_RECIPES = [
       rejectionReasons: 'Pages previously hand-built bg-danger/10 alerts, bg-neutral-muted notice banners, and hover:bg-neutral-hover list rows directly in DOM JSX because no central Notice/InteractiveRow primitive existed.',
       conclusion: 'Yueora <Notice> and <InteractiveRow> centralize inline notices, icon boxes, muted chips, and hoverable list rows.',
     },
-    rationale: 'Moves all inline alerts, dashed drop frames, muted inset boxes, chip pills, and hoverable archive list rows out of page JSX into central registry-owned patterns.',
+    rationale: 'Moves all inline alerts, dashed viewfinder/placeholder containers, muted inset boxes, chip pills, and hoverable archive list rows out of page JSX into central registry-owned patterns.',
     intendedUsage: 'Inline validation/status notices across auth, checkout, settings, and hoverable rows inside divided Surfaces.',
     specs: {
       base: stateSpec({

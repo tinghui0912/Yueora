@@ -73,7 +73,7 @@ export default function PracticeHub() {
           value={thisWeekSessions}
           subtitle="Across 7 days"
           icon={Play}
-          iconClassName="fill-current"
+          iconFilled
         />
         <PracticeStatCard
           title="Active Pieces"

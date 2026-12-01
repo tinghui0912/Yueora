@@ -309,18 +309,29 @@ async function createCdpClient() {
   await S('Page.enable');
   await S('Runtime.enable');
   await S('Network.enable');
+  const runtimeTelemetry = {
+    exceptions: [],
+    consoleErrors: [],
+    httpErrors: [],
+    netFailures: [],
+  };
   subs.push((m) => {
     if (m.method === 'Runtime.exceptionThrown') {
       const ex = m.params?.exceptionDetails;
+      const msg = `${ex?.text || 'exception'} ${ex?.exception?.description || ex?.exception?.value || ''}`.trim();
+      runtimeTelemetry.exceptions.push(msg);
       console.error('  [browser exception]', ex?.text, ex?.exception?.description || ex?.exception?.value || '');
     } else if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
       const text = (m.params.args || []).map((a) => a.value || a.description || '').join(' ');
       if (!text.includes('[Base44 SDK Error] 404')) {
+        runtimeTelemetry.consoleErrors.push(text);
         console.error('  [browser console error]', text);
       }
     } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400 && !m.params.response.url.includes('/api/')) {
+      runtimeTelemetry.httpErrors.push(`${m.params.response.status} ${m.params.response.url}`);
       console.error('  [browser http error]', m.params.response.status, m.params.response.url);
     } else if (m.method === 'Network.loadingFailed') {
+      runtimeTelemetry.netFailures.push(`${m.params?.type} ${m.params?.errorText}`);
       console.error('  [browser net fail]', m.params?.type, m.params?.errorText, m.params?.canceled);
     }
   });
@@ -332,6 +343,7 @@ async function createCdpClient() {
     S,
     ev,
     subs,
+    runtimeTelemetry,
     async close() {
       try { ws.close(); } catch {}
       try { killProcess(chromeProc); } catch {}
@@ -4096,6 +4108,19 @@ async function main() {
           console.error(`❌ PNG dimension assertion failed for ${target.name}.png: actual ${dim.width}x${dim.height} !== declared ${target.w}x${target.h}`);
         }
       }
+    }
+    console.log('\n🔍 Verifying browser runtime cleanliness (exceptions, React hooks, console errors)...');
+    const telemetry = client.runtimeTelemetry || { exceptions: [], consoleErrors: [] };
+    const reactHookErrors = telemetry.consoleErrors.filter((msg) => /Invalid hook call|useRef/i.test(msg));
+    console.log(
+      `   - Unhandled exceptions: ${telemetry.exceptions.length}, Non-SDK console errors: ${telemetry.consoleErrors.length}, React hook/useRef errors: ${reactHookErrors.length}`
+    );
+    if (telemetry.exceptions.length > 0 || reactHookErrors.length > 0) {
+      failures += telemetry.exceptions.length + reactHookErrors.length;
+      console.error('❌ Detected browser runtime exception or React hook error during QA:', {
+        exceptions: telemetry.exceptions,
+        reactHookErrors,
+      });
     }
   } catch (globalErr) {
     console.error('Fatal visual QA runner error:', globalErr);

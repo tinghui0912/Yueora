@@ -9,10 +9,8 @@ import { cn } from '@/lib/utils';
  *   unit?: string;
  *   subtitle?: string;
  *   icon?: React.ComponentType<{ className?: string }>;
- *   iconClassName?: string;
- *   className?: string;
+ *   iconFilled?: boolean;
  *   'data-qa'?: string;
- *   [key: string]: any;
  * }} PracticeStatCardProps
  */
 
@@ -30,7 +28,7 @@ export default function PracticeStatCard({
   unit = '',
   subtitle = '',
   icon: Icon,
-  iconClassName = '',
+  iconFilled = false,
   'data-qa': dataQa = 'practice-stat-card',
 }) {
   return (
@@ -64,7 +62,7 @@ export default function PracticeStatCard({
           className="flex h-11 w-11 shrink-0 items-center justify-center rounded-nav bg-brand-soft text-brand"
           data-qa="practice-stat-icon"
         >
-          <Icon className={cn('icon-md text-brand', iconClassName)} />
+          <Icon className={cn('icon-md text-brand', iconFilled && 'fill-current')} />
         </div>
       )}
     </Surface>

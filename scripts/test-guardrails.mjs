@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
-import { SEMANTIC_ROLES, classifyTypographyScope } from './lib/typography-scanner.mjs';
+import { SEMANTIC_ROLES, classifyTypographyScope, scanFile as scanTypographyFile } from './lib/typography-scanner.mjs';
 import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
@@ -3883,6 +3883,271 @@ totalTests++;
     passedTests++;
   } else {
     console.error('  ❌ [FAIL] Typography scope classification mismatch');
+    failedTests++;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 15. Final Follow-up Hardening Regression Tests (Overlay style, Typography AST, PracticeSessionChrome, Notice scope)
+// -----------------------------------------------------------------------------
+console.log('\n🧪 Testing Final Follow-up Hardening Closure:');
+
+// 15a. Overlay Inline Style & Passthrough Closure (Section 1.3)
+assertNegative('DialogContent inline style rejected', `<DialogContent style={{ borderRadius: 0 }} />`, 'style={...}');
+assertNegative('PopoverContent inline style rejected', `<PopoverContent style={{ backgroundColor: 'red' }} />`, 'style={...}');
+assertNegative('DropdownMenuContent inline style rejected', `<DropdownMenuContent style={{ boxShadow: 'none' }} />`, 'style={...}');
+assertNegative('DropdownMenuSubContent inline style rejected', `<DropdownMenuSubContent style={{ padding: 0 }} />`, 'style={...}');
+assertNegative('SheetContent inline style rejected', `<SheetContent style={{ borderRadius: 0 }} />`, 'style={...}');
+assertNegative('Overlay Identifier style rejected', `<SheetContent style={customStyle} />`, 'style={...}');
+assertNegative('Overlay Conditional style rejected', `<DialogContent style={cond ? styleA : styleB} />`, 'style={...}');
+assertNegative('Overlay spread props bypass rejected', `<PopoverContent {...overlayProps} />`, '{...overlayProps}');
+assertNegative(
+  'Overlay namespace + local alias inline style rejected',
+  `import * as SheetUI from "@/components/ui/sheet";
+  const Drawer = SheetUI.SheetContent;
+  export default function Comp() {
+    return <Drawer style={{ borderRadius: 0 }} />;
+  }`,
+  'style={...}'
+);
+
+totalTests++;
+{
+  const sheetCompBad = scanComponentConsumerAppearance(
+    `import { DialogContent } from '@/components/ui/dialog';
+     export default function CustomModal({ extraStyle }) {
+       return <DialogContent style={extraStyle} />;
+     }`,
+    'src/components/features/CustomModal.jsx'
+  );
+  if (sheetCompBad.some((i) => i.matched === 'style={...}')) {
+    console.log('  ✓ [PASS as expected] Shared component consumer passing style to Overlay rejected');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Component consumer Overlay style escaped:', sheetCompBad);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const sheetSrc = fs.readFileSync('src/components/ui/sheet.jsx', 'utf8');
+  const hasPassthroughMerge = /\.\.\.style\b/.test(sheetSrc) || /:\s*style\s*\}/.test(sheetSrc);
+  const preservesSafeArea = sheetSrc.includes('env(safe-area-inset-bottom)') && sheetSrc.includes('side === "bottom"');
+  const ownerClean = scanComponentConsumerAppearance(sheetSrc, 'src/components/ui/sheet.jsx').length === 0;
+  if (!hasPassthroughMerge && preservesSafeArea && ownerClean) {
+    console.log('  ✓ [PASS as expected] SheetContent removes external style passthrough while preserving bottom safe-area');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] SheetContent style/safe-area contract invalid:', { hasPassthroughMerge, preservesSafeArea, ownerClean });
+    failedTests++;
+  }
+}
+
+// 15b. Typography Scanner AST Completeness & Fail-Closed (Section 2.4)
+function assertTypographyCase(name, filePath, code, checkFn) {
+  totalTests++;
+  const res = scanTypographyFile(filePath, code);
+  const ok = checkFn(res);
+  if (ok) {
+    console.log(`  ✓ [PASS as expected] ${name}`);
+    passedTests++;
+  } else {
+    console.error(`  ❌ [FAIL] ${name}`, {
+      raw: res.rawFindings,
+      redundant: res.redundantUsages,
+      leading: res.leadingOverrides,
+      dynamic: res.dynamicFindings,
+      semantic: res.semanticUsages,
+    });
+    failedTests++;
+  }
+}
+
+assertTypographyCase(
+  'CVA base text-xs detected by Typography Scanner',
+  'src/components/features/CvaBase.jsx',
+  `import { cva } from 'class-variance-authority';
+   const v = cva('text-xs font-medium');
+   export default function CvaBase() { return <div className={v()} />; }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+
+assertTypographyCase(
+  'CVA variants text-sm detected by Typography Scanner',
+  'src/components/features/CvaVariant.jsx',
+  `import { cva } from 'class-variance-authority';
+   const v = cva('type-label', { variants: { size: { sm: 'text-sm', lg: 'type-body' } } });
+   export default function CvaVariant({ size }) { return <div className={v({ size })} />; }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-sm')
+);
+
+assertTypographyCase(
+  'CVA compoundVariants text-lg detected by Typography Scanner',
+  'src/components/features/CvaCompound.jsx',
+  `import { cva } from 'class-variance-authority';
+   const v = cva('type-label', { compoundVariants: [{ active: true, className: 'text-lg' }] });
+   export default function CvaCompound() { return <div className={v()} />; }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-lg')
+);
+
+assertTypographyCase(
+  'clsx ObjectExpression text-xs detected by Typography Scanner',
+  'src/pages/ClsxObj.jsx',
+  `export default function ClsxObj({ compact }) {
+     return <span className={clsx({ 'text-xs': compact, 'type-label': !compact })} />;
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs') && r.semanticUsages.some((s) => s.role === 'type-label')
+);
+
+assertTypographyCase(
+  'Multi-hop Identifier and static map text-xs traced by Typography Scanner',
+  'src/pages/MultiHop.jsx',
+  `const STEP_A = 'text-xs';
+   const STEP_B = STEP_A;
+   const MAP = { err: STEP_B, ok: 'type-body-small' };
+   export default function MultiHop({ mode }) {
+     const picked = MAP[mode] || MAP.ok;
+     return <p className={picked} />;
+   }`,
+  (r) => r.rawFindings.some((f) => f.matched === 'text-xs')
+);
+
+assertTypographyCase(
+  'Unanalyzable dynamic Consumer className fails closed (never silently skipped)',
+  'src/pages/DynamicBad.jsx',
+  `export default function DynamicBad({ size }) {
+     const dyn = getComputedClass();
+     return (
+       <>
+         <div className={dyn} />
+         <span className={\`type-body text-\${size}\`} />
+       </>
+     );
+   }`,
+  (r) => r.dynamicFindings.length === 2
+);
+
+assertTypographyCase(
+  'Valid semantic Typography (static + conditional + NavLink callback) passes with zero findings',
+  'src/pages/SemanticClean.jsx',
+  `const BASE = 'type-body-small text-ink-secondary';
+   export default function SemanticClean({ active }) {
+     return <NavLink className={({ isActive }) => cn(BASE, isActive && 'type-label')} />;
+   }`,
+  (r) => r.rawFindings.length === 0 && r.dynamicFindings.length === 0 && r.semanticUsages.length >= 2
+);
+
+assertTypographyCase(
+  'Local ds-allow only exempts its own element and NOT sibling element',
+  'src/pages/LocalAllow.jsx',
+  `export default function LocalAllow() {
+     return (
+       <div>
+         {/* ds-allow: oversized numeral artwork showcase */}
+         <span className="text-7xl">1</span>
+         <span className="text-xs">2</span>
+       </div>
+     );
+   }`,
+  (r) => r.rawFindings.length === 1 && r.rawFindings[0].matched === 'text-xs'
+);
+
+// 15c. PracticeSessionChrome Reclassification (Section 3)
+totalTests++;
+{
+  const scopeCheck =
+    classifyTypographyScope('src/components/visuals/HeroProductVisual.jsx') === 'visual-mockup' &&
+    classifyTypographyScope('src/components/visuals/PracticeWorkspaceVisual.jsx') === 'visual-mockup' &&
+    classifyTypographyScope('src/components/practice/PracticeSessionChrome.jsx') === 'component-consumer';
+  if (scopeCheck) {
+    console.log('  ✓ [PASS as expected] PracticeSessionChrome classified as component-consumer while visual artwork stays visual-mockup');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] PracticeSessionChrome scope classification mismatch');
+    failedTests++;
+  }
+}
+
+assertTypographyCase(
+  'PracticeSessionChrome rejects unapproved text-xs / text-[12px] / redundant caption styling',
+  'src/components/practice/PracticeSessionChrome.jsx',
+  `export function Extra() {
+     return (
+       <div>
+         {/* ds-allow: oversized rehearsal count-in number */}
+         <p className="font-display text-7xl">1</p>
+         <span className="text-xs">Unapproved</span>
+         <span className="text-[12px] type-caption uppercase">Bad</span>
+       </div>
+     );
+   }`,
+  (r) =>
+    r.rawFindings.some((f) => f.matched === 'text-xs') &&
+    r.rawFindings.some((f) => f.matched === 'text-[12px]') &&
+    r.redundantUsages.length >= 1
+);
+
+// 15d. Notice Dashed Scope & 4-Tone Uniqueness (Section 4.2)
+assertPositive(
+  'Notice tone="dashed" allowed on AddScore.jsx',
+  `<Notice tone="dashed" className="absolute inset-6 flex items-center justify-center" />`,
+  'src/pages/AddScore.jsx'
+);
+assertPositive(
+  'Notice tone="dashed" allowed on ImportDetail.jsx',
+  `<Notice tone="dashed" padding="lg" className="mt-3 text-center" />`,
+  'src/pages/ImportDetail.jsx'
+);
+assertNegative(
+  'Notice tone="dashed" rejected on unauthorized page',
+  `<Notice tone="dashed" padding="sm" />`,
+  'tone="dashed"',
+  'src/pages/Settings.jsx'
+);
+
+totalTests++;
+{
+  const compNoticeBad = scanComponentConsumerAppearance(
+    `import { Notice } from '@/components/patterns/Notice';
+     export default function BadCard() { return <Notice tone="dashed" />; }`,
+    'src/components/features/BadCard.jsx'
+  );
+  if (compNoticeBad.some((i) => i.matched === 'tone="dashed"')) {
+    console.log('  ✓ [PASS as expected] Notice tone="dashed" rejected in unauthorized shared component');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Unauthorized component Notice tone="dashed" escaped:', compNoticeBad);
+    failedTests++;
+  }
+}
+
+totalTests++;
+{
+  const noticeSrc = fs.readFileSync('src/components/patterns/Notice.jsx', 'utf8');
+  const parser = (await import('@babel/parser')).default;
+  const traverseMod = await import('@babel/traverse');
+  const traverseFn = traverseMod.default?.default || traverseMod.default || traverseMod;
+  const ast = parser.parse(noticeSrc, { sourceType: 'module', plugins: ['jsx', 'typescript'] });
+  const toneKeys = [];
+  const toneValues = [];
+  traverseFn(ast, {
+    ObjectProperty(p) {
+      if (p.node.key?.name === 'tone' && p.node.value?.type === 'ObjectExpression') {
+        for (const prop of p.node.value.properties) {
+          if (prop.type === 'ObjectProperty') {
+            toneKeys.push(prop.key.name || prop.key.value);
+            if (prop.value.type === 'StringLiteral') toneValues.push(prop.value.value);
+          }
+        }
+      }
+    },
+  });
+  if (toneKeys.join(',') === 'neutral,muted,dashed,danger' && new Set(toneValues).size === 4) {
+    console.log('  ✓ [PASS as expected] Notice enforces 4 distinct non-duplicate visual tone recipes');
+    passedTests++;
+  } else {
+    console.error('  ❌ [FAIL] Notice tone recipe uniqueness mismatch:', { toneKeys, toneValues });
     failedTests++;
   }
 }
