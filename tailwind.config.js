@@ -62,14 +62,15 @@ module.exports = {
 					primary: 'hsl(var(--ink-primary))',
 					secondary: 'hsl(var(--ink-secondary))',
 					tertiary: 'hsl(var(--ink-tertiary))',
-					subtle: 'hsl(var(--ink-subtle))',
 				},
-				/* ---- Border hierarchy (line) ---- */
+				/* ---- Border & control boundary hierarchy (line / control-track) ---- */
 				line: {
 					subtle: 'hsl(var(--line-subtle))',
+					control: 'hsl(var(--line-control))',
 					strong: 'hsl(var(--line-strong))',
 					subrail: 'hsl(var(--surface-subrail-border))',
 				},
+				'control-track': 'hsl(var(--control-track))',
 				/* ---- Brand ---- */
 				brand: {
 					DEFAULT: 'hsl(var(--brand))',
@@ -78,7 +79,6 @@ module.exports = {
 					foreground: 'hsl(var(--brand-foreground))',
 				},
 				'nav-active': 'hsl(var(--nav-active-bg))',
-				'control-hover-accent': 'hsl(var(--control-hover-accent))',
 				/* ---- Neutral quiet & hover ---- */
 				neutral: {
 					muted: 'hsl(var(--neutral-muted))',
@@ -89,16 +89,20 @@ module.exports = {
 					DEFAULT: 'hsl(var(--danger))',
 					foreground: 'hsl(var(--danger-foreground))',
 				},
-				info: {
-					DEFAULT: 'hsl(var(--info))',
-					foreground: 'hsl(var(--info-foreground))',
+				success: {
+					DEFAULT: 'hsl(var(--success))',
+					foreground: 'hsl(var(--success-foreground))',
+					soft: 'hsl(var(--success-soft))',
+				},
+				warning: {
+					DEFAULT: 'hsl(var(--warning))',
+					foreground: 'hsl(var(--warning-foreground))',
+					soft: 'hsl(var(--warning-soft))',
 				},
 				selection: 'hsl(var(--selection))',
 				/* ---- Practice semantic ---- */
 				practice: {
 					current: 'hsl(var(--practice-current))',
-					waiting: 'hsl(var(--practice-waiting))',
-					error: 'hsl(var(--practice-error))',
 				},
 			},
 			fontFamily: {

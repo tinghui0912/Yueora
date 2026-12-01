@@ -5,134 +5,79 @@
 @layer base {
   :root {
     /* ==========================================================================
-       1. FROZEN NUMIS REFERENCE LAYER
-       Source:
-       tinghui0912/NumisCollection
-       commit: efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c
-
-       DO NOT invent colors here.
-       Any change requires an explicit Numis reference migration.
+       1. YUEORA FOUNDATIONS PALETTE (WCAG AA Calibrated Warm Archive)
+       Yueora owns its visual language independently.
+       NumisCollection (efd2af4c) remains archived in scripts/fixtures/ only.
        ========================================================================== */
-    --numis-background: 40 20% 97%;
-    --numis-foreground: 30 10% 12%;
+    /* ---- Surface semantic tokens (3 Canonical Surfaces + Subrail) ---- */
+    --surface-canvas: 40 20% 97%;
+    --surface-panel: 40 25% 99%;
+    --surface-raised: var(--surface-panel);
+    --surface-subrail: 35 20% 96%;
+    --surface-subrail-border: var(--line-subtle);
 
-    --numis-card: 40 25% 99%;
-    --numis-card-foreground: 30 10% 12%;
+    /* ---- Text hierarchy (ink — >= 4.5:1 WCAG AA on all surfaces) ---- */
+    --ink-primary: 30 10% 12%;
+    --ink-secondary: 30 10% 20%;
+    --ink-tertiary: 30 7% 38%;
 
-    --numis-popover: 40 25% 99%;
-    --numis-popover-foreground: 30 10% 12%;
+    /* ---- Border & control boundary hierarchy (line / control-track) ---- */
+    --line-subtle: 35 15% 88%;
+    --line-control: 35 12% 54%;
+    --line-strong: var(--line-control);
+    --control-track: 35 10% 49%;
 
-    --numis-primary: 36 70% 45%;
-    --numis-primary-foreground: 40 20% 98%;
+    /* ---- Brand (Calibrated Antique Bronze Gold — >= 4.5:1 WCAG AA) ---- */
+    --brand: 36 76% 31%;
+    --brand-foreground: 40 20% 98%;
+    --brand-soft: 36 50% 90%;
+    --brand-soft-foreground: 30 10% 15%;
+    --nav-active-bg: var(--brand) / 0.1;
 
-    --numis-secondary: 35 15% 93%;
-    --numis-secondary-foreground: 30 10% 20%;
+    /* ---- Neutral muted & quiet hover ---- */
+    --neutral-muted: 35 13% 93%;
+    --neutral-hover: 35 20% 91%;
+    --neutral-hover-foreground: 30 10% 12%;
 
-    --numis-muted: 35 12% 93%;
-    --numis-muted-foreground: 30 5% 46%;
+    /* ---- Semantic feedback & domain practice roles ---- */
+    --danger: 0 72% 47%;
+    --danger-foreground: 0 0% 98%;
+    --success: 152 52% 29%;
+    --success-foreground: 150 20% 98%;
+    --success-soft: 152 38% 91%;
+    --warning: 33 82% 32%;
+    --warning-foreground: 40 20% 98%;
+    --warning-soft: 38 65% 91%;
 
-    --numis-accent: 36 50% 90%;
-    --numis-accent-foreground: 30 10% 15%;
-
-    --numis-destructive: 0 72% 51%;
-    --numis-destructive-foreground: 0 0% 98%;
-
-    --numis-border: 35 15% 88%;
-    --numis-input: 35 15% 88%;
-    --numis-ring: 36 70% 45%;
-
-    --numis-sidebar-background: 35 20% 96%;
-    --numis-sidebar-foreground: 30 10% 20%;
-    --numis-sidebar-primary: 36 70% 45%;
-    --numis-sidebar-primary-foreground: 40 20% 98%;
-    --numis-sidebar-accent: 35 20% 92%;
-    --numis-sidebar-accent-foreground: 30 10% 15%;
-    --numis-sidebar-border: 35 15% 88%;
-    --numis-sidebar-ring: 36 70% 45%;
-
-    --numis-chart-1: 36 70% 45%;
-    --numis-chart-2: 160 45% 40%;
-    --numis-chart-3: 210 40% 45%;
-    --numis-chart-4: 280 40% 50%;
-    --numis-chart-5: 0 55% 50%;
+    /* ---- Selection & Practice active cursor ---- */
+    --selection: var(--brand-soft);
+    --practice-current: var(--brand);
+    --practice-current-foreground: var(--brand-foreground);
 
     /* ==========================================================================
-       2. SEMANTIC TOKENS (Product Meaning)
-       Pages and domain components consume these semantic tokens.
-       All values map strictly to the Frozen Numis Reference Layer above.
+       2. INTERNAL COMPATIBILITY LAYER
+       Temporary bridge for Radix / UI primitives ahead of C2 primitive cleanup.
+       Forbidden in application pages.
        ========================================================================== */
-    /* ---- Surface semantic aliases (3 Canonical Surfaces) ---- */
-    --surface-canvas: var(--numis-background);
-    --surface-panel: var(--numis-card);
-    --surface-raised: var(--numis-card);
-    --surface-subrail: var(--numis-sidebar-background);
-    --surface-subrail-border: var(--numis-sidebar-border);
-
-    /* ---- Text hierarchy (ink) ---- */
-    --ink-primary: var(--numis-foreground);
-    --ink-secondary: var(--numis-sidebar-foreground);
-    --ink-tertiary: var(--numis-muted-foreground);
-    --ink-subtle: var(--numis-border);
-
-    /* ---- Border hierarchy (line) ---- */
-    --line-subtle: var(--numis-border);
-    --line-strong: var(--numis-border);
-
-    /* ---- Brand (Antique Bronze Gold, warm white text, warm gold soft) ---- */
-    --brand: var(--numis-primary);
-    --brand-foreground: var(--numis-primary-foreground);
-    --brand-soft: var(--numis-accent);
-    --brand-soft-foreground: var(--numis-accent-foreground);
-    --nav-active-bg: var(--numis-primary) / 0.1;
-    --control-hover-accent: var(--numis-accent);
-
-    /* ---- Neutral quiet & hover ---- */
-    --neutral-muted: var(--numis-muted);
-    --neutral-muted-foreground: var(--numis-muted-foreground);
-    --neutral-hover: var(--numis-sidebar-accent);
-    --neutral-hover-foreground: var(--numis-foreground);
-
-    /* ---- Semantic status & brand aliases ---- */
-    --danger: var(--numis-destructive);
-    --danger-foreground: var(--numis-destructive-foreground);
-    --info: var(--numis-sidebar-accent);
-    --info-foreground: var(--numis-foreground);
-
-    /* ---- Selection (Compact canvas selection alias) ---- */
-    --selection: var(--numis-accent);
-
-    /* ---- Practice semantic colors (domain roles mapped to approved Numis reference recipes) ---- */
-    --practice-waiting: var(--numis-sidebar-foreground);
-    --practice-waiting-foreground: var(--numis-primary-foreground);
-    --practice-current: var(--numis-primary);
-    --practice-current-foreground: var(--numis-primary-foreground);
-    --practice-error: var(--numis-destructive);
-    --practice-error-foreground: var(--numis-destructive-foreground);
-
-    /* ==========================================================================
-       3. INTERNAL COMPATIBILITY LAYER
-       Implementation detail for Radix / legacy third-party components only.
-       Forbidden in application code.
-       ========================================================================== */
-    --background: var(--numis-background);
-    --foreground: var(--numis-foreground);
-    --card: var(--numis-card);
-    --card-foreground: var(--numis-card-foreground);
-    --popover: var(--numis-popover);
-    --popover-foreground: var(--numis-popover-foreground);
-    --primary: var(--numis-primary);
-    --primary-foreground: var(--numis-primary-foreground);
-    --secondary: var(--numis-secondary);
-    --secondary-foreground: var(--numis-secondary-foreground);
-    --muted: var(--numis-muted);
-    --muted-foreground: var(--numis-muted-foreground);
-    --accent: var(--numis-accent);
-    --accent-foreground: var(--numis-accent-foreground);
-    --destructive: var(--numis-destructive);
-    --destructive-foreground: var(--numis-destructive-foreground);
-    --border: var(--numis-border);
-    --input: var(--numis-input);
-    --ring: var(--numis-ring);
+    --background: var(--surface-canvas);
+    --foreground: var(--ink-primary);
+    --card: var(--surface-panel);
+    --card-foreground: var(--ink-primary);
+    --popover: var(--surface-raised);
+    --popover-foreground: var(--ink-primary);
+    --primary: var(--brand);
+    --primary-foreground: var(--brand-foreground);
+    --secondary: var(--neutral-muted);
+    --secondary-foreground: var(--ink-primary);
+    --muted: var(--neutral-muted);
+    --muted-foreground: var(--ink-tertiary);
+    --accent: var(--brand-soft);
+    --accent-foreground: var(--brand-soft-foreground);
+    --destructive: var(--danger);
+    --destructive-foreground: var(--danger-foreground);
+    --border: var(--line-subtle);
+    --input: var(--line-control);
+    --ring: var(--brand);
 
     --radius: 0.75rem; /* 12px baseline matching NumisCollection */
     --font-heading: "Playfair Display", ui-serif, Georgia, serif;

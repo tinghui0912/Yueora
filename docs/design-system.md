@@ -50,10 +50,10 @@ Repeated product hierarchy roles use semantic typography roles. Do not override 
 | `.type-body-small` | Secondary UI copy & descriptions | `14px` (`0.875rem`) | `1.55` | Normal | Inter (400) |
 | `.type-label` | Form labels & navigation items | `14px` (`0.875rem`) | `1.4` | Normal | Inter (500) |
 | `.type-caption` | Micro-labels, step badges & editorial eyebrows | `11px` (`0.6875rem`) | `1.4` | `0.2em` | Inter (600, uppercase) |
-| `.type-stat-label` | Stat card uppercase micro-headings | `14px` (`0.875rem`) | `1.3` | `0.05em` | Inter (500, uppercase) |
+| `.type-stat-label` | Stat card uppercase micro-headings *(DEFERRED -> local to `PracticeStatCard.jsx` in C2/C4)* | `14px` (`0.875rem`) | `1.3` | `0.05em` | Inter (500, uppercase) |
 | `.type-metadata` | Timestamps, counters & helper text | `13px` (`0.8125rem`) | `1.45` | Normal | Inter (400) |
 | `.type-detail` | Compact secondary descriptors & 12px UI labels | `12px` (`0.75rem`) | `1.4` | Normal | Inter (400) |
-| `.type-mobile-nav` | Bottom navigation bar labels | `10px` (`0.625rem`) | `1.2` | Normal | Inter (500) |
+| `.type-mobile-nav` | Bottom navigation bar labels *(DEFERRED -> local to `MobileNav.jsx` in C2/C4)* | `10px` (`0.625rem`) | `1.2` | Normal | Inter (500) |
 | `.type-metric` | Large reflective numbers & hours | Mobile `28px` (`1.75rem`), Desktop `32px` (`2rem`) | `1.0` | Tabular | Playfair Display (500) |
 
 > [!NOTE] Caption vs. Metadata Boundary
@@ -69,47 +69,41 @@ Repeated product hierarchy roles use semantic typography roles. Do not override 
 
 ### 2.2 Color Vocabulary & Usage Contract
 
-#### Visual Source of Truth Architecture (4 Distinct Layers)
+#### Yueora Foundations Architecture (3 Distinct Layers)
 
-> **NumisCollection owns visual truth; Yueora owns semantic domain organization.**
+> **Yueora owns both its semantic architecture and its calibrated Foundations tokens, inspired by NumisCollection.**
 >
-> **"Yueora owns semantic architecture. NumisCollection owns physical visual truth."**
-> Yueora owns: semantic token names, component APIs, primitive ownership, semantic patterns, domain components, page composition rules, accessibility semantics, guardrails, docs, test architecture.
-> NumisCollection owns: physical color values, approved color opacity recipes, canonical color combinations, primary primitive visual recipes, shadows/elevation recipes, hover/active/selected/motion behavior.
+> Yueora owns: calibrated WCAG AA physical colors (`src/index.css`), semantic token names, component APIs, primitive ownership, semantic patterns, domain components, page composition rules, accessibility semantics, guardrails, docs, and test architecture.
+> NumisCollection (`efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c`) serves as our structural heritage reference for elevation recipes, surface warmth, and interaction feel — without requiring pixel parity or preserving below-AA frozen colors.
 >
-> **Contrast Truth:** Frozen Numis reference-preserved contrast pair: brand-foreground on brand has a computed contrast ratio of ~3.06:1. This is a known contrast limitation for ordinary small text and is intentionally preserved to maintain frozen Numis visual truth; accessibility improvements must not recolor the frozen palette. Frozen Numis reference-preserved muted-text pairs: ink-tertiary on panel (~4.44:1) and ink-tertiary on canvas (~4.26:1) are below the WCAG AA normal-text threshold in these reference combinations and are preserved as frozen visual truth. Yueora preserves Numis visual values as frozen truth without recoloring.
+> **WCAG 2.1 AA Contrast Baseline:** Primary CTA (`brand-foreground` on `brand` `#8B5B13` = `5.59:1` rest / `4.56:1` `brand/90` hover), tertiary ink (`#68615A` = `5.99:1` on panel / `5.75:1` on canvas), destructive CTA (`5.19:1` rest / `4.59:1` hover), and interactive UI control boundaries (`--line-control` `>= 3.10:1`, `--control-track` `>= 3.70:1`) all meet WCAG 2.1 AA (`>= 4.5:1` text / `>= 3.0:1` UI).
 >
-> **Dark Mode Policy:** Dark mode is NOT a production feature in Yueora V2. No dormant promises or dark-mode-specific overrides that deviate from frozen Numis truth.
+> **Dark Mode Policy:** Dark mode is NOT a production feature in Yueora V2. No dormant promises or dark-mode-specific overrides exist.
 >
 > **Page Native Interactive Guard:** Under `src/pages/**`, raw `<button>`, `<select>`, `<textarea>`, and visible `<input>` elements are strictly banned. Pages compose canonical primitives and domain components.
 >
-> All visual color values derive strictly from frozen commit:
-> **`tinghui0912/NumisCollection`** (`efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c`).
-> Yueora never invents physical colors, rounded approximate HSLs, or unproven opacity numbers.
+> **Historical Numis Reference Policy:** NumisCollection (`efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c`, read-only fixtures under `scripts/fixtures/numis-frozen/`) serves strictly as provenance & structural reference metadata. Numis historical recipes never veto valid WCAG-passing Yueora Foundations tokens, shadows, or primitive refinements.
+>
+> All design tokens reside directly in `src/index.css` as direct Yueora Foundations tokens (`31` semantic tokens + `19` interim compatibility aliases; `:root` `--numis-*` coupling and zero-consumer `--neutral-muted-foreground` retired in C1).
 
-The system is strictly partitioned into 4 provenance layers:
+The system is organized into 3 clean layers:
 
-1. **Numis Root CSS Tokens (32 Frozen Physical Reference Tokens):**
-   Defined in `:root` in `src/index.css` (`--numis-*`). Exact replica of NumisCollection's physical palette. These are NEVER consumed directly by application JSX.
-2. **Numis Tailwind Named Colors Actually Used:**
-   - Positive/Condition: `border-emerald-200`, `bg-emerald-500/10`, `text-emerald-700` (`ItemCard.jsx:6`), `text-emerald-600` (`UserProfile.jsx:114`), `text-green-500` (`BulkEstimateButton.jsx:69`), `bg-emerald-500`.
-   - Warning: `border-amber-200`, `bg-amber-500/10`, `text-amber-700` (`ItemCard.jsx:10`), `text-amber-600`, `bg-amber-50` (`BulkEstimateButton.jsx:44`), `bg-amber-500`.
-   - Destructive: `border-red-200`, `bg-red-500/10`, `text-red-700` (`ItemCard.jsx:12`), `text-red-500`, `bg-destructive` (`badge.jsx:16`).
-   - Category / Info: `border-blue-200`, `bg-blue-500/10`, `text-blue-700`, `border-gray-200`, `bg-gray-500/10`, `text-gray-700`.
-3. **Numis Actual Component Recipes:**
-   - Condition Badges: `border-emerald-200 bg-emerald-500/10 text-emerald-700` (Positive), `border-amber-200 bg-amber-500/10 text-amber-700` (Warning), `border-red-200 bg-red-500/10 text-red-700` (Danger).
-   - Overlays: All 4 overlays (`AlertDialog`, `Dialog`, `Drawer`, `Sheet`) strictly use `bg-black/80`.
-   - SegmentedControl: Replicates frozen Numis switcher recipes on a single shared track (`bg-neutral-muted rounded-overlay p-1 select-none`), active card (`bg-surface-panel text-ink-primary shadow rounded-control`), and inactive text (`text-ink-tertiary hover:text-ink-primary transition-colors`) in two strictly bounded densities:
-     - `size="regular"` (Numis `Estimation.jsx:42-55`, default): `min-h-control-md gap-2 px-4 py-2 text-sm [&_svg]:icon-sm` (44px track, 36px item, 16px/8px padding, 14px/500 label, 16px icon).
-     - `size="compact"` (Numis `Dashboard.jsx:125-139`): `min-h-6 gap-1.5 px-3 py-1 text-xs [&_svg]:icon-xs` (32px track, 24px item, 12px/4px padding, 12px/500 label, 14px icon).
+1. **Yueora Foundations CSS Tokens (`src/index.css`):**
+   Direct HSL values for warm paper canvas (`--surface-canvas`), warm white panels (`--surface-panel`), calibrated antique bronze (`--brand` `#8B5B13`), dark ink hierarchy (`--ink-primary`, `--ink-secondary`, `--ink-tertiary`), hairline dividers (`--line-subtle`), interactive control borders/tracks (`--line-control`, `--control-track`), and semantic feedback (`--success*`, `--warning*`, `--danger*`).
+2. **Component & Feedback Recipes (`src/components/ui/**`):**
+   - Status / Feedback Badges: `--success*`, `--warning*`, and `--danger*` semantic tokens plus Numis-derived emerald/amber/red utility recipes where applicable.
+   - Overlays: Portal overlays (`AlertDialog`, `Dialog`, `Drawer`, `Sheet`) use `bg-black/80` backdrop.
+   - SegmentedControl: Shared track (`bg-neutral-muted rounded-overlay p-1 select-none`), active card (`bg-surface-panel text-ink-primary shadow rounded-control`), and inactive text (`text-ink-tertiary hover:text-ink-primary transition-colors`) in two strictly bounded densities:
+     - `size="regular"` (default): `min-h-control-md gap-2 px-4 py-2 text-sm [&_svg]:icon-sm` (44px track, 36px item, 16px/8px padding, 14px/500 label, 16px icon).
+     - `size="compact"`: `min-h-6 gap-1.5 px-3 py-1 text-xs [&_svg]:icon-xs` (32px track, 24px item, 12px/4px padding, 12px/500 label, 14px icon).
    - StatCard Hover (Surface interactive): `border border-line-subtle/50 hover:border-brand/30 transition-all duration-300 hover:shadow-lg hover:shadow-brand/5` (flat at rest, zero resting shadow, no translate/lift).
-   - ItemCard Hover (ScoreCard): `group bg-surface-panel rounded-container border border-line-subtle/50 hover:border-brand/40 transition-all duration-300 hover:shadow-xl hover:shadow-brand/5` (runtime parity: `transform: none` / zero vertical lift, because frozen Numis `ItemCard` wraps `<motion.div animate={{ opacity: 1, y: 0 }}>` whose inline `transform: none` overrides Tailwind `hover:-translate-y-1`).
-   - Dashboard Resting Content Panel (Surface tone="panel"): `bg-surface-panel rounded-container border border-line-subtle/50` (flat at rest, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`).
-4. **Yueora Semantic Aliases & Domain Abstractions:**
+   - ItemCard Hover (ScoreCard): `group bg-surface-panel rounded-container border border-line-subtle/50 hover:border-brand/40 transition-all duration-300 hover:shadow-xl hover:shadow-brand/5` (runtime parity: `transform: none` / zero vertical lift).
+   - Dashboard Resting Content Panel (Surface tone="panel"): `bg-surface-panel rounded-container border border-line-subtle/50` (flat at rest, zero resting shadow).
+3. **Yueora Semantic Aliases & Domain Abstractions:**
    - 3 Canonical Surfaces: `surface-canvas`, `surface-panel`, `surface-raised`.
-   - Text Hierarchy: `ink-primary`, `ink-secondary`, `ink-tertiary`, `ink-subtle`.
+   - Text Hierarchy: `ink-primary`, `ink-secondary`, `ink-tertiary`.
    - Brand & Interaction: `brand`, `brand-foreground`, `brand-soft`, `brand-soft-foreground`.
-   - Domain Practice Roles: `practice-current` (`--numis-primary`), `practice-waiting` (`--numis-sidebar-foreground`), `practice-error` (`--numis-destructive`). Status indicators compose exact Numis status recipes directly.
+   - Domain Practice Roles: `practice-current` (`var(--brand)`), `practice-resyncing` (`var(--brand)`), `practice-following` (`var(--success)`), `practice-correct` (`var(--success)`). (`practice-waiting` & `practice-error` retired cleanly onto `ink-secondary` and `danger`).
 
 #### Canonical Roles:
 
@@ -128,30 +122,30 @@ The system is strictly partitioned into 4 provenance layers:
   - `border-line-subtle`: Quiet structural dividers and panel borders (`#E5E1DC`).
   - `border-line-strong`: Stronger borders for unfocused controls, switches, checkboxes (`#E5E1DC`).
   - `border-line-subrail`: Distinctive divider for secondary navigation rails.
+  - `border-line-control`: Accessible UI border for interactive controls (`#988C7C` / `35 12% 54%`, `>= 3.10:1`).
 - **Brand & Active States:**
-  - `bg-brand`: Antique Bronze Gold (`#C38322` / `36 70% 45%`) for primary CTA buttons, brand accent, focus rings, and active cues.
+  - `bg-brand`: Yueora Antique Bronze (`#8B5B13` / `36 76% 31%`) for primary CTA buttons, brand accent, focus rings, and active cues.
   - `text-brand-foreground`: Warm white text on primary CTA buttons (`hsl(40 20% 98%)` / `rgb(251, 250, 249)`).
   - `bg-brand-soft`: Tinted warm gold soft background (`#F2E8D9` / `36 50% 90%`) for compact selection.
-  - `text-brand-soft-foreground`: Mapped to `--numis-accent-foreground` (`30 10% 15%`).
-  - `bg-nav-active`: Opacity-based active navigation background (`hsl(var(--numis-primary) / 0.1)`).
+  - `text-brand-soft-foreground`: Dark warm ink on `brand-soft` (`30 10% 15%`).
+  - `bg-nav-active`: Opacity-based active navigation background (`hsl(var(--brand) / 0.1)`).
 - **Neutral Quiet & Hover:**
-  - `bg-neutral-muted`: Warm neutral for passive badges, tab tracks, progress backgrounds.
-  - `bg-neutral-hover`: Warm neutral hover state for general interactive items, navigation links, and dropdown items.
+  - `bg-neutral-muted`: Warm neutral (`35 13% 93%`) for passive badges, tab tracks, progress backgrounds.
+  - `bg-neutral-hover`: Warm neutral hover state (`35 20% 91%`) for general interactive items, navigation links, and dropdown items.
 - **Navigation Active Contract:**
   - Inactive: `text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary`
   - Active: `bg-nav-active font-medium text-brand` with subtle `text-brand` icon cue (NO shadow).
 - **Semantic Feedback:**
-  - `text-success` / `bg-success`: Positive musical confirmation.
-  - `text-warning` / `bg-warning`: Warm amber for pending or verification notices.
-  - `text-danger` / `bg-danger`: Non-punitive alert terracotta red.
-  - `text-info` / `bg-info`: Warm neutral informational notice.
+  - `text-success` / `bg-success` / `bg-success-soft`: Deep pine green (`152 52% 29%` / soft `152 38% 91%`) for positive musical confirmation.
+  - `text-warning` / `bg-warning` / `bg-warning-soft`: Deep ochre amber (`33 82% 32%` / soft `38 65% 91%`) for pending or verification notices.
+  - `text-danger` / `bg-danger`: Calibrated alert terracotta red (`0 72% 47%`).
 
 #### Color Usage Matrix:
 
 | UI Context | Default Surface | Hover Surface | Active / Selected | Border | Text |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **Primary Button** | `bg-brand` | `hover:bg-brand/90` | `hover:bg-brand/90` | `border-transparent` | `text-brand-foreground` |
-| **Secondary Button** | `bg-surface-panel` | `hover:bg-brand-soft` | `bg-neutral-muted` | `hover:border-brand/40` | `text-ink-primary` |
+| **Secondary Button** | `bg-surface-panel` | `hover:bg-brand-soft` | `bg-neutral-muted` | `border-line-subtle` / `hover:border-brand/40` | `text-ink-primary` |
 | **Quiet Button** | `transparent` | `hover:bg-brand-soft` | `bg-neutral-muted` | `border-transparent` | `hover:text-ink-primary` |
 | **Danger Button** | `bg-danger` | `hover:bg-danger/90` | `bg-danger` | `border-transparent` | `text-danger-foreground` |
 | **Dropdown Item** | `transparent` | `bg-neutral-hover` | `bg-neutral-muted` | `none` | `text-ink-primary` |
@@ -160,49 +154,46 @@ The system is strictly partitioned into 4 provenance layers:
 | **ChoiceCard (Large)** | `bg-surface-panel` | `bg-neutral-hover` | `bg-neutral-hover` | `border-brand` | `text-ink-primary` |
 | **Standard Content Panel (Surface tone="panel")** | `bg-surface-panel` | — (flat at rest) | `border-brand` | `hover:border-brand/30` (if interactive) | `text-ink-primary` |
 | **ScoreCard (ItemCard-derived)** | `bg-surface-panel` | `hover:border-brand/40` (`transform: none`) | `border-brand` (`ring-2`) | `hover:border-brand/40` | `text-ink-primary` (`group-hover:text-brand`) |
-| **Form Input** | `bg-surface-panel` (36px) | `border-line-strong` | `ring-brand/20 border-brand` | `border-line-subtle` | `text-ink-primary` |
+| **Form Input / Select / Textarea** | `bg-surface-panel` (36px field) | `hover:border-ink-tertiary` | `focus-visible:ring-1 focus-visible:ring-brand focus-visible:border-brand` | `border-line-control` (`hasError`: `border-danger`) | `text-ink-primary` |
+| **Switch / Checkbox / Radio** | `--control-track` / `transparent` | `border-brand` / track hover | `focus-visible:ring-brand` | `bg-brand` / `border-brand` | `text-brand-foreground` / `text-brand` |
 | **Neutral Badge** | `bg-neutral-muted` | — | — | `border-transparent` | `text-ink-secondary` |
 | **Selected Badge (Compact)**| `bg-brand-soft` | — | — | `border-transparent` | `text-brand-soft-foreground` |
 
-#### Frozen Numis Reference Layer:
+#### Yueora Direct Foundations Layer (C1):
 
-Yueora's physical colors are strictly derived from NumisCollection commit `efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c`. Pages and domain components **never** consume physical reference tokens directly; they compose semantic tokens. Physical HSL definitions reside exclusively in `src/index.css`.
+Physical HSL definitions reside directly in `src/index.css` (Pages and domain components compose semantic tokens rather than consuming raw CSS variables).
 
-| Frozen Numis Reference Token | Canonical HSL Value | Semantic Role Mapping |
+| Semantic Role Token | Canonical HSL Value | Visual & Accessibility Role |
 | :--- | :--- | :--- |
-| `--numis-background` | `40 20% 97%` | `surface-canvas` (warm paper canvas) |
-| `--numis-foreground` | `30 10% 12%` | `ink-primary` (dark warm ink) |
-| `--numis-card` | `40 25% 99%` | `surface-panel`, `surface-raised` (warm white panel) |
-| `--numis-card-foreground` | `30 10% 12%` | `card-foreground` |
-| `--numis-primary` | `36 70% 45%` | `brand`, `practice-current`, `warning` |
-| `--numis-primary-foreground` | `40 20% 98%` | `brand-foreground`, `*-foreground` |
-| `--numis-secondary` | `35 15% 93%` | `secondary` |
-| `--numis-secondary-foreground` | `30 10% 20%` | `ink-secondary` |
-| `--numis-muted` | `35 12% 93%` | `neutral-muted` |
-| `--numis-muted-foreground` | `30 5% 46%` | `ink-tertiary` |
-| `--numis-accent` | `36 50% 90%` | `brand-soft`, `selection`, `control-hover-accent` |
-| `--numis-accent-foreground` | `30 10% 15%` | `brand-soft-foreground` |
-| `--numis-destructive` | `0 72% 51%` | `danger`, `practice-error` |
-| `--numis-destructive-foreground` | `0 0% 98%` | `danger-foreground` |
-| `--numis-border` | `35 15% 88%` | `line-subtle`, `line-strong`, `ink-subtle` |
-| `--numis-sidebar-background` | `35 20% 96%` | `surface-subrail` (subrail background) |
-| `--numis-sidebar-foreground` | `30 10% 20%` | `ink-secondary`, `practice-waiting` |
-| `--numis-sidebar-accent` | `35 20% 92%` | `neutral-hover`, `info` |
-| `--numis-sidebar-border` | `35 15% 88%` | `line-subrail` (`--surface-subrail-border`) |
-| `--numis-chart-2` | `160 45% 40%` | `success`, `practice-following`, `practice-correct` |
+| `--surface-canvas` | `40 20% 97%` | Warm archive paper backdrop |
+| `--ink-primary` | `30 10% 12%` | Primary dark warm ink (`14.48:1` on panel) |
+| `--surface-panel`, `--surface-raised` | `40 25% 99%` | Warm white content & raised surface |
+| `--brand` | `36 76% 31%` | Calibrated antique bronze `#8B5B13` (`5.59:1` rest) |
+| `--brand-foreground` | `40 20% 98%` | Warm white CTA foreground |
+| `--ink-secondary` | `30 10% 20%` | Secondary ink (`11.61:1` on panel) |
+| `--neutral-muted` | `35 13% 93%` | Warm passive surface / segmented track |
+| `--ink-tertiary` | `30 7% 38%` | Muted tertiary ink `#68615A` (`5.99:1` on panel) |
+| `--brand-soft` | `36 50% 90%` | Tinted warm selection surface |
+| `--brand-soft-foreground` | `30 10% 15%` | Dark ink on `brand-soft` (`10.89:1`) |
+| `--danger` | `0 72% 47%` | Destructive CTA & error ink (`5.19:1` rest) |
+| `--line-subtle` | `35 15% 88%` | Hairline decorative container divider |
+| `--line-control`, `--line-strong` | `35 12% 54%` | Interactive UI boundary `#988C7C` (`3.23:1` on panel) |
+| `--control-track` | `35 10% 49%` | Switch unchecked track `#897F70` (`3.85:1` on panel) |
+| `--surface-subrail` | `35 20% 96%` | Collection subrail background |
+| `--neutral-hover` | `35 20% 91%` | General neutral hover tint |
+| `--success` / `--success-soft` | `152 52% 29%` / `152 38% 91%` | Deep pine green confirmation & soft badge |
+| `--warning` / `--warning-soft` | `33 82% 32%` / `38 65% 91%` | Deep ochre amber caution & soft badge |
 
 #### Practice Domain Palette Mapping:
 
 Practice runtime conveys musical feedback without looking like a rainbow arcade game:
 
-| Practice Semantic Role | Mapped Numis Reference Token | Visual Purpose |
+| Practice Semantic Role | Mapped Foundations Token | Visual Purpose |
 | :--- | :--- | :--- |
-| `practice-following` | `--numis-chart-2` | Active listening lock on current note |
-| `practice-correct` | `--numis-chart-2` | Accurately played note confirmation |
-| `practice-waiting` | `--numis-sidebar-foreground` | Paused / waiting for musician input |
-| `practice-resyncing` | `--numis-primary` | Tempo drift / resyncing cursor cue |
-| `practice-current` | `--numis-primary` | Active sounding note / piano key illumination |
-| `practice-error` | `--numis-destructive` | Pitch or rhythm correction prompt |
+| `practice-following` | `--success` | Active listening lock on current note |
+| `practice-correct` | `--success` | Accurately played note confirmation |
+| `practice-resyncing` | `--brand` | Tempo drift / resyncing cursor cue |
+| `practice-current` | `--brand` | Active sounding note / piano key illumination |
 
 ### 2.3 Unified Product Grammar & 3 General UI Surfaces
 
@@ -282,7 +273,7 @@ Yueora enforces a contracted, single-owner Button API. **Pages compose; Button c
 - **Geometry & Elevation:** Compact controls (`rounded-control: 10px`). Primary CTA uses `shadow`; secondary, danger, and subtle actions use `shadow-control`; quiet and link actions are flat.
 - **Single Prop Contract:** Button exposes a single semantic prop: `intent`. The legacy `variant` prop and legacy aliases (`default`, `outline`, `ghost`, `destructive`) are permanently retired and banned in CI.
 - **Intents:**
-  - `primary`: Antique Bronze Gold (`#C38322`) identity CTA with warm white text (`text-brand-foreground`: `hsl(40 20% 98%)` / `rgb(251, 250, 249)`), shadow, and `hover:bg-brand/90`. Maps 1:1 to Numis `default`.
+  - `primary`: Yueora Antique Bronze (`#8B5B13`) identity CTA with warm white text (`text-brand-foreground`: `hsl(40 20% 98%)` / `rgb(251, 250, 249)`), shadow, and `hover:bg-brand/90`.
   - `secondary`: Subtle line (`border-line-subtle`), transparent background, and `shadow-control` with hover accent. Maps 1:1 to Numis `outline`.
   - `quiet`: Subtle action with neutral hover (`hover:bg-brand-soft hover:text-brand-soft-foreground`). Maps 1:1 to Numis `ghost`.
   - `danger`: Destructive action aligned with Numis reference (`bg-danger text-danger-foreground shadow-control hover:bg-danger/90`). Maps 1:1 to Numis `destructive`.
@@ -358,7 +349,21 @@ import BackLink from '@/components/patterns/BackLink';
 
 ### 4.5 Form Field, Input & Select
 
-Inputs and Selects consume `h-control-md` (`36px` height, `min-h-control-md`), `rounded-control` (10px), `.type-body-small`, and `shadow-control` for application-first density:
+Inputs, Textareas, Selects (`NativeSelect` / Radix `Select`), Switches, Checkboxes, and RadioGroups share one calibrated Foundations interactive grammar (`border-line-control`, `bg-surface-panel`, `shadow-control`, `focus-visible:ring-1 focus-visible:ring-brand`, `border-danger` + `aria-invalid` error state, `disabled:opacity-50 disabled:cursor-not-allowed`):
+
+- **`Input`, `NativeSelect`, `SelectTrigger`**: `44px` (`h-control-xl`) on mobile (`< 768px`) and `36px` (`md:h-control-md`) on desktop (`>= 768px`) with `rounded-control` (`10px`) and `.type-body-small`.
+- **`SelectItem`**: `44px` minimum height (`min-h-control-xl`) on mobile and compact `34px` (`md:min-h-0 md:py-1.5`) on desktop with neutral focus highlight (`bg-neutral-hover`) and `text-brand` indicator.
+- **`Textarea`**: `min-h-[60px]` multi-line field (`>= 44px` on all viewports) supporting `hasError` and `aria-invalid`.
+- **`Switch`**: Visual `36×20px` track (`bg-control-track` unchecked, `bg-brand` checked, `bg-surface-canvas` thumb) across desktop & mobile; mobile expands centered `::after` hit target to `44×44px` (`md:after:hidden`).
+- **`Checkbox` / `RadioGroupItem` Touch Contract & Ownership Boundary:**
+  - The **`Checkbox` / `RadioGroupItem` primitive** owns strictly visual appearance (`16×16px` box/circle, `border-line-control` unchecked, `bg-brand`/`border-brand` checked, plus bounded `24×24px` `after:-inset-1 md:after:hidden` mobile core hit guard so adjacent stacked controls never overlap). **`24×24px` does NOT satisfy the `44×44px` mobile interactive target requirement on its own.**
+  - The **wrapping `<label>` or composite interactive row container** owns the full clickable target (`min-h-11 md:min-h-0` / `>= 44×44px` interactive target on mobile).
+  - Pages and composite containers MUST NOT override primitive visuals (`border-*`, `bg-*`, `rounded-*`, `shadow-*`).
+  - **Explicit C3 / C4 Call-Site TODOs (Deferred from Batch 1; NOT yet migrated):**
+    - `src/components/performances/PerformanceSharing.jsx` (`52–59` `<RadioGroupItem>` inside compact `<label>` & `68–71` `<Checkbox>` inside `px-4 py-3` row) -> **C3**: add `min-h-11 md:min-h-0` on `<label>` options / verify row mobile touch height >= `44px` + clean association.
+    - `src/pages/Library.jsx` (`344` favorites `<Checkbox>` inside compact `<label>`, `505` list-row standalone `<Checkbox>`) -> **C4**: wrap/expand interactive target container to `>= 44×44px` on mobile without colliding with row link navigation.
+    - `src/components/library/ScoreCard.jsx` (`68–74` card-corner selection `<Checkbox>` next to favorite star) -> **C3**: implement dedicated `>= 44×44px` non-overlapping card selection hit wrapper/mode on mobile without crowding the favorite badge.
+    - `src/pages/DesignSystemPreview.jsx` (`383–416` compact `<Checkbox>` / `<RadioGroupItem>` specimen `<label>` items) and any other unlabeled or compact wrapper call sites -> **C4 / C3 audit**: enforce `min-h-11 md:min-h-0` clickable label row (`>= 44px` mobile target) across every form/setting usage.
 
 ```jsx
 import { Field } from '@/components/ui/field';

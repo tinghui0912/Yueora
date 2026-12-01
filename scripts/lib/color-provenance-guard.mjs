@@ -4,6 +4,7 @@ import {
   NUMIS_ROOT_TOKENS,
   YUEORA_SEMANTIC_COLOR_ALIASES,
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
+  YUEORA_SEMANTIC_OPACITY_STEPS,
   ELEVATION_SHADOW_TOKENS,
   COLOR_UTILITY_PREFIXES,
   NUMIS_REFERENCE_STATUS_RECIPES,
@@ -22,6 +23,7 @@ export {
   NUMIS_ROOT_TOKENS,
   YUEORA_SEMANTIC_COLOR_ALIASES,
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
+  YUEORA_SEMANTIC_OPACITY_STEPS,
   ELEVATION_SHADOW_TOKENS,
   COLOR_UTILITY_PREFIXES,
   NUMIS_REFERENCE_STATUS_RECIPES,
@@ -49,6 +51,109 @@ function normalizePath(filePath) {
   return filePath.replace(/\\/g, '/');
 }
 
+const HSL_TRIPLET_RE = /^\d+(?:\.\d+)?\s+\d+(?:\.\d+)?%\s+\d+(?:\.\d+)?%$/;
+
+/**
+ * Extracts all balanced `var(...)` calls from CSS text, supporting nested
+ * `var(--opt, var(--fallback, 36 76% 31%))` fallback expressions cleanly.
+ */
+export function extractCssVarCalls(input) {
+  const calls = [];
+  if (!input || typeof input !== 'string') return calls;
+  let idx = 0;
+  while (idx < input.length) {
+    const start = input.indexOf('var(', idx);
+    if (start === -1) break;
+    let depth = 0;
+    let end = -1;
+    let firstComma = -1;
+    for (let i = start + 3; i < input.length; i++) {
+      const ch = input[i];
+      if (ch === '(') {
+        depth++;
+      } else if (ch === ')') {
+        depth--;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      } else if (ch === ',' && depth === 1 && firstComma === -1) {
+        firstComma = i;
+      }
+    }
+    if (end === -1) {
+      calls.push({ full: input.slice(start), name: null, rawName: '', fallback: null, malformed: true });
+      break;
+    }
+    const innerStart = start + 4;
+    const rawName = (firstComma === -1 ? input.slice(innerStart, end) : input.slice(innerStart, firstComma)).trim();
+    const fallback = firstComma === -1 ? null : input.slice(firstComma + 1, end).trim();
+    calls.push({
+      full: input.slice(start, end + 1),
+      name: /^--[a-zA-Z0-9_-]+$/.test(rawName) ? rawName : null,
+      rawName,
+      fallback,
+      start,
+      end,
+      malformed: false,
+    });
+    // Advance past `var(` so nested `var(...)` inside fallback are also visited cleanly.
+    idx = start + 4;
+  }
+  return calls;
+}
+
+/**
+ * Parses a top-level `var(--name[, fallback])` expression (with optional trailing `/ alpha`).
+ */
+export function parseTopLevelCssVar(expr) {
+  if (!expr || typeof expr !== 'string') return null;
+  const trimmed = expr.trim();
+  if (!trimmed.startsWith('var(')) return null;
+  let depth = 0;
+  let end = -1;
+  let firstComma = -1;
+  for (let i = 3; i < trimmed.length; i++) {
+    const ch = trimmed[i];
+    if (ch === '(') depth++;
+    else if (ch === ')') {
+      depth--;
+      if (depth === 0) {
+        end = i;
+        break;
+      }
+    } else if (ch === ',' && depth === 1 && firstComma === -1) {
+      firstComma = i;
+    }
+  }
+  if (end === -1) return null;
+  const remainder = trimmed.slice(end + 1).trim();
+  if (remainder && !/^\/\s*(0?\.\d+|1(?:\.0+)?)$/.test(remainder)) return null;
+  const rawName = (firstComma === -1 ? trimmed.slice(4, end) : trimmed.slice(4, firstComma)).trim();
+  const fallback = firstComma === -1 ? null : trimmed.slice(firstComma + 1, end).trim();
+  return {
+    name: /^--[a-zA-Z0-9_-]+$/.test(rawName) ? rawName : null,
+    rawName,
+    fallback,
+  };
+}
+
+function isApprovedCssSemanticColorExpr(expr, declaredProps) {
+  const val = String(expr || '').trim();
+  if (HSL_TRIPLET_RE.test(val)) return true;
+  const parsed = parseTopLevelCssVar(val);
+  if (!parsed || !parsed.name || parsed.name.startsWith('--numis-')) return false;
+  const targetRegistered =
+    declaredProps.has(parsed.name) ||
+    Object.prototype.hasOwnProperty.call(YUEORA_SEMANTIC_COLOR_ALIASES, parsed.name) ||
+    Object.prototype.hasOwnProperty.call(YUEORA_COMPATIBILITY_COLOR_ALIASES, parsed.name);
+  if (parsed.fallback !== null) {
+    if (!parsed.fallback) return false;
+    return isApprovedCssSemanticColorExpr(parsed.fallback, declaredProps);
+  }
+  return targetRegistered;
+}
+
 /**
  * Scans a file's content for color provenance and allowlist violations.
  * @param {string} content - Source code content
@@ -71,6 +176,12 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
   }
 
   const isIndexCss = normPath.endsWith('src/index.css');
+  const declaredProps = new Set();
+  if (isIndexCss) {
+    for (const m of content.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/^\s*(--[a-zA-Z0-9_-]+)\s*:/gm)) {
+      declaredProps.add(m[1]);
+    }
+  }
 
   lines.forEach((line, lineIdx) => {
     const lineNum = lineIdx + 1;
@@ -100,45 +211,40 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
         const propName = customPropMatch[1];
         const propVal = customPropMatch[2].trim();
 
-        const isApprovedNumis = Object.prototype.hasOwnProperty.call(NUMIS_ROOT_TOKENS, propName);
         const isApprovedSemantic = Object.prototype.hasOwnProperty.call(YUEORA_SEMANTIC_COLOR_ALIASES, propName);
         const isApprovedCompat = Object.prototype.hasOwnProperty.call(YUEORA_COMPATIBILITY_COLOR_ALIASES, propName);
         const isApprovedElevation = Object.prototype.hasOwnProperty.call(ELEVATION_SHADOW_TOKENS, propName);
 
-        if (isApprovedNumis) {
-          if (propVal !== NUMIS_ROOT_TOKENS[propName]) {
+        const isValidHslTriplet = HSL_TRIPLET_RE.test(propVal);
+        const isApprovedColorExpr = isApprovedCssSemanticColorExpr(propVal, declaredProps);
+
+        if (isApprovedSemantic) {
+          // Yueora owns its calibrated Foundations palette (Numis historical pixels never veto):
+          // allow valid HSL triplets or valid semantic var(--...) references / CSS fallbacks (WCAG enforces contrast).
+          if (!isValidHslTriplet && !isApprovedColorExpr) {
             issues.push({
               file: filePath,
               line: lineNum,
               matched: propName,
-              message: `Frozen Numis reference token '${propName}' has value '${propVal}', expected '${NUMIS_ROOT_TOKENS[propName]}'.`,
-            });
-          }
-        } else if (isApprovedSemantic) {
-          if (propVal !== YUEORA_SEMANTIC_COLOR_ALIASES[propName]) {
-            issues.push({
-              file: filePath,
-              line: lineNum,
-              matched: propName,
-              message: `Yueora semantic color alias '${propName}' has value '${propVal}', expected '${YUEORA_SEMANTIC_COLOR_ALIASES[propName]}'.`,
+              message: `Yueora semantic color token '${propName}' has invalid value '${propVal}'. Expected valid HSL triplet or registered semantic var(--...) reference.`,
             });
           }
         } else if (isApprovedCompat) {
-          if (propVal !== YUEORA_COMPATIBILITY_COLOR_ALIASES[propName]) {
+          if (!isApprovedColorExpr && !isValidHslTriplet) {
             issues.push({
               file: filePath,
               line: lineNum,
               matched: propName,
-              message: `Compatibility color alias '${propName}' has value '${propVal}', expected '${YUEORA_COMPATIBILITY_COLOR_ALIASES[propName]}'.`,
+              message: `Compatibility color alias '${propName}' has invalid value '${propVal}'. Expected registered semantic var(--...) reference.`,
             });
           }
         } else if (isApprovedElevation) {
-          if (propVal !== ELEVATION_SHADOW_TOKENS[propName]) {
+          if (!propVal || propVal === 'none' || /#[0-9a-fA-F]{3,8}\b/.test(propVal)) {
             issues.push({
               file: filePath,
               line: lineNum,
               matched: propName,
-              message: `Elevation shadow token '${propName}' has value '${propVal}', expected '${ELEVATION_SHADOW_TOKENS[propName]}'.`,
+              message: `Elevation shadow token '${propName}' has invalid value '${propVal}'.`,
             });
           }
         } else {
@@ -241,144 +347,10 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
       }
     }
 
-    // 5b. Semantic Recipe Guard (Fail Closed: Exact Matching for Status/Badge Recipes)
-    // Every semantic status/badge recipe must match an authorized Numis recipe in YUEORA_VISUAL_RECIPE_MANIFEST.
-    // Unknown semantic recombinations and incomplete canonical recipes fail closed.
-    const isBadgeOwner = [
-      'src/components/ui/badge.jsx',
-      'src/components/patterns/StatusIndicator.jsx',
-      'src/components/patterns/CountBadge.jsx',
-    ].some((o) => normPath.includes(o));
-
-    const hasBorderTransparent = /(?<![\w-:])border-transparent(?![\/\w-])/.test(line);
-    const hasStatusBorder = /(?<![\w-:])border-(?:brand\/\d+|danger\/\d+)(?![\/\w-])/.test(line);
-    const hasLineSubtle = /(?<![\w-:])border-line-subtle(?![\/\w-])/.test(line);
-
-    const hasBrand = /(?<![\w-:])bg-brand(?![\/\w-])/.test(line);
-    const hasBrandSoft = /(?<![\w-:])bg-brand-soft(?![\/\w-])/.test(line);
-    const hasSecondary = /(?<![\w-:])bg-secondary(?![\/\w-])/.test(line);
-    const hasDanger = /(?<![\w-:])bg-danger(?![\/\w-])/.test(line);
-    const hasDanger10 = /(?<![\w-:])bg-danger\/10(?![\/\w-])/.test(line);
-    const hasNeutralMuted = /(?<![\w-:])bg-neutral-muted(?![\/\w-])/.test(line);
-    const hasSurfacePanel = /(?<![\w-:])bg-surface-panel(?![\/\w-])/.test(line);
-
-    const hasBrandFg = /(?<![\w-:])text-brand-foreground(?![\/\w-])/.test(line);
-    const hasBrandSoftFg = /(?<![\w-:])text-brand-soft-foreground(?![\/\w-])/.test(line);
-    const hasSecondaryFg = /(?<![\w-:])text-secondary-foreground(?![\/\w-])/.test(line);
-    const hasDangerFg = /(?<![\w-:])text-danger-foreground(?![\/\w-])/.test(line);
-    const hasDangerText = /(?<![\w-:])text-danger(?![\/\w-])/.test(line);
-    const hasInkSec = /(?<![\w-:])text-ink-secondary(?![\/\w-])/.test(line);
-    const hasInkPri = /(?<![\w-:])text-ink-primary(?![\/\w-])/.test(line);
-
-    const hasShadow = /(?<![\w-:])shadow(?![\w-])/.test(line);
-    const hasHoverBrand = /(?<![\w-:])hover:bg-brand\/80(?![\/\w-])/.test(line);
-    const hasHoverSec = /(?<![\w-:])hover:bg-secondary\/80(?![\/\w-])/.test(line);
-    const hasHoverDanger = /(?<![\w-:])hover:bg-danger\/80(?![\/\w-])/.test(line);
-
-    const hasBadgeBorder =
-      hasBorderTransparent ||
-      hasStatusBorder ||
-      (isBadgeOwner && hasLineSubtle);
-
-    const hasBadgeBg =
-      hasBrand ||
-      hasBrandSoft ||
-      hasSecondary ||
-      hasDanger ||
-      hasDanger10 ||
-      hasNeutralMuted ||
-      (isBadgeOwner && hasSurfacePanel);
-
-    const hasBadgeText =
-      hasBrandFg ||
-      hasBrandSoftFg ||
-      hasSecondaryFg ||
-      hasDangerFg ||
-      hasDangerText ||
-      hasInkSec ||
-      (isBadgeOwner && hasInkPri) ||
-      (hasBorderTransparent && hasInkPri);
-
-    const isBadgeCandidate = hasBadgeBorder && hasBadgeBg && hasBadgeText;
-
-    if (isBadgeCandidate) {
-      let matchedBadgeRecipe = null;
-
-      if (hasBorderTransparent && hasBrand && hasBrandFg && hasShadow && hasHoverBrand && !hasBrandSoft && !hasStatusBorder && !hasInkPri) {
-        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-default' && r.allowedOwners?.includes(normPath))
-          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.allowedOwners?.includes(normPath) && (r.id === 'native-count-badge' || r.id === 'native-status-indicator'))
-          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-default');
-      } else if (hasBorderTransparent && hasSecondary && hasSecondaryFg && hasHoverSec && !hasBrand && !hasStatusBorder && !hasInkPri) {
-        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-secondary' && r.allowedOwners?.includes(normPath))
-          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.allowedOwners?.includes(normPath) && (r.id === 'native-count-badge' || r.id === 'native-status-indicator'))
-          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-secondary');
-      } else if (hasBorderTransparent && hasDanger && hasDangerFg && hasShadow && hasHoverDanger && !hasBrand && !hasStatusBorder) {
-        matchedBadgeRecipe = YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-destructive' && r.allowedOwners?.includes(normPath))
-          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.allowedOwners?.includes(normPath) && (r.id === 'native-count-badge' || r.id === 'native-status-indicator'))
-          || YUEORA_VISUAL_RECIPE_MANIFEST.find((r) => r.id === 'badge-destructive');
-      }
-
-      if (matchedBadgeRecipe) {
-        if (!Array.isArray(matchedBadgeRecipe.allowedOwners) || !matchedBadgeRecipe.allowedOwners.includes(normPath)) {
-          issues.push({
-            file: filePath,
-            line: lineNum,
-            matched: matchedBadgeRecipe.id,
-            message: `Canonical Numis badge recipe '${matchedBadgeRecipe.id}' is not approved for owner '${normPath}'.`,
-          });
-        }
-      } else {
-        // Incomplete canonical mutation checks
-        if (hasBorderTransparent && hasBrand && hasBrandFg && !hasBrandSoft && !hasInkPri && !hasStatusBorder) {
-          if (!hasShadow) {
-            issues.push({
-              file: filePath,
-              line: lineNum,
-              matched: 'shadow',
-              message: `Incomplete canonical Numis badge recipe 'badge-default': missing required token 'shadow'. Status/badge components must consume exact Numis canonical recipes.`,
-            });
-          } else if (!hasHoverBrand) {
-            issues.push({
-              file: filePath,
-              line: lineNum,
-              matched: 'hover:bg-brand/80',
-              message: `Incomplete canonical Numis badge recipe 'badge-default': missing required token 'hover:bg-brand/80'. Status/badge components must consume exact Numis canonical recipes.`,
-            });
-          }
-        } else {
-          const tokens = [];
-          if (hasStatusBorder) {
-            const m = line.match(/(?<![\w-])border-(?:brand\/\d+|danger\/\d+)(?![\/\w-])/);
-            if (m) tokens.push(m[0]);
-          } else if (hasBorderTransparent) tokens.push('border-transparent');
-          else if (hasLineSubtle) tokens.push('border-line-subtle');
-
-          if (hasBrand) tokens.push('bg-brand');
-          else if (hasBrandSoft) tokens.push('bg-brand-soft');
-          else if (hasSecondary) tokens.push('bg-secondary');
-          else if (hasDanger) tokens.push('bg-danger');
-          else if (hasDanger10) tokens.push('bg-danger/10');
-          else if (hasNeutralMuted) tokens.push('bg-neutral-muted');
-          else if (hasSurfacePanel) tokens.push('bg-surface-panel');
-
-          if (hasBrandFg) tokens.push('text-brand-foreground');
-          else if (hasBrandSoftFg) tokens.push('text-brand-soft-foreground');
-          else if (hasSecondaryFg) tokens.push('text-secondary-foreground');
-          else if (hasDangerFg) tokens.push('text-danger-foreground');
-          else if (hasDangerText) tokens.push('text-danger');
-          else if (hasInkSec) tokens.push('text-ink-secondary');
-          else if (hasInkPri) tokens.push('text-ink-primary');
-
-          const name = tokens.join(' + ');
-          issues.push({
-            file: filePath,
-            line: lineNum,
-            matched: name,
-            message: `Unapproved semantic visual recipe combination '${name}' found. Using individual Numis tokens to construct an unproven combination is visual invention. Status/badge components must consume exact Numis canonical recipes.`,
-          });
-        }
-      }
-    }
+    // 5b. Status/Badge Semantic Token Hygiene (no historical Numis pixel veto)
+    // Allows any valid Yueora semantic token composition (e.g. bg-brand-soft + text-brand-soft-foreground,
+    // bg-neutral-muted + text-ink-secondary, planar badges) while Rule 3/4/5/6/14 still reject raw hex,
+    // random Tailwind palette families, pure black/white, and arbitrary unaligned opacities.
 
     // 6. Check physical black and white across ALL prefixes (bg, text, fill, stroke, from, via, to, border, ring)
     const blackWhiteRegex = /\b(?:bg|text|fill|stroke|from|via|to|border|ring)-(black|white)(?:\/(\d+))?\b/g;
@@ -527,8 +499,9 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
       }
     }
 
-    // 14. Check Exact Utility + Color + Opacity Recipes across ALL semantic color families
-    // COLOR_UTILITY_PREFIXES includes via as well as bg, text, border, ring, shadow, from, to, stroke, fill.
+    // 14. Check Bounded Semantic Opacity Scale across ALL semantic color families
+    // Rejects arbitrary unaligned magic opacities (/17, /37, /41, /63) while allowing clean Yueora semantic steps
+    // (no historical Numis veto over standard step values such as bg-brand/60, bg-brand/80, or bg-surface-canvas/50).
     const prefixGroup = COLOR_UTILITY_PREFIXES.join('|');
     const allSemanticTokens = [
       ...Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).map((t) => t.replace(/^--/, '')),
@@ -539,21 +512,19 @@ export function scanColorProvenanceContent(content, filePath = 'test.jsx') {
       'success',
       'success-foreground',
     ];
-    // Sort descending by length so longer compound tokens match before sub-tokens (e.g. brand-soft before brand)
     allSemanticTokens.sort((a, b) => b.length - a.length);
     const tokenRegexPart = allSemanticTokens.join('|');
     const chromaticOpacityRegex = new RegExp(`(?:\\b|:)((?:${prefixGroup})-(?:${tokenRegexPart})\\/(\\d+))\\b`, 'g');
     const chromaticOpacityMatches = line.matchAll(chromaticOpacityRegex);
     for (const m of chromaticOpacityMatches) {
       const fullUtil = m[1];
-
-      // Check if full utility (prefix + token + opacity) is in exact Numis manifest
-      if (!NUMIS_EXACT_COLOR_UTILITIES.has(fullUtil)) {
+      const opacityStep = m[2];
+      if (!YUEORA_SEMANTIC_OPACITY_STEPS.has(opacityStep)) {
         issues.push({
           file: filePath,
           line: lineNum,
           matched: fullUtil,
-          message: `Unapproved color+opacity utility '${fullUtil}' found without Numis source provenance. Every color utility with opacity must trace to NUMIS_EXACT_COLOR_UTILITIES.`,
+          message: `Arbitrary opacity utility '${fullUtil}' (/${opacityStep}) is outside Yueora semantic opacity scale (${[...YUEORA_SEMANTIC_OPACITY_STEPS].join(', ')}).`,
         });
       }
     }

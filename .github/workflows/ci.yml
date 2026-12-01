@@ -49,6 +49,9 @@ jobs:
       - name: Verify Production Auth Boundary
         run: npm run verify:auth-boundary
 
+      - name: Independent Design System Visual QA
+        run: npm run verify:ds-visual
+
       - name: Capture Visual QA Screenshots
         env:
           YUEORA_QA_OFFLINE_ENV: "true"

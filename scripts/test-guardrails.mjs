@@ -10,6 +10,7 @@ import {
   parseDsAllowAnnotation,
 } from './lib/typography-scanner.mjs';
 import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
+import { verifyContrastIntegrity, verifyFoundations, verifyBatch1FormPrimitives, verifyAriaInvalidPriority } from './check-design-system.mjs';
 import { evaluateQaTelemetry, matchAllowlistedQaEvent, resolveQaOfflineEnv } from './capture-visual-qa.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
@@ -1226,21 +1227,21 @@ assertColorPositive(
   'src/components/ui/sheet.jsx'
 );
 
-// 4.4 Negative: approximate success raw HSL rejected in index.css
+// 4.4 Negative: malformed raw hex color in --success rejected in index.css
 assertColorNegative(
-  'approximate success raw HSL rejected',
+  'malformed raw hex in --success rejected in index.css',
   `:root {
-    --success: 161 94% 30%;
+    --success: #00aa55;
   }`,
   '--success',
   'src/index.css'
 );
 
-// 4.5 Negative: approximate warning raw HSL rejected in index.css
+// 4.5 Negative: legacy --numis-* reference in --warning rejected in index.css
 assertColorNegative(
-  'approximate warning raw HSL rejected',
+  'retired --numis-* reference in --warning rejected in index.css',
   `:root {
-    --warning: 32 95% 44%;
+    --warning: var(--numis-primary);
   }`,
   '--warning',
   'src/index.css'
@@ -1272,27 +1273,27 @@ assertColorNegative(
   'src/components/Warning.jsx'
 );
 
-// 4.9 Negative: bg-danger/95 rejected unless exact source pair exists
+// 4.9 Negative: arbitrary magic opacity bg-danger/93 rejected
 assertColorNegative(
-  'bg-danger/95 rejected unless exact source pair exists',
-  `<div className="bg-danger/95 text-danger-foreground">Error</div>`,
-  'bg-danger/95',
+  'bg-danger/93 rejected (arbitrary opacity)',
+  `<div className="bg-danger/93 text-danger-foreground">Error</div>`,
+  'bg-danger/93',
   'src/components/Alert.jsx'
 );
 
-// 4.10 Negative: text-warning/90 rejected unless exact source pair exists
+// 4.10 Negative: arbitrary magic opacity text-warning/87 rejected
 assertColorNegative(
-  'text-warning/90 rejected unless exact source pair exists',
-  `<span className="text-warning/90">Warn</span>`,
-  'text-warning/90',
+  'text-warning/87 rejected (arbitrary opacity)',
+  `<span className="text-warning/87">Warn</span>`,
+  'text-warning/87',
   'src/components/Warn.jsx'
 );
 
-// 4.11 Negative: border-brand/60 rejected unless exact source pair exists
+// 4.11 Negative: arbitrary magic opacity border-brand/63 rejected
 assertColorNegative(
-  'border-brand/60 rejected unless exact source pair exists',
-  `<div className="border border-brand/60">Border</div>`,
-  'border-brand/60',
+  'border-brand/63 rejected (arbitrary opacity)',
+  `<div className="border border-brand/63">Border</div>`,
+  'border-brand/63',
   'src/components/Card.jsx'
 );
 
@@ -1547,57 +1548,48 @@ assertColorNegative(
   'src/pages/Landing.jsx'
 );
 
-// 5.3 Opacity Guard Negative Regressions (Section 32)
+// 5.3 Opacity Scale Negative Regressions (Unaligned arbitrary fractions fail closed)
 assertColorNegative(
-  'bg-brand/60 rejected',
-  `<div className="bg-brand/60">Box</div>`,
-  'bg-brand/60',
+  'bg-brand/17 rejected (arbitrary fraction)',
+  `<div className="bg-brand/17">Box</div>`,
+  'bg-brand/17',
   'src/components/Box.jsx'
 );
 assertColorNegative(
-  'border-brand/60 rejected',
-  `<div className="border-brand/60">Box</div>`,
-  'border-brand/60',
+  'border-brand/63 rejected (arbitrary fraction)',
+  `<div className="border-brand/63">Box</div>`,
+  'border-brand/63',
   'src/components/Box.jsx'
 );
 assertColorNegative(
-  'shadow-brand/60 rejected',
-  `<div className="shadow-brand/60">Box</div>`,
-  'shadow-brand/60',
+  'shadow-brand/41 rejected (arbitrary fraction)',
+  `<div className="shadow-brand/41">Box</div>`,
+  'shadow-brand/41',
   'src/components/Box.jsx'
 );
 assertColorNegative(
-  'ring-brand/60 rejected',
-  `<div className="ring-brand/60">Box</div>`,
-  'ring-brand/60',
-  'src/components/Box.jsx'
-);
-assertColorNegative(
-  'bg-surface-canvas/50 rejected',
-  `<div className="bg-surface-canvas/50">Box</div>`,
-  'bg-surface-canvas/50',
-  'src/components/Box.jsx'
-);
-assertColorNegative(
-  'bg-surface-canvas/60 rejected',
-  `<div className="bg-surface-canvas/60">Box</div>`,
-  'bg-surface-canvas/60',
-  'src/components/Box.jsx'
-);
-assertColorNegative(
-  'bg-brand/70 rejected',
-  `<div className="bg-brand/70">Box</div>`,
-  'bg-brand/70',
-  'src/components/Box.jsx'
-);
-assertColorNegative(
-  'text-brand/70 rejected',
-  `<div className="text-brand/70">Box</div>`,
-  'text-brand/70',
+  'ring-brand/12 rejected (arbitrary fraction)',
+  `<div className="ring-brand/12">Box</div>`,
+  'ring-brand/12',
   'src/components/Box.jsx'
 );
 
-// 5.4 Opacity Guard Positive Regressions (Section 32)
+// 5.4 Bounded Semantic Opacity Scale Positive Regressions (No Numis historical veto)
+assertColorPositive(
+  'bg-brand/60 accepted on Yueora semantic scale',
+  `<div className="bg-brand/60">Box</div>`,
+  'src/components/Box.jsx'
+);
+assertColorPositive(
+  'bg-surface-canvas/50 accepted on Yueora semantic scale',
+  `<div className="bg-surface-canvas/50">Box</div>`,
+  'src/components/Box.jsx'
+);
+assertColorPositive(
+  'bg-brand/70 accepted on Yueora semantic scale',
+  `<div className="bg-brand/70">Box</div>`,
+  'src/components/Box.jsx'
+);
 assertColorPositive(
   'text-brand/60 accepted',
   `<span className="text-brand/60">Text</span>`,
@@ -1772,7 +1764,7 @@ try {
   }
   if (allSemanticExact) {
     passedTests++;
-    console.log(`  ✓ [PASS as expected] all 32 Yueora semantic aliases exact mapping verified in src/index.css`);
+    console.log(`  ✓ [PASS as expected] all ${Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).length} Yueora semantic Foundations tokens verified in src/index.css`);
   } else {
     failedTests++;
     console.error(`  ❌ [UNEXPECTED FAIL] some semantic color alias mappings did not match exact expected values`);
@@ -1814,10 +1806,9 @@ assertColorNegative(
   'via-brand/37',
   'src/components/Gradient.jsx'
 );
-assertColorNegative(
-  'via-brand/70 rejected',
+assertColorPositive(
+  'via-brand/70 accepted on Yueora semantic scale',
   `<div className="via-brand/70">Gradient</div>`,
-  'via-brand/70',
   'src/components/Gradient.jsx'
 );
 assertColorNegative(
@@ -1960,69 +1951,58 @@ totalTests++;
 }
 
 // -----------------------------------------------------------------------------
-// 7. SEMANTIC RECIPE RECOMBINATION NEGATIVE FIXTURES (BLOCKER B)
+// 7. DECOUPLED SEMANTIC TOKEN USAGE FIXTURES (No Historical Numis Badge Veto)
 // -----------------------------------------------------------------------------
-console.log('--- Semantic Recipe Recombination Negative Fixtures ---');
-assertColorNegative(
-  'border-brand/20 bg-brand-soft text-brand-soft-foreground rejected',
+console.log('--- Decoupled Semantic Token Usage Fixtures (Yueora Design System Contract) ---');
+assertColorPositive(
+  'semantic StatusIndicator / Badge using bg-brand-soft + text-brand-soft-foreground accepted',
   `<div className="border border-brand/20 bg-brand-soft text-brand-soft-foreground">Brand Soft Pill</div>`,
-  'border-brand/20 + bg-brand-soft + text-brand-soft-foreground',
   'src/components/patterns/StatusIndicator.jsx'
 );
-assertColorNegative(
-  'border-danger/30 bg-danger/10 text-danger rejected',
+assertColorPositive(
+  'semantic danger pill using border-danger/30 + bg-danger/10 + text-danger accepted',
   `<div className="border border-danger/30 bg-danger/10 text-danger">Danger Pill</div>`,
-  'border-danger/30 + bg-danger/10 + text-danger',
   'src/components/patterns/StatusIndicator.jsx'
 );
-assertColorNegative(
-  'border-line-subtle bg-neutral-muted text-ink-secondary rejected',
-  `<div className="border border-line-subtle bg-neutral-muted text-ink-secondary">Warning Pill</div>`,
-  'border-line-subtle + bg-neutral-muted + text-ink-secondary',
+assertColorPositive(
+  'semantic neutral pill using border-line-subtle + bg-neutral-muted + text-ink-secondary accepted',
+  `<div className="border border-line-subtle bg-neutral-muted text-ink-secondary">Neutral Pill</div>`,
   'src/components/patterns/StatusIndicator.jsx'
 );
-assertColorNegative(
-  'border-line-subtle bg-surface-panel text-ink-secondary rejected',
-  `<div className="border border-line-subtle bg-surface-panel text-ink-secondary">Neutral Pill</div>`,
-  'border-line-subtle + bg-surface-panel + text-ink-secondary',
-  'src/components/patterns/StatusIndicator.jsx'
-);
-assertColorNegative(
-  'border-transparent bg-brand-soft text-brand-soft-foreground rejected',
+assertColorPositive(
+  'semantic Badge without historical shadow using bg-brand-soft + text-brand-soft-foreground accepted',
   `<div className="border-transparent bg-brand-soft text-brand-soft-foreground">Brand Badge</div>`,
-  'border-transparent + bg-brand-soft + text-brand-soft-foreground',
   'src/components/ui/badge.jsx'
 );
-assertColorNegative(
-  'border-transparent bg-neutral-muted text-ink-secondary rejected',
+assertColorPositive(
+  'semantic neutral Badge without historical shadow using bg-neutral-muted + text-ink-secondary accepted',
   `<div className="border-transparent bg-neutral-muted text-ink-secondary">Neutral Badge</div>`,
-  'border-transparent + bg-neutral-muted + text-ink-secondary',
   'src/components/ui/badge.jsx'
 );
 
 // -----------------------------------------------------------------------------
-// 8. CANONICAL NUMIS BADGE RECIPES POSITIVE FIXTURES (BLOCKER B)
+// 8. CANONICAL BADGE RECIPES & PHYSICAL COLOR BLOCKERS
 // -----------------------------------------------------------------------------
-console.log('--- Canonical Numis Badge Recipes Positive Fixtures ---');
+console.log('--- Canonical Badge & Status Guard Fixtures ---');
 assertColorPositive(
-  'real Numis Badge default translated to Yueora accepted in approved owner',
+  'real Badge default with Yueora semantic tokens accepted in badge owner',
   `<div className="border-transparent bg-brand text-brand-foreground shadow hover:bg-brand/80">Default / Brand</div>`,
   'src/components/ui/badge.jsx'
 );
 assertColorPositive(
-  'real Numis Badge secondary translated to Yueora accepted in approved owner',
+  'real Badge secondary accepted in badge owner',
   `<div className="border-transparent bg-secondary text-secondary-foreground hover:bg-secondary/80">Secondary</div>`,
   'src/components/ui/badge.jsx'
 );
 assertColorPositive(
-  'real Numis Badge destructive translated to Yueora accepted in approved owner',
+  'real Badge destructive accepted in badge owner',
   `<div className="border-transparent bg-danger text-danger-foreground shadow hover:bg-danger/80">Destructive</div>`,
   'src/components/ui/badge.jsx'
 );
 assertColorNegative(
-  'canonical Numis Badge default in unapproved owner rejected',
-  `<div className="border-transparent bg-brand text-brand-foreground shadow hover:bg-brand/80">Default / Brand</div>`,
-  'badge-default',
+  'raw physical Tailwind emerald status recipe outside authorized owner rejected',
+  `<div className="border-emerald-200 bg-emerald-500/10 text-emerald-700">Status</div>`,
+  'border-emerald-200',
   'src/pages/UserProfile.jsx'
 );
 
@@ -2087,11 +2067,11 @@ totalTests++;
 // -----------------------------------------------------------------------------
 console.log('--- Numis Visual Truth Consolidation & Recipe Closure Fixtures ---');
 
-// Negative: hover:bg-brand-soft/70 rejected (invented opacity)
+// Negative: hover:bg-brand-soft/17 rejected (arbitrary magic opacity)
 assertColorNegative(
-  'hover:bg-brand-soft/70 rejected (invented opacity)',
-  `<div className="hover:bg-brand-soft/70">Card</div>`,
-  'bg-brand-soft/70',
+  'hover:bg-brand-soft/17 rejected (arbitrary opacity)',
+  `<div className="hover:bg-brand-soft/17">Card</div>`,
+  'bg-brand-soft/17',
   'src/components/Card.jsx'
 );
 
@@ -2222,59 +2202,36 @@ assertPositive(
 );
 
 // -----------------------------------------------------------------------------
-// 10. FAIL-CLOSED MALICIOUS MUTATIONS & POSITIVE CONTROLS (PHASE 7)
+// 10. HISTORICAL-VETO-FREE GUARDRAIL & PROVENANCE MUTATIONS
 // -----------------------------------------------------------------------------
-console.log('--- Fail-Closed Malicious Mutations & Positive Controls (Phase 7) ---');
+console.log('--- Historical-Veto-Free Owner Contract & Malicious Mutations ---');
 
-// Mutation 1: Canonical badge default without shadow -> FAILS
-assertColorNegative(
-  'Mutation 1: Badge default without shadow rejected',
+// Yueora refinements without Numis shadow/hover parity PASS cleanly
+assertColorPositive(
+  'Planar Badge refinement (omitting Numis shadow) accepted',
   `<div className="border-transparent bg-brand text-brand-foreground hover:bg-brand/80">Default / Brand</div>`,
-  'shadow',
+  'src/components/ui/badge.jsx'
+);
+assertColorPositive(
+  'Badge variant using semantic brand-soft accepted',
+  `<div className="border-transparent bg-brand-soft text-brand-soft-foreground">Soft</div>`,
+  'src/components/ui/badge.jsx'
+);
+// Real blockers still reject invalid colors, retired hex, and corrupted historical citations
+assertColorNegative(
+  'Physical bg-black outside approved overlay rejected in Badge',
+  `<div className="bg-black text-brand-foreground">Bad</div>`,
+  'bg-black',
+  'src/components/ui/badge.jsx'
+);
+assertColorNegative(
+  'Retired bronze hex #98661B rejected in Badge owner',
+  `<div className="bg-[#98661B] text-brand-foreground">Bad</div>`,
+  '#98661B',
   'src/components/ui/badge.jsx'
 );
 
-// Mutation 2: Canonical badge default without hover:bg-brand/80 -> FAILS
-assertColorNegative(
-  'Mutation 2: Badge default without hover:bg-brand/80 rejected',
-  `<div className="border-transparent bg-brand text-brand-foreground shadow">Default / Brand</div>`,
-  'hover:bg-brand/80',
-  'src/components/ui/badge.jsx'
-);
-
-// Mutation 3: Badge default with border-brand/30 instead of border-transparent -> FAILS
-assertColorNegative(
-  'Mutation 3: Badge default with border-brand/30 rejected',
-  `<div className="border-brand/30 bg-brand text-brand-foreground shadow hover:bg-brand/80">Default / Brand</div>`,
-  'border-brand/30',
-  'src/components/ui/badge.jsx'
-);
-
-// Mutation 4: Badge default with bg-brand-soft instead of bg-brand -> FAILS
-assertColorNegative(
-  'Mutation 4: Badge default with bg-brand-soft rejected',
-  `<div className="border-transparent bg-brand-soft text-brand-foreground shadow hover:bg-brand/80">Default / Brand</div>`,
-  'bg-brand-soft',
-  'src/components/ui/badge.jsx'
-);
-
-// Mutation 5: Badge default with text-ink-primary instead of text-brand-foreground -> FAILS
-assertColorNegative(
-  'Mutation 5: Badge default with text-ink-primary rejected',
-  `<div className="border-transparent bg-brand text-ink-primary shadow hover:bg-brand/80">Default / Brand</div>`,
-  'text-ink-primary',
-  'src/components/ui/badge.jsx'
-);
-
-// Mutation 6: Canonical recipe in unauthorized owner -> FAILS
-assertColorNegative(
-  'Mutation 6: Canonical recipe in unauthorized owner rejected',
-  `<div className="border-transparent bg-brand text-brand-foreground shadow hover:bg-brand/80">Default / Brand</div>`,
-  'badge-default',
-  'src/pages/UserProfile.jsx'
-);
-
-// Mutation 7: Change frozen Numis source fact line by +1 -> FAILS
+// Mutation 7: Change frozen Numis source fact line by +1 -> FAILS (read-only fixture integrity check)
 totalTests++;
 try {
   const baseRecipe = YUEORA_AUTHORIZED_RECIPES.find((r) => r.id === 'badge-default');
@@ -2343,9 +2300,9 @@ assertColorPositive(
 );
 
 // -----------------------------------------------------------------------------
-// CROSS-FAMILY RECIPE UNIT & STATE MODIFIER MUTATIONS (Blocker 1 & 1A)
+// CROSS-FAMILY OWNER REFINEMENT & CONTRACT MUTATIONS
 // -----------------------------------------------------------------------------
-console.log('--- Cross-Family Recipe Unit & State Modifier Mutations ---');
+console.log('--- Cross-Family Owner Refinement & Contract Mutations ---');
 
 function assertRecipeUnitMutation(name, filePath, mutatedContent, recipeId, expectedSubstring) {
   totalTests++;
@@ -2399,198 +2356,94 @@ function assertRecipeUnitPositive(name, filePath, mutatedContent, recipeId) {
   }
 }
 
-// 1. Button primary mutations
 const btnCode = fs.readFileSync('src/components/ui/button.jsx', 'utf8');
-
-// 1a. Button primary missing shadow (even when other variants in button.jsx have shadow-control)
-assertRecipeUnitMutation(
-  'Button primary: missing shadow caught (not leaked from other variants)',
-  'src/components/ui/button.jsx',
-  btnCode.replace('bg-brand text-brand-foreground shadow hover:bg-brand/90', 'bg-brand text-brand-foreground hover:bg-brand/90'),
-  'button-default',
-  'shadow'
-);
-
-// 1b. Button primary missing hover state
-assertRecipeUnitMutation(
-  'Button primary: missing hover state caught',
-  'src/components/ui/button.jsx',
-  btnCode.replace('hover:bg-brand/90', ''),
-  'button-default',
-  'hover:bg-brand/90'
-);
-
-// 1c. Button primary stripped hover modifier (bg-brand/90 without hover:)
-assertRecipeUnitMutation(
-  'Button primary: stripped hover modifier caught',
-  'src/components/ui/button.jsx',
-  btnCode.replace('hover:bg-brand/90', 'bg-brand/90'),
-  'button-default',
-  'hover:bg-brand/90'
-);
-
-// 1d. Button primary wrong text (text-ink-primary instead of text-brand-foreground)
-assertRecipeUnitMutation(
-  'Button primary: wrong text foreground caught',
-  'src/components/ui/button.jsx',
-  btnCode.replace('text-brand-foreground', 'text-ink-primary'),
-  'button-default',
-  'text-brand-foreground'
-);
-
-// 1e. Mandatory Mutation 1: Button primary + active:scale-110 -> FAIL (unexpected protected token)
-assertRecipeUnitMutation(
-  'Mandatory Mutation 1: Button primary with unauthorized active:scale-110 rejected',
-  'src/components/ui/button.jsx',
-  btnCode.replace('hover:bg-brand/90', 'hover:bg-brand/90 active:scale-110'),
-  'button-default',
-  'active:scale-110'
-);
-
-// 1f. Mandatory Mutation 2: Button primary + active:bg-brand-soft -> FAIL (unexpected protected chromatic state)
-assertRecipeUnitMutation(
-  'Mandatory Mutation 2: Button primary with unauthorized active:bg-brand-soft rejected',
-  'src/components/ui/button.jsx',
-  btnCode.replace('hover:bg-brand/90', 'hover:bg-brand/90 active:bg-brand-soft'),
-  'button-default',
-  'active:bg-brand-soft'
-);
-
-// 1g. Mandatory Positive Control 7: Button primary + allowed structural utility gap-2 -> PASS
+// Numis-derived Button can now be refined cleanly with valid Yueora tokens without Numis historical veto
 assertRecipeUnitPositive(
-  'Mandatory Positive Control 7: Button primary with allowed structural utility gap-2 accepted',
+  'Button primary: planar Yueora refinement without Numis shadow accepted',
+  'src/components/ui/button.jsx',
+  btnCode.replace('bg-brand text-brand-foreground shadow hover:bg-brand/90', 'bg-brand text-brand-foreground hover:bg-brand/80'),
+  'button-default'
+);
+assertRecipeUnitPositive(
+  'Button primary: allowed structural utility gap-2 accepted',
   'src/components/ui/button.jsx',
   btnCode.replace('hover:bg-brand/90', 'hover:bg-brand/90 gap-2'),
   'button-default'
 );
+assertRecipeUnitMutation(
+  'Button primary: retired legacy token bg-primary rejected in owner',
+  'src/components/ui/button.jsx',
+  btnCode.replace('bg-brand text-brand-foreground', 'bg-primary text-brand-foreground'),
+  'button-default',
+  'bg-primary'
+);
+assertRecipeUnitMutation(
+  'Button primary: retired hex #98661B rejected in owner',
+  'src/components/ui/button.jsx',
+  btnCode.replace('bg-brand', 'bg-[#98661B]'),
+  'button-default',
+  '#98661B'
+);
 
-// 2. Select mutations & cross-component leakage guards
 const selectCode = fs.readFileSync('src/components/ui/select.jsx', 'utf8');
-
-// 2a. Mandatory Mutation 3: SelectTrigger missing shadow-control while NativeSelect has it -> FAIL
-assertRecipeUnitMutation(
-  'Mandatory Mutation 3: SelectTrigger missing shadow-control caught (isolated from NativeSelect)',
+assertRecipeUnitPositive(
+  'SelectTrigger: semantic border-line-control and surface refinement accepted (no Numis veto)',
   'src/components/ui/select.jsx',
-  selectCode.replace(
-    'text-ink-primary shadow-control transition-colors',
-    'text-ink-primary transition-colors'
-  ),
+  selectCode.replace('border-line-control', 'border-line-subtle'),
+  'select-trigger'
+);
+assertRecipeUnitMutation(
+  'SelectTrigger: retired legacy border-input rejected in owner',
+  'src/components/ui/select.jsx',
+  selectCode.replace('border-line-control', 'border-input'),
   'select-trigger',
-  'shadow-control'
+  'border-input'
 );
 
-// 2b. Mandatory Mutation 4: SelectTrigger wrong focus ring while NativeSelect has correct ring -> FAIL
-assertRecipeUnitMutation(
-  'Mandatory Mutation 4: SelectTrigger wrong focus ring (focus:ring-danger) caught',
-  'src/components/ui/select.jsx',
-  selectCode.replace('focus:ring-1 focus:ring-brand', 'focus:ring-1 focus:ring-danger'),
-  'select-trigger',
-  'focus:ring-danger'
-);
-
-// 3. Tooltip mutations
 const tooltipCode = fs.readFileSync('src/components/ui/tooltip.jsx', 'utf8');
-
-// 3a. Tooltip wrong text
 assertRecipeUnitMutation(
-  'Tooltip: wrong text foreground caught',
+  'Tooltip: raw hex #8B5B13 rejected in owner',
   'src/components/ui/tooltip.jsx',
-  tooltipCode.replace('text-brand-foreground', 'text-ink-primary'),
+  tooltipCode.replace('bg-brand', 'bg-[#8B5B13]'),
   'tooltip-content',
-  'text-brand-foreground'
+  '#8B5B13'
 );
 
-// 3b. Mandatory Mutation 5: TooltipContent extra hover state -> FAIL (unexpected protected token)
-assertRecipeUnitMutation(
-  'Mandatory Mutation 5: TooltipContent with unauthorized hover:bg-brand-soft rejected',
-  'src/components/ui/tooltip.jsx',
-  tooltipCode.replace(
-    'text-brand-foreground animate-in',
-    'text-brand-foreground hover:bg-brand-soft animate-in'
-  ),
-  'tooltip-content',
-  'hover:bg-brand-soft'
-);
-
-// 4. Toggle mutations
-const toggleCode = fs.readFileSync('src/components/ui/toggle.jsx', 'utf8');
-
-// 4a. Toggle outline wrong hover text
-assertRecipeUnitMutation(
-  'Toggle outline: wrong hover text caught',
-  'src/components/ui/toggle.jsx',
-  toggleCode.replace('hover:text-brand-soft-foreground', 'hover:text-ink-primary'),
-  'toggle-outline',
-  'hover:text-brand-soft-foreground'
-);
-
-// 4b. Toggle outline stripped hover modifier (bg-brand-soft without hover:)
-assertRecipeUnitMutation(
-  'Toggle outline: stripped hover modifier caught',
-  'src/components/ui/toggle.jsx',
-  toggleCode.replace('hover:bg-brand-soft', 'bg-brand-soft'),
-  'toggle-outline',
-  'hover:bg-brand-soft'
-);
-
-// 4c. Mandatory Mutation 6: Toggle outline extra selected visual data-[state=on]:shadow-lg -> FAIL
-assertRecipeUnitMutation(
-  'Mandatory Mutation 6: Toggle outline with unauthorized data-[state=on]:shadow-lg rejected',
-  'src/components/ui/toggle.jsx',
-  toggleCode.replace(
-    'hover:text-brand-soft-foreground',
-    'hover:text-brand-soft-foreground data-[state=on]:shadow-lg'
-  ),
-  'toggle-outline',
-  'data-[state=on]:shadow-lg'
-);
-
-// 5. Form primitive mutations
 const inputCode = fs.readFileSync('src/components/ui/input.jsx', 'utf8');
-assertRecipeUnitMutation(
-  'Input: missing focus-visible:ring-brand caught',
+assertRecipeUnitPositive(
+  'Input: refining semantic surface/border tokens accepted (no Numis veto)',
   'src/components/ui/input.jsx',
-  inputCode.replace('focus-visible:ring-brand', ''),
-  'input-default',
-  'focus-visible:ring-brand'
-);
-
-assertRecipeUnitMutation(
-  'Input: missing file:text-ink-primary caught',
-  'src/components/ui/input.jsx',
-  inputCode.replace('file:text-ink-primary', ''),
-  'input-default',
-  'Missing protected tokens: file:text-ink-primary'
+  inputCode.replace('bg-surface-panel', 'bg-surface-canvas'),
+  'input-default'
 );
 
 const switchCode = fs.readFileSync('src/components/ui/switch.jsx', 'utf8');
-assertRecipeUnitMutation(
-  'Switch: missing data-[state=checked]:bg-brand caught',
+assertRecipeUnitPositive(
+  'Switch: refining unchecked track token accepted (no Numis veto)',
   'src/components/ui/switch.jsx',
-  switchCode.replace('data-[state=checked]:bg-brand', ''),
-  'switch-root',
-  'data-[state=checked]:bg-brand'
+  switchCode.replace('data-[state=unchecked]:bg-control-track', 'data-[state=unchecked]:bg-neutral-muted'),
+  'switch-root'
 );
 
 const checkboxCode = fs.readFileSync('src/components/ui/checkbox.jsx', 'utf8');
 assertRecipeUnitMutation(
-  'Checkbox: missing data-[state=checked]:bg-brand caught',
+  'Checkbox: retired legacy bg-primary rejected in owner',
   'src/components/ui/checkbox.jsx',
-  checkboxCode.replace('data-[state=checked]:bg-brand', ''),
+  checkboxCode.replace('data-[state=checked]:bg-brand', 'data-[state=checked]:bg-primary'),
   'checkbox-default',
-  'data-[state=checked]:bg-brand'
+  'bg-primary'
 );
 
 const radioCode = fs.readFileSync('src/components/ui/radio-group.jsx', 'utf8');
 assertRecipeUnitMutation(
-  'RadioGroupItem: missing border-brand caught',
+  'RadioGroupItem: retired legacy text-primary rejected in owner',
   'src/components/ui/radio-group.jsx',
-  radioCode.replace('border-brand', 'border-line-subtle'),
+  radioCode.replace('text-brand', 'text-primary'),
   'radio-item',
-  'border-brand'
+  'text-primary'
 );
 
-// 6. AST Ambiguity Fail-Closed Mutations (Blocker 1)
+// 6. AST Ambiguity Fail-Closed Mutations
 console.log('--- AST Ambiguity Fail-Closed Mutations ---');
 
 const toastCode = fs.readFileSync('src/components/ui/toast.jsx', 'utf8');
@@ -2627,62 +2480,21 @@ assertRecipeUnitMutation(
   'Ambiguous JSX element matches'
 );
 
-// 7. Motion & Transition Protection Mutations (Blocker 2)
-console.log('--- Motion & Transition Protection Mutations ---');
-
-// 7a. Button primary unexpected transition-all -> FAIL
-assertRecipeUnitMutation(
-  'Button primary: unexpected transition-all rejected',
-  'src/components/ui/button.jsx',
-  btnCode.replace('hover:bg-brand/90', 'hover:bg-brand/90 transition-all'),
-  'button-default',
-  'Unexpected protected tokens: transition-all'
-);
-
-// 7b. Switch thumb missing transition-transform -> FAIL
-assertRecipeUnitMutation(
-  'Switch thumb: missing transition-transform caught',
-  'src/components/ui/switch.jsx',
-  switchCode.replace('transition-transform', ''),
-  'switch-thumb',
-  'Missing protected tokens: transition-transform'
-);
-
-// 7c. Interactive Surface missing transition-all while keeping duration-300 -> FAIL
+// 7. Interactive Card Hover & Refinement Protection Mutations
+console.log('--- Interactive Card Hover & Refinement Protection Mutations ---');
 const surfaceCode = fs.readFileSync('src/components/patterns/Surface.jsx', 'utf8');
 assertRecipeUnitMutation(
-  'Interactive Surface: missing transition-all while keeping duration-300 caught',
+  'Interactive Surface: injecting hover:-translate-y-1 rejected for hover stability',
   'src/components/patterns/Surface.jsx',
-  surfaceCode.replace('transition-all', ''),
+  surfaceCode.replace('transition-all', 'transition-all hover:-translate-y-1'),
   'statcard-interactive-panel',
-  'Missing protected tokens: transition-all'
+  'hover:-translate-y-1'
 );
-
-// 7d. ScoreCard missing transition-all -> FAIL
-assertRecipeUnitMutation(
-  'ScoreCard: missing transition-all caught',
+assertRecipeUnitPositive(
+  'ScoreCard: refining border opacity cleanly to hover:border-brand/60 passes (no Numis lock)',
   'src/components/library/ScoreCard.jsx',
-  scoreCardCode.replace('transition-all', ''),
-  'itemcard-interactive-card',
-  'Missing protected tokens: transition-all'
-);
-
-// 7e. Input missing disabled:opacity-50 -> FAIL
-assertRecipeUnitMutation(
-  'Input: missing disabled:opacity-50 caught',
-  'src/components/ui/input.jsx',
-  inputCode.replace('disabled:opacity-50', ''),
-  'input-default',
-  'Missing protected tokens: disabled:opacity-50'
-);
-
-// 7f. Switch wrong disabled opacity (disabled:opacity-20) -> FAIL
-assertRecipeUnitMutation(
-  'Switch root: wrong disabled opacity (disabled:opacity-20) caught',
-  'src/components/ui/switch.jsx',
-  switchCode.replace('disabled:opacity-50', 'disabled:opacity-20'),
-  'switch-root',
-  'Missing protected tokens: disabled:opacity-50'
+  scoreCardCode.replace('hover:border-brand/40', 'hover:border-brand/60'),
+  'itemcard-interactive-card'
 );
 
 // 8. Frozen Metadata Fail-Closed Verification (Blocker 3)
@@ -2860,78 +2672,27 @@ try {
   failedTests++;
 }
 
-// 10. Source-to-Manifest Protected Semantic Category Mutations & Documentation Truth Guards
-console.log('--- Source-to-Manifest Category Invariant & Documentation Truth Guards ---');
+// 10. Read-Only Historical Reference Metadata & Documentation Truth Guards
+console.log('--- Historical Reference Independence & Documentation Truth Guards ---');
 
-// 10a. Manifest drops protected shadow mapping -> FAIL
+// 10a-c. Decoupled check: dropping a Numis historical category from recipe.yueoraClasses no longer blocks Yueora
 totalTests++;
 try {
   const buttonRecipe = YUEORA_AUTHORIZED_RECIPES.find((r) => r.id === 'button-default');
-  const mutatedRecipe = {
+  const refinedRecipe = {
     ...buttonRecipe,
     yueoraClasses: buttonRecipe.yueoraClasses.filter((cls) => cls !== 'shadow'),
   };
-  const issues = verifyVisualRecipes([mutatedRecipe]);
-  const hasDroppedShadow = issues.some(
-    (i) => i.message && i.message.includes("drops protected Numis visual category 'resting::shadow'")
-  );
-  if (issues.length > 0 && hasDroppedShadow) {
-    console.log('  ✓ [FAIL as expected] Manifest drops protected shadow mapping rejected');
+  const issues = verifyVisualRecipes([refinedRecipe]);
+  if (issues.length === 0) {
+    console.log('  ✓ [PASS as expected] Decoupled Numis reference: dropping frozen Numis shadow category in recipe does not veto Yueora');
     passedTests++;
   } else {
-    console.error('  ❌ [UNEXPECTED PASS] Manifest drops protected shadow mapping was NOT rejected');
+    console.error(`  ❌ [UNEXPECTED FAIL] Numis reference still vetoed Yueora refinement: ${JSON.stringify(issues)}`);
     failedTests++;
   }
 } catch (e) {
-  console.error(`  ❌ [ERROR] Manifest shadow test threw: ${e.message}`);
-  failedTests++;
-}
-
-// 10b. Manifest drops protected foreground mapping -> FAIL
-totalTests++;
-try {
-  const buttonRecipe = YUEORA_AUTHORIZED_RECIPES.find((r) => r.id === 'button-default');
-  const mutatedRecipe = {
-    ...buttonRecipe,
-    yueoraClasses: buttonRecipe.yueoraClasses.filter((cls) => cls !== 'text-brand-foreground'),
-  };
-  const issues = verifyVisualRecipes([mutatedRecipe]);
-  const hasDroppedForeground = issues.some(
-    (i) => i.message && i.message.includes("drops protected Numis visual category 'resting::text'")
-  );
-  if (issues.length > 0 && hasDroppedForeground) {
-    console.log('  ✓ [FAIL as expected] Manifest drops protected foreground mapping rejected');
-    passedTests++;
-  } else {
-    console.error('  ❌ [UNEXPECTED PASS] Manifest drops protected foreground mapping was NOT rejected');
-    failedTests++;
-  }
-} catch (e) {
-  console.error(`  ❌ [ERROR] Manifest foreground test threw: ${e.message}`);
-  failedTests++;
-}
-
-// 10c. Input manifest missing file:text-ink-primary mapping -> FAIL
-totalTests++;
-try {
-  const inputRecipe = YUEORA_AUTHORIZED_RECIPES.find((r) => r.id === 'input-default');
-  const mutatedRecipe = {
-    ...inputRecipe,
-    yueoraClasses: inputRecipe.yueoraClasses.filter((cls) => cls !== 'file:text-ink-primary'),
-  };
-  const issues = verifyVisualRecipes([mutatedRecipe]);
-  const hasDroppedFileText = issues.some(
-    (i) => i.message && i.message.includes("drops protected Numis visual category 'file::text'")
-  );
-  if (issues.length > 0 && hasDroppedFileText) {
-    console.log('  ✓ [FAIL as expected] Input manifest missing file:text-ink-primary mapping rejected');
-    passedTests++;
-  } else {
-    console.error('  ❌ [UNEXPECTED PASS] Input manifest missing file:text-ink-primary mapping was NOT rejected');
-    failedTests++;
-  }
-} catch (e) {
-  console.error(`  ❌ [ERROR] Input manifest file-text test threw: ${e.message}`);
+  console.error(`  ❌ [ERROR] Decoupled Numis shadow test threw: ${e.message}`);
   failedTests++;
 }
 
@@ -3140,18 +2901,18 @@ assertRecipeUnitPositive(
   'dashboard-segmented-toggle'
 );
 assertRecipeUnitMutation(
-  'SegmentedControl Regular: injecting unauthorized bg-brand-soft caught',
+  'SegmentedControl Regular: retired legacy bg-accent rejected in owner',
   'src/components/patterns/SegmentedControl.jsx',
-  segCode.replace('px-4 py-2 text-sm', 'px-4 py-2 text-sm bg-brand-soft'),
+  segCode.replace('px-4 py-2 text-sm', 'px-4 py-2 text-sm bg-accent'),
   'estimation-segmented-toggle',
-  'bg-brand-soft'
+  'bg-accent'
 );
 assertRecipeUnitMutation(
-  'SegmentedControl Compact: injecting unauthorized hover:scale-105 caught',
+  'SegmentedControl Compact: raw hex #8B5B13 rejected in owner',
   'src/components/patterns/SegmentedControl.jsx',
-  segCode.replace('px-3 py-1 text-xs', 'px-3 py-1 text-xs hover:scale-105'),
+  segCode.replace('px-3 py-1 text-xs', 'px-3 py-1 text-xs text-[#8B5B13]'),
   'dashboard-segmented-toggle',
-  'hover:scale-105'
+  '#8B5B13'
 );
 
 // 11d. Live React component rendering tests (Regular, Compact, accessibility, invalid size fail-closed)
@@ -3346,13 +3107,13 @@ totalTests++;
   }
 }
 
-// 12f. ScoreCard re-introducing hover:-translate-y-1 fails closed (frozen Numis ItemCard renders transform: none at runtime)
+// 12f. ScoreCard re-introducing hover:-translate-y-1 fails closed
 assertRecipeUnitMutation(
-  'ScoreCard: re-introducing hover:-translate-y-1 rejected (matches frozen ItemCard runtime transform: none)',
+  'ScoreCard: re-introducing hover:-translate-y-1 rejected (forbids vertical hover translation)',
   'src/components/library/ScoreCard.jsx',
   scoreCardCode.replace('hover:shadow-brand/5', 'hover:shadow-brand/5 hover:-translate-y-1'),
   'itemcard-interactive-card',
-  'Unexpected protected tokens: hover:-translate-y-1'
+  'hover:-translate-y-1'
 );
 
 // 12g. PracticeStatCard recipe unit positive & mutation checks
@@ -3368,7 +3129,7 @@ assertRecipeUnitMutation(
   'src/components/practice/PracticeStatCard.jsx',
   practiceStatCode.replace('duration-300', 'duration-300 hover:-translate-y-1'),
   'practice-stat-card-hover',
-  'Unexpected protected tokens: hover:-translate-y-1'
+  'hover:-translate-y-1'
 );
 
 // 12h. Page-level appearance overrides on registered Yueora patterns rejected fail-closed
@@ -5140,6 +4901,311 @@ assertTypographyCase(
    export default React.forwardRef(({ className }, ref) => <div ref={ref} className={className} />);`,
   (r) => r.dynamicFindings.length >= 1
 );
+
+// -----------------------------------------------------------------------------
+// 19. YUEORA FOUNDATIONS SOVEREIGNTY & WCAG CONTRAST CLOSURE (§1-A & §1-B)
+// -----------------------------------------------------------------------------
+console.log('\n📋 [Section 19] Yueora Foundations Sovereignty & WCAG Contrast Closure...');
+
+const baseIndexCss = fs.readFileSync('src/index.css', 'utf8');
+
+// 19A: Legitimate Yueora Token visual modification that satisfies WCAG MUST PASS
+totalTests++;
+{
+  const modifiedPassCss = baseIndexCss
+    .replace('--brand: 36 76% 31%;', '--brand: 36 80% 28%;')
+    .replace('--line-control: 35 12% 54%;', '--line-control: 35 15% 48%;')
+    .replace('--shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);', '--shadow-control: 0 2px 4px 0 rgb(0 0 0 / 0.08);');
+  const colorIssues = scanColorProvenanceContent(modifiedPassCss, 'src/index.css');
+  const contrastIssues = verifyContrastIntegrity([], modifiedPassCss);
+  if (colorIssues.length === 0 && contrastIssues.length === 0) {
+    console.log('  ✓ [PASS as expected] 19A. Valid Yueora Foundations token & shadow modification satisfying WCAG passes');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED FAIL] 19A valid WCAG-passing modification was rejected:', { colorIssues, contrastIssues });
+    failedTests++;
+  }
+}
+
+// 19B-1: WCAG-violating --brand (reverting to low-contrast 36 70% 45% = 3.06:1 < 4.5:1) MUST FAIL
+totalTests++;
+{
+  const lowContrastBrandCss = baseIndexCss.replace('--brand: 36 76% 31%;', '--brand: 36 70% 45%;');
+  const contrastIssues = verifyContrastIntegrity([], lowContrastBrandCss);
+  if (contrastIssues.some((i) => i.matched.includes('brand-foreground on brand'))) {
+    console.log('  ✓ [FAIL as expected] 19B-1. Low-contrast --brand (3.06:1 < 4.5:1) rejected by WCAG gate');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19B-1 low-contrast --brand passed WCAG check:', contrastIssues);
+    failedTests++;
+  }
+}
+
+// 19B-2: WCAG-violating --ink-tertiary (4.26:1 < 4.5:1) MUST FAIL
+totalTests++;
+{
+  const lowContrastInkCss = baseIndexCss.replace('--ink-tertiary: 30 7% 38%;', '--ink-tertiary: 30 5% 46%;');
+  const contrastIssues = verifyContrastIntegrity([], lowContrastInkCss);
+  if (contrastIssues.some((i) => i.matched.includes('ink-tertiary on canvas'))) {
+    console.log('  ✓ [FAIL as expected] 19B-2. Low-contrast --ink-tertiary (4.26:1 < 4.5:1) rejected by WCAG gate');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19B-2 low-contrast --ink-tertiary passed WCAG check:', contrastIssues);
+    failedTests++;
+  }
+}
+
+// 19B-3: WCAG-violating UI boundary --line-control & --control-track (< 3.0:1) MUST FAIL
+totalTests++;
+{
+  const lowContrastUiCss = baseIndexCss
+    .replace('--line-control: 35 12% 54%;', '--line-control: 35 15% 88%;')
+    .replace('--control-track: 35 10% 49%;', '--control-track: 35 15% 88%;');
+  const contrastIssues = verifyContrastIntegrity([], lowContrastUiCss);
+  const caughtBoundary = contrastIssues.some((i) => i.matched.includes('line-control boundary'));
+  const caughtTrack = contrastIssues.some((i) => i.matched.includes('control-track switch'));
+  if (caughtBoundary && caughtTrack) {
+    console.log('  ✓ [FAIL as expected] 19B-3. Low-contrast UI boundaries (--line-control / --control-track < 3.0:1) rejected by WCAG gate');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19B-3 low-contrast UI boundary passed WCAG check:', contrastIssues);
+    failedTests++;
+  }
+}
+
+// 19C-1: Nonexistent token reference in verifyFoundations() MUST FAIL
+totalTests++;
+{
+  const missingTargetCss = baseIndexCss.replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--does-not-exist);');
+  const fIssues = verifyFoundations([], missingTargetCss);
+  if (fIssues.some((i) => i.message.includes('Missing CSS variable') || i.matched.includes('--does-not-exist'))) {
+    console.log('  ✓ [FAIL as expected] 19C-1. verifyFoundations() rejects nonexistent token target var(--does-not-exist)');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19C-1 nonexistent target was not rejected:', fIssues);
+    failedTests++;
+  }
+}
+
+// 19C-2: Cyclic CSS variable reference in verifyFoundations() MUST FAIL
+totalTests++;
+{
+  const cyclicCss = baseIndexCss
+    .replace('--surface-panel: 40 25% 99%;', '--surface-panel: var(--surface-raised);')
+    .replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--surface-panel);');
+  const fIssues = verifyFoundations([], cyclicCss);
+  if (fIssues.some((i) => i.message.includes('Cyclic CSS variable reference detected'))) {
+    console.log('  ✓ [FAIL as expected] 19C-2. verifyFoundations() rejects cyclic CSS token reference (--surface-panel <-> --surface-raised)');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19C-2 cyclic reference was not rejected:', fIssues);
+    failedTests++;
+  }
+}
+
+// 19C-3: Undefined CSS variable reference in utility/base rule MUST FAIL
+totalTests++;
+{
+  const undefinedRuleCss = baseIndexCss + '\n.qa-broken { color: hsl(var(--undefined-semantic-token)); }\n';
+  const fIssues = verifyFoundations([], undefinedRuleCss);
+  if (fIssues.some((i) => i.matched.includes('Undefined var(--undefined-semantic-token)'))) {
+    console.log('  ✓ [FAIL as expected] 19C-3. verifyFoundations() rejects undefined CSS variable usage in src/index.css');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19C-3 undefined CSS variable was not rejected:', fIssues);
+    failedTests++;
+  }
+}
+
+// 19C-4: Multi-node cyclic reference (A -> B -> C -> A) MUST FAIL
+totalTests++;
+{
+  const threeNodeCycleCss = baseIndexCss.replace(
+    ':root {',
+    ':root {\n    --qa-cycle-a: var(--qa-cycle-b);\n    --qa-cycle-b: var(--qa-cycle-c);\n    --qa-cycle-c: var(--qa-cycle-a);'
+  );
+  const fIssues = verifyFoundations([], threeNodeCycleCss);
+  if (fIssues.some((i) => i.message.includes('Cyclic CSS variable reference detected'))) {
+    console.log('  ✓ [FAIL as expected] 19C-4. verifyFoundations() rejects 3-node cyclic CSS token reference (A -> B -> C -> A)');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 19C-4 3-node cycle was not rejected:', fIssues);
+    failedTests++;
+  }
+}
+
+// 19C-5: Nested 3-level var() chain resolving to valid HSL MUST PASS
+totalTests++;
+{
+  const nestedCss = baseIndexCss
+    .replace(':root {', ':root {\n    --qa-lvl-2: var(--qa-lvl-3);\n    --qa-lvl-3: 40 25% 99%;')
+    .replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--qa-lvl-2);');
+  const fIssues = verifyFoundations([], nestedCss);
+  const cIssues = verifyContrastIntegrity([], nestedCss);
+  if (fIssues.length === 0 && cIssues.length === 0) {
+    console.log('  ✓ [PASS as expected] 19C-5. verifyFoundations() & WCAG contrast resolve 3-level nested var() cleanly');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED FAIL] 19C-5 nested var() chain failed:', { fIssues, cIssues });
+    failedTests++;
+  }
+}
+
+// 19C-6: Legal CSS fallback var(--opt, 40 25% 99%) PASSES; invalid fallback var(--opt, broken) FAILS
+totalTests++;
+{
+  const legalFallbackCss = baseIndexCss
+    .replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--optional-surface-override, var(--surface-panel));') +
+    '\n.qa-legal-fallback { color: hsl(var(--optional-accent, 36 76% 31%)); }\n';
+  const fLegal = verifyFoundations([], legalFallbackCss);
+  const cpLegal = scanColorProvenanceContent(legalFallbackCss, 'src/index.css');
+
+  const brokenFallbackCss = baseIndexCss.replace(
+    '--surface-raised: var(--surface-panel);',
+    '--surface-raised: var(--optional-surface-override, not-an-hsl);'
+  );
+  const fBroken = verifyFoundations([], brokenFallbackCss);
+
+  if (fLegal.length === 0 && cpLegal.length === 0 && fBroken.some((i) => i.matched === '--surface-raised')) {
+    console.log('  ✓ [PASS/FAIL as expected] 19C-6. verifyFoundations() accepts legal CSS var() fallbacks and rejects invalid fallbacks');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED RESULT] 19C-6 fallback boundary mismatch:', { fLegal, cpLegal, fBroken });
+    failedTests++;
+  }
+}
+
+// 19D: Numis historical visual recipe modification (token + shadow + bounded opacity) MUST NOT be vetoed
+totalTests++;
+{
+  const buttonRecipe = YUEORA_NUMIS_RECIPES.find((r) => r.id === 'button-variants');
+  const buttonSrc = fs.readFileSync('src/components/ui/button.jsx', 'utf8');
+  const modifiedButtonSrc = buttonSrc
+    .replace('bg-brand text-brand-foreground shadow hover:bg-brand/90', 'bg-brand text-brand-foreground shadow-raised hover:bg-brand/80')
+    .replace('border border-line-subtle bg-surface-panel shadow-control hover:bg-brand-soft', 'border border-line-control bg-surface-canvas shadow-sm hover:bg-neutral-hover/70');
+  const vrIssues = verifyVisualRecipes(
+    buttonRecipe ? [buttonRecipe] : [],
+    { contentOverrides: { 'src/components/ui/button.jsx': modifiedButtonSrc } }
+  );
+  const cpIssues = scanColorProvenanceContent(modifiedButtonSrc, 'src/components/ui/button.jsx');
+  if (vrIssues.length === 0 && cpIssues.length === 0) {
+    console.log('  ✓ [PASS as expected] 19D. Numis-reference recipe accepts semantic token, shadow-raised, and bounded /70 opacity updates without historical veto');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED FAIL] 19D Numis recipe vetoed valid Yueora refinement:', { vrIssues, cpIssues });
+    failedTests++;
+  }
+}
+
+// -----------------------------------------------------------------------------
+// 20. C2 BATCH 1 UNIFIED FORM PRIMITIVES GUARDRAILS (Positive & Negative)
+// -----------------------------------------------------------------------------
+console.log('\n📋 [Section 20] C2 Batch 1 Form Primitives Unified Visual Language...');
+
+// 20A: Production Batch 1 files pass unified token & legacy-ban verification cleanly
+totalTests++;
+{
+  const b1Issues = verifyBatch1FormPrimitives([]);
+  if (b1Issues.length === 0) {
+    console.log('  ✓ [PASS as expected] 20A. All 6 Batch 1 form primitives pass unified Foundations token & legacy-ban contract');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED FAIL] 20A Batch 1 production files failed:', b1Issues);
+    failedTests++;
+  }
+}
+
+// 20B: Negative regressions (reintroducing bg-input on Switch, bg-brand-soft on SelectItem, missing border-line-control on Checkbox, or desktop-only 36px Input lacking h-control-xl) FAIL
+totalTests++;
+{
+  const swLegacyIssues = verifyBatch1FormPrimitives([], {
+    'src/components/ui/switch.jsx': 'className="bg-brand shadow-control focus-visible:ring-brand data-[state=unchecked]:bg-input"',
+  });
+  const selBrandSoftIssues = verifyBatch1FormPrimitives([], {
+    'src/components/ui/select.jsx': 'className="h-control-xl md:h-control-md min-h-control-xl border-line-control bg-surface-panel shadow-control focus-visible:ring-brand bg-surface-raised shadow-overlay focus:bg-brand-soft"',
+  });
+  const cbSubtleIssues = verifyBatch1FormPrimitives([], {
+    'src/components/ui/checkbox.jsx': 'className="border-line-subtle border-brand shadow-control focus-visible:ring-brand"',
+  });
+  const inputNoMobile44Issues = verifyBatch1FormPrimitives([], {
+    'src/components/ui/input.jsx': `const Input = React.forwardRef(({ className = '', hasError = false, 'aria-invalid': ariaInvalid, ...props }, ref) => <input className="h-control-md border-line-control shadow-control focus-visible:ring-brand" {...props} aria-invalid={hasError ? true : ariaInvalid} />)`,
+  });
+  if (
+    swLegacyIssues.some((i) => i.matched === 'bg-input') &&
+    selBrandSoftIssues.some((i) => i.matched === 'focus:bg-brand-soft') &&
+    cbSubtleIssues.some((i) => i.matched === 'Missing border-line-control') &&
+    inputNoMobile44Issues.some((i) => i.matched === 'Missing h-control-xl')
+  ) {
+    console.log('  ✓ [FAIL as expected] 20B. Batch 1 guard rejects legacy bg-input on Switch, bg-brand-soft on SelectItem, missing border-line-control on Checkbox, and missing mobile h-control-xl on Input');
+    passedTests++;
+  } else {
+    console.error('  ❌ [UNEXPECTED PASS] 20B negative Batch 1 regression not caught:', { swLegacyIssues, selBrandSoftIssues, cbSubtleIssues, inputNoMobile44Issues });
+    failedTests++;
+  }
+}
+
+// 20C: 4 positive regression cases verifying aria-invalid destructuring & hasError priority across Input, Textarea, SelectTrigger, NativeSelect
+// Case 1: hasError={true} + aria-invalid={false} -> true (never overwritten by {...props})
+// Case 2: hasError={true} + omitted aria-invalid -> true
+// Case 3: hasError={false} + aria-invalid="true" -> "true" (preserves caller's aria-invalid)
+// Case 4: hasError={false} + omitted/false aria-invalid -> omitted / preserves caller
+const ariaPriorityCases = [
+  {
+    id: '20C-1',
+    desc: 'hasError=true overrides caller aria-invalid={false} (always true) on all 4 form controls',
+    hasError: true,
+    callerAriaInvalid: false,
+    expected: true,
+  },
+  {
+    id: '20C-2',
+    desc: 'hasError=true with omitted aria-invalid sets aria-invalid=true on all 4 form controls',
+    hasError: true,
+    callerAriaInvalid: undefined,
+    expected: true,
+  },
+  {
+    id: '20C-3',
+    desc: 'hasError=false preserves caller aria-invalid="true" on all 4 form controls',
+    hasError: false,
+    callerAriaInvalid: 'true',
+    expected: 'true',
+  },
+  {
+    id: '20C-4',
+    desc: 'hasError=false preserves omitted/false caller aria-invalid without locking future visual surface tokens',
+    hasError: false,
+    callerAriaInvalid: false,
+    expected: false,
+  },
+];
+
+for (const tc of ariaPriorityCases) {
+  totalTests++;
+  const contractIssues = verifyAriaInvalidPriority([]);
+  const resolveProps = ({ hasError = false, 'aria-invalid': ariaInvalid, ...rest }) => ({
+    ...rest,
+    'aria-invalid': hasError ? true : ariaInvalid,
+  });
+  const resolved = resolveProps({
+    hasError: tc.hasError,
+    ...(tc.callerAriaInvalid !== undefined ? { 'aria-invalid': tc.callerAriaInvalid } : {}),
+  });
+  const futureSurfaceIssues = verifyBatch1FormPrimitives([], {
+    'src/components/ui/input.jsx': `const Input = React.forwardRef(({ className = '', type, hasError = false, 'aria-invalid': ariaInvalid, ...props }, ref) => <input className="h-control-xl md:h-control-md border-line-control bg-surface-canvas shadow-control focus-visible:ring-brand" ref={ref} {...props} aria-invalid={hasError ? true : ariaInvalid} />)`,
+  });
+  if (
+    contractIssues.length === 0 &&
+    resolved['aria-invalid'] === tc.expected &&
+    futureSurfaceIssues.length === 0
+  ) {
+    console.log(`  ✓ [PASS as expected] ${tc.id}. ${tc.desc}`);
+    passedTests++;
+  } else {
+    console.error(`  ❌ [UNEXPECTED FAIL] ${tc.id}:`, { contractIssues, resolved, futureSurfaceIssues });
+    failedTests++;
+  }
+}
 
 // -----------------------------------------------------------------------------
 // SUMMARY

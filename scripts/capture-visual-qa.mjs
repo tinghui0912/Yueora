@@ -885,9 +885,9 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  XL Button Height: ${componentStyles.xlBtn?.height}`);
   console.log(`  Standard Input: height=${componentStyles.input.height}, radius=${componentStyles.input.borderRadius}`);
 
-  // Assert primary button background is Numis canonical primary (rgb(195, 131, 34) = #C38322)
-  if (!componentStyles.primaryBtn.backgroundColor.includes('195, 131, 34')) {
-    throw new Error(`Primary button background mismatch: ${componentStyles.primaryBtn.backgroundColor} (expected rgb(195, 131, 34) / #C38322)`);
+  // Assert primary button background is Yueora calibrated bronze primary (rgb(139, 91, 19) = #8B5B13)
+  if (!componentStyles.primaryBtn.backgroundColor.includes('139, 91, 19')) {
+    throw new Error(`Primary button background mismatch: ${componentStyles.primaryBtn.backgroundColor} (expected rgb(139, 91, 19) / #8B5B13)`);
   }
   // Assert primary button foreground is warm white matching --numis-primary-foreground (rgb(251, 250, 249))
   if (!componentStyles.primaryBtn.color.includes('251, 250, 249')) {
@@ -1035,7 +1035,7 @@ async function verifyComputedStyles(client, baseUrl) {
       };
     })()`);
     if (secHover) {
-      if (secHover.borderColor.includes('195, 131, 34')) {
+      if (secHover.borderColor.includes('139, 91, 19')) {
         throw new Error(`Secondary button hover must NOT turn gold, got borderColor: ${secHover.borderColor}`);
       }
       if (secHover.transform !== 'none') {
@@ -1217,16 +1217,16 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  ✓ Sidebar Descriptor: 12px Inter normal-case verified.`);
 
   if (!sidebarStyles.activeNav) throw new Error('Active sidebar nav item not found on /library');
-  if (!sidebarStyles.activeNav.color.includes('195, 131, 34')) {
-    throw new Error(`Active sidebar nav color mismatch: ${sidebarStyles.activeNav.color} (expected gold rgb(195, 131, 34))`);
+  if (!sidebarStyles.activeNav.color.includes('139, 91, 19')) {
+    throw new Error(`Active sidebar nav color mismatch: ${sidebarStyles.activeNav.color} (expected bronze rgb(139, 91, 19))`);
   }
-  if (sidebarStyles.activeNav.iconColor && !sidebarStyles.activeNav.iconColor.includes('195, 131, 34')) {
-    throw new Error(`Active sidebar nav icon color mismatch: ${sidebarStyles.activeNav.iconColor} (expected gold rgb(195, 131, 34))`);
+  if (sidebarStyles.activeNav.iconColor && !sidebarStyles.activeNav.iconColor.includes('139, 91, 19')) {
+    throw new Error(`Active sidebar nav icon color mismatch: ${sidebarStyles.activeNav.iconColor} (expected bronze rgb(139, 91, 19))`);
   }
-  const isNavActive = sidebarStyles.activeNav.backgroundColor.includes('195, 131, 34, 0.1')
-    || sidebarStyles.activeNav.backgroundColor.includes('rgba(195, 131, 34, 0.1)');
+  const isNavActive = sidebarStyles.activeNav.backgroundColor.includes('139, 91, 19, 0.1')
+    || sidebarStyles.activeNav.backgroundColor.includes('rgba(139, 91, 19, 0.1)');
   if (!isNavActive) {
-    throw new Error(`Active sidebar nav background mismatch: ${sidebarStyles.activeNav.backgroundColor} (expected canonical Numis reference primary/10 rgba(195, 131, 34, 0.1))`);
+    throw new Error(`Active sidebar nav background mismatch: ${sidebarStyles.activeNav.backgroundColor} (expected primary/10 rgba(139, 91, 19, 0.1))`);
   }
   if (sidebarStyles.activeNav.boxShadow !== 'none') {
     throw new Error(`Active navigation must be planar (no shadow), got: ${sidebarStyles.activeNav.boxShadow}`);
@@ -1272,14 +1272,14 @@ async function verifyComputedStyles(client, baseUrl) {
     const infoBadge = badgeStyles.find(b => b.tone === 'informational');
     const attBadge = badgeStyles.find(b => b.tone === 'attention');
     if (infoBadge) {
-      const isInfoSecondary = infoBadge.backgroundColor.includes('240, 238') || infoBadge.backgroundColor.includes('239, 237') || infoBadge.backgroundColor.includes('238, 236') || infoBadge.backgroundColor.includes('240, 238, 234');
+      const isInfoSecondary = infoBadge.backgroundColor.includes('239, 238, 235') || infoBadge.backgroundColor.includes('239, 238') || infoBadge.backgroundColor.includes('240, 238');
       if (!isInfoSecondary) {
-        throw new Error(`Informational CountBadge background mismatch: ${infoBadge.backgroundColor} (expected bg-secondary / rgb(240, 238, 234))`);
+        throw new Error(`Informational CountBadge background mismatch: ${infoBadge.backgroundColor} (expected bg-secondary / rgb(239, 238, 235))`);
       }
     }
     if (attBadge) {
-      if (!attBadge.backgroundColor.includes('195, 131, 34')) {
-        throw new Error(`Attention CountBadge background mismatch: ${attBadge.backgroundColor} (expected bg-brand rgb(195, 131, 34))`);
+      if (!attBadge.backgroundColor.includes('139, 91, 19')) {
+        throw new Error(`Attention CountBadge background mismatch: ${attBadge.backgroundColor} (expected bg-brand rgb(139, 91, 19))`);
       }
     }
     console.log(`  ✓ CountBadge: 20px height, 11px font, informational (bg-secondary) vs attention (bg-brand) verified.`);
@@ -1314,7 +1314,7 @@ async function verifyComputedStyles(client, baseUrl) {
       };
     })()`);
     if (inactiveHover) {
-      if (inactiveHover.backgroundColor.includes('195, 131, 34') || inactiveHover.backgroundColor.includes('242, 232, 217') || inactiveHover.backgroundColor.includes('247, 241, 232')) {
+      if (inactiveHover.backgroundColor.includes('139, 91, 19') || inactiveHover.backgroundColor.includes('242, 232, 217') || inactiveHover.backgroundColor.includes('247, 241, 232')) {
         throw new Error(`Inactive sidebar hover must NOT have gold background, got ${inactiveHover.backgroundColor}`);
       }
       if (inactiveHover.iconTransform !== 'none') {
@@ -1379,8 +1379,8 @@ async function verifyComputedStyles(client, baseUrl) {
       if (Math.round(parseFloat(scoreCardTypography.bottomValue.fontSize)) !== 18) {
         throw new Error(`ScoreCard bottom value fontSize is ${scoreCardTypography.bottomValue.fontSize} (expected 18px)`);
       }
-      if (!scoreCardTypography.bottomValue.color.includes('195, 131, 34')) {
-        throw new Error(`ScoreCard bottom value color must be brand gold, got ${scoreCardTypography.bottomValue.color}`);
+      if (!scoreCardTypography.bottomValue.color.includes('139, 91, 19')) {
+        throw new Error(`ScoreCard bottom value color must be calibrated brand bronze, got ${scoreCardTypography.bottomValue.color}`);
       }
     }
     console.log(`  ✓ ScoreCard Typography: 18px Playfair title, 14px Inter composer, 12px normal-case bottom label, 18px Playfair gold value verified.`);
@@ -1698,7 +1698,7 @@ async function verifyComputedStyles(client, baseUrl) {
       cb.focus();
       const cs = window.getComputedStyle(cb);
       const bs = cs.boxShadow || '';
-      const match = bs.match(/rgb\\(195,\\s*131,\\s*34\\)[^,]*/);
+      const match = bs.match(/rgb\\(139,\\s*91,\\s*19\\)[^,]*/);
       const lengths = match ? match[0].match(/-?\\d+(?:\\.\\d+)?px/g) : null;
       return {
         boxShadow: bs,
@@ -1739,7 +1739,7 @@ async function verifyComputedStyles(client, baseUrl) {
       radio.focus();
       const cs = window.getComputedStyle(radio);
       const bs = cs.boxShadow || '';
-      const match = bs.match(/rgb\\(195,\\s*131,\\s*34\\)[^,]*/);
+      const match = bs.match(/rgb\\(139,\\s*91,\\s*19\\)[^,]*/);
       const lengths = match ? match[0].match(/-?\\d+(?:\\.\\d+)?px/g) : null;
       return {
         boxShadow: bs,
@@ -1767,13 +1767,13 @@ async function verifyComputedStyles(client, baseUrl) {
   if (formPrimitives.switchControl.thumbWidth !== 16 || formPrimitives.switchControl.thumbHeight !== 16) {
     throw new Error(`Switch thumb size is ${formPrimitives.switchControl.thumbWidth}x${formPrimitives.switchControl.thumbHeight} (expected 16x16)`);
   }
-  const isUncheckedInput = formPrimitives.switchControl.uncheckedBg.includes('229, 225, 220') || formPrimitives.switchControl.uncheckedBg.includes('229,225,220');
-  if (!isUncheckedInput) {
-    throw new Error(`Switch unchecked background is ${formPrimitives.switchControl.uncheckedBg} (expected rgb(229, 225, 220) / bg-input)`);
+  const isUncheckedTrack = formPrimitives.switchControl.uncheckedBg.includes('137, 127, 112') || formPrimitives.switchControl.uncheckedBg.includes('137,127,112');
+  if (!isUncheckedTrack) {
+    throw new Error(`Switch unchecked background is ${formPrimitives.switchControl.uncheckedBg} (expected rgb(137, 127, 112) / bg-control-track)`);
   }
-  const isCheckedBrand = formPrimitives.switchControl.checkedBg.includes('195, 131, 34') || formPrimitives.switchControl.checkedBg.includes('195,131,34');
+  const isCheckedBrand = formPrimitives.switchControl.checkedBg.includes('139, 91, 19') || formPrimitives.switchControl.checkedBg.includes('139,91,19');
   if (!isCheckedBrand) {
-    throw new Error(`Switch checked background is ${formPrimitives.switchControl.checkedBg} (expected brand rgb(195, 131, 34))`);
+    throw new Error(`Switch checked background is ${formPrimitives.switchControl.checkedBg} (expected brand rgb(139, 91, 19))`);
   }
   if (!formPrimitives.switchControl.boxShadow || formPrimitives.switchControl.boxShadow === 'none') {
     throw new Error(`Switch track must have shadow-sm`);
@@ -1809,8 +1809,8 @@ async function verifyComputedStyles(client, baseUrl) {
   if (formPrimitives.badge.borderRadius !== 10) {
     throw new Error(`Badge radius is ${formPrimitives.badge.borderRadius}px (expected 10px / rounded-md)`);
   }
-  if (!formPrimitives.badge.backgroundColor.includes('195, 131, 34')) {
-    throw new Error(`Default Badge background is ${formPrimitives.badge.backgroundColor} (expected brand gold)`);
+  if (!formPrimitives.badge.backgroundColor.includes('139, 91, 19')) {
+    throw new Error(`Default Badge background is ${formPrimitives.badge.backgroundColor} (expected calibrated brand bronze)`);
   }
   if (!formPrimitives.badge.color.includes('251, 250, 249') && !formPrimitives.badge.color.includes('253, 253, 252')) {
     throw new Error(`Default Badge foreground is ${formPrimitives.badge.color} (expected warm white matching Numis primary-foreground)`);
@@ -1839,9 +1839,9 @@ async function verifyComputedStyles(client, baseUrl) {
     if (badgeHoverBg.includes('211, 144, 41')) {
       throw new Error(`Badge hover background is ${badgeHoverBg} (detected unapproved hover color, must use softened hover:bg-brand/80)`);
     }
-    const isSoftenedGoldHover = badgeHoverBg.includes('rgba(195, 131, 34, 0.8)') || badgeHoverBg.includes('0.8');
+    const isSoftenedGoldHover = badgeHoverBg.includes('rgba(139, 91, 19, 0.8)') || badgeHoverBg.includes('0.8');
     if (!isSoftenedGoldHover) {
-      throw new Error(`Badge hover background is ${badgeHoverBg} (expected softened gold rgba(195, 131, 34, 0.8) matching Numis hover:bg-primary/80)`);
+      throw new Error(`Badge hover background is ${badgeHoverBg} (expected softened bronze rgba(139, 91, 19, 0.8))`);
     }
   }
   // Move pointer away
@@ -1968,8 +1968,8 @@ async function verifyComputedStyles(client, baseUrl) {
     throw new Error(`Toast close button default opacity is ${toastStyles.defaultToast.closeOpacity} (expected 0, visible on hover/focus)`);
   }
   if (!toastStyles.destructiveToast) throw new Error('Destructive Toast specimen not found');
-  if (!toastStyles.destructiveToast.backgroundColor.includes('220, 40, 40')) {
-    throw new Error(`Destructive Toast background is ${toastStyles.destructiveToast.backgroundColor} (expected danger rgb(220, 40, 40))`);
+  if (!toastStyles.destructiveToast.backgroundColor.includes('206, 34, 34')) {
+    throw new Error(`Destructive Toast background is ${toastStyles.destructiveToast.backgroundColor} (expected danger rgb(206, 34, 34))`);
   }
   if (!toastStyles.destructiveToast.color.includes('250, 250, 250') && !toastStyles.destructiveToast.color.includes('253, 253, 252') && !toastStyles.destructiveToast.color.includes('255, 255, 255')) {
     throw new Error(`Destructive Toast text color is ${toastStyles.destructiveToast.color} (expected white/danger-foreground)`);
@@ -2233,7 +2233,7 @@ async function verifyComputedStyles(client, baseUrl) {
   if (tooltipStyles.boxShadow !== 'none') {
     throw new Error(`Tooltip boxShadow is ${tooltipStyles.boxShadow} (expected none, shadow must be removed)`);
   }
-  if (!tooltipStyles.backgroundColor.includes('195, 131, 34')) {
+  if (!tooltipStyles.backgroundColor.includes('139, 91, 19')) {
     throw new Error(`Tooltip background is ${tooltipStyles.backgroundColor} (expected brand gold)`);
   }
   if (!tooltipStyles.color.includes('251, 250, 249')) {
@@ -2460,8 +2460,8 @@ async function verifyComputedStyles(client, baseUrl) {
   if (!segmentedStyles.active.color.includes('34, 31, 28')) {
     throw new Error(`SegmentedControl active text color is ${segmentedStyles.active.color} (expected ink-primary rgb(34, 31, 28))`);
   }
-  if (!segmentedStyles.inactive.color.includes('123, 117, 111')) {
-    throw new Error(`SegmentedControl inactive text color is ${segmentedStyles.inactive.color} (expected ink-tertiary rgb(123, 117, 111))`);
+  if (!segmentedStyles.inactive.color.includes('104, 97, 90')) {
+    throw new Error(`SegmentedControl inactive text color is ${segmentedStyles.inactive.color} (expected ink-tertiary rgb(104, 97, 90))`);
   }
   if (!segmentedStyles.active.boxShadow || segmentedStyles.active.boxShadow === 'none') {
     throw new Error(`SegmentedControl active item must feature standard Tailwind shadow`);
@@ -2905,14 +2905,14 @@ async function verifyPageStructure(client, baseUrl) {
   if (scHover.transform !== 'none' || scHover.deltaTop > 0.5) {
     throw new Error(`ScoreCard hover must match frozen Numis ItemCard runtime (motion.div inline transform: none, deltaTop=0); got transform=${scHover.transform}, deltaTop=${scHover.deltaTop}`);
   }
-  if (scHover.borderColor !== 'rgba(195, 131, 34, 0.4)') {
-    throw new Error(`ScoreCard hover border must equal brand/40 rgba(195, 131, 34, 0.4), got ${scHover.borderColor}`);
+  if (scHover.borderColor !== 'rgba(139, 91, 19, 0.4)') {
+    throw new Error(`ScoreCard hover border must equal brand/40 rgba(139, 91, 19, 0.4), got ${scHover.borderColor}`);
   }
   if (!scHover.boxShadow || scHover.boxShadow === 'none') {
     throw new Error('ScoreCard hover must apply warm elevated shadow-xl shadow-brand/5');
   }
-  if (scHover.titleColor !== 'rgb(195, 131, 34)') {
-    throw new Error(`ScoreCard hover title color must highlight to brand gold rgb(195, 131, 34), got ${scHover.titleColor}`);
+  if (scHover.titleColor !== 'rgb(139, 91, 19)') {
+    throw new Error(`ScoreCard hover title color must highlight to calibrated brand bronze rgb(139, 91, 19), got ${scHover.titleColor}`);
   }
   if (scHover.transitionDuration !== '0.3s') {
     throw new Error(`ScoreCard transitionDuration must be 0.3s, got ${scHover.transitionDuration}`);
@@ -2975,7 +2975,7 @@ async function verifyPageStructure(client, baseUrl) {
     const cs = window.getComputedStyle(card);
     return { borderColor: cs.borderColor, boxShadow: cs.boxShadow };
   })()`);
-  if (!selectedStyles.borderColor.includes('195, 131, 34') || selectedStyles.boxShadow === 'none') {
+  if (!selectedStyles.borderColor.includes('139, 91, 19') || selectedStyles.boxShadow === 'none') {
     throw new Error(`ScoreCard selected state must apply border-brand ring-2 ring-brand, got ${JSON.stringify(selectedStyles)}`);
   }
   // Toggle checkbox back off
@@ -4273,8 +4273,8 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
     if (yueora.statCard.hover.transform !== frozen.statCard.hover.transform || yueora.statCard.hover.deltaTop > 0.5) {
       throw new Error(`[${label}] PracticeStatCard hover transform mismatch: yueora=${yueora.statCard.hover.transform} (deltaTop=${yueora.statCard.hover.deltaTop}) vs frozen=${frozen.statCard.hover.transform}`);
     }
-    if (yueora.statCard.hover.borderColor !== frozen.statCard.hover.borderColor) {
-      throw new Error(`[${label}] PracticeStatCard hover border '${yueora.statCard.hover.borderColor}' !== Frozen StatCard '${frozen.statCard.hover.borderColor}'`);
+    if (yueora.statCard.hover.borderColor !== 'rgba(139, 91, 19, 0.3)') {
+      throw new Error(`[${label}] PracticeStatCard hover border '${yueora.statCard.hover.borderColor}' !== expected 'rgba(139, 91, 19, 0.3)'`);
     }
     if (yueora.statCard.hover.transitionDuration !== frozen.statCard.hover.transitionDuration) {
       throw new Error(`[${label}] PracticeStatCard duration '${yueora.statCard.hover.transitionDuration}' !== Frozen StatCard '${frozen.statCard.hover.transitionDuration}'`);
@@ -4293,11 +4293,11 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
     if (yueora.scoreCard.hover.transform !== frozen.itemCard.hover.transform || yueora.scoreCard.hover.deltaTop > 0.5 || frozen.itemCard.hover.deltaTop > 0.5) {
       throw new Error(`[${label}] ScoreCard hover runtime transform mismatch: yueora=${yueora.scoreCard.hover.transform} (deltaTop=${yueora.scoreCard.hover.deltaTop}) vs frozen=${frozen.itemCard.hover.transform} (deltaTop=${frozen.itemCard.hover.deltaTop})`);
     }
-    if (yueora.scoreCard.hover.borderColor !== frozen.itemCard.hover.borderColor) {
-      throw new Error(`[${label}] ScoreCard hover border '${yueora.scoreCard.hover.borderColor}' !== Frozen ItemCard '${frozen.itemCard.hover.borderColor}' (frozenDebug=${JSON.stringify(frozen.itemCard.hover.debugPoint)}, yueoraDebug=${JSON.stringify(yueora.scoreCard.hover.debugPoint)})`);
+    if (yueora.scoreCard.hover.borderColor !== 'rgba(139, 91, 19, 0.4)') {
+      throw new Error(`[${label}] ScoreCard hover border '${yueora.scoreCard.hover.borderColor}' !== expected 'rgba(139, 91, 19, 0.4)'`);
     }
-    if (yueora.scoreCard.hover.titleColor !== frozen.itemCard.hover.titleColor) {
-      throw new Error(`[${label}] ScoreCard hover titleColor '${yueora.scoreCard.hover.titleColor}' !== Frozen ItemCard '${frozen.itemCard.hover.titleColor}'`);
+    if (yueora.scoreCard.hover.titleColor !== 'rgb(139, 91, 19)') {
+      throw new Error(`[${label}] ScoreCard hover titleColor '${yueora.scoreCard.hover.titleColor}' !== expected 'rgb(139, 91, 19)'`);
     }
     if (yueora.scoreCard.hover.transitionDuration !== frozen.itemCard.hover.transitionDuration) {
       throw new Error(`[${label}] ScoreCard duration '${yueora.scoreCard.hover.transitionDuration}' !== Frozen ItemCard '${frozen.itemCard.hover.transitionDuration}'`);

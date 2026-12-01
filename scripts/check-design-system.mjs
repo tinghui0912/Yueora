@@ -1,8 +1,9 @@
 import fs from 'fs';
 import path from 'path';
+import { pathToFileURL } from 'url';
 import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile, classifyTypographyScope, parseDsAllowAnnotation } from './lib/typography-scanner.mjs';
 import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
-import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
+import { scanColorProvenanceContent, extractCssVarCalls, parseTopLevelCssVar } from './lib/color-provenance-guard.mjs';
 
 // 1. Verify CSS Foundations & Token Integrity
 const INDEX_CSS_PATH = path.resolve('src/index.css');
@@ -113,24 +114,41 @@ function parseCssCustomProperties(cssContent) {
   return tokenMap;
 }
 
+function resolveCssValueHsl(rawExpr, ownerLabel, tokenMap, visited = new Set()) {
+  const val = String(rawExpr || '').trim();
+  const parsedVar = parseTopLevelCssVar(val);
+  if (parsedVar) {
+    if (parsedVar.name && parsedVar.name.startsWith('--numis-')) {
+      throw new Error(`Forbidden legacy --numis-* token reference in ${ownerLabel}: ${parsedVar.name}`);
+    }
+    if (parsedVar.name && tokenMap.has(parsedVar.name)) {
+      return resolveCssTokenHsl(parsedVar.name, tokenMap, new Set(visited));
+    }
+    if (parsedVar.fallback !== null) {
+      if (!parsedVar.fallback) {
+        throw new Error(`Empty CSS var() fallback for ${ownerLabel}: '${val}'`);
+      }
+      return resolveCssValueHsl(parsedVar.fallback, ownerLabel, tokenMap, new Set(visited));
+    }
+    throw new Error(`Missing CSS variable in src/index.css: ${parsedVar.rawName || val}`);
+  }
+  const hslMatch = val.match(/^([0-9.]+)\s+([0-9.]+)%\s+([0-9.]+)%$/);
+  if (!hslMatch) {
+    throw new Error(`Unparseable HSL triplet for ${ownerLabel}: '${val}'`);
+  }
+  return [parseFloat(hslMatch[1]), parseFloat(hslMatch[2]), parseFloat(hslMatch[3])];
+}
+
 function resolveCssTokenHsl(tokenName, tokenMap, visited = new Set()) {
   if (visited.has(tokenName)) {
-    throw new Error(`Cyclic CSS variable reference detected: ${tokenName}`);
+    throw new Error(`Cyclic CSS variable reference detected: ${[...visited, tokenName].join(' -> ')}`);
   }
   visited.add(tokenName);
   const raw = tokenMap.get(tokenName);
   if (!raw) {
     throw new Error(`Missing CSS variable in src/index.css: ${tokenName}`);
   }
-  const varMatch = raw.match(/var\((--[a-zA-Z0-9-]+)\)/);
-  if (varMatch) {
-    return resolveCssTokenHsl(varMatch[1], tokenMap, visited);
-  }
-  const hslMatch = raw.match(/^([0-9.]+)\s+([0-9.]+)%\s+([0-9.]+)%$/);
-  if (!hslMatch) {
-    throw new Error(`Unparseable HSL triplet for ${tokenName}: '${raw}'`);
-  }
-  return [parseFloat(hslMatch[1]), parseFloat(hslMatch[2]), parseFloat(hslMatch[3])];
+  return resolveCssValueHsl(raw, tokenName, tokenMap, visited);
 }
 
 export const WCAG_AA_PASSING_PAIRS = [
@@ -138,24 +156,38 @@ export const WCAG_AA_PASSING_PAIRS = [
   { name: 'ink-primary on canvas', fg: '--ink-primary', bg: '--surface-canvas', min: 4.5 },
   { name: 'ink-secondary on panel', fg: '--ink-secondary', bg: '--surface-panel', min: 4.5 },
   { name: 'ink-secondary on canvas', fg: '--ink-secondary', bg: '--surface-canvas', min: 4.5 },
+  { name: 'ink-tertiary on panel', fg: '--ink-tertiary', bg: '--surface-panel', min: 4.5 },
+  { name: 'ink-tertiary on canvas', fg: '--ink-tertiary', bg: '--surface-canvas', min: 4.5 },
+  { name: 'ink-tertiary on neutral-muted', fg: '--ink-tertiary', bg: '--neutral-muted', min: 4.5 },
+  { name: 'brand-foreground on brand', fg: '--brand-foreground', bg: '--brand', min: 4.5 },
+  { name: 'brand text on panel', fg: '--brand', bg: '--surface-panel', min: 4.5 },
+  { name: 'brand text on canvas', fg: '--brand', bg: '--surface-canvas', min: 4.5 },
+  { name: 'brand-soft-foreground on brand-soft', fg: '--brand-soft-foreground', bg: '--brand-soft', min: 4.5 },
   { name: 'danger-foreground on danger', fg: '--danger-foreground', bg: '--danger', min: 4.5 },
-  { name: 'ink-primary on info', fg: '--ink-primary', bg: '--info', min: 4.5 },
+  { name: 'danger text on panel', fg: '--danger', bg: '--surface-panel', min: 4.5 },
+  { name: 'success text on panel', fg: '--success', bg: '--surface-panel', min: 4.5 },
+  { name: 'success text on success-soft', fg: '--success', bg: '--success-soft', min: 4.5 },
+  { name: 'warning text on panel', fg: '--warning', bg: '--surface-panel', min: 4.5 },
+  { name: 'warning text on warning-soft', fg: '--warning', bg: '--warning-soft', min: 4.5 },
+  { name: 'line-control boundary on panel', fg: '--line-control', bg: '--surface-panel', min: 3.0 },
+  { name: 'line-control boundary on canvas', fg: '--line-control', bg: '--surface-canvas', min: 3.0 },
+  { name: 'control-track switch off vs panel', fg: '--control-track', bg: '--surface-panel', min: 3.0 },
+  { name: 'control-track switch off vs canvas thumb', fg: '--control-track', bg: '--surface-canvas', min: 3.0 },
 ];
 
-export const FROZEN_REFERENCE_PRESERVED_PAIRS = [
-  { name: 'brand-foreground on brand', fg: '--brand-foreground', bg: '--brand', min: 3.0, expectedRatio: 3.06, role: 'Frozen Numis reference-preserved contrast pair. Known contrast limitation for ordinary small text (~3.06:1). Preserved intentionally to maintain visual truth; accessibility improvements must not recolor the frozen Numis palette.' },
-  { name: 'ink-tertiary on panel', fg: '--ink-tertiary', bg: '--surface-panel', min: 4.0, expectedRatio: 4.44, role: 'Frozen Numis reference-preserved muted-text pair. Below WCAG AA normal-text threshold (~4.44:1); preserved as frozen visual truth.' },
-  { name: 'ink-tertiary on canvas', fg: '--ink-tertiary', bg: '--surface-canvas', min: 4.0, expectedRatio: 4.26, role: 'Frozen Numis reference-preserved muted-text pair. Below WCAG AA normal-text threshold (~4.26:1); preserved as frozen visual truth.' },
-];
+export const FROZEN_REFERENCE_PRESERVED_PAIRS = [];
 
 export const CANONICAL_CONTRAST_PAIRS = [
   ...WCAG_AA_PASSING_PAIRS,
   ...FROZEN_REFERENCE_PRESERVED_PAIRS,
 ];
 
-function verifyContrastIntegrity(issues = []) {
-  if (!fs.existsSync(INDEX_CSS_PATH)) return issues;
-  const css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+export function verifyContrastIntegrity(issues = [], cssOverride = null) {
+  let css = cssOverride;
+  if (css === null || css === undefined) {
+    if (!fs.existsSync(INDEX_CSS_PATH)) return issues;
+    css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+  }
   const tokenMap = parseCssCustomProperties(css);
 
   WCAG_AA_PASSING_PAIRS.forEach((pair) => {
@@ -207,18 +239,90 @@ function verifyContrastIntegrity(issues = []) {
   return issues;
 }
 
-function verifyFoundations(issues = []) {
-  if (!fs.existsSync(INDEX_CSS_PATH)) {
-    issues.push({
-      file: 'src/index.css',
-      line: 1,
-      matched: 'Missing file',
-      message: 'src/index.css was not found.',
-    });
-    return issues;
+export function verifyFoundations(issues = [], cssOverride = null) {
+  let css = cssOverride;
+  if (css === null || css === undefined) {
+    if (!fs.existsSync(INDEX_CSS_PATH)) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: 'Missing file',
+        message: 'src/index.css was not found.',
+      });
+      return issues;
+    }
+    css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+  }
+  const tokenMap = parseCssCustomProperties(css);
+  const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // Verify every var(--...) usage across src/index.css resolves to a declared variable or legal fallback
+  for (const call of extractCssVarCalls(cssNoComments)) {
+    if (call.malformed || !call.name) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: call.full,
+        message: `Malformed or invalid CSS variable call '${call.full}' in src/index.css.`,
+      });
+      continue;
+    }
+    if (call.name.startsWith('--numis-')) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: call.name,
+        message: `Forbidden legacy Numis CSS variable ${call.name} in src/index.css.`,
+      });
+      continue;
+    }
+    if (call.fallback !== null) {
+      if (!call.fallback) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: call.full,
+          message: `Empty CSS var() fallback in '${call.full}' in src/index.css.`,
+        });
+      }
+    } else if (!tokenMap.has(call.name)) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: `Undefined var(${call.name})`,
+        message: `Undefined CSS variable reference var(${call.name}) in src/index.css.`,
+      });
+    }
   }
 
-  const css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+  // Detect cyclic CSS variable definitions across all custom properties (including multi-node A -> B -> C -> A cycles)
+  const reportedCycles = new Set();
+  const checkPropCycle = (prop, stack = new Set()) => {
+    if (stack.has(prop)) {
+      const cycleKey = [...stack].sort().join(',');
+      if (!reportedCycles.has(cycleKey)) {
+        reportedCycles.add(cycleKey);
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: prop,
+          message: `Cyclic CSS variable reference detected: ${[...stack, prop].join(' -> ')}`,
+        });
+      }
+      return;
+    }
+    const raw = tokenMap.get(prop);
+    if (!raw) return;
+    stack.add(prop);
+    for (const c of extractCssVarCalls(raw)) {
+      if (c.name && tokenMap.has(c.name)) {
+        checkPropCycle(c.name, new Set(stack));
+      }
+    }
+  };
+  for (const prop of tokenMap.keys()) {
+    checkPropCycle(prop);
+  }
 
   // Verify typography utilities match single source of truth (SEMANTIC_ROLES) 1:1
   REQUIRED_TYPOGRAPHY.forEach((role) => {
@@ -322,30 +426,9 @@ function verifyFoundations(issues = []) {
     }
   });
 
-  // Verify frozen Numis reference tokens exist and match canonical values
-  Object.entries(NUMIS_REFERENCE_MANIFEST.referenceTokens).forEach(([name, expectedVal]) => {
-    const regex = new RegExp(`${name}:\\s*([^;]+);`);
-    const match = css.match(regex);
-    if (!match) {
-      issues.push({
-        file: 'src/index.css',
-        line: 1,
-        matched: name,
-        message: `Frozen Numis reference token ${name} is missing from src/index.css.`,
-      });
-    } else if (!match[1].includes(expectedVal)) {
-      issues.push({
-        file: 'src/index.css',
-        line: 1,
-        matched: match[0],
-        message: `Frozen Numis reference token ${name} value '${match[1].trim()}' does not match canonical value '${expectedVal}'.`,
-      });
-    }
-  });
-
-  // Verify semantic tokens map to frozen Numis reference tokens or recipes
-  // Verify semantic tokens map to frozen Numis reference tokens
-  Object.entries(YUEORA_SEMANTIC_COLOR_ALIASES).forEach(([token, expectedVal]) => {
+  // Verify Yueora semantic color tokens exist, use valid syntax, and resolve cleanly without missing targets or cycles
+  // (WCAG contrast integrity enforces color legibility; Numis historical values never veto Yueora palette refinements)
+  Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).forEach((token) => {
     const regex = new RegExp(`${token}:\\s*([^;]+);`);
     const match = css.match(regex);
     if (!match) {
@@ -355,18 +438,35 @@ function verifyFoundations(issues = []) {
         matched: token,
         message: `Semantic token ${token} is missing from src/index.css.`,
       });
-    } else if (match[1].trim() !== expectedVal.trim()) {
-      issues.push({
-        file: 'src/index.css',
-        line: 1,
-        matched: token,
-        message: `Semantic token ${token} must reference '${expectedVal}' (got '${match[1].trim()}').`,
-      });
+    } else {
+      const actualVal = match[1].trim();
+      const isHsl = /^\d+(\.\d+)?\s+\d+(\.\d+)?%\s+\d+(\.\d+)?%$/.test(actualVal);
+      const parsedVar = parseTopLevelCssVar(actualVal);
+      const isValidVar = Boolean(parsedVar && parsedVar.name && !parsedVar.name.startsWith('--numis-'));
+      if (!isHsl && !isValidVar) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: token,
+          message: `Semantic token ${token} has invalid value '${actualVal}' (expected HSL triplet or semantic var(--...)).`,
+        });
+      } else {
+        try {
+          resolveCssTokenHsl(token, tokenMap);
+        } catch (err) {
+          issues.push({
+            file: 'src/index.css',
+            line: 1,
+            matched: token,
+            message: err.message,
+          });
+        }
+      }
     }
   });
 
-  // Verify internal compatibility tokens map to frozen Numis reference tokens
-  Object.entries(YUEORA_COMPATIBILITY_COLOR_ALIASES).forEach(([token, expectedVal]) => {
+  // Verify internal compatibility tokens map cleanly to Yueora semantic tokens (never --numis-*) and resolve without cycles
+  Object.keys(YUEORA_COMPATIBILITY_COLOR_ALIASES).forEach((token) => {
     const regex = new RegExp(`${token}:\\s*([^;]+);`);
     const match = css.match(regex);
     if (!match) {
@@ -376,19 +476,33 @@ function verifyFoundations(issues = []) {
         matched: token,
         message: `Compatibility token ${token} is missing from src/index.css.`,
       });
-    } else if (match[1].trim() !== expectedVal.trim()) {
-      issues.push({
-        file: 'src/index.css',
-        line: 1,
-        matched: token,
-        message: `Compatibility token ${token} must reference '${expectedVal}' (got '${match[1].trim()}').`,
-      });
+    } else {
+      const actualVal = match[1].trim();
+      const parsedVar = parseTopLevelCssVar(actualVal);
+      if (!parsedVar || !parsedVar.name || parsedVar.name.startsWith('--numis-')) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: token,
+          message: `Compatibility token ${token} must map to a valid Yueora semantic var(--...) token (got '${actualVal}').`,
+        });
+      } else {
+        try {
+          resolveCssTokenHsl(token, tokenMap);
+        } catch (err) {
+          issues.push({
+            file: 'src/index.css',
+            line: 1,
+            matched: token,
+            message: err.message,
+          });
+        }
+      }
     }
   });
 
-  // Verify frozen shadow / elevation recipes match NumisCollection standard shadow specifications
-  Object.entries(ELEVATION_REFERENCE_MANIFEST).forEach(([shadowName, expectedVal]) => {
-    const normalizedExpected = expectedVal.replace(/\s+/g, ' ').trim();
+  // Verify elevation shadow custom properties exist and are valid non-empty CSS box-shadow definitions
+  Object.keys(ELEVATION_REFERENCE_MANIFEST).forEach((shadowName) => {
     const shadowRegex = new RegExp(`${shadowName}:\\s*([^;]+);`);
     const match = css.match(shadowRegex);
     if (!match) {
@@ -396,16 +510,16 @@ function verifyFoundations(issues = []) {
         file: 'src/index.css',
         line: 1,
         matched: shadowName,
-        message: `Elevation reference shadow ${shadowName} is missing from src/index.css.`,
+        message: `Elevation shadow token ${shadowName} is missing from src/index.css.`,
       });
     } else {
       const normalizedActual = match[1].replace(/\s+/g, ' ').trim();
-      if (normalizedActual !== normalizedExpected) {
+      if (!normalizedActual || normalizedActual === 'none' || /#[0-9a-fA-F]{3,8}\b/.test(normalizedActual)) {
         issues.push({
           file: 'src/index.css',
           line: 1,
           matched: match[0],
-          message: `Elevation reference shadow ${shadowName} value '${normalizedActual}' does not match canonical Numis recipe '${normalizedExpected}'.`,
+          message: `Elevation shadow token ${shadowName} has invalid value '${normalizedActual}'.`,
         });
       }
     }
@@ -1586,10 +1700,6 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
 
   return issues;
 }
-verifyNavigationAndSurfaceContracts(totalViolations);
-verifyContrastIntegrity(totalViolations);
-
-// Phase 8: Verify Application Visual-Rendering Token Invariant (src/lib)
 function verifyRenderingCodeTokens(issues = []) {
   const RENDERING_DIR = path.resolve('src/lib');
   if (!fs.existsSync(RENDERING_DIR)) return issues;
@@ -1656,7 +1766,6 @@ function verifyRenderingCodeTokens(issues = []) {
   scanRenderingDir(RENDERING_DIR);
   return issues;
 }
-verifyRenderingCodeTokens(totalViolations);
 
 // Phase 9: Verify Button Semantic API & Page Appearance Ownership (Visual Freedom Contraction)
 function verifyVisualFreedomContraction(issues = []) {
@@ -1768,7 +1877,6 @@ function verifyVisualFreedomContraction(issues = []) {
 
   return issues;
 }
-verifyVisualFreedomContraction(totalViolations);
 
 let totalColorProvenanceFilesCount = 0;
 function verifyCodebaseColorProvenance(issues = []) {
@@ -1793,57 +1901,164 @@ function verifyCodebaseColorProvenance(issues = []) {
   }
   return issues;
 }
-verifyCodebaseColorProvenance(totalViolations);
 
-// Verify Authorized Visual Recipes (Numis-reference + Yueora-native) and 100% Component Provenance Coverage
-const recipeViolations = verifyVisualRecipes();
-totalViolations.push(...recipeViolations);
-const coverageViolations = verifyComponentProvenanceCoverage();
-totalViolations.push(...coverageViolations);
+export function verifyAriaInvalidPriority(issues = [], overrides = {}) {
+  const TARGETS = [
+    { file: 'src/components/ui/input.jsx', component: 'Input', tag: '<input' },
+    { file: 'src/components/ui/textarea.jsx', component: 'Textarea', tag: '<textarea' },
+    { file: 'src/components/ui/select.jsx', component: 'SelectTrigger', tag: '<SelectPrimitive.Trigger' },
+    { file: 'src/components/ui/select.jsx', component: 'NativeSelect', tag: '<select' },
+  ];
 
-if (totalViolations.length === 0) {
-  console.log('✅ Design System integrity checks passed.');
-  console.log(`   - Verified ${REQUIRED_TYPOGRAPHY.length} semantic typography roles in src/index.css`);
-  console.log(`   - Verified ${Object.keys(NUMIS_ROOT_TOKENS).length} frozen Numis reference tokens, ${Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).length} Yueora semantic color mappings, ${Object.keys(YUEORA_COMPATIBILITY_COLOR_ALIASES).length} compatibility color mappings, and ${Object.keys(ELEVATION_SHADOW_TOKENS).length} elevation shadow tokens in src/index.css`);
-  console.log(`   - Verified full codebase color provenance & Numis reference allowlist across ${totalColorProvenanceFilesCount} files in src/ (zero unknown physical colors)`);
-  console.log(`   - Verified ${REQUIRED_SURFACE_AND_BRAND_TOKENS.length} canonical surface/brand tokens in src/index.css`);
-  console.log(`   - Verified ${CANONICAL_CONTROL_TOKENS.length} canonical control tokens & ${REQUIRED_CONTROL_UTILITIES.length} utilities`);
-  console.log(`   - Verified ${CANONICAL_ICON_TOKENS.length} canonical icon tokens & ${REQUIRED_ICON_UTILITIES.length} utilities`);
-  console.log(`   - Verified primitive token consumption contracts (Button, IconButton, Input, SearchTrigger, ChoiceCard)`);
-  console.log(`   - Verified document landmark integrity (AppShell/PublicShell own main, AppPage does not nest main)`);
-  console.log(`   - Verified jsconfig exclusion integrity (zero excluded UI primitives imported by application)`);
-  console.log(`   - Verified legacy color token retirement (zero legacy tokens in application pages or active primitives)`);
-  console.log(`   - Verified zero direct primitive-* token utilities consumed in application JSX`);
-  console.log(`   - Verified brand-soft vs brand-wash integrity (zero arbitrary bg-brand/opacity in application code)`);
-  console.log(`   - Verified prohibited brand-soft contexts in named shared components (ChoiceCard, OptionGroup, VirtualKeyboard, SidebarNavItem, LibrarySubRail, Settings)`);
-  console.log(`   - Verified zero dead chart-* tokens and zero retired tokens in tailwind.config.js`);
-  console.log(`   - Verified planar navigation active states and planar secondary/outline buttons (Button, IconButton, Sidebar, Library, Performances, Pricing, Preview)`);
-  console.log(`   - Verified planar shell & tab triggers (TabsTrigger, PublicHeader)`);
-  console.log(`   - Verified Neutral Active Shadow Guard (zero bg-neutral-muted with shadow across all pages and components)`);
-  console.log(`   - Verified Standard Panel planar standard & planar controls (buttons, inputs, and standard panels are flat by default)`);
-  console.log(`   - Verified planar container integrity across core application pages (Notifications, Imports, About, Help, Library, DesignSystemPreview)`);
-  console.log(`   - Verified Surface API simplification (zero paper tone/elevation in Surface component or consumers)`);
-  console.log(`   - Verified retired paper tokens & MusicPaper completely removed from product code (zero exceptions)`);
-  console.log(`   - Verified zero DialogTitle typography overrides & zero conflicting font-size overrides on semantic typography`);
-  console.log('   - Verified Page Typography Ownership & Consumption (zero raw font-size, font-display, uppercase, or tracking across all pages in src/pages)');
-  console.log(`   - Verified Button Semantic API & Visual Freedom Contraction (zero variant= props, zero legacy aliases, zero hero/default sizes)`);
-  console.log(`   - Verified Page Appearance Ownership (zero arbitrary/generic radii, zero arbitrary/generic shadows, zero raw physical colors in src/pages)`);
-  console.log(`   - Verified Button Visual Ownership Guard (zero button appearance overrides in page JSX)`);
-  console.log(`   - Verified documentation and AI instruction truth sync (AGENTS.md & docs/design-system.md)`);
-  console.log(`   - Verified zero banned full-width Landing surfaces`);
-  console.log(`   - Verified retired tokens permanently removed and forbidden from product code`);
-  console.log(`   - Verified standard AppPage adoption on core overview and detail pages`);
-  console.log(`   - Verified visual-rendering token invariant across application rendering modules (src/lib)`);
-  console.log(`   - Verified ${YUEORA_AUTHORIZED_RECIPES.length} authorized visual recipes (${YUEORA_NUMIS_RECIPES.length} numis-reference, ${YUEORA_NATIVE_RECIPES.length} yueora-native) and ${Object.keys(COMPONENT_PROVENANCE_INDEX).length} registered components (100% coverage)`);
-  console.log('   - Verified Page Native Interactive Guard (zero raw button, select, textarea, or visible input in src/pages)');
-  console.log(`   - Verified contrast integrity: ${WCAG_AA_PASSING_PAIRS.length} pairs meet WCAG AA normal text threshold (>= 4.5:1), and ${FROZEN_REFERENCE_PRESERVED_PAIRS.length} frozen Numis reference pairs preserved as visual truth (brand-foreground on brand ~3.06:1, ink-tertiary ~4.02:1 - 4.44:1)`);
-  console.log(`   - Scanned ${scannedFilesCount} JSX files across ${SCAN_DIRECTORIES.length} root directories\n`);
-  process.exit(0);
-} else {
-  console.error(`⚠️ Found ${totalViolations.length} Design System violations:\n`);
-  totalViolations.forEach((v) => {
-    console.error(`  ${v.file}:${v.line} - [${v.matched}] ${v.message}`);
+  for (const { file, component, tag } of TARGETS) {
+    const content = overrides[file] !== undefined
+      ? overrides[file]
+      : fs.existsSync(path.resolve(file))
+        ? fs.readFileSync(path.resolve(file), 'utf8')
+        : null;
+    if (!content) continue;
+    const compMatch = content.match(new RegExp(`const\\s+${component}\\s*=\\s*React\\.forwardRef\\(([\\s\\S]*?)\\n\\s*const\\s+|const\\s+${component}\\s*=\\s*React\\.forwardRef\\(([\\s\\S]*)`));
+    const block = compMatch ? (compMatch[1] || compMatch[2]) : content;
+    const hasDestructuredAria = /'aria-invalid'\s*:\s*ariaInvalid[\s\S]*?\.\.\.props/.test(block);
+    const ariaAfterSpread = new RegExp(`${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?\\{\\.\\.\\.props\\}[\\s\\S]*?aria-invalid=\\{hasError\\s*\\?\\s*true\\s*:\\s*ariaInvalid\\}`).test(block);
+    const hasDuplicateAria = (block.match(/\baria-invalid=/g) || []).length > 1;
+    if (!hasDestructuredAria || !ariaAfterSpread || hasDuplicateAria) {
+      issues.push({
+        file,
+        line: 1,
+        matched: `${component} aria-invalid`,
+        message: `${component} in ${file} must destructure 'aria-invalid': ariaInvalid before ...props and set aria-invalid={hasError ? true : ariaInvalid} after {...props} with zero duplicate attributes.`,
+      });
+    }
+  }
+  return issues;
+}
+
+export function verifyBatch1FormPrimitives(issues = [], overrides = {}) {
+  const BATCH1_CHECKS = [
+    {
+      file: 'src/components/ui/input.jsx',
+      required: ['h-control-xl', 'md:h-control-md', 'border-line-control', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['border-input', 'ring-ring', 'bg-background'],
+    },
+    {
+      file: 'src/components/ui/textarea.jsx',
+      required: ['border-line-control', 'shadow-control', 'focus-visible:ring-brand', 'hasError'],
+      forbidden: ['border-input', 'ring-ring', 'bg-background'],
+    },
+    {
+      file: 'src/components/ui/select.jsx',
+      required: ['h-control-xl', 'md:h-control-md', 'min-h-control-xl', 'border-line-control', 'shadow-control', 'focus-visible:ring-brand', 'focus:bg-neutral-hover'],
+      forbidden: ['border-input', 'ring-ring', 'bg-background', 'focus:bg-brand-soft'],
+    },
+    {
+      file: 'src/components/ui/switch.jsx',
+      required: ['bg-control-track', 'bg-brand', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['bg-input', 'ring-ring', 'ring-offset-background'],
+    },
+    {
+      file: 'src/components/ui/checkbox.jsx',
+      required: ['border-line-control', 'border-brand', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['border-input', 'ring-ring', 'bg-accent'],
+    },
+    {
+      file: 'src/components/ui/radio-group.jsx',
+      required: ['border-line-control', 'border-brand', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['border-input', 'ring-ring', 'bg-accent'],
+    },
+  ];
+
+  BATCH1_CHECKS.forEach(({ file, required, forbidden }) => {
+    const content = overrides[file] !== undefined
+      ? overrides[file]
+      : fs.existsSync(path.resolve(file))
+        ? fs.readFileSync(path.resolve(file), 'utf8')
+        : null;
+    if (content === null) {
+      issues.push({ file, line: 1, matched: 'Missing primitive', message: `Primitive file ${file} does not exist.` });
+      return;
+    }
+    required.forEach((tok) => {
+      if (!content.includes(tok)) {
+        issues.push({ file, line: 1, matched: `Missing ${tok}`, message: `Batch 1 form primitive ${file} must consume unified Yueora token '${tok}'.` });
+      }
+    });
+    forbidden.forEach((tok) => {
+      const re = new RegExp(`(?<![a-zA-Z0-9_-])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-zA-Z0-9_-])`);
+      if (re.test(content)) {
+        issues.push({ file, line: 1, matched: tok, message: `Batch 1 form primitive ${file} must not consume retired/legacy token '${tok}'.` });
+      }
+    });
   });
-  console.error('\nPlease resolve these violations by adhering to canonical tokens and primitives.\n');
-  process.exit(1);
+
+  verifyAriaInvalidPriority(issues, overrides);
+  return issues;
+}
+
+const IS_MAIN_MODULE = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+function runAllChecks() {
+  verifyNavigationAndSurfaceContracts(totalViolations);
+  verifyContrastIntegrity(totalViolations);
+  verifyBatch1FormPrimitives(totalViolations);
+  verifyRenderingCodeTokens(totalViolations);
+  verifyVisualFreedomContraction(totalViolations);
+  verifyCodebaseColorProvenance(totalViolations);
+
+  // Verify Authorized Visual Recipes (Numis-reference + Yueora-native) and 100% Component Provenance Coverage
+  const recipeViolations = verifyVisualRecipes();
+  totalViolations.push(...recipeViolations);
+  const coverageViolations = verifyComponentProvenanceCoverage();
+  totalViolations.push(...coverageViolations);
+
+  if (totalViolations.length === 0) {
+    console.log('✅ Design System integrity checks passed.');
+    console.log(`   - Verified ${REQUIRED_TYPOGRAPHY.length} semantic typography roles in src/index.css`);
+    console.log(`   - Verified ${Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).length} Yueora Foundations color tokens, ${Object.keys(YUEORA_COMPATIBILITY_COLOR_ALIASES).length} compatibility aliases, and ${Object.keys(ELEVATION_SHADOW_TOKENS).length} elevation shadow tokens in src/index.css`);
+    console.log(`   - Verified full codebase color provenance & token contracts across ${totalColorProvenanceFilesCount} files in src/ (zero unknown physical colors)`);
+    console.log(`   - Verified ${REQUIRED_SURFACE_AND_BRAND_TOKENS.length} canonical surface/brand tokens in src/index.css`);
+    console.log(`   - Verified ${CANONICAL_CONTROL_TOKENS.length} canonical control tokens & ${REQUIRED_CONTROL_UTILITIES.length} utilities`);
+    console.log(`   - Verified ${CANONICAL_ICON_TOKENS.length} canonical icon tokens & ${REQUIRED_ICON_UTILITIES.length} utilities`);
+    console.log(`   - Verified primitive token consumption contracts (Button, IconButton, Input, SearchTrigger, ChoiceCard)`);
+    console.log(`   - Verified document landmark integrity (AppShell/PublicShell own main, AppPage does not nest main)`);
+    console.log(`   - Verified jsconfig exclusion integrity (zero excluded UI primitives imported by application)`);
+    console.log(`   - Verified legacy color token retirement (zero legacy tokens in application pages or active primitives)`);
+    console.log(`   - Verified zero direct primitive-* token utilities consumed in application JSX`);
+    console.log(`   - Verified brand-soft vs brand-wash integrity (zero arbitrary bg-brand/opacity in application code)`);
+    console.log(`   - Verified prohibited brand-soft contexts in named shared components (ChoiceCard, OptionGroup, VirtualKeyboard, SidebarNavItem, LibrarySubRail, Settings)`);
+    console.log(`   - Verified zero dead chart-* tokens and zero retired tokens in tailwind.config.js`);
+    console.log(`   - Verified planar navigation active states and planar secondary/outline buttons (Button, IconButton, Sidebar, Library, Performances, Pricing, Preview)`);
+    console.log(`   - Verified planar shell & tab triggers (TabsTrigger, PublicHeader)`);
+    console.log(`   - Verified Neutral Active Shadow Guard (zero bg-neutral-muted with shadow across all pages and components)`);
+    console.log(`   - Verified Standard Panel planar standard & planar controls (buttons, inputs, and standard panels are flat by default)`);
+    console.log(`   - Verified planar container integrity across core application pages (Notifications, Imports, About, Help, Library, DesignSystemPreview)`);
+    console.log(`   - Verified Surface API simplification (zero paper tone/elevation in Surface component or consumers)`);
+    console.log(`   - Verified retired paper tokens & MusicPaper completely removed from product code (zero exceptions)`);
+    console.log(`   - Verified zero DialogTitle typography overrides & zero conflicting font-size overrides on semantic typography`);
+    console.log('   - Verified Page Typography Ownership & Consumption (zero raw font-size, font-display, uppercase, or tracking across all pages in src/pages)');
+    console.log(`   - Verified Button Semantic API & Visual Freedom Contraction (zero variant= props, zero legacy aliases, zero hero/default sizes)`);
+    console.log(`   - Verified Page Appearance Ownership (zero arbitrary/generic radii, zero arbitrary/generic shadows, zero raw physical colors in src/pages)`);
+    console.log(`   - Verified Button Visual Ownership Guard (zero button appearance overrides in page JSX)`);
+    console.log(`   - Verified documentation and AI instruction truth sync (AGENTS.md & docs/design-system.md)`);
+    console.log(`   - Verified zero banned full-width Landing surfaces`);
+    console.log(`   - Verified retired tokens permanently removed and forbidden from product code`);
+    console.log(`   - Verified standard AppPage adoption on core overview and detail pages`);
+    console.log(`   - Verified visual-rendering token invariant across application rendering modules (src/lib)`);
+    console.log(`   - Verified ${YUEORA_AUTHORIZED_RECIPES.length} authorized visual recipes (${YUEORA_NUMIS_RECIPES.length} numis-reference, ${YUEORA_NATIVE_RECIPES.length} yueora-native) and ${Object.keys(COMPONENT_PROVENANCE_INDEX).length} registered components (100% coverage)`);
+    console.log('   - Verified Page Native Interactive Guard (zero raw button, select, textarea, or visible input in src/pages)');
+    console.log(`   - Verified WCAG AA contrast integrity: all ${WCAG_AA_PASSING_PAIRS.length} text & UI boundary pairs pass >= 4.5:1 / >= 3.0:1 cleanly`);
+    console.log(`   - Scanned ${scannedFilesCount} JSX files across ${SCAN_DIRECTORIES.length} root directories\n`);
+    process.exit(0);
+  } else {
+    console.error(`⚠️ Found ${totalViolations.length} Design System violations:\n`);
+    totalViolations.forEach((v) => {
+      console.error(`  ${v.file}:${v.line} - [${v.matched}] ${v.message}`);
+    });
+    console.error('\nPlease resolve these violations by adhering to canonical tokens and primitives.\n');
+    process.exit(1);
+  }
+}
+
+if (IS_MAIN_MODULE) {
+  runAllChecks();
 }

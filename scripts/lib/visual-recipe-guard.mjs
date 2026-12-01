@@ -212,32 +212,35 @@ export function getProtectedSemanticCategory(token) {
   return `${modKey}::${category}`;
 }
 
-function extractStringsFromNode(node) {
+function extractStringsFromNode(node, constMap = null, visitedIds = new Set()) {
   const res = [];
   if (!node) return res;
   if (node.type === 'StringLiteral') {
     res.push(node.value);
+  } else if (node.type === 'Identifier' && constMap && constMap.has(node.name) && !visitedIds.has(node.name)) {
+    visitedIds.add(node.name);
+    res.push(...extractStringsFromNode(constMap.get(node.name), constMap, visitedIds));
   } else if (node.type === 'TemplateLiteral') {
     for (const q of node.quasis) {
       if (q.value?.raw) res.push(q.value.raw);
     }
   } else if (node.type === 'JSXExpressionContainer') {
-    res.push(...extractStringsFromNode(node.expression));
+    res.push(...extractStringsFromNode(node.expression, constMap, visitedIds));
   } else if (node.type === 'ConditionalExpression') {
-    res.push(...extractStringsFromNode(node.consequent));
-    res.push(...extractStringsFromNode(node.alternate));
+    res.push(...extractStringsFromNode(node.consequent, constMap, visitedIds));
+    res.push(...extractStringsFromNode(node.alternate, constMap, visitedIds));
   } else if (node.type === 'LogicalExpression') {
-    res.push(...extractStringsFromNode(node.right));
+    res.push(...extractStringsFromNode(node.right, constMap, visitedIds));
   } else if (node.type === 'CallExpression') {
     for (const arg of node.arguments) {
-      res.push(...extractStringsFromNode(arg));
+      res.push(...extractStringsFromNode(arg, constMap, visitedIds));
     }
   } else if (node.type === 'ArrowFunctionExpression' || node.type === 'FunctionExpression') {
-    res.push(...extractStringsFromNode(node.body));
+    res.push(...extractStringsFromNode(node.body, constMap, visitedIds));
   } else if (node.type === 'BlockStatement') {
     for (const stmt of node.body) {
       if (stmt.type === 'ReturnStatement') {
-        res.push(...extractStringsFromNode(stmt.argument));
+        res.push(...extractStringsFromNode(stmt.argument, constMap, visitedIds));
       }
     }
   }
@@ -276,6 +279,16 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
 
   const ast = parser.parse(fileContent, { sourceType: 'module', plugins: ['jsx'] });
   const rawTokens = new Set();
+  const constMap = new Map();
+  for (const stmt of ast.program.body) {
+    if (stmt.type === 'VariableDeclaration' && stmt.kind === 'const') {
+      for (const d of stmt.declarations) {
+        if (d.id?.type === 'Identifier' && d.init) {
+          constMap.set(d.id.name, d.init);
+        }
+      }
+    }
+  }
 
   function addString(str) {
     if (!str) return;
@@ -296,7 +309,7 @@ export function extractRecipeUnitTokens(filePath, fileContent, recipe) {
   }
 
   function addNode(node) {
-    extractStringsFromNode(node).forEach(addString);
+    extractStringsFromNode(node, constMap).forEach(addString);
   }
 
   if (unitDef.type === 'cva-base') {
@@ -1075,9 +1088,9 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
         }
       }
 
-      // 2c. Source-to-Manifest Protected Semantic Category Verification
-      // Allows omitting ONLY classes proven neutralized at runtime by frozen Framer Motion inline styles.
-      const neutralizedSet = new Set();
+      // 2c. Read-only Historical Reference Citation Integrity (No visual veto over Yueora)
+      // Verifies that if runtimeNeutralization metadata is present for historical docs, its frozen proof matches;
+      // Yueora owns its visual tokens/categories independently and is never blocked for omitting Numis categories.
       if (recipe.runtimeNeutralization) {
         const rn = recipe.runtimeNeutralization;
         const hasValidProof =
@@ -1096,31 +1109,7 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
             matched: recipe.id,
             message: `Recipe '${recipe.id}' claims runtimeNeutralization without valid frozen fixture <motion.div animate=...> proof. Fail closed.`,
           });
-        } else {
-          for (const nc of rn.neutralizedSourceClasses) {
-            const cat = getProtectedSemanticCategory(nc);
-            if (cat) neutralizedSet.add(cat);
-          }
         }
-      }
-
-      const sourceProtectedCats = new Set(
-        (recipe.sourceClasses || []).map(getProtectedSemanticCategory).filter(Boolean)
-      );
-      const yueoraProtectedCats = new Set(
-        (recipe.yueoraClasses || []).map(getProtectedSemanticCategory).filter(Boolean)
-      );
-
-      const missingProtectedCats = [...sourceProtectedCats].filter(
-        (c) => !yueoraProtectedCats.has(c) && !neutralizedSet.has(c)
-      );
-      if (missingProtectedCats.length > 0) {
-        issues.push({
-          file: 'scripts/lib/numis-visual-provenance-manifest.mjs',
-          line: 1,
-          matched: recipe.id,
-          message: `Recipe '${recipe.id}' drops protected Numis visual category '${missingProtectedCats.join(', ')}' from frozen source '${recipe.source?.file}:${recipe.source?.line}'. Fail closed.`,
-        });
       }
     } else if (recipe.origin === 'yueora-native') {
       // 2-native. Native recipe auditable sourceSearch (independent per recipe)
@@ -1420,27 +1409,50 @@ export function verifyVisualRecipes(recipes = YUEORA_AUTHORIZED_RECIPES, options
           }
         } else {
           const unitTokens = extractRecipeUnitTokens(normPath, ownerContent, recipe);
-          const actualProtected = Array.from(unitTokens).filter(isProtectedToken);
-          const expectedProtected = (recipe.yueoraClasses || []).filter(isProtectedToken);
+          const exemptHexes = EXTERNAL_BRAND_EXCEPTIONS[normPath];
 
-          const missingClasses = expectedProtected.filter((cls) => !unitTokens.has(cls));
-          const unexpectedClasses = actualProtected.filter((cls) => !expectedProtected.includes(cls));
-
-          if (missingClasses.length > 0 || unexpectedClasses.length > 0) {
-            const unitDesc = unitDef
-              ? `${unitDef.type} (${unitDef.variable || unitDef.component || unitDef.components?.join('+') || ''})`
-              : 'unknown-unit';
-
-            const details = [];
-            if (missingClasses.length > 0) details.push(`Missing protected tokens: ${missingClasses.join(' ')}`);
-            if (unexpectedClasses.length > 0) details.push(`Unexpected protected tokens: ${unexpectedClasses.join(' ')}`);
-
-            issues.push({
-              file: normPath,
-              line: 1,
-              matched: recipe.id,
-              message: `Visual recipe '${recipe.id}' mismatch in owner '${normPath}' [unit: ${unitDesc}]:\n  ${details.join('\n  ')}`,
-            });
+          for (const tok of unitTokens) {
+            const { base } = parseTailwindToken(tok);
+            // ring-ring remains in 3 Layer 2 UI primitives temporarily until C2 cleanup
+            if (LEGACY_SHADCN_TOKENS.has(base) && base !== 'ring-ring') {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Owner '${normPath}' (${recipe.id}) uses retired legacy token '${tok}'.`,
+              });
+            }
+            for (const pat of RETIRED_YUEORA_PATTERNS) {
+              if (pat.test(tok) || pat.test(base)) {
+                issues.push({
+                  file: normPath,
+                  line: 1,
+                  matched: tok,
+                  message: `Owner '${normPath}' (${recipe.id}) uses retired Yueora pattern '${tok}'.`,
+                });
+              }
+            }
+            const hexMatch = tok.match(/#[0-9a-fA-F]{3,8}\b/);
+            if (hexMatch && (!exemptHexes || !exemptHexes.has(hexMatch[0].toLowerCase()))) {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Owner '${normPath}' (${recipe.id}) uses raw hex color '${tok}'. Use semantic tokens.`,
+              });
+            }
+            // Architecture invariant: prevent vertical hover-lift card jump on interactive cards/panels
+            if (
+              (recipe.id === 'itemcard-interactive-card' || recipe.id === 'practice-stat-card-hover' || recipe.id === 'statcard-interactive-panel') &&
+              /^hover:-?translate-y-/.test(tok)
+            ) {
+              issues.push({
+                file: normPath,
+                line: 1,
+                matched: tok,
+                message: `Card/Surface '${normPath}' (${recipe.id}) forbids vertical hover translation '${tok}' to keep hover layout stable.`,
+              });
+            }
           }
         }
       } catch (err) {
