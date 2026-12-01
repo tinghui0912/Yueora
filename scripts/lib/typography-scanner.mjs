@@ -110,7 +110,6 @@ export const REGISTERED_EXTERNAL_CLASSNAME_APIS = [
   { file: 'src/components/ui/select.jsx', components: ['SelectTrigger', 'SelectScrollUpButton', 'SelectScrollDownButton', 'SelectContent', 'SelectLabel', 'SelectItem', 'SelectSeparator', 'NativeSelect'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
   { file: 'src/components/ui/separator.jsx', components: ['Separator'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
   { file: 'src/components/ui/sheet.jsx', components: ['SheetOverlay', 'SheetContent', 'SheetHeader', 'SheetFooter', 'SheetTitle', 'SheetDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: 'src/components/ui/skeleton.jsx', components: ['Skeleton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
   { file: 'src/components/ui/slider.jsx', components: ['Slider'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
   { file: 'src/components/ui/switch.jsx', components: ['Switch'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
   { file: 'src/components/ui/tabs.jsx', components: ['TabsList', 'TabsTrigger', 'TabsContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },

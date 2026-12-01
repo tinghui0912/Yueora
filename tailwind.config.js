@@ -56,7 +56,6 @@ module.exports = {
 					panel: 'hsl(var(--surface-panel))',
 					raised: 'hsl(var(--surface-raised))',
 					subrail: 'hsl(var(--surface-subrail))',
-					'subrail-border': 'hsl(var(--surface-subrail-border))',
 				},
 				/* ---- Text hierarchy (ink) ---- */
 				ink: {

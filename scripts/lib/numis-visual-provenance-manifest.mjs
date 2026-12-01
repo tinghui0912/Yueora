@@ -3422,25 +3422,6 @@ const RAW_YUEORA_NUMIS_RECIPES = [
     "ownerUnit": { "type": "cva-base", "variable": "sheetVariants" }
   },
   {
-    "id": "skeleton-pulse",
-    "sourceReferenceId": "skeleton-pulse",
-    "source": {
-      "repository": "tinghui0912/NumisCollection",
-      "commit": "efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c",
-      "file": "src/components/ui/skeleton.jsx",
-      "line": 9,
-      "exactSnippet": "className={cn(\"animate-pulse rounded-md bg-primary/10\", className)}"
-    },
-    "sourceSemanticRole": "loading skeleton pulse surface",
-    "approvedYueoraRole": "Skeleton pulse placeholder",
-    "sourceClasses": ["animate-pulse", "rounded-md", "bg-primary/10"],
-    "yueoraClasses": ["animate-pulse", "bg-neutral-muted"],
-    "allowedOwners": ["src/components/ui/skeleton.jsx"],
-    "approvedYueoraRoles": ["skeleton-pulse"],
-    "mappingType": "semantic-alias",
-    "ownerUnit": { "type": "jsx-component", "component": "Skeleton" }
-  },
-  {
     "id": "slider-control",
     "sourceReferenceId": "slider-control",
     "source": {
@@ -3611,7 +3592,6 @@ const NUMIS_INTERACTION_PARITY_BY_ID = {
   'progress-bar': { rest: 'h-2 rounded-full bg-neutral-muted track with bg-brand indicator', hover: 'none — read-only telemetry bar', focus: 'N/A', active: 'ProgressIndicator dynamically translates fill percentage via bg-brand', disabled: 'N/A', transition: 'transition-all on ProgressIndicator', transform: 'translateX(-100%..0%) internal indicator slide', responsive: 'w-full linear bar fills parent card cleanly at any viewport width' },
   'separator-line': { rest: 'shrink-0 bg-line-subtle 1px horizontal or vertical rule', hover: 'none', focus: 'none — decorative separator', active: 'N/A', disabled: 'N/A', transition: 'none', transform: 'none', responsive: 'h-[1px] w-full horizontally or h-full w-[1px] vertically' },
   'sheet-content': { rest: 'bg-surface-raised p-6 shadow-overlay with edge border-line-subtle', hover: 'close button hover:opacity-100 hover:text-ink-primary', focus: 'close button focus:ring-2 focus:ring-brand', active: 'data-[state=open] slide-in over duration-base', disabled: 'N/A', transition: 'transition ease-in-out duration-base', transform: 'Radix directional slide transition on mount/unmount', responsive: 'w-3/4 sm:max-w-sm drawers on left/right; inset-x-0 on top/bottom with safe-area padding' },
-  'skeleton-pulse': { rest: 'animate-pulse rounded-control bg-neutral-muted placeholder block', hover: 'none', focus: 'none', active: 'pulse opacity shimmer during loading', disabled: 'N/A', transition: 'animate-pulse (2000ms)', transform: 'none', responsive: 'Size controlled by parent layout constraints' },
   'slider-control': { rest: 'h-1.5 rounded-full bg-neutral-muted track, bg-brand range, 16px border-2 border-brand bg-surface-panel shadow-xs thumb', hover: 'cursor-pointer on interactive thumb/track', focus: 'focus-visible:ring-2 focus-visible:ring-brand on thumb', active: 'continuous range adjustment updates bg-brand width', disabled: 'disabled:opacity-50 disabled:pointer-events-none', transition: 'transition-colors (150ms)', transform: 'none', responsive: 'Full track width across mobile & desktop settings' },
   'textarea-default': { rest: 'min-h-[60px] rounded-control border border-line-subtle bg-transparent text-ink-primary shadow-control placeholder:text-ink-tertiary', hover: 'cursor-text', focus: 'focus-visible:ring-1 focus-visible:ring-brand', active: 'typing text in text-ink-primary', disabled: 'disabled:opacity-50 disabled:cursor-not-allowed', transition: 'none', transform: 'none', responsive: 'Full container width on mobile & desktop' },
   'toaster-container': { rest: 'grid gap-1 internal toast title/description stack composing Toast primitives', hover: 'delegated to ToastRoot / ToastClose', focus: 'delegated to ToastClose / ToastAction', active: 'delegated to useToast state queue', disabled: 'N/A', transition: 'delegated to Toast primitive', transform: 'none', responsive: 'Viewport-anchored toast container' },

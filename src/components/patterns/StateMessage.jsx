@@ -1,11 +1,17 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
 
+const ACCENT_TONE_STYLE = {
+  icon: 'text-brand',
+  title: 'text-ink-primary',
+  desc: 'text-ink-secondary',
+};
+
 const toneStyles = {
   neutral: { icon: 'text-ink-tertiary', title: 'text-ink-primary', desc: 'text-ink-secondary' },
-  brand: { icon: 'text-brand', title: 'text-ink-primary', desc: 'text-ink-secondary' },
-  success: { icon: 'text-brand', title: 'text-ink-primary', desc: 'text-ink-secondary' },
-  warning: { icon: 'text-brand', title: 'text-ink-primary', desc: 'text-ink-secondary' },
+  brand: ACCENT_TONE_STYLE,
+  success: ACCENT_TONE_STYLE,
+  warning: ACCENT_TONE_STYLE,
   danger: { icon: 'text-danger', title: 'text-ink-primary', desc: 'text-ink-secondary' },
 };
 

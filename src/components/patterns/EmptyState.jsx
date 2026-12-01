@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
  *   title?: string;
  *   description?: string;
  *   action?: React.ReactNode;
- *   onAdd?: () => void;
  *   className?: string;
  *   'data-qa'?: string;
  *   [key: string]: any;
@@ -27,7 +26,6 @@ export default function EmptyState({
   title = '',
   description = '',
   action = null,
-  onAdd = undefined,
   className = '',
   'data-qa': dataQa = 'empty-state',
   ...props
@@ -64,13 +62,13 @@ export default function EmptyState({
       )}
       {description && (
         <p
-          className={cn('max-w-md type-body text-ink-tertiary', (action || onAdd) ? 'mb-6' : '')}
+          className={cn('max-w-md type-body text-ink-tertiary', action ? 'mb-6' : '')}
           data-qa="empty-state-description"
         >
           {description}
         </p>
       )}
-      {(action || onAdd) && (
+      {action && (
         <div data-qa="empty-state-action">
           {action}
         </div>

@@ -354,17 +354,6 @@
     text-transform: none;
   }
 
-  /* ---- Elevation ---- */
-  .elevation-control {
-    box-shadow: var(--shadow-control);
-  }
-  .elevation-raised {
-    box-shadow: var(--shadow-raised);
-  }
-  .elevation-overlay {
-    box-shadow: var(--shadow-overlay);
-  }
-
   /* ---- Control Heights, Widths, & Min-Dimensions ---- */
   .h-control-xs { height: var(--control-height-xs); }
   .h-control-sm { height: var(--control-height-sm); }
@@ -402,17 +391,6 @@
   .max-w-page-form { max-width: var(--page-width-form); }
   .max-w-page-standard { max-width: var(--page-width-standard); }
   .max-w-page-wide { max-width: var(--page-width-wide); }
-
-  /* ---- Staff background ---- */
-  .staff-bg {
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 13px,
-      hsl(var(--border)) 13px,
-      hsl(var(--border)) 14px
-    );
-  }
 
   .no-scrollbar::-webkit-scrollbar {
     display: none;
