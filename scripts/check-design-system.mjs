@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile, classifyTypographyScope } from './lib/typography-scanner.mjs';
+import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile, classifyTypographyScope, parseDsAllowAnnotation } from './lib/typography-scanner.mjs';
 import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
 
@@ -593,16 +593,15 @@ function scanDirectory(dir, issues = []) {
       lines.forEach((line, lineIndex) => {
         const trimmed = line.trim();
 
-        // Check if line contains ds-allow / ds-ignore annotation
-        const hasAllow = line.includes('ds-allow') || line.includes('ds-ignore');
-        if (hasAllow) {
-          const hasReason = /(?:ds-allow|ds-ignore):\s*\S+/.test(line);
-          if (!hasReason) {
+        // Check if line contains ds-allow / ds-ignore annotation using unified parser
+        const parsedAllow = parseDsAllowAnnotation(line);
+        if (parsedAllow) {
+          if (!parsedAllow.isValid || parsedAllow.isTrivial) {
             issues.push({
               file: path.relative(process.cwd(), fullPath),
               line: lineIndex + 1,
-              matched: 'ds-allow / ds-ignore without reason',
-              message: 'Design system allowlist annotation requires an explicit explanation. Format: ds-allow: <reason>',
+              matched: parsedAllow.raw || 'ds-allow / ds-ignore without valid reason',
+              message: `Design system allowlist annotation requires a non-trivial explanation (got '${parsedAllow.reason || ''}'). Format: ds-allow: <specific reason>`,
             });
           }
           return;
@@ -805,6 +804,7 @@ function verifyPageTypographyConsumption(issues = []) {
       res.rawFindings.length > 0 ||
       res.redundantUsages.length > 0 ||
       res.leadingOverrides.length > 0 ||
+      (res.dynamicFindings || []).length > 0 ||
       res.explicitExceptions.some((e) => e.isTrivial);
 
     if (fixture.shouldFail && !hasViolations) {

@@ -38,6 +38,27 @@ export const SEMANTIC_TYPE_REGEX = new RegExp(`\\b(${SEMANTIC_ROLES.join('|')})\
 
 export const TRIVIAL_REASONS = /^(?:marketing|custom|looks better|test|override)$/i;
 
+/**
+ * Single authoritative parser & triviality check for `ds-allow` / `ds-ignore` annotations.
+ * Used identically across scanner exemptions, CVA entry scoping, explicit exception audits,
+ * and `check-design-system.mjs` so missing, empty, or trivial reasons fail everywhere.
+ */
+export function parseDsAllowAnnotation(rawCommentValue) {
+  const str = String(rawCommentValue || '');
+  const colonMatch = str.match(/\b(?:ds-allow|ds-ignore):\s*([^\n\r*\/]*)/);
+  if (colonMatch) {
+    const reason = colonMatch[1].trim();
+    const raw = colonMatch[0].trim();
+    const isTrivial = !reason || TRIVIAL_REASONS.test(reason);
+    return { raw, reason, isValid: !isTrivial, isTrivial };
+  }
+  const bareMatch = str.match(/\b(?:ds-allow|ds-ignore)\b([^\n\r*\/]*)/);
+  if (bareMatch) {
+    return { raw: bareMatch[0].trim(), reason: '', isValid: false, isTrivial: true };
+  }
+  return null;
+}
+
 export const PRIMITIVE_TYPOGRAPHY_OWNERS = [
   /components\/ui\/(?:button|icon-button|badge|input|textarea|label|select|dialog|dropdown-menu|sheet|popover|tooltip|command|toggle|toast|tabs)\.jsx$/,
   /components\/patterns\/(?:SegmentedControl|EmptyState)\.jsx$/,
@@ -49,49 +70,85 @@ export const VISUAL_MOCKUP_TYPOGRAPHY_PATHS = [
 ];
 
 /**
- * Explicit, machine-checkable registry of external Shared Components intentionally authorized
+ * Explicit, exact per-component registry of external Shared Components authorized
  * to accept a composition `className` prop across files.
+ * No wildcard `component: '*'` entries or `anonymous` fallbacks are allowed:
+ * directory placement alone never confers trust.
  */
 export const REGISTERED_EXTERNAL_CLASSNAME_APIS = [
-  { file: /components\/ui\/[^/]+\.jsx$/, component: '*', prop: 'className', reason: 'Canonical shadcn/Numis UI primitive composition prop' },
-  { file: /components\/patterns\/AppPage\.jsx$/, component: 'AppPage', prop: 'className', reason: 'Page container composition prop' },
-  { file: /components\/patterns\/BackLink\.jsx$/, component: 'BackLink', prop: 'className', reason: 'Navigation link layout composition prop' },
-  { file: /components\/patterns\/ChoiceCard\.jsx$/, component: 'ChoiceCard', prop: 'className', reason: 'Selection card container layout prop' },
-  { file: /components\/patterns\/CountBadge\.jsx$/, component: 'CountBadge', prop: 'className', reason: 'Count badge placement composition prop' },
-  { file: /components\/patterns\/EmptyState\.jsx$/, component: 'EmptyState', prop: 'className', reason: 'Empty state container layout prop' },
-  { file: /components\/patterns\/FilterTabs\.jsx$/, component: '*', prop: 'className', reason: 'Filter tab bar & trigger layout prop' },
-  { file: /components\/patterns\/InteractiveRow\.jsx$/, component: 'InteractiveRow', prop: 'className', reason: 'List row layout composition prop' },
-  { file: /components\/patterns\/JourneyTimeline\.jsx$/, component: 'JourneyTimeline', prop: 'className', reason: 'Timeline wrapper layout prop' },
-  { file: /components\/patterns\/Metric\.jsx$/, component: 'Metric', prop: 'className', reason: 'Metric display layout prop' },
-  { file: /components\/patterns\/Notice\.jsx$/, component: 'Notice', prop: 'className', reason: 'Notice spacing & layout composition prop' },
-  { file: /components\/patterns\/PageHeader\.jsx$/, component: 'PageHeader', prop: 'className', reason: 'Page header spacing prop' },
-  { file: /components\/patterns\/SectionHeader\.jsx$/, component: 'SectionHeader', prop: 'className', reason: 'Section header spacing prop' },
-  { file: /components\/patterns\/SegmentedControl\.jsx$/, component: '*', prop: 'className', reason: 'Segmented switcher layout prop' },
-  { file: /components\/patterns\/StateMessage\.jsx$/, component: 'StateMessage', prop: 'className', reason: 'State message layout prop' },
-  { file: /components\/patterns\/StatusIndicator\.jsx$/, component: 'StatusIndicator', prop: 'className', reason: 'Status pill/dot placement prop' },
-  { file: /components\/patterns\/Stepper\.jsx$/, component: 'Stepper', prop: 'className', reason: 'Stepper spacing prop' },
-  { file: /components\/patterns\/Surface\.jsx$/, component: '*', prop: 'className', reason: 'Surface & StretchedSurfaceLink layout prop' },
-  { file: /components\/app-shell\/SearchTrigger\.jsx$/, component: 'SearchTrigger', prop: 'className', reason: 'Sidebar search trigger width prop' },
-  { file: /components\/app-shell\/SidebarNavItem\.jsx$/, component: 'SidebarNavItem', prop: 'className', reason: 'Sidebar nav item layout prop' },
-  { file: /components\/commercial\/OrderSummary\.jsx$/, component: 'OrderSummary', prop: 'className', reason: 'Checkout summary spacing prop' },
-  { file: /components\/design-system\/TokenSwatch\.jsx$/, component: 'TokenSwatch', prop: 'className', reason: 'Token specimen layout prop' },
-  { file: /components\/editor\/EditorToolButton\.jsx$/, component: 'EditorToolButton', prop: 'className', reason: 'Editor toolbar button layout prop' },
-  { file: /components\/GoogleIcon\.jsx$/, component: 'GoogleIcon', prop: 'className', reason: 'Brand icon sizing prop' },
-  { file: /components\/library\/RepertoireGrid\.jsx$/, component: 'RepertoireGrid', prop: 'className', reason: 'Library grid spacing prop' },
-  { file: /components\/library\/ScorePreview\.jsx$/, component: 'ScorePreview', prop: 'className', reason: 'Score preview box layout prop' },
-  { file: /components\/practice\/PracticeQuickLink\.jsx$/, component: 'PracticeQuickLink', prop: 'className', reason: 'Practice quick link card layout prop' },
-  { file: /components\/public\/MarketingSection\.jsx$/, component: 'MarketingSection', prop: 'className', reason: 'Marketing section spacing prop' },
-  { file: /components\/public\/Reveal\.jsx$/, component: 'Reveal', prop: 'className', reason: 'Scroll animation wrapper layout prop' },
-  { file: /components\/recognition\/ReviewIssueRow\.jsx$/, component: 'ReviewIssueRow', prop: 'className', reason: 'Recognition issue row layout prop' },
-  { file: /components\/(?:visuals|brand)\//, component: '*', prop: 'className', reason: 'Visual artwork & SVG mark sizing prop' },
+  // Canonical shadcn/Numis UI primitives (exact component names per file)
+  { file: /components\/ui\/avatar\.jsx$/, components: ['Avatar', 'AvatarImage', 'AvatarFallback'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/badge\.jsx$/, components: ['Badge'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/button\.jsx$/, components: ['Button'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/checkbox\.jsx$/, components: ['Checkbox'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/command\.jsx$/, components: ['Command', 'CommandInput', 'CommandList', 'CommandGroup', 'CommandSeparator', 'CommandItem', 'CommandShortcut'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/dialog\.jsx$/, components: ['DialogOverlay', 'DialogContent', 'DialogHeader', 'DialogFooter', 'DialogTitle', 'DialogDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/dropdown-menu\.jsx$/, components: ['DropdownMenuSubTrigger', 'DropdownMenuSubContent', 'DropdownMenuContent', 'DropdownMenuItem', 'DropdownMenuCheckboxItem', 'DropdownMenuRadioItem', 'DropdownMenuLabel', 'DropdownMenuSeparator', 'DropdownMenuShortcut'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/field\.jsx$/, components: ['Field'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/icon-button\.jsx$/, components: ['IconButton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/image\.jsx$/, components: ['Image'], prop: 'className', reason: 'Canonical UI image primitive composition prop' },
+  { file: /components\/ui\/input-otp\.jsx$/, components: ['InputOTP', 'InputOTPGroup', 'InputOTPSlot'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/input\.jsx$/, components: ['Input'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/label\.jsx$/, components: ['Label'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/popover\.jsx$/, components: ['PopoverContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/progress\.jsx$/, components: ['Progress'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/radio-group\.jsx$/, components: ['RadioGroup', 'RadioGroupItem'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/select\.jsx$/, components: ['SelectTrigger', 'SelectScrollUpButton', 'SelectScrollDownButton', 'SelectContent', 'SelectLabel', 'SelectItem', 'SelectSeparator', 'NativeSelect'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/separator\.jsx$/, components: ['Separator'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/sheet\.jsx$/, components: ['SheetOverlay', 'SheetContent', 'SheetHeader', 'SheetFooter', 'SheetTitle', 'SheetDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/skeleton\.jsx$/, components: ['Skeleton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/slider\.jsx$/, components: ['Slider'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/switch\.jsx$/, components: ['Switch'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/tabs\.jsx$/, components: ['TabsList', 'TabsTrigger', 'TabsContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/textarea\.jsx$/, components: ['Textarea'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/toast\.jsx$/, components: ['ToastViewport', 'Toast', 'ToastAction', 'ToastClose', 'ToastTitle', 'ToastDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/toggle\.jsx$/, components: ['Toggle'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: /components\/ui\/tooltip\.jsx$/, components: ['TooltipContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+
+  // Yueora Patterns & Registered Layout APIs (exact component names)
+  { file: /components\/patterns\/AppPage\.jsx$/, components: ['AppPage'], prop: 'className', reason: 'Page container composition prop' },
+  { file: /components\/patterns\/BackLink\.jsx$/, components: ['BackLink'], prop: 'className', reason: 'Navigation link layout composition prop' },
+  { file: /components\/patterns\/ChoiceCard\.jsx$/, components: ['ChoiceCard'], prop: 'className', reason: 'Selection card container layout prop' },
+  { file: /components\/patterns\/CountBadge\.jsx$/, components: ['CountBadge'], prop: 'className', reason: 'Count badge placement composition prop' },
+  { file: /components\/patterns\/EmptyState\.jsx$/, components: ['EmptyState'], prop: 'className', reason: 'Empty state container layout prop' },
+  { file: /components\/patterns\/FilterTabs\.jsx$/, components: ['FilterTabs', 'FilterTab'], prop: 'className', reason: 'Filter tab bar & trigger layout prop' },
+  { file: /components\/patterns\/InteractiveRow\.jsx$/, components: ['InteractiveRow'], prop: 'className', reason: 'List row layout composition prop' },
+  { file: /components\/patterns\/JourneyTimeline\.jsx$/, components: ['JourneyTimeline'], prop: 'className', reason: 'Timeline wrapper layout prop' },
+  { file: /components\/patterns\/Metric\.jsx$/, components: ['Metric'], prop: 'className', reason: 'Metric display layout prop' },
+  { file: /components\/patterns\/Notice\.jsx$/, components: ['Notice'], prop: 'className', reason: 'Notice spacing & layout composition prop' },
+  { file: /components\/patterns\/PageHeader\.jsx$/, components: ['PageHeader'], prop: 'className', reason: 'Page header spacing prop' },
+  { file: /components\/patterns\/SectionHeader\.jsx$/, components: ['SectionHeader'], prop: 'className', reason: 'Section header spacing prop' },
+  { file: /components\/patterns\/SegmentedControl\.jsx$/, components: ['SegmentedControl', 'SegmentedControlItem'], prop: 'className', reason: 'Segmented switcher layout prop' },
+  { file: /components\/patterns\/StateMessage\.jsx$/, components: ['StateMessage'], prop: 'className', reason: 'State message layout prop' },
+  { file: /components\/patterns\/StatusIndicator\.jsx$/, components: ['StatusIndicator'], prop: 'className', reason: 'Status pill/dot placement prop' },
+  { file: /components\/patterns\/Stepper\.jsx$/, components: ['Stepper'], prop: 'className', reason: 'Stepper spacing prop' },
+  { file: /components\/patterns\/Surface\.jsx$/, components: ['Surface', 'StretchedSurfaceLink'], prop: 'className', reason: 'Surface & StretchedSurfaceLink layout prop' },
+
+  // Registered App Shell / Feature / Domain Component APIs
+  { file: /components\/app-shell\/SearchTrigger\.jsx$/, components: ['SearchTrigger'], prop: 'className', reason: 'Sidebar search trigger width prop' },
+  { file: /components\/app-shell\/SidebarNavItem\.jsx$/, components: ['SidebarNavItem'], prop: 'className', reason: 'Sidebar nav item layout prop' },
+  { file: /components\/commercial\/OrderSummary\.jsx$/, components: ['OrderSummary'], prop: 'className', reason: 'Checkout summary spacing prop' },
+  { file: /components\/design-system\/TokenSwatch\.jsx$/, components: ['TokenSwatch'], prop: 'className', reason: 'Token specimen layout prop' },
+  { file: /components\/editor\/EditorToolButton\.jsx$/, components: ['EditorToolButton'], prop: 'className', reason: 'Editor toolbar button layout prop' },
+  { file: /components\/GoogleIcon\.jsx$/, components: ['GoogleIcon'], prop: 'className', reason: 'Brand icon sizing prop' },
+  { file: /components\/library\/RepertoireGrid\.jsx$/, components: ['RepertoireGrid'], prop: 'className', reason: 'Library grid spacing prop' },
+  { file: /components\/library\/ScorePreview\.jsx$/, components: ['ScorePreview'], prop: 'className', reason: 'Score preview box layout prop' },
+  { file: /components\/practice\/PracticeQuickLink\.jsx$/, components: ['PracticeQuickLink'], prop: 'className', reason: 'Practice quick link card layout prop' },
+  { file: /components\/public\/MarketingSection\.jsx$/, components: ['MarketingSection'], prop: 'className', reason: 'Marketing section spacing prop' },
+  { file: /components\/public\/Reveal\.jsx$/, components: ['Reveal'], prop: 'className', reason: 'Scroll animation wrapper layout prop' },
+  { file: /components\/recognition\/ReviewIssueRow\.jsx$/, components: ['ReviewIssueRow'], prop: 'className', reason: 'Recognition issue row layout prop' },
+  { file: /components\/visuals\/FileThumbnail\.jsx$/, components: ['FileThumbnail'], prop: 'className', reason: 'File thumbnail preview sizing prop' },
+  { file: /components\/visuals\/MockScanPage\.jsx$/, components: ['MockScanPage'], prop: 'className', reason: 'Mock scan sheet artwork sizing prop' },
+  { file: /components\/brand\/Logo\.jsx$/, components: ['LogoMark', 'Logo'], prop: 'className', reason: 'Brand wordmark SVG sizing prop' },
+  { file: /components\/brand\/MusicalGlyphs\.jsx$/, components: ['RepertoireGlyph', 'PracticeGlyph', 'MemoryGlyph', 'ScoreSheetGlyph', 'PhraseGlyph'], prop: 'className', reason: 'Brand musical glyph SVG sizing prop' },
 ];
 
 export function isRegisteredExternalClassNameApi(filePath, componentName = null) {
+  if (!componentName || componentName === 'anonymous') return false;
   const norm = String(filePath || '').replace(/\\/g, '/');
   return REGISTERED_EXTERNAL_CLASSNAME_APIS.some((entry) => {
     if (!entry.file.test(norm)) return false;
-    if (entry.component === '*') return true;
-    return !componentName || componentName === entry.component || componentName === 'anonymous';
+    return entry.components.includes(componentName);
   });
 }
 
@@ -120,7 +177,11 @@ export function splitBalancedClassTokens(str) {
   return tokens;
 }
 
-function splitTokenModifierAndBase(token) {
+/**
+ * Separates responsive/state variants and Tailwind important modifier (`!` prefix or trailing `!`)
+ * from the underlying utility class while preserving balanced `[...]` bracket expressions.
+ */
+export function parseTailwindUtilityToken(token) {
   let depth = 0;
   let lastColon = -1;
   for (let i = 0; i < token.length; i++) {
@@ -129,7 +190,25 @@ function splitTokenModifierAndBase(token) {
     else if (ch === ']') depth = Math.max(0, depth - 1);
     else if (ch === ':' && depth === 0) lastColon = i;
   }
-  return lastColon >= 0 ? token.slice(lastColon + 1) : token;
+
+  let modifiers = lastColon >= 0 ? token.slice(0, lastColon) : '';
+  let rawBase = lastColon >= 0 ? token.slice(lastColon + 1) : token;
+  let important = false;
+
+  if (rawBase.startsWith('!')) {
+    important = true;
+    rawBase = rawBase.slice(1);
+  } else if (modifiers.startsWith('!')) {
+    // Handle malformed `!md:text-xs` defensively as important
+    important = true;
+    modifiers = modifiers.slice(1);
+  }
+  if (rawBase.endsWith('!') && rawBase.length > 1) {
+    important = true;
+    rawBase = rawBase.slice(0, -1);
+  }
+
+  return { raw: token, modifiers, important, base: rawBase };
 }
 
 const NAMED_FONT_SIZE_RE = /^text-(?:xs|sm|base|lg|xl|2xl|3xl|4xl|5xl|6xl|7xl)$/;
@@ -144,33 +223,34 @@ export function extractRawFontSizeTokens(fullClassStr) {
   const tokens = splitBalancedClassTokens(fullClassStr || '');
 
   for (const token of tokens) {
-    const base = splitTokenModifierAndBase(token);
+    const { important, base } = parseTailwindUtilityToken(token);
+    const reported = important ? token : base;
     if (NAMED_FONT_SIZE_RE.test(base)) {
-      rawSizes.push(base);
+      rawSizes.push(reported);
       continue;
     }
     if (base.startsWith('text-[')) {
       if (!base.endsWith(']') || base.length <= 7) {
-        ambiguousDynamic.push(base);
+        ambiguousDynamic.push(reported);
         continue;
       }
       const inner = base.slice(6, -1).trim();
       if (!inner) {
-        ambiguousDynamic.push(base);
+        ambiguousDynamic.push(reported);
         continue;
       }
       if (/^length:/i.test(inner)) {
-        rawSizes.push(base);
+        rawSizes.push(reported);
         continue;
       }
       if (COLOR_ARBITRARY_INNER_RE.test(inner) || COLOR_VAR_NAME_RE.test(inner)) {
         continue;
       }
       if (FONT_SIZE_UNIT_RE.test(inner) || FONT_SIZE_FN_RE.test(inner) || /^var\(/i.test(inner)) {
-        rawSizes.push(base);
+        rawSizes.push(reported);
         continue;
       }
-      ambiguousDynamic.push(base);
+      ambiguousDynamic.push(reported);
     }
   }
 
@@ -385,8 +465,8 @@ function hasDirectNodeDsAllow(targetNode, dsAllowComments) {
   return dsAllowComments.some((c) => {
     const cEnd = c.loc?.end?.line;
     if (cEnd !== startLine - 1 && (cEnd < startLine || cEnd > endLine)) return false;
-    const m = c.value.match(/(?:ds-allow|ds-ignore):\s*([^\n\r*\/]+)/);
-    return Boolean(m && !TRIVIAL_REASONS.test(m[1].trim()));
+    const parsed = parseDsAllowAnnotation(c.value);
+    return Boolean(parsed && parsed.isValid && !parsed.isTrivial);
   });
 }
 
@@ -805,8 +885,9 @@ function extractClassAstInfo(node, startScope, ctx = {}) {
  * Checks whether a JSX element is covered by a narrow ds-allow comment scoped STRICTLY
  * to that exact element (no parent inheritance, no cross-sibling sharing, no file-top fallback).
  */
-function findElementDsAllow(openingElement, comments, openingTagCountByLine = null) {
+function findElementDsAllow(openingElement, comments, openingTagCountByLine = null, firstOpeningColByLine = null) {
   const elemStartLine = openingElement.loc?.start?.line;
+  const elemStartCol = openingElement.loc?.start?.column;
   if (!elemStartLine) return null;
 
   for (const c of comments) {
@@ -814,9 +895,10 @@ function findElementDsAllow(openingElement, comments, openingTagCountByLine = nu
     const cEnd = c.loc?.end?.line;
     if (!cStart || !cEnd) continue;
 
-    // Case 1: Leading comment immediately above this opening tag with no JSX tags starting on its lines
+    // Case 1: Leading comment immediately above the FIRST opening tag starting on elemStartLine
     const isLeadingPrevLine =
       cEnd === elemStartLine - 1 &&
+      (!firstOpeningColByLine || firstOpeningColByLine.get(elemStartLine) === elemStartCol) &&
       (!openingTagCountByLine ||
         (() => {
           for (let l = cStart; l <= cEnd; l++) {
@@ -832,12 +914,14 @@ function findElementDsAllow(openingElement, comments, openingTagCountByLine = nu
       (!openingTagCountByLine || (openingTagCountByLine.get(elemStartLine) || 0) <= 1);
 
     if (isLeadingPrevLine || isUniqueSameLine) {
-      const match = c.value.match(/(?:ds-allow|ds-ignore):\s*([^\n\r*\/]+)/);
-      if (match) {
+      const parsed = parseDsAllowAnnotation(c.value);
+      if (parsed) {
         return {
-          reason: match[1].trim(),
-          raw: match[0].trim(),
+          reason: parsed.reason,
+          raw: parsed.raw,
           line: c.loc.start.line,
+          isValid: parsed.isValid,
+          isTrivial: parsed.isTrivial,
         };
       }
     }
@@ -987,18 +1071,18 @@ export function scanFile(filePath, content) {
   const seenComments = new Set();
   const dsAllowComments = [];
   for (const c of ast.comments || []) {
-    const match = c.value.match(/(?:ds-allow|ds-ignore):\s*([^\n\r*\/]+)/);
-    if (match) {
-      const key = `${c.loc.start.line}:${match[0].trim()}`;
+    const parsed = parseDsAllowAnnotation(c.value);
+    if (parsed) {
+      const key = `${c.loc.start.line}:${parsed.raw}`;
       if (!seenComments.has(key)) {
         seenComments.add(key);
-        const reason = match[1].trim();
         const info = {
           file: filePath,
           line: c.loc.start.line,
-          reason,
-          raw: match[0].trim(),
-          isTrivial: TRIVIAL_REASONS.test(reason),
+          reason: parsed.reason,
+          raw: parsed.raw,
+          isValid: parsed.isValid,
+          isTrivial: parsed.isTrivial,
         };
         explicitExceptions.push(info);
         dsAllowComments.push(c);
@@ -1006,8 +1090,9 @@ export function scanFile(filePath, content) {
     }
   }
 
-  // Pre-pass: Collect JSX line counts, local component call sites, and className parameter defaults
+  // Pre-pass: Collect JSX line counts, first opening column per line, local component call sites, and className parameter defaults
   const openingTagCountByLine = new Map();
+  const firstOpeningColByLine = new Map();
   const localCallSites = new Map();
   const defaultParamChecks = [];
 
@@ -1078,8 +1163,12 @@ export function scanFile(filePath, content) {
     JSXOpeningElement(jsxPath) {
       const elem = jsxPath.node;
       const line = elem.loc?.start?.line;
+      const col = elem.loc?.start?.column;
       if (line) {
         openingTagCountByLine.set(line, (openingTagCountByLine.get(line) || 0) + 1);
+        if (typeof col === 'number' && (!firstOpeningColByLine.has(line) || col < firstOpeningColByLine.get(line))) {
+          firstOpeningColByLine.set(line, col);
+        }
       }
       if (elem.name?.type === 'JSXIdentifier' && /^[A-Z]/.test(elem.name.name)) {
         const targetName = elem.name.name;
@@ -1104,48 +1193,123 @@ export function scanFile(filePath, content) {
     },
   });
 
+  const dfsState = new Map(); // fnName -> 'unvisited' | 'visiting' | 'verified' | 'failed'
+  const dfsFailureReasons = new Map();
+
+  function exprDependsOnCallerParam(exprNode, callerScope, seenBindings = new Set()) {
+    if (!exprNode) return false;
+    const n = unwrapTsAndParens(exprNode);
+    if (!n) return false;
+    switch (n.type) {
+      case 'JSXExpressionContainer':
+        return exprDependsOnCallerParam(n.expression, callerScope, seenBindings);
+      case 'Identifier': {
+        if (n.name === 'undefined') return false;
+        const b = findBindingInScope(callerScope, n.name);
+        if (!b) return false;
+        if (b.kind === 'param') return true;
+        if (b.kind === 'const' && b.path?.node?.init && !seenBindings.has(b)) {
+          seenBindings.add(b);
+          const res = exprDependsOnCallerParam(b.path.node.init, b.scope, seenBindings);
+          seenBindings.delete(b);
+          return res;
+        }
+        return false;
+      }
+      case 'MemberExpression':
+        return exprDependsOnCallerParam(n.object, callerScope, seenBindings);
+      case 'CallExpression':
+        return (n.arguments || []).some((arg) =>
+          exprDependsOnCallerParam(arg?.type === 'SpreadElement' ? arg.argument : arg, callerScope, seenBindings)
+        );
+      case 'ArrayExpression':
+        return (n.elements || []).some((el) =>
+          exprDependsOnCallerParam(el?.type === 'SpreadElement' ? el.argument : el, callerScope, seenBindings)
+        );
+      case 'ObjectExpression':
+        return (n.properties || []).some((p) => {
+          if (p.type === 'SpreadElement') return exprDependsOnCallerParam(p.argument, callerScope, seenBindings);
+          return (
+            (p.computed && exprDependsOnCallerParam(p.key, callerScope, seenBindings)) ||
+            exprDependsOnCallerParam(p.value, callerScope, seenBindings)
+          );
+        });
+      case 'TemplateLiteral':
+        return (n.expressions || []).some((e) => exprDependsOnCallerParam(e, callerScope, seenBindings));
+      case 'ConditionalExpression':
+        return (
+          exprDependsOnCallerParam(n.consequent, callerScope, seenBindings) ||
+          exprDependsOnCallerParam(n.alternate, callerScope, seenBindings)
+        );
+      case 'LogicalExpression':
+      case 'BinaryExpression':
+        return (
+          exprDependsOnCallerParam(n.left, callerScope, seenBindings) ||
+          exprDependsOnCallerParam(n.right, callerScope, seenBindings)
+        );
+      default:
+        return false;
+    }
+  }
+
   const paramTracker = {
-    verifyForwardedClassName(fnName, visitedFns = new Set()) {
-      if (!fnName || visitedFns.has(fnName)) {
+    verifyForwardedClassName(fnName) {
+      if (!fnName || fnName === 'anonymous') {
+        return {
+          ok: false,
+          reason: 'anonymous or unidentifiable wrapper cannot prove className provenance',
+        };
+      }
+      const state = dfsState.get(fnName) || 'unvisited';
+      if (state === 'verified') {
         return { ok: true };
       }
-      visitedFns.add(fnName);
+      if (state === 'failed') {
+        return { ok: false, reason: dfsFailureReasons.get(fnName) || `failed className provenance in <${fnName}>` };
+      }
+      if (state === 'visiting') {
+        const cycleReason = `recursive className forwarding cycle involving <${fnName}>`;
+        dfsState.set(fnName, 'failed');
+        dfsFailureReasons.set(fnName, cycleReason);
+        return { ok: false, reason: cycleReason };
+      }
+
+      dfsState.set(fnName, 'visiting');
 
       const sites = localCallSites.get(fnName) || [];
       if (sites.some((s) => s.hasSpread)) {
-        return { ok: false, reason: `JSX spread into <${fnName}> prevents static className proof` };
+        const reason = `JSX spread into <${fnName}> prevents static className proof`;
+        dfsState.set(fnName, 'failed');
+        dfsFailureReasons.set(fnName, reason);
+        return { ok: false, reason };
       }
 
       if (!isPageScope && isRegisteredExternalClassNameApi(filePath, fnName)) {
+        dfsState.set(fnName, 'verified');
         return { ok: true };
       }
 
       if (sites.length === 0) {
-        return {
-          ok: false,
-          reason: isPageScope
-            ? 'unverified page className parameter'
-            : `unregistered className parameter forwarding in <${fnName}>`,
-        };
+        const reason = isPageScope
+          ? 'unverified page className parameter'
+          : `unregistered className parameter forwarding in <${fnName}>`;
+        dfsState.set(fnName, 'failed');
+        dfsFailureReasons.set(fnName, reason);
+        return { ok: false, reason };
       }
 
       for (const site of sites) {
-        if (site.classNameAttrNode) {
-          // If caller forwards its own param into this local component, verify caller recursively
-          const expr = unwrapTsAndParens(
-            site.classNameAttrNode.value?.type === 'JSXExpressionContainer'
-              ? site.classNameAttrNode.value.expression
-              : site.classNameAttrNode.value
-          );
-          if (expr?.type === 'Identifier' && expr.name === 'className') {
-            const b = findBindingInScope(site.callerScope, 'className');
-            if (b && b.kind === 'param') {
-              const up = this.verifyForwardedClassName(site.callerFn, visitedFns);
-              if (!up.ok) return up;
-            }
+        if (site.classNameAttrNode && exprDependsOnCallerParam(site.classNameAttrNode.value, site.callerScope)) {
+          const up = this.verifyForwardedClassName(site.callerFn);
+          if (!up.ok) {
+            dfsState.set(fnName, 'failed');
+            dfsFailureReasons.set(fnName, up.reason);
+            return up;
           }
         }
       }
+
+      dfsState.set(fnName, 'verified');
       return { ok: true };
     },
   };
@@ -1202,7 +1366,7 @@ export function scanFile(filePath, content) {
       const elem = path.node;
       const elementLine = elem.loc?.start?.line || 1;
 
-      const allow = findElementDsAllow(elem, dsAllowComments, openingTagCountByLine);
+      const allow = findElementDsAllow(elem, dsAllowComments, openingTagCountByLine, firstOpeningColByLine);
       if (allow && !allow.isTrivial) {
         // Strict node-local exception matched ONLY for this immediate JSX element
         return;

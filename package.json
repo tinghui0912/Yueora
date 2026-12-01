@@ -13,7 +13,7 @@
     "test:design-system-guardrails": "node scripts/test-guardrails.mjs && node scripts/test-product-semantics.mjs",
     "verify:commercial": "node scripts/verify-commercial-flow.mjs",
     "verify:auth-boundary": "node --experimental-websocket scripts/verify-auth-boundary.mjs",
-    "capture:shots": "node scripts/capture-visual-qa.mjs",
+    "capture:shots": "node scripts/capture-visual-qa.mjs --offline-dev",
     "typecheck": "tsc -p ./jsconfig.json",
     "preview": "vite preview"
   },

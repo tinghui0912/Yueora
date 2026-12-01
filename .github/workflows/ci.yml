@@ -50,6 +50,8 @@ jobs:
         run: npm run verify:auth-boundary
 
       - name: Capture Visual QA Screenshots
+        env:
+          YUEORA_QA_OFFLINE_ENV: "true"
         run: npm run capture:shots
 
       - name: Upload Visual QA Artifacts

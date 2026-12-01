@@ -25,8 +25,47 @@ function prepareOutputDir() {
   }
 }
 
-export function matchAllowlistedQaEvent(event, context = {}) {
-  if (context.isLocalOfflineEnv !== true) {
+const BASE44_OFFLINE_404_URL_RE =
+  /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/api\/apps\/(?:public\/prod\/public-settings\/by-id\/[^/?#]+|undefined\/(?:analytics\/track\/batch|integration-endpoints\/Core\/CreateFileSignedUrl))$/;
+const BASE44_SDK_404_TEXT_RE = /^\[Base44 SDK Error\] 404: Request failed with status code 404$/;
+const LOOPBACK_URL_RE = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/i;
+const GOOGLE_FONTS_CSS_RE = /^https:\/\/fonts\.googleapis\.com\/css2?(?:\?[^#]*)?$/;
+const GOOGLE_FONTS_FILE_RE = /^https:\/\/fonts\.gstatic\.com\/s\/[^#]+$/;
+
+export function resolveQaOfflineEnv({
+  env = process.env,
+  argv = process.argv,
+  baseUrl = process.env.BASE_URL || 'http://127.0.0.1:5350',
+} = {}) {
+  const flagRaw = String(env?.YUEORA_QA_OFFLINE_ENV ?? '').trim().toLowerCase();
+  if (flagRaw === '0' || flagRaw === 'false' || argv?.includes('--no-offline-dev')) {
+    return false;
+  }
+  const hasExplicitOfflineSignal =
+    flagRaw === '1' || flagRaw === 'true' || Boolean(argv?.includes('--offline-dev'));
+  if (!hasExplicitOfflineSignal) {
+    return false;
+  }
+  return LOOPBACK_URL_RE.test(String(baseUrl || ''));
+}
+
+function isExpectedLocalNavigationUrl(url, context = {}) {
+  const target = String(url || '');
+  if (!target) return false;
+  let parsed;
+  try {
+    parsed = new URL(target);
+  } catch {
+    return false;
+  }
+  if (Array.isArray(context.allowedOrigins) && context.allowedOrigins.length > 0) {
+    return context.allowedOrigins.includes(parsed.origin);
+  }
+  return /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(parsed.origin);
+}
+
+export function matchAllowlistedQaEvent(event, context = { isLocalOfflineEnv: false }) {
+  if (context?.isLocalOfflineEnv !== true) {
     return { allowlisted: false, reason: null };
   }
   const kind = event?.kind;
@@ -35,41 +74,41 @@ export function matchAllowlistedQaEvent(event, context = {}) {
   const status = Number(event?.status || 0);
   const resourceType = String(event?.resourceType || '');
 
-  // Never allowlist React hook errors, uncaught JS error signatures, or non-404 statuses
+  // Never allowlist React hook errors or uncaught JS error signatures
   if (/Invalid hook call|useRef|TypeError|ReferenceError|SyntaxError/i.test(text)) {
     return { allowlisted: false, reason: null };
   }
 
   if (kind === 'httpError') {
-    if (
-      status === 404 &&
-      /^http:\/\/127\.0\.0\.1:\d+\/api\/apps\/(?:public\/prod\/public-settings\/by-id\/[^/?#]+|undefined\/(?:analytics\/track\/batch|integration-endpoints\/Core\/CreateFileSignedUrl))$/.test(
-        url
-      )
-    ) {
+    if (status === 404 && BASE44_OFFLINE_404_URL_RE.test(url)) {
       return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
     }
     return { allowlisted: false, reason: null };
   }
 
   if (kind === 'consoleError') {
-    if (
-      /^\[Base44 SDK Error\] 404: Request failed with status code 404$/.test(text) &&
-      context.hasAllowlistedOfflineBase44_404 === true
-    ) {
+    if (BASE44_SDK_404_TEXT_RE.test(text) && context.correlatedBase44Http404 === true) {
+      if (url && !BASE44_OFFLINE_404_URL_RE.test(url)) {
+        return { allowlisted: false, reason: null };
+      }
       return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
     }
     return { allowlisted: false, reason: null };
   }
 
   if (kind === 'netFailure') {
-    if (event?.canceled === true && String(event?.errorText || '') === 'net::ERR_ABORTED') {
+    if (
+      resourceType === 'Document' &&
+      event?.canceled === true &&
+      String(event?.errorText || '') === 'net::ERR_ABORTED' &&
+      isExpectedLocalNavigationUrl(url, context)
+    ) {
       return { allowlisted: true, reason: 'canceled-navigation-abort' };
     }
-    if (
-      resourceType === 'Stylesheet' &&
-      /^https:\/\/fonts\.(?:googleapis|gstatic)\.com\//.test(url)
-    ) {
+    if (resourceType === 'Stylesheet' && GOOGLE_FONTS_CSS_RE.test(url)) {
+      return { allowlisted: true, reason: 'offline-external-google-fonts' };
+    }
+    if (resourceType === 'Font' && GOOGLE_FONTS_FILE_RE.test(url)) {
       return { allowlisted: true, reason: 'offline-external-google-fonts' };
     }
     return { allowlisted: false, reason: null };
@@ -78,7 +117,26 @@ export function matchAllowlistedQaEvent(event, context = {}) {
   return { allowlisted: false, reason: null };
 }
 
-export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEnv: true }) {
+function findAndConsumeMatchingBase44Credit(credits, evObj) {
+  const evTs = typeof evObj?.ts === 'number' ? evObj.ts : null;
+  const evReqId = evObj?.requestId || null;
+  const evUrl = evObj?.url || null;
+
+  for (const credit of credits) {
+    if (credit.consumed) continue;
+    if (evReqId && credit.requestId !== evReqId) continue;
+    if (evUrl && credit.url !== evUrl) continue;
+    if (evTs !== null && credit.ts !== null) {
+      if (evTs < credit.ts - 50 || evTs - credit.ts > 5000) continue;
+    }
+    credit.consumed = true;
+    return true;
+  }
+  return false;
+}
+
+export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEnv: false }) {
+  const safeCtx = { isLocalOfflineEnv: false, ...context };
   const rawExceptions = telemetry.exceptions || [];
   const rawConsoleErrors = telemetry.consoleErrors || [];
   const rawHttpErrors = telemetry.httpErrors || [];
@@ -97,7 +155,7 @@ export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEn
     blocking.exceptions.push({ kind: 'exception', text });
   }
 
-  let allowlistedOfflineBase44Count = 0;
+  const base44Credits = [];
   for (const item of rawHttpErrors) {
     let evObj;
     if (typeof item === 'string') {
@@ -106,32 +164,39 @@ export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEn
     } else {
       evObj = { kind: 'httpError', ...item };
     }
-    const m = matchAllowlistedQaEvent(evObj, context);
+    const m = matchAllowlistedQaEvent(evObj, safeCtx);
     if (m.allowlisted) {
       allowlisted.push({ ...evObj, reason: m.reason });
       if (m.reason === 'offline-local-base44-sdk-404') {
-        allowlistedOfflineBase44Count++;
+        base44Credits.push({
+          requestId: evObj.requestId ?? null,
+          url: evObj.url,
+          ts: typeof evObj.ts === 'number' ? evObj.ts : null,
+          consumed: false,
+        });
       }
     } else {
       blocking.httpErrors.push(evObj);
     }
   }
 
-  const consoleCtx = {
-    ...context,
-    hasAllowlistedOfflineBase44_404:
-      context.hasAllowlistedOfflineBase44_404 === true || allowlistedOfflineBase44Count > 0,
-  };
   for (const item of rawConsoleErrors) {
     const evObj = typeof item === 'string' ? { kind: 'consoleError', text: item } : { kind: 'consoleError', ...item };
-    const m = matchAllowlistedQaEvent(evObj, consoleCtx);
+    let correlated = false;
+    if (safeCtx.isLocalOfflineEnv === true && BASE44_SDK_404_TEXT_RE.test(String(evObj.text || ''))) {
+      correlated = findAndConsumeMatchingBase44Credit(base44Credits, evObj);
+    }
+    const m = matchAllowlistedQaEvent(evObj, {
+      ...safeCtx,
+      correlatedBase44Http404: correlated,
+    });
     if (m.allowlisted) allowlisted.push({ ...evObj, reason: m.reason });
     else blocking.consoleErrors.push(evObj);
   }
 
   for (const item of rawNetFailures) {
     const evObj = typeof item === 'string' ? { kind: 'netFailure', text: item } : { kind: 'netFailure', ...item };
-    const m = matchAllowlistedQaEvent(evObj, context);
+    const m = matchAllowlistedQaEvent(evObj, safeCtx);
     if (m.allowlisted) allowlisted.push({ ...evObj, reason: m.reason });
     else blocking.netFailures.push(evObj);
   }
@@ -341,7 +406,7 @@ async function ensureHarnessRunning(port) {
   return harnessProc;
 }
 
-async function createCdpClient() {
+async function createCdpClient(qaContext = { isLocalOfflineEnv: false, allowedOrigins: [] }) {
   const tempProfile = path.join(os.tmpdir(), `yueora-qa-${process.pid}-${Math.random().toString(36).slice(2)}`);
   if (!fs.existsSync(tempProfile)) fs.mkdirSync(tempProfile, { recursive: true });
   const portFile = path.join(tempProfile, 'DevToolsActivePort');
@@ -447,8 +512,9 @@ async function createCdpClient() {
     netFailures: [],
   };
   const requestUrls = new Map();
-  let seenAllowlistedOfflineBase44_404 = false;
+  const livePendingBase44Credits = [];
   subs.push((m) => {
+    const now = Date.now();
     if (m.method === 'Network.requestWillBeSent' && m.params?.requestId) {
       requestUrls.set(m.params.requestId, m.params.request?.url || '');
       if (requestUrls.size > 1000) {
@@ -458,16 +524,20 @@ async function createCdpClient() {
     } else if (m.method === 'Runtime.exceptionThrown') {
       const ex = m.params?.exceptionDetails;
       const msg = `${ex?.text || 'exception'} ${ex?.exception?.description || ex?.exception?.value || ''}`.trim();
-      runtimeTelemetry.exceptions.push({ kind: 'exception', text: msg });
+      runtimeTelemetry.exceptions.push({ kind: 'exception', text: msg, ts: now });
       console.error('  [browser exception]', ex?.text, ex?.exception?.description || ex?.exception?.value || '');
     } else if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
       const text = (m.params.args || []).map((a) => a.value || a.description || '').join(' ');
-      const evObj = { kind: 'consoleError', text };
+      const evObj = { kind: 'consoleError', text, ts: now };
       runtimeTelemetry.consoleErrors.push(evObj);
+      const correlated =
+        qaContext.isLocalOfflineEnv === true && BASE44_SDK_404_TEXT_RE.test(text)
+          ? findAndConsumeMatchingBase44Credit(livePendingBase44Credits, evObj)
+          : false;
       if (
         !matchAllowlistedQaEvent(evObj, {
-          isLocalOfflineEnv: true,
-          hasAllowlistedOfflineBase44_404: seenAllowlistedOfflineBase44_404,
+          ...qaContext,
+          correlatedBase44Http404: correlated,
         }).allowlisted
       ) {
         console.error('  [browser console error]', text);
@@ -475,14 +545,24 @@ async function createCdpClient() {
     } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400) {
       const evObj = {
         kind: 'httpError',
+        requestId: m.params.requestId || null,
         status: m.params.response.status,
         url: m.params.response.url,
+        ts: now,
         text: `${m.params.response.status} ${m.params.response.url}`,
       };
       runtimeTelemetry.httpErrors.push(evObj);
-      const mRes = matchAllowlistedQaEvent(evObj, { isLocalOfflineEnv: true });
+      const mRes = matchAllowlistedQaEvent(evObj, qaContext);
       if (mRes.allowlisted && mRes.reason === 'offline-local-base44-sdk-404') {
-        seenAllowlistedOfflineBase44_404 = true;
+        livePendingBase44Credits.push({
+          requestId: evObj.requestId,
+          url: evObj.url,
+          ts: now,
+          consumed: false,
+        });
+        if (livePendingBase44Credits.length > 250) {
+          livePendingBase44Credits.splice(0, livePendingBase44Credits.length - 250);
+        }
       } else if (!mRes.allowlisted) {
         console.error('  [browser http error]', m.params.response.status, m.params.response.url);
       }
@@ -490,14 +570,16 @@ async function createCdpClient() {
       const reqUrl = requestUrls.get(m.params?.requestId) || '';
       const evObj = {
         kind: 'netFailure',
+        requestId: m.params?.requestId || null,
         resourceType: m.params?.type || '',
         url: reqUrl,
         errorText: m.params?.errorText || '',
         canceled: Boolean(m.params?.canceled),
+        ts: now,
         text: `${m.params?.type} ${m.params?.errorText} canceled=${Boolean(m.params?.canceled)} ${reqUrl}`.trim(),
       };
       runtimeTelemetry.netFailures.push(evObj);
-      if (!matchAllowlistedQaEvent(evObj, { isLocalOfflineEnv: true }).allowlisted) {
+      if (!matchAllowlistedQaEvent(evObj, qaContext).allowlisted) {
         console.error('  [browser net fail]', m.params?.type, m.params?.errorText, m.params?.canceled, reqUrl);
       }
     }
@@ -2010,15 +2092,37 @@ async function verifyComputedStyles(client, baseUrl) {
     if (!sh) return null;
     const cs = window.getComputedStyle(sh);
     const rect = sh.getBoundingClientRect();
+    const contentNodes = Array.from(sh.children).filter((el) => el.tagName !== 'BUTTON');
+    const maxContentBottom = contentNodes.reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
+    const simulatedProbe = document.createElement('div');
+    simulatedProbe.style.cssText = 'position:fixed;visibility:hidden;padding-bottom:max(1.5rem, 34px);';
+    document.body.appendChild(simulatedProbe);
+    const simulatedPaddingBottom = parseFloat(window.getComputedStyle(simulatedProbe).paddingBottom);
+    simulatedProbe.remove();
     return {
       paddingBottom: parseFloat(cs.paddingBottom),
+      inlinePaddingBottom: sh.style.paddingBottom,
+      bottomClearance: Math.round((rect.bottom - maxContentBottom) * 100) / 100,
+      rectBottom: Math.round(rect.bottom * 100) / 100,
+      viewportHeight: window.innerHeight,
       width: rect.width,
       viewportWidth: window.innerWidth,
+      supportsSafeAreaExpr: typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('padding-bottom', 'max(1.5rem, env(safe-area-inset-bottom))'),
+      simulatedNonZeroInsetPaddingBottom: simulatedPaddingBottom,
     };
   })()`);
   if (!mobileSheetStyles) throw new Error('SheetContent did not mount on 390x844 mobile trigger click');
   if (!(mobileSheetStyles.paddingBottom >= 24)) {
     throw new Error(`SheetContent 390x844 computed paddingBottom is ${mobileSheetStyles.paddingBottom}px (expected >= 24px / max(1.5rem, env(safe-area-inset-bottom)))`);
+  }
+  if (!mobileSheetStyles.inlinePaddingBottom.includes('safe-area-inset-bottom')) {
+    throw new Error(`SheetContent 390x844 missing safe-area-inset-bottom floor (got '${mobileSheetStyles.inlinePaddingBottom}')`);
+  }
+  if (!(mobileSheetStyles.bottomClearance >= 24)) {
+    throw new Error(`SheetContent 390x844 content clearance from viewport bottom is ${mobileSheetStyles.bottomClearance}px (expected >= 24px)`);
+  }
+  if (!mobileSheetStyles.supportsSafeAreaExpr || mobileSheetStyles.simulatedNonZeroInsetPaddingBottom !== 34) {
+    throw new Error(`SheetContent simulated non-zero inset check failed: supports=${mobileSheetStyles.supportsSafeAreaExpr}, simulated=${mobileSheetStyles.simulatedNonZeroInsetPaddingBottom}`);
   }
   if (mobileSheetStyles.width > mobileSheetStyles.viewportWidth) {
     throw new Error(`SheetContent 390x844 width ${mobileSheetStyles.width}px overflows viewport ${mobileSheetStyles.viewportWidth}px`);
@@ -2040,7 +2144,7 @@ async function verifyComputedStyles(client, baseUrl) {
     dontSetVisibleSize: false,
   });
   await new Promise((r) => setTimeout(r, 150));
-  console.log(`  ✓ Sheet Primitive: surface-raised, shadow-overlay, edge border, 200ms duration, 390x844 paddingBottom=${mobileSheetStyles.paddingBottom}px (>=24px; desktop/headless Chromium env(safe-area-inset-bottom)=0px), open/close lifecycle verified.`);
+  console.log(`  ✓ Sheet Primitive: surface-raised, shadow-overlay, edge border, 200ms duration, 390x844 paddingBottom=${mobileSheetStyles.paddingBottom}px, bottomClearance=${mobileSheetStyles.bottomClearance}px, [SIMULATED CSS calc max(1.5rem, 34px)=${mobileSheetStyles.simulatedNonZeroInsetPaddingBottom}px]; Real iOS Safari/PWA hardware inset: Not Verified (desktop/headless Chromium env(safe-area-inset-bottom)=0px).`);
 
   // 6g. Tooltip Assertions
   const tooltipCoords = await ev(`(() => {
@@ -4263,8 +4367,13 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
 
 async function main() {
   prepareOutputDir();
+  const isLocalOfflineEnv = resolveQaOfflineEnv({ baseUrl: BASE_URL });
+  const qaTelemetryContext = {
+    isLocalOfflineEnv,
+    allowedOrigins: [new URL(BASE_URL).origin, new URL(HARNESS_URL).origin],
+  };
   console.log('📸 Starting Yueora Automated Visual QA Screenshot Capture...');
-  console.log(`Target server: ${BASE_URL}\n`);
+  console.log(`Target server: ${BASE_URL} | Telemetry mode: ${isLocalOfflineEnv ? 'explicit-local-offline-dev' : 'strict-fail-closed-online'}\n`);
   let serverProcess = null;
   let harnessProcess = null;
   let client = null;
@@ -4273,7 +4382,7 @@ async function main() {
 
   try {
     serverProcess = await ensureServerRunning(PORT);
-    client = await createCdpClient();
+    client = await createCdpClient(qaTelemetryContext);
 
     // 1. Verify responsive layout viewports on Landing via CDP
     await verifyLandingViewports(client, BASE_URL);
@@ -4332,7 +4441,7 @@ async function main() {
       }
     }
     console.log('\n🔍 Verifying browser runtime cleanliness (exceptions, React hooks, console errors, HTTP >=400, network failures)...');
-    const telemetryReport = evaluateQaTelemetry(client.runtimeTelemetry, { isLocalOfflineEnv: true });
+    const telemetryReport = evaluateQaTelemetry(client.runtimeTelemetry, qaTelemetryContext);
     const rawTelemetry = client.runtimeTelemetry || { exceptions: [], consoleErrors: [], httpErrors: [], netFailures: [] };
     console.log(
       `   - Blocking exceptions: ${telemetryReport.blocking.exceptions.length} | Console errors: ${telemetryReport.blocking.consoleErrors.length} (React hook/useRef: ${telemetryReport.reactHookErrors.length}) | HTTP >=400: ${telemetryReport.blocking.httpErrors.length} | Network failures: ${telemetryReport.blocking.netFailures.length}`

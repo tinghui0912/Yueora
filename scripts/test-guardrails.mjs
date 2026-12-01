@@ -1,9 +1,16 @@
 import fs from 'node:fs';
 import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
 import { scanColorProvenanceContent } from './lib/color-provenance-guard.mjs';
-import { SEMANTIC_ROLES, classifyTypographyScope, scanFile as scanTypographyFile } from './lib/typography-scanner.mjs';
+import {
+  SEMANTIC_ROLES,
+  classifyTypographyScope,
+  scanFile as scanTypographyFile,
+  REGISTERED_EXTERNAL_CLASSNAME_APIS,
+  isRegisteredExternalClassNameApi,
+  parseDsAllowAnnotation,
+} from './lib/typography-scanner.mjs';
 import { verifyVisualRecipes, verifyComponentProvenanceCoverage, extractRecipeUnitTokens, getComponentProvenanceReport } from './lib/visual-recipe-guard.mjs';
-import { evaluateQaTelemetry, matchAllowlistedQaEvent } from './capture-visual-qa.mjs';
+import { evaluateQaTelemetry, matchAllowlistedQaEvent, resolveQaOfflineEnv } from './capture-visual-qa.mjs';
 import {
   YUEORA_SEMANTIC_COLOR_ALIASES,
   YUEORA_COMPATIBILITY_COLOR_ALIASES,
@@ -4568,6 +4575,356 @@ assertQaCase('Telemetry allowlists ONLY exact offline local Base44 SDK 404 + ext
   const prodFail = evaluateQaTelemetry(telemetry, { isLocalOfflineEnv: false });
   return offlinePass.passed && offlinePass.allowlisted.length === 4 && !prodFail.passed;
 });
+
+// -----------------------------------------------------------------------------
+// SECTION 17: Third-Round P1 Security Closure, Fail-Closed & Telemetry Integrity
+// -----------------------------------------------------------------------------
+console.log('\n📋 [Section 17] P1 Security Closure, Dynamic Trust Boundary & Telemetry Integrity...');
+
+// 17a. P1-A Important Modifier Typography & Color Exclusion Preservation
+assertTypographyCase(
+  'Important modifier font sizes (!text-*, md:!text-*, hover:!text-[...], clamp/calc) all produce rawFindings',
+  'src/pages/ImportantRawFonts.jsx',
+  `export default function ImportantRawFonts() {
+     return (
+       <div>
+         <span className="text-xs !text-xs md:!text-xs hover:!text-xs" />
+         <span className="text-[12px] !text-[12px] md:!text-[1.25rem] hover:!text-[2rem]" />
+         <span className="!text-[clamp(1rem,2vw,2rem)] md:hover:!text-[calc(1rem+2px)]" />
+       </div>
+     );
+   }`,
+  (r) =>
+    [
+      'text-xs',
+      '!text-xs',
+      'md:!text-xs',
+      'hover:!text-xs',
+      'text-[12px]',
+      '!text-[12px]',
+      'md:!text-[1.25rem]',
+      'hover:!text-[2rem]',
+      '!text-[clamp(1rem,2vw,2rem)]',
+      'md:hover:!text-[calc(1rem+2px)]',
+    ].every((tok) => r.rawFindings.some((f) => f.matched === tok))
+);
+
+assertTypographyCase(
+  'Important & state-modified arbitrary colors remain allowed without false raw font findings',
+  'src/pages/ImportantColorsSafe.jsx',
+  `export default function ImportantColorsSafe() {
+     return (
+       <span className="type-body text-[#C38322] !text-[#C38322] hover:!text-[#C38322] md:text-[rgb(36,70,45)] text-[hsl(36,70%,45%)] !text-[var(--brand-color)]" />
+     );
+   }`,
+  (r) => r.rawFindings.length === 0 && r.dynamicFindings.length === 0 && r.semanticUsages.length === 1
+);
+
+// 17b. P1-B Exact External ClassName Registry & Cycle Fail-Closed Verification
+assertQaCase('REGISTERED_EXTERNAL_CLASSNAME_APIS contains zero wildcard component:* entries and never matches anonymous or internal helpers', () => {
+  const hasWildcard = REGISTERED_EXTERNAL_CLASSNAME_APIS.some((e) => e.component === '*' || (e.components || []).includes('*'));
+  return (
+    !hasWildcard &&
+    !isRegisteredExternalClassNameApi('src/components/ui/button.jsx', 'anonymous') &&
+    !isRegisteredExternalClassNameApi('src/components/ui/button.jsx', null) &&
+    !isRegisteredExternalClassNameApi('src/components/ui/button.jsx', 'InternalHelper') &&
+    isRegisteredExternalClassNameApi('src/components/ui/button.jsx', 'Button') &&
+    isRegisteredExternalClassNameApi('src/components/patterns/Notice.jsx', 'Notice')
+  );
+});
+
+assertTypographyCase(
+  'Unregistered internal helper in ui/button.jsx using props.className fails closed',
+  'src/components/ui/button.jsx',
+  `function InternalHelper(props) { return <div className={props.className} />; }
+   export function Button() { return <button />; }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Unregistered component using rest.className fails closed',
+  'src/components/features/UnregRest.jsx',
+  `export function CustomBadge(rest) { return <span className={rest.className} />; }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Anonymous function component forwarding className fails closed',
+  'src/components/patterns/Notice.jsx',
+  `export default function ({ className }) { return <div className={className} />; }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Anonymous arrow wrapper forwarding className with spread fails closed',
+  'src/components/patterns/BackLink.jsx',
+  `export default ({ className, ...props }) => <a className={className} {...props} />;`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Mutual recursion A -> B -> A forwarding className fails closed as recursive cycle',
+  'src/components/features/CycleAB.jsx',
+  `function A({ className }) { return <B className={className} />; }
+   function B({ className }) { return <A className={className} />; }
+   export default function Host() { return <A className="type-body" />; }`,
+  (r) => r.dynamicFindings.some((f) => /cycle/i.test(f.message) || /cycle/i.test(f.matched))
+);
+
+assertTypographyCase(
+  'Multi-layer 3-node recursion A -> B -> C -> A fails closed',
+  'src/components/features/CycleABC.jsx',
+  `function A({ className }) { return <B className={className} />; }
+   function B({ className }) { return <C className={className} />; }
+   function C({ className }) { return <A className={className} />; }`,
+  (r) => r.dynamicFindings.some((f) => /cycle/i.test(f.message) || /cycle/i.test(f.matched))
+);
+
+assertTypographyCase(
+  'Recursion combined with dynamic variable cn(className, dyn) fails closed',
+  'src/components/features/CycleDyn.jsx',
+  `function A({ className, dyn }) { return <B className={cn(className, dyn)} />; }
+   function B({ className }) { return <A className={className} />; }`,
+  (r) => r.dynamicFindings.length >= 2
+);
+
+assertTypographyCase(
+  'Untrusted internal component passing className through unregistered helper in registered file fails closed',
+  'src/components/patterns/Notice.jsx',
+  `function UntrustedHelper({ className }) { return <div className={className} />; }
+   function UntrustedCaller(props) { return <UntrustedHelper className={props.className} />; }
+   export function Notice({ className = '', ...props }) { return <div className={className} {...props} />; }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Multi-hop const propagation from unregistered parameter fails closed',
+  'src/components/features/MultiHopParam.jsx',
+  `export function CustomWidget(props) {
+     const step1 = props.className;
+     const step2 = step1;
+     return <div className={step2} />;
+   }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Unregistered API JSX spread fails closed',
+  'src/components/features/UnregSpread.jsx',
+  `import { Button } from '@/components/ui/button';
+   export function UnregSpread({ className, ...props }) {
+     return <Button className={className} {...props} />;
+   }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  'Positive: registered wrapper with immutable className destructuring, safe rest spread, static cn(), multi-hop const, and non-recursive DAG passes',
+  'src/components/patterns/BackLink.jsx',
+  `import { Link } from 'react-router-dom';
+   const STATIC_A = 'type-label';
+   const STATIC_B = STATIC_A;
+   function LocalLeaf({ className }) { return <span className={cn(STATIC_B, className)} />; }
+   function LocalMid({ className }) { return <LocalLeaf className={cn('ml-2', className)} />; }
+   export function BackLink({ className = '', to = '/', ...safeProps }) {
+     return (
+       <>
+         <LocalMid className="mt-1" />
+         <LocalMid className="mb-1" />
+         <Link to={to} {...safeProps} className={cn('type-label', className)}>Back</Link>
+       </>
+     );
+   }`,
+  (r) => r.rawFindings.length === 0 && r.dynamicFindings.length === 0 && r.semanticUsages.length >= 2
+);
+
+// 17c. P1-C Tightened Browser QA Telemetry & Offline Context Mutation Tests
+assertQaCase('1. Default evaluateQaTelemetry context fails closed on offline events', () => {
+  const res = evaluateQaTelemetry({
+    httpErrors: ['404 http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch'],
+    netFailures: [{ kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.googleapis.com/css2?family=Inter', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false }],
+  });
+  return !res.passed && res.blocking.httpErrors.length === 1 && res.blocking.netFailures.length === 1;
+});
+
+assertQaCase('2. resolveQaOfflineEnv never enables offline mode from localhost alone; requires explicit signal + loopback URL', () => {
+  const noSignal = resolveQaOfflineEnv({ env: {}, argv: [], baseUrl: 'http://127.0.0.1:5350' });
+  const explicitZero = resolveQaOfflineEnv({ env: { YUEORA_QA_OFFLINE_ENV: '0' }, argv: ['--offline-dev'], baseUrl: 'http://127.0.0.1:5350' });
+  const prodUrl = resolveQaOfflineEnv({ env: { YUEORA_QA_OFFLINE_ENV: 'true' }, argv: ['--offline-dev'], baseUrl: 'https://app.yueora.com' });
+  const explicitCli = resolveQaOfflineEnv({ env: {}, argv: ['--offline-dev'], baseUrl: 'http://127.0.0.1:5350' });
+  const explicitEnv = resolveQaOfflineEnv({ env: { YUEORA_QA_OFFLINE_ENV: 'true' }, argv: [], baseUrl: 'http://localhost:5350' });
+  return !noSignal && !explicitZero && !prodUrl && explicitCli && explicitEnv;
+});
+
+assertQaCase('3-5. Canceled abort allowlists ONLY local Document navigation; rejects Fetch/XHR/Image/Stylesheet & external Document aborts', () => {
+  const ctx = { isLocalOfflineEnv: true, allowedOrigins: ['http://127.0.0.1:5350'] };
+  const docOk = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Document', url: 'http://127.0.0.1:5350/library', errorText: 'net::ERR_ABORTED', canceled: true },
+    ctx
+  );
+  const rejectedAborts = ['Fetch', 'XHR', 'Image', 'Stylesheet', 'Script'].every(
+    (rt) =>
+      !matchAllowlistedQaEvent(
+        { kind: 'netFailure', resourceType: rt, url: 'http://127.0.0.1:5350/api/data', errorText: 'net::ERR_ABORTED', canceled: true },
+        ctx
+      ).allowlisted
+  );
+  const externalDocRejected = !matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Document', url: 'https://external.example.com/phish', errorText: 'net::ERR_ABORTED', canceled: true },
+    ctx
+  ).allowlisted;
+  return docOk.allowlisted && rejectedAborts && externalDocRejected;
+});
+
+assertQaCase('6. Google Fonts allowlists ONLY exact hosts & resource types under explicit offline env', () => {
+  const offlineCtx = { isLocalOfflineEnv: true };
+  const onlineCtx = { isLocalOfflineEnv: false };
+  const cssOk = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.googleapis.com/css2?family=Inter', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+    offlineCtx
+  );
+  const fontOk = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Font', url: 'https://fonts.gstatic.com/s/inter/v18/abc.woff2', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+    offlineCtx
+  );
+  const wrongEnv = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.googleapis.com/css2?family=Inter', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+    onlineCtx
+  );
+  const wrongHost = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.evil.com/css2', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+    offlineCtx
+  );
+  const wrongPath = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.googleapis.com/arbitrary-api', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+    offlineCtx
+  );
+  const wrongType = matchAllowlistedQaEvent(
+    { kind: 'netFailure', resourceType: 'Script', url: 'https://fonts.googleapis.com/css2?family=Inter', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
+    offlineCtx
+  );
+  return cssOk.allowlisted && fontOk.allowlisted && !wrongEnv.allowlisted && !wrongHost.allowlisted && !wrongPath.allowlisted && !wrongType.allowlisted;
+});
+
+assertQaCase('7-9. Base44 per-request 1:1 correlation rejects non-404 status, duplicate console errors, stale requests, and mismatched requestIds', () => {
+  const ctx = { isLocalOfflineEnv: true };
+  const non404 = evaluateQaTelemetry(
+    {
+      httpErrors: ['500 http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch'],
+      consoleErrors: ['[Base44 SDK Error] 404: Request failed with status code 404'],
+    },
+    ctx
+  );
+  const oneHttpTwoConsole = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
+      consoleErrors: [
+        { text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1050 },
+        { text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1060 },
+      ],
+    },
+    ctx
+  );
+  const staleRequest = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
+      consoleErrors: [{ text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 20000 }],
+    },
+    ctx
+  );
+  const mismatchedId = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
+      consoleErrors: [{ requestId: 'r2', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1050 }],
+    },
+    ctx
+  );
+  const validPair = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/public/prod/public-settings/by-id/abc', ts: 1000 }],
+      consoleErrors: [{ requestId: 'r1', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1040 }],
+    },
+    ctx
+  );
+  return (
+    !non404.passed &&
+    !oneHttpTwoConsole.passed &&
+    oneHttpTwoConsole.blocking.consoleErrors.length === 1 &&
+    !staleRequest.passed &&
+    !mismatchedId.passed &&
+    validPair.passed &&
+    validPair.allowlisted.length === 2
+  );
+});
+
+assertQaCase('10-12. Unknown HTTP >=400, unknown net failure, and React hook errors are always blocking', () => {
+  const ctx = { isLocalOfflineEnv: true };
+  const unknownHttp = evaluateQaTelemetry({ httpErrors: ['404 http://127.0.0.1:5350/assets/missing.js'] }, ctx);
+  const unknownNet = evaluateQaTelemetry({ netFailures: [{ kind: 'netFailure', resourceType: 'Fetch', url: 'http://127.0.0.1:5350/data.json', errorText: 'net::ERR_CONNECTION_REFUSED', canceled: false }] }, ctx);
+  const hookErr = evaluateQaTelemetry({ consoleErrors: ['[Base44 SDK Error] 404 Invalid hook call useRef'] }, ctx);
+  return !unknownHttp.passed && !unknownNet.passed && !hookErr.passed && hookErr.reactHookErrors.length === 1;
+});
+
+// 17d. P2-A Unified ds-allow Authorization Verification
+assertQaCase('parseDsAllowAnnotation consistently flags missing, empty, and all trivial reasons while allowing specific reasons', () => {
+  const trivialCases = [
+    'ds-allow',
+    'ds-allow:',
+    'ds-allow:   ',
+    'ds-allow: marketing',
+    'ds-allow: custom',
+    'ds-allow: test',
+    'ds-allow: override',
+    'ds-allow: looks better',
+  ];
+  const badOk = trivialCases.every((c) => {
+    const p = parseDsAllowAnnotation(c);
+    return p && !p.isValid && p.isTrivial;
+  });
+  const good = parseDsAllowAnnotation('ds-allow: optical ledger numeral width parity');
+  return badOk && Boolean(good && good.isValid && !good.isTrivial);
+});
+
+assertTypographyCase(
+  'Typography scanner itself rejects missing, empty, and trivial ds-allow comments while allowing narrow valid exception only on target element',
+  'src/pages/UnifiedDsAllow.jsx',
+  `import { cva } from 'class-variance-authority';
+   /* ds-allow: global attempt */
+   const chip = cva('type-label', {
+     variants: {
+       tone: {
+         // ds-allow: optical badge sizing parity
+         allowed: 'text-xs',
+         bad: 'text-sm',
+       },
+     },
+   });
+   export default function UnifiedDsAllow() {
+     return (
+       <div>
+         {/* ds-allow */}
+         <span className="text-xs" />
+         {/* ds-allow: */}
+         <span className="text-xs" />
+         {/* ds-allow: looks better */}
+         <span className="text-xs" />
+         {/* ds-allow: optical display glyph specimen */}
+         <div><span className="text-base" /></div>
+         {/* ds-allow: optical single glyph */}
+         <span className="text-lg" />
+         <span className="text-xl" />
+         <div className={chip({ tone: 'allowed' })} />
+       </div>
+     );
+   }`,
+  (r) =>
+    r.rawFindings.filter((f) => f.matched === 'text-xs').length === 3 &&
+    r.rawFindings.some((f) => f.matched === 'text-sm') &&
+    r.rawFindings.some((f) => f.matched === 'text-base') &&
+    r.rawFindings.some((f) => f.matched === 'text-xl') &&
+    !r.rawFindings.some((f) => f.matched === 'text-lg') &&
+    r.explicitExceptions.filter((e) => e.isTrivial).length >= 3
+);
 
 // -----------------------------------------------------------------------------
 // SUMMARY
