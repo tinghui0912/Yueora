@@ -87,10 +87,14 @@ export function matchAllowlistedQaEvent(event, context = { isLocalOfflineEnv: fa
   }
 
   if (kind === 'consoleError') {
-    if (BASE44_SDK_404_TEXT_RE.test(text) && context.correlatedBase44Http404 === true) {
-      if (url && !BASE44_OFFLINE_404_URL_RE.test(url)) {
-        return { allowlisted: false, reason: null };
-      }
+    const reqId = String(event?.requestId || '').trim();
+    if (
+      reqId &&
+      url &&
+      BASE44_OFFLINE_404_URL_RE.test(url) &&
+      BASE44_SDK_404_TEXT_RE.test(text) &&
+      context.correlatedBase44Http404 === true
+    ) {
       return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
     }
     return { allowlisted: false, reason: null };
@@ -117,16 +121,24 @@ export function matchAllowlistedQaEvent(event, context = { isLocalOfflineEnv: fa
   return { allowlisted: false, reason: null };
 }
 
-function findAndConsumeMatchingBase44Credit(credits, evObj) {
-  const evTs = typeof evObj?.ts === 'number' ? evObj.ts : null;
-  const evReqId = evObj?.requestId || null;
-  const evUrl = evObj?.url || null;
+export function findAndConsumeMatchingBase44Credit(credits, evObj) {
+  const evReqId = String(evObj?.requestId || '').trim();
+  const evUrl = String(evObj?.url || '').trim();
+  // Strict Fail-Closed identity: BOTH requestId and exact allowlisted URL are required.
+  // Never infer request equivalence from text or temporal proximity alone.
+  if (!evReqId || !evUrl || !BASE44_OFFLINE_404_URL_RE.test(evUrl)) {
+    return false;
+  }
+
+  const evTs = typeof evObj?.ts === 'number' && Number.isFinite(evObj.ts) ? evObj.ts : null;
 
   for (const credit of credits) {
     if (credit.consumed) continue;
-    if (evReqId && credit.requestId !== evReqId) continue;
-    if (evUrl && credit.url !== evUrl) continue;
-    if (evTs !== null && credit.ts !== null) {
+    if (credit.status !== 404) continue;
+    if (!credit.requestId || credit.requestId !== evReqId) continue;
+    if (!credit.url || credit.url !== evUrl) continue;
+    if (credit.ts !== null || evTs !== null) {
+      if (credit.ts === null || evTs === null) continue;
       if (evTs < credit.ts - 50 || evTs - credit.ts > 5000) continue;
     }
     credit.consumed = true;
@@ -156,6 +168,7 @@ export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEn
   }
 
   const base44Credits = [];
+  const mintedRequestIds = new Set();
   for (const item of rawHttpErrors) {
     let evObj;
     if (typeof item === 'string') {
@@ -164,17 +177,26 @@ export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEn
     } else {
       evObj = { kind: 'httpError', ...item };
     }
+    const reqId = String(evObj.requestId || '').trim();
+    const url = String(evObj.url || '').trim();
     const m = matchAllowlistedQaEvent(evObj, safeCtx);
-    if (m.allowlisted) {
-      allowlisted.push({ ...evObj, reason: m.reason });
-      if (m.reason === 'offline-local-base44-sdk-404') {
+    const hasUniqueIdentity = Boolean(reqId && url && !mintedRequestIds.has(reqId));
+    if (m.allowlisted && m.reason === 'offline-local-base44-sdk-404') {
+      if (!hasUniqueIdentity || Number(evObj.status) !== 404) {
+        blocking.httpErrors.push(evObj);
+      } else {
+        mintedRequestIds.add(reqId);
+        allowlisted.push({ ...evObj, reason: m.reason });
         base44Credits.push({
-          requestId: evObj.requestId ?? null,
-          url: evObj.url,
-          ts: typeof evObj.ts === 'number' ? evObj.ts : null,
+          requestId: reqId,
+          status: 404,
+          url,
+          ts: typeof evObj.ts === 'number' && Number.isFinite(evObj.ts) ? evObj.ts : null,
           consumed: false,
         });
       }
+    } else if (m.allowlisted) {
+      allowlisted.push({ ...evObj, reason: m.reason });
     } else {
       blocking.httpErrors.push(evObj);
     }
@@ -201,6 +223,9 @@ export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEn
     else blocking.netFailures.push(evObj);
   }
 
+  const uncorrelatedBase44Console404Count = blocking.consoleErrors.filter((e) =>
+    BASE44_SDK_404_TEXT_RE.test(String(e?.text || ''))
+  ).length;
   const reactHookErrors = blocking.consoleErrors.filter((e) => /Invalid hook call|useRef/i.test(e.text));
   const failureCount =
     blocking.exceptions.length +
@@ -214,6 +239,7 @@ export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEn
     allowlisted,
     blocking,
     reactHookErrors,
+    uncorrelatedBase44Console404Count,
   };
 }
 
@@ -513,6 +539,7 @@ async function createCdpClient(qaContext = { isLocalOfflineEnv: false, allowedOr
   };
   const requestUrls = new Map();
   const livePendingBase44Credits = [];
+  const liveMintedRequestIds = new Set();
   subs.push((m) => {
     const now = Date.now();
     if (m.method === 'Network.requestWillBeSent' && m.params?.requestId) {
@@ -528,7 +555,9 @@ async function createCdpClient(qaContext = { isLocalOfflineEnv: false, allowedOr
       console.error('  [browser exception]', ex?.text, ex?.exception?.description || ex?.exception?.value || '');
     } else if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
       const text = (m.params.args || []).map((a) => a.value || a.description || '').join(' ');
-      const evObj = { kind: 'consoleError', text, ts: now };
+      // CDP Runtime.consoleAPICalled does not emit network requestId or URL for Base44 SDK strings.
+      // Keep them null rather than guessing correlation; strict evaluator keeps uncorrelatable errors blocking.
+      const evObj = { kind: 'consoleError', requestId: null, url: null, text, ts: now };
       runtimeTelemetry.consoleErrors.push(evObj);
       const correlated =
         qaContext.isLocalOfflineEnv === true && BASE44_SDK_404_TEXT_RE.test(text)
@@ -543,28 +572,39 @@ async function createCdpClient(qaContext = { isLocalOfflineEnv: false, allowedOr
         console.error('  [browser console error]', text);
       }
     } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400) {
+      const reqId = String(m.params.requestId || '').trim();
+      const respUrl = String(m.params.response.url || '').trim();
       const evObj = {
         kind: 'httpError',
-        requestId: m.params.requestId || null,
+        requestId: reqId || null,
         status: m.params.response.status,
-        url: m.params.response.url,
+        url: respUrl,
         ts: now,
-        text: `${m.params.response.status} ${m.params.response.url}`,
+        text: `${m.params.response.status} ${respUrl}`,
       };
       runtimeTelemetry.httpErrors.push(evObj);
       const mRes = matchAllowlistedQaEvent(evObj, qaContext);
-      if (mRes.allowlisted && mRes.reason === 'offline-local-base44-sdk-404') {
+      if (
+        mRes.allowlisted &&
+        mRes.reason === 'offline-local-base44-sdk-404' &&
+        evObj.status === 404 &&
+        reqId &&
+        respUrl &&
+        !liveMintedRequestIds.has(reqId)
+      ) {
+        liveMintedRequestIds.add(reqId);
         livePendingBase44Credits.push({
-          requestId: evObj.requestId,
-          url: evObj.url,
+          requestId: reqId,
+          status: 404,
+          url: respUrl,
           ts: now,
           consumed: false,
         });
         if (livePendingBase44Credits.length > 250) {
           livePendingBase44Credits.splice(0, livePendingBase44Credits.length - 250);
         }
-      } else if (!mRes.allowlisted) {
-        console.error('  [browser http error]', m.params.response.status, m.params.response.url);
+      } else {
+        console.error('  [browser http error]', m.params.response.status, respUrl);
       }
     } else if (m.method === 'Network.loadingFailed') {
       const reqUrl = requestUrls.get(m.params?.requestId) || '';
@@ -4444,7 +4484,7 @@ async function main() {
     const telemetryReport = evaluateQaTelemetry(client.runtimeTelemetry, qaTelemetryContext);
     const rawTelemetry = client.runtimeTelemetry || { exceptions: [], consoleErrors: [], httpErrors: [], netFailures: [] };
     console.log(
-      `   - Blocking exceptions: ${telemetryReport.blocking.exceptions.length} | Console errors: ${telemetryReport.blocking.consoleErrors.length} (React hook/useRef: ${telemetryReport.reactHookErrors.length}) | HTTP >=400: ${telemetryReport.blocking.httpErrors.length} | Network failures: ${telemetryReport.blocking.netFailures.length}`
+      `   - Blocking exceptions: ${telemetryReport.blocking.exceptions.length} | Console errors: ${telemetryReport.blocking.consoleErrors.length} (React hook/useRef: ${telemetryReport.reactHookErrors.length}; Uncorrelatable Base44 SDK 404 logs without requestId/url: ${telemetryReport.uncorrelatedBase44Console404Count}) | HTTP >=400: ${telemetryReport.blocking.httpErrors.length} | Network failures: ${telemetryReport.blocking.netFailures.length}`
     );
     console.log(
       `   - Allowlisted offline-dev events suppressed: ${telemetryReport.allowlisted.length} (raw counts -> ex:${rawTelemetry.exceptions.length}, console:${rawTelemetry.consoleErrors.length}, http:${rawTelemetry.httpErrors.length}, net:${rawTelemetry.netFailures.length})`

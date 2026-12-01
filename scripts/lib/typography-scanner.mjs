@@ -69,87 +69,100 @@ export const VISUAL_MOCKUP_TYPOGRAPHY_PATHS = [
   /components\/(?:visuals|brand)\//,
 ];
 
+const REPO_ROOT_PREFIX_NORM = path.resolve('.').replace(/\\/g, '/').replace(/\/+$/, '') + '/';
+
 /**
- * Explicit, exact per-component registry of external Shared Components authorized
- * to accept a composition `className` prop across files.
- * No wildcard `component: '*'` entries or `anonymous` fallbacks are allowed:
- * directory placement alone never confers trust.
+ * Normalizes a file path to canonical repo-relative POSIX form (`src/...`),
+ * stripping workspace root prefix without permitting suffix/basename spoofing.
+ */
+export function normalizeRepoRelativePath(filePath) {
+  let norm = String(filePath || '').trim().replace(/\\/g, '/').replace(/\/+/g, '/');
+  if (norm.toLowerCase().startsWith(REPO_ROOT_PREFIX_NORM.toLowerCase())) {
+    norm = norm.slice(REPO_ROOT_PREFIX_NORM.length);
+  }
+  return norm.replace(/^\.\//, '');
+}
+
+/**
+ * Explicit, exact full-path + exact per-component registry of external Shared Components
+ * authorized to accept a composition `className` prop across files.
+ * No suffix regexes, wildcard `component: '*'` entries, directory trusts, or `anonymous`
+ * fallbacks are permitted.
  */
 export const REGISTERED_EXTERNAL_CLASSNAME_APIS = [
-  // Canonical shadcn/Numis UI primitives (exact component names per file)
-  { file: /components\/ui\/avatar\.jsx$/, components: ['Avatar', 'AvatarImage', 'AvatarFallback'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/badge\.jsx$/, components: ['Badge'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/button\.jsx$/, components: ['Button'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/checkbox\.jsx$/, components: ['Checkbox'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/command\.jsx$/, components: ['Command', 'CommandInput', 'CommandList', 'CommandGroup', 'CommandSeparator', 'CommandItem', 'CommandShortcut'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/dialog\.jsx$/, components: ['DialogOverlay', 'DialogContent', 'DialogHeader', 'DialogFooter', 'DialogTitle', 'DialogDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/dropdown-menu\.jsx$/, components: ['DropdownMenuSubTrigger', 'DropdownMenuSubContent', 'DropdownMenuContent', 'DropdownMenuItem', 'DropdownMenuCheckboxItem', 'DropdownMenuRadioItem', 'DropdownMenuLabel', 'DropdownMenuSeparator', 'DropdownMenuShortcut'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/field\.jsx$/, components: ['Field'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/icon-button\.jsx$/, components: ['IconButton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/image\.jsx$/, components: ['Image'], prop: 'className', reason: 'Canonical UI image primitive composition prop' },
-  { file: /components\/ui\/input-otp\.jsx$/, components: ['InputOTP', 'InputOTPGroup', 'InputOTPSlot'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/input\.jsx$/, components: ['Input'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/label\.jsx$/, components: ['Label'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/popover\.jsx$/, components: ['PopoverContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/progress\.jsx$/, components: ['Progress'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/radio-group\.jsx$/, components: ['RadioGroup', 'RadioGroupItem'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/select\.jsx$/, components: ['SelectTrigger', 'SelectScrollUpButton', 'SelectScrollDownButton', 'SelectContent', 'SelectLabel', 'SelectItem', 'SelectSeparator', 'NativeSelect'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/separator\.jsx$/, components: ['Separator'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/sheet\.jsx$/, components: ['SheetOverlay', 'SheetContent', 'SheetHeader', 'SheetFooter', 'SheetTitle', 'SheetDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/skeleton\.jsx$/, components: ['Skeleton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/slider\.jsx$/, components: ['Slider'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/switch\.jsx$/, components: ['Switch'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/tabs\.jsx$/, components: ['TabsList', 'TabsTrigger', 'TabsContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/textarea\.jsx$/, components: ['Textarea'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/toast\.jsx$/, components: ['ToastViewport', 'Toast', 'ToastAction', 'ToastClose', 'ToastTitle', 'ToastDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/toggle\.jsx$/, components: ['Toggle'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
-  { file: /components\/ui\/tooltip\.jsx$/, components: ['TooltipContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  // Canonical shadcn/Numis UI primitives (exact repo-relative paths + exact exported component names)
+  { file: 'src/components/ui/avatar.jsx', components: ['Avatar', 'AvatarImage', 'AvatarFallback'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/badge.jsx', components: ['Badge'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/button.jsx', components: ['Button'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/checkbox.jsx', components: ['Checkbox'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/command.jsx', components: ['Command', 'CommandInput', 'CommandList', 'CommandGroup', 'CommandSeparator', 'CommandItem', 'CommandShortcut'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/dialog.jsx', components: ['DialogOverlay', 'DialogContent', 'DialogHeader', 'DialogFooter', 'DialogTitle', 'DialogDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/dropdown-menu.jsx', components: ['DropdownMenuSubTrigger', 'DropdownMenuSubContent', 'DropdownMenuContent', 'DropdownMenuItem', 'DropdownMenuCheckboxItem', 'DropdownMenuRadioItem', 'DropdownMenuLabel', 'DropdownMenuSeparator', 'DropdownMenuShortcut'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/field.jsx', components: ['Field'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/icon-button.jsx', components: ['IconButton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/image.jsx', components: ['Image'], prop: 'className', reason: 'Canonical UI image primitive composition prop' },
+  { file: 'src/components/ui/input-otp.jsx', components: ['InputOTP', 'InputOTPGroup', 'InputOTPSlot'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/input.jsx', components: ['Input'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/label.jsx', components: ['Label'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/popover.jsx', components: ['PopoverContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/progress.jsx', components: ['Progress'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/radio-group.jsx', components: ['RadioGroup', 'RadioGroupItem'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/select.jsx', components: ['SelectTrigger', 'SelectScrollUpButton', 'SelectScrollDownButton', 'SelectContent', 'SelectLabel', 'SelectItem', 'SelectSeparator', 'NativeSelect'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/separator.jsx', components: ['Separator'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/sheet.jsx', components: ['SheetOverlay', 'SheetContent', 'SheetHeader', 'SheetFooter', 'SheetTitle', 'SheetDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/skeleton.jsx', components: ['Skeleton'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/slider.jsx', components: ['Slider'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/switch.jsx', components: ['Switch'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/tabs.jsx', components: ['TabsList', 'TabsTrigger', 'TabsContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/textarea.jsx', components: ['Textarea'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/toast.jsx', components: ['ToastViewport', 'Toast', 'ToastAction', 'ToastClose', 'ToastTitle', 'ToastDescription'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/toggle.jsx', components: ['Toggle'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
+  { file: 'src/components/ui/tooltip.jsx', components: ['TooltipContent'], prop: 'className', reason: 'Canonical UI primitive composition prop' },
 
-  // Yueora Patterns & Registered Layout APIs (exact component names)
-  { file: /components\/patterns\/AppPage\.jsx$/, components: ['AppPage'], prop: 'className', reason: 'Page container composition prop' },
-  { file: /components\/patterns\/BackLink\.jsx$/, components: ['BackLink'], prop: 'className', reason: 'Navigation link layout composition prop' },
-  { file: /components\/patterns\/ChoiceCard\.jsx$/, components: ['ChoiceCard'], prop: 'className', reason: 'Selection card container layout prop' },
-  { file: /components\/patterns\/CountBadge\.jsx$/, components: ['CountBadge'], prop: 'className', reason: 'Count badge placement composition prop' },
-  { file: /components\/patterns\/EmptyState\.jsx$/, components: ['EmptyState'], prop: 'className', reason: 'Empty state container layout prop' },
-  { file: /components\/patterns\/FilterTabs\.jsx$/, components: ['FilterTabs', 'FilterTab'], prop: 'className', reason: 'Filter tab bar & trigger layout prop' },
-  { file: /components\/patterns\/InteractiveRow\.jsx$/, components: ['InteractiveRow'], prop: 'className', reason: 'List row layout composition prop' },
-  { file: /components\/patterns\/JourneyTimeline\.jsx$/, components: ['JourneyTimeline'], prop: 'className', reason: 'Timeline wrapper layout prop' },
-  { file: /components\/patterns\/Metric\.jsx$/, components: ['Metric'], prop: 'className', reason: 'Metric display layout prop' },
-  { file: /components\/patterns\/Notice\.jsx$/, components: ['Notice'], prop: 'className', reason: 'Notice spacing & layout composition prop' },
-  { file: /components\/patterns\/PageHeader\.jsx$/, components: ['PageHeader'], prop: 'className', reason: 'Page header spacing prop' },
-  { file: /components\/patterns\/SectionHeader\.jsx$/, components: ['SectionHeader'], prop: 'className', reason: 'Section header spacing prop' },
-  { file: /components\/patterns\/SegmentedControl\.jsx$/, components: ['SegmentedControl', 'SegmentedControlItem'], prop: 'className', reason: 'Segmented switcher layout prop' },
-  { file: /components\/patterns\/StateMessage\.jsx$/, components: ['StateMessage'], prop: 'className', reason: 'State message layout prop' },
-  { file: /components\/patterns\/StatusIndicator\.jsx$/, components: ['StatusIndicator'], prop: 'className', reason: 'Status pill/dot placement prop' },
-  { file: /components\/patterns\/Stepper\.jsx$/, components: ['Stepper'], prop: 'className', reason: 'Stepper spacing prop' },
-  { file: /components\/patterns\/Surface\.jsx$/, components: ['Surface', 'StretchedSurfaceLink'], prop: 'className', reason: 'Surface & StretchedSurfaceLink layout prop' },
+  // Yueora Patterns & Registered Layout APIs
+  { file: 'src/components/patterns/AppPage.jsx', components: ['AppPage'], prop: 'className', reason: 'Page container composition prop' },
+  { file: 'src/components/patterns/BackLink.jsx', components: ['BackLink'], prop: 'className', reason: 'Navigation link layout composition prop' },
+  { file: 'src/components/patterns/ChoiceCard.jsx', components: ['ChoiceCard'], prop: 'className', reason: 'Selection card container layout prop' },
+  { file: 'src/components/patterns/CountBadge.jsx', components: ['CountBadge'], prop: 'className', reason: 'Count badge placement composition prop' },
+  { file: 'src/components/patterns/EmptyState.jsx', components: ['EmptyState'], prop: 'className', reason: 'Empty state container layout prop' },
+  { file: 'src/components/patterns/FilterTabs.jsx', components: ['FilterTabs', 'FilterTab'], prop: 'className', reason: 'Filter tab bar & trigger layout prop' },
+  { file: 'src/components/patterns/InteractiveRow.jsx', components: ['InteractiveRow'], prop: 'className', reason: 'List row layout composition prop' },
+  { file: 'src/components/patterns/JourneyTimeline.jsx', components: ['JourneyTimeline'], prop: 'className', reason: 'Timeline wrapper layout prop' },
+  { file: 'src/components/patterns/Metric.jsx', components: ['Metric'], prop: 'className', reason: 'Metric display layout prop' },
+  { file: 'src/components/patterns/Notice.jsx', components: ['Notice'], prop: 'className', reason: 'Notice spacing & layout composition prop' },
+  { file: 'src/components/patterns/PageHeader.jsx', components: ['PageHeader'], prop: 'className', reason: 'Page header spacing prop' },
+  { file: 'src/components/patterns/SectionHeader.jsx', components: ['SectionHeader'], prop: 'className', reason: 'Section header spacing prop' },
+  { file: 'src/components/patterns/SegmentedControl.jsx', components: ['SegmentedControl', 'SegmentedControlItem'], prop: 'className', reason: 'Segmented switcher layout prop' },
+  { file: 'src/components/patterns/StateMessage.jsx', components: ['StateMessage'], prop: 'className', reason: 'State message layout prop' },
+  { file: 'src/components/patterns/StatusIndicator.jsx', components: ['StatusIndicator'], prop: 'className', reason: 'Status pill/dot placement prop' },
+  { file: 'src/components/patterns/Stepper.jsx', components: ['Stepper'], prop: 'className', reason: 'Stepper spacing prop' },
+  { file: 'src/components/patterns/Surface.jsx', components: ['Surface', 'StretchedSurfaceLink'], prop: 'className', reason: 'Surface & StretchedSurfaceLink layout prop' },
 
   // Registered App Shell / Feature / Domain Component APIs
-  { file: /components\/app-shell\/SearchTrigger\.jsx$/, components: ['SearchTrigger'], prop: 'className', reason: 'Sidebar search trigger width prop' },
-  { file: /components\/app-shell\/SidebarNavItem\.jsx$/, components: ['SidebarNavItem'], prop: 'className', reason: 'Sidebar nav item layout prop' },
-  { file: /components\/commercial\/OrderSummary\.jsx$/, components: ['OrderSummary'], prop: 'className', reason: 'Checkout summary spacing prop' },
-  { file: /components\/design-system\/TokenSwatch\.jsx$/, components: ['TokenSwatch'], prop: 'className', reason: 'Token specimen layout prop' },
-  { file: /components\/editor\/EditorToolButton\.jsx$/, components: ['EditorToolButton'], prop: 'className', reason: 'Editor toolbar button layout prop' },
-  { file: /components\/GoogleIcon\.jsx$/, components: ['GoogleIcon'], prop: 'className', reason: 'Brand icon sizing prop' },
-  { file: /components\/library\/RepertoireGrid\.jsx$/, components: ['RepertoireGrid'], prop: 'className', reason: 'Library grid spacing prop' },
-  { file: /components\/library\/ScorePreview\.jsx$/, components: ['ScorePreview'], prop: 'className', reason: 'Score preview box layout prop' },
-  { file: /components\/practice\/PracticeQuickLink\.jsx$/, components: ['PracticeQuickLink'], prop: 'className', reason: 'Practice quick link card layout prop' },
-  { file: /components\/public\/MarketingSection\.jsx$/, components: ['MarketingSection'], prop: 'className', reason: 'Marketing section spacing prop' },
-  { file: /components\/public\/Reveal\.jsx$/, components: ['Reveal'], prop: 'className', reason: 'Scroll animation wrapper layout prop' },
-  { file: /components\/recognition\/ReviewIssueRow\.jsx$/, components: ['ReviewIssueRow'], prop: 'className', reason: 'Recognition issue row layout prop' },
-  { file: /components\/visuals\/FileThumbnail\.jsx$/, components: ['FileThumbnail'], prop: 'className', reason: 'File thumbnail preview sizing prop' },
-  { file: /components\/visuals\/MockScanPage\.jsx$/, components: ['MockScanPage'], prop: 'className', reason: 'Mock scan sheet artwork sizing prop' },
-  { file: /components\/brand\/Logo\.jsx$/, components: ['LogoMark', 'Logo'], prop: 'className', reason: 'Brand wordmark SVG sizing prop' },
-  { file: /components\/brand\/MusicalGlyphs\.jsx$/, components: ['RepertoireGlyph', 'PracticeGlyph', 'MemoryGlyph', 'ScoreSheetGlyph', 'PhraseGlyph'], prop: 'className', reason: 'Brand musical glyph SVG sizing prop' },
+  { file: 'src/components/app-shell/SearchTrigger.jsx', components: ['SearchTrigger'], prop: 'className', reason: 'Sidebar search trigger width prop' },
+  { file: 'src/components/app-shell/SidebarNavItem.jsx', components: ['SidebarNavItem'], prop: 'className', reason: 'Sidebar nav item layout prop' },
+  { file: 'src/components/commercial/OrderSummary.jsx', components: ['OrderSummary'], prop: 'className', reason: 'Checkout summary spacing prop' },
+  { file: 'src/components/design-system/TokenSwatch.jsx', components: ['TokenSwatch'], prop: 'className', reason: 'Token specimen layout prop' },
+  { file: 'src/components/editor/EditorToolButton.jsx', components: ['EditorToolButton'], prop: 'className', reason: 'Editor toolbar button layout prop' },
+  { file: 'src/components/GoogleIcon.jsx', components: ['GoogleIcon'], prop: 'className', reason: 'Brand icon sizing prop' },
+  { file: 'src/components/library/RepertoireGrid.jsx', components: ['RepertoireGrid'], prop: 'className', reason: 'Library grid spacing prop' },
+  { file: 'src/components/library/ScorePreview.jsx', components: ['ScorePreview'], prop: 'className', reason: 'Score preview box layout prop' },
+  { file: 'src/components/practice/PracticeQuickLink.jsx', components: ['PracticeQuickLink'], prop: 'className', reason: 'Practice quick link card layout prop' },
+  { file: 'src/components/public/MarketingSection.jsx', components: ['MarketingSection'], prop: 'className', reason: 'Marketing section spacing prop' },
+  { file: 'src/components/public/Reveal.jsx', components: ['Reveal'], prop: 'className', reason: 'Scroll animation wrapper layout prop' },
+  { file: 'src/components/recognition/ReviewIssueRow.jsx', components: ['ReviewIssueRow'], prop: 'className', reason: 'Recognition issue row layout prop' },
+  { file: 'src/components/visuals/FileThumbnail.jsx', components: ['FileThumbnail'], prop: 'className', reason: 'File thumbnail preview sizing prop' },
+  { file: 'src/components/visuals/MockScanPage.jsx', components: ['MockScanPage'], prop: 'className', reason: 'Mock scan sheet artwork sizing prop' },
+  { file: 'src/components/brand/Logo.jsx', components: ['LogoMark', 'Logo'], prop: 'className', reason: 'Brand wordmark SVG sizing prop' },
+  { file: 'src/components/brand/MusicalGlyphs.jsx', components: ['RepertoireGlyph', 'PracticeGlyph', 'MemoryGlyph', 'ScoreSheetGlyph', 'PhraseGlyph'], prop: 'className', reason: 'Brand musical glyph SVG sizing prop' },
 ];
 
 export function isRegisteredExternalClassNameApi(filePath, componentName = null) {
-  if (!componentName || componentName === 'anonymous') return false;
-  const norm = String(filePath || '').replace(/\\/g, '/');
-  return REGISTERED_EXTERNAL_CLASSNAME_APIS.some((entry) => {
-    if (!entry.file.test(norm)) return false;
-    return entry.components.includes(componentName);
-  });
+  if (!componentName || typeof componentName !== 'string' || componentName === 'anonymous') return false;
+  const norm = normalizeRepoRelativePath(filePath);
+  return REGISTERED_EXTERNAL_CLASSNAME_APIS.some(
+    (entry) => entry.file === norm && entry.components.includes(componentName)
+  );
 }
 
 export function splitBalancedClassTokens(str) {
@@ -1090,11 +1103,44 @@ export function scanFile(filePath, content) {
     }
   }
 
-  // Pre-pass: Collect JSX line counts, first opening column per line, local component call sites, and className parameter defaults
+  // Pre-pass: Collect JSX line counts, first opening column per line, exported bindings, local component call sites, and defaults
   const openingTagCountByLine = new Map();
   const firstOpeningColByLine = new Map();
   const localCallSites = new Map();
   const defaultParamChecks = [];
+  const exportedBindings = new Set();
+  const aliasTargets = new Map();
+
+  function resolveAliasChain(name) {
+    const out = [];
+    const seen = new Set();
+    let curr = name;
+    while (curr && !seen.has(curr)) {
+      seen.add(curr);
+      out.push(curr);
+      curr = aliasTargets.get(curr) || null;
+    }
+    return out;
+  }
+
+  function extractWrappedFnName(initExpr) {
+    const expr = unwrapTsAndParens(initExpr);
+    if (!expr) return null;
+    if (expr.type === 'Identifier') return expr.name;
+    if ((expr.type === 'FunctionExpression' || expr.type === 'ArrowFunctionExpression') && expr.id?.name) {
+      return expr.id.name;
+    }
+    if (expr.type === 'CallExpression' && expr.arguments?.[0]) {
+      return extractWrappedFnName(expr.arguments[0]);
+    }
+    return null;
+  }
+
+  function markExportedName(name) {
+    for (const n of resolveAliasChain(name)) {
+      exportedBindings.add(n);
+    }
+  }
 
   function inspectParamNode(paramNode, fnScope, fnName) {
     if (!paramNode) return;
@@ -1154,6 +1200,46 @@ export function scanFile(filePath, content) {
   }
 
   traverse(ast, {
+    VariableDeclarator(varPath) {
+      const id = varPath.node.id;
+      if (id?.type === 'Identifier' && varPath.node.init) {
+        const target = extractWrappedFnName(varPath.node.init);
+        if (target && target !== id.name) {
+          aliasTargets.set(id.name, target);
+        }
+      }
+    },
+    ExportNamedDeclaration(expPath) {
+      const decl = expPath.node.declaration;
+      if (decl) {
+        if (decl.type === 'FunctionDeclaration' && decl.id?.name) {
+          markExportedName(decl.id.name);
+        } else if (decl.type === 'VariableDeclaration') {
+          for (const d of decl.declarations || []) {
+            if (d.id?.type === 'Identifier') {
+              markExportedName(d.id.name);
+              const wrapped = d.init ? extractWrappedFnName(d.init) : null;
+              if (wrapped) markExportedName(wrapped);
+            }
+          }
+        }
+      }
+      for (const spec of expPath.node.specifiers || []) {
+        if (spec.local?.name) markExportedName(spec.local.name);
+      }
+    },
+    ExportDefaultDeclaration(expPath) {
+      const decl = unwrapTsAndParens(expPath.node.declaration);
+      if (!decl) return;
+      if (decl.type === 'FunctionDeclaration' && decl.id?.name) {
+        markExportedName(decl.id.name);
+      } else if (decl.type === 'Identifier') {
+        markExportedName(decl.name);
+      } else {
+        const wrapped = extractWrappedFnName(decl);
+        if (wrapped) markExportedName(wrapped);
+      }
+    },
     Function(fnPath) {
       const fnName = getEnclosingComponentName(fnPath.scope);
       for (const p of fnPath.node.params || []) {
@@ -1289,10 +1375,19 @@ export function scanFile(filePath, content) {
         return { ok: true };
       }
 
-      if (sites.length === 0) {
+      // Export Boundary: Unregistered exported components may be called from arbitrary external
+      // files; safe local call sites in the current file cannot prove external callers are safe.
+      if (isPageScope || exportedBindings.has(fnName)) {
         const reason = isPageScope
           ? 'unverified page className parameter'
-          : `unregistered className parameter forwarding in <${fnName}>`;
+          : `unregistered exported component <${fnName}> cannot accept external className without central API registration`;
+        dfsState.set(fnName, 'failed');
+        dfsFailureReasons.set(fnName, reason);
+        return { ok: false, reason };
+      }
+
+      if (sites.length === 0) {
+        const reason = `unregistered private component <${fnName}> has no verifiable local callers`;
         dfsState.set(fnName, 'failed');
         dfsFailureReasons.set(fnName, reason);
         return { ok: false, reason };

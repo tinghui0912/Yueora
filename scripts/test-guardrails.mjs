@@ -4562,10 +4562,10 @@ assertQaCase('Telemetry rejects orphan [Base44 SDK Error] 404 when no offline Ba
   const res = evaluateQaTelemetry({ consoleErrors: ['[Base44 SDK Error] 404: Request failed with status code 404'] });
   return !res.passed && res.blocking.consoleErrors.length === 1;
 });
-assertQaCase('Telemetry allowlists ONLY exact offline local Base44 SDK 404 + external Google Fonts + canceled abort when isLocalOfflineEnv=true', () => {
+assertQaCase('Telemetry allowlists ONLY exact offline local Base44 SDK 404 (with requestId+url match) + external Google Fonts + Document abort when isLocalOfflineEnv=true', () => {
   const telemetry = {
-    httpErrors: ['404 http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch'],
-    consoleErrors: ['[Base44 SDK Error] 404: Request failed with status code 404'],
+    httpErrors: [{ requestId: 'req-offline-1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
+    consoleErrors: [{ requestId: 'req-offline-1', url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1020 }],
     netFailures: [
       { kind: 'netFailure', resourceType: 'Stylesheet', url: 'https://fonts.googleapis.com/css2?family=Inter', errorText: 'net::ERR_CONNECTION_CLOSED', canceled: false },
       { kind: 'netFailure', resourceType: 'Document', url: 'http://127.0.0.1:5350/library', errorText: 'net::ERR_ABORTED', canceled: true },
@@ -4819,8 +4819,8 @@ assertQaCase('7-9. Base44 per-request 1:1 correlation rejects non-404 status, du
     {
       httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
       consoleErrors: [
-        { text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1050 },
-        { text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1060 },
+        { requestId: 'r1', url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1050 },
+        { requestId: 'r1', url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1060 },
       ],
     },
     ctx
@@ -4828,21 +4828,21 @@ assertQaCase('7-9. Base44 per-request 1:1 correlation rejects non-404 status, du
   const staleRequest = evaluateQaTelemetry(
     {
       httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
-      consoleErrors: [{ text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 20000 }],
+      consoleErrors: [{ requestId: 'r1', url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 20000 }],
     },
     ctx
   );
   const mismatchedId = evaluateQaTelemetry(
     {
       httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
-      consoleErrors: [{ requestId: 'r2', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1050 }],
+      consoleErrors: [{ requestId: 'r2', url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1050 }],
     },
     ctx
   );
   const validPair = evaluateQaTelemetry(
     {
       httpErrors: [{ requestId: 'r1', status: 404, url: 'http://127.0.0.1:5350/api/apps/public/prod/public-settings/by-id/abc', ts: 1000 }],
-      consoleErrors: [{ requestId: 'r1', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1040 }],
+      consoleErrors: [{ requestId: 'r1', url: 'http://127.0.0.1:5350/api/apps/public/prod/public-settings/by-id/abc', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1040 }],
     },
     ctx
   );
@@ -4924,6 +4924,221 @@ assertTypographyCase(
     r.rawFindings.some((f) => f.matched === 'text-xl') &&
     !r.rawFindings.some((f) => f.matched === 'text-lg') &&
     r.explicitExceptions.filter((e) => e.isTrivial).length >= 3
+);
+
+// -----------------------------------------------------------------------------
+// SECTION 18: Fourth-Round P1 Trust Boundary & Base44 Request Identity Closure
+// -----------------------------------------------------------------------------
+console.log('\n📋 [Section 18] P1-C Strict Base44 Request Identity & P1-B Path/Exported Wrapper Boundaries...');
+
+// 18a. P1-C: Base44 Request Identity Correlation (12 strict fail-closed scenarios)
+assertQaCase('18a-1. HTTP 404 (with real requestId+url) NEVER exempts Console Error missing requestId & url even within 50ms', () => {
+  const res = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-404-1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
+      consoleErrors: [{ text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1020 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  return !res.passed && res.blocking.consoleErrors.length === 1 && res.allowlisted.length === 1;
+});
+
+assertQaCase('18a-2. HTTP 404 + Console Error with missing URL (only requestId) is rejected', () => {
+  const res = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-1', status: 404, url: 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch', ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-1', text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  return !res.passed && res.blocking.consoleErrors.length === 1;
+});
+
+assertQaCase('18a-3. HTTP 404 + Console Error with matching URL ONLY (missing requestId) is rejected', () => {
+  const url = 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch';
+  const res = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-1', status: 404, url, ts: 1000 }],
+      consoleErrors: [{ url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  return !res.passed && res.blocking.consoleErrors.length === 1;
+});
+
+assertQaCase('18a-4. HTTP 404 + Console Error with mismatched requestId or mismatched URL or cross-request is rejected', () => {
+  const urlA = 'http://127.0.0.1:5350/api/apps/undefined/analytics/track/batch';
+  const urlB = 'http://127.0.0.1:5350/api/apps/public/prod/public-settings/by-id/abc';
+  const diffReq = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-a', status: 404, url: urlA, ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-b', url: urlA, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  const diffUrl = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-a', status: 404, url: urlA, ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-a', url: urlB, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  const crossReq = evaluateQaTelemetry(
+    {
+      httpErrors: [
+        { requestId: 'req-a', status: 404, url: urlA, ts: 1000 },
+        { requestId: 'req-b', status: 500, url: urlB, ts: 1005 },
+      ],
+      consoleErrors: [{ requestId: 'req-b', url: urlB, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1015 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  return !diffReq.passed && !diffUrl.passed && !crossReq.passed && crossReq.blocking.consoleErrors.length === 1;
+});
+
+assertQaCase('18a-5. Valid single-use Base44 404 credit (exact requestId+url <=5000ms) consumes once; 2nd error, >5000ms, 500/403/400, Hook, & offline=false fail', () => {
+  const url = 'http://127.0.0.1:5350/api/apps/undefined/integration-endpoints/Core/CreateFileSignedUrl';
+  const valid = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-valid', status: 404, url, ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-valid', url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1500 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  const twice = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-valid', status: 404, url, ts: 1000 }],
+      consoleErrors: [
+        { requestId: 'req-valid', url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 },
+        { requestId: 'req-valid', url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1020 },
+      ],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  const expired = evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-valid', status: 404, url, ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-valid', url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 6500 }],
+    },
+    { isLocalOfflineEnv: true }
+  );
+  const badStatuses = [400, 403, 500].every((st) =>
+    !evaluateQaTelemetry(
+      {
+        httpErrors: [{ requestId: 'req-s', status: st, url, ts: 1000 }],
+        consoleErrors: [{ requestId: 'req-s', url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 }],
+      },
+      { isLocalOfflineEnv: true }
+    ).passed
+  );
+  const hookBlocked = !evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-h', status: 404, url, ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-h', url, text: '[Base44 SDK Error] 404 Invalid hook call useRef', ts: 1010 }],
+    },
+    { isLocalOfflineEnv: true }
+  ).passed;
+  const offlineOff = !evaluateQaTelemetry(
+    {
+      httpErrors: [{ requestId: 'req-valid', status: 404, url, ts: 1000 }],
+      consoleErrors: [{ requestId: 'req-valid', url, text: '[Base44 SDK Error] 404: Request failed with status code 404', ts: 1010 }],
+    },
+    { isLocalOfflineEnv: false }
+  ).passed;
+  return valid.passed && valid.allowlisted.length === 2 && !twice.passed && twice.blocking.consoleErrors.length === 1 && !expired.passed && badStatuses && hookBlocked && offlineOff;
+});
+
+// 18b. P1-B: Full-Path Registry Hardening (no suffix matching bypass)
+assertQaCase('18b. Registry enforces exact repo-relative normalized paths and rejects nested suffix spoofing', () => {
+  const validFwd = isRegisteredExternalClassNameApi('src/components/ui/button.jsx', 'Button');
+  const validWin = isRegisteredExternalClassNameApi('src\\components\\ui\\button.jsx', 'Button');
+  const wrongDir = isRegisteredExternalClassNameApi('src/components/features/button.jsx', 'Button');
+  const nestedSpoof = isRegisteredExternalClassNameApi('src/components/features/nested/components/ui/button.jsx', 'Button');
+  const prefixedSpoof = isRegisteredExternalClassNameApi('evil/src/components/ui/button.jsx', 'Button');
+  const anon = isRegisteredExternalClassNameApi('src/components/ui/button.jsx', 'anonymous');
+  const missingComp = isRegisteredExternalClassNameApi('src/components/ui/button.jsx', null);
+  return validFwd && validWin && !wrongDir && !nestedSpoof && !prefixedSpoof && !anon && !missingComp;
+});
+
+assertTypographyCase(
+  '18b-suffix: Nested spoof path src/components/features/nested/components/ui/button.jsx never inherits Button external API trust',
+  'src/components/features/nested/components/ui/button.jsx',
+  `export function Button({ className = '', ...props }) {
+     return <button className={className} {...props} />;
+   }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+// 18c. P1-B: Private Helper vs Exported Wrapper Trust Boundary & Recursive DFS
+assertTypographyCase(
+  '18c-exported-static: Unregistered exported Wrapper with safe local caller still FAILS CLOSED for external trust',
+  'src/components/features/ExportedWrapperStaticCaller.jsx',
+  `export function Wrapper({ className }) {
+     return <div className={className} />;
+   }
+   export default function LocalStaticHost() {
+     return <Wrapper className="mt-2" />;
+   }`,
+  (r) => r.dynamicFindings.length >= 1
+);
+
+assertTypographyCase(
+  '18c-exported-forms: Unregistered exported const, default export, and export alias all fail closed despite local static callers',
+  'src/components/features/ExportedForms.jsx',
+  `export const ConstWrapper = ({ className }) => <div className={className} />;
+   function DefaultWrapper({ className }) { return <div className={className} />; }
+   export default DefaultWrapper;
+   function AliasedWrapper({ className }) { return <div className={className} />; }
+   export { AliasedWrapper as PublicAlias };
+   function Caller() {
+     return (
+       <>
+         <ConstWrapper className="mt-1" />
+         <DefaultWrapper className="mt-2" />
+         <AliasedWrapper className="mt-3" />
+       </>
+     );
+   }`,
+  (r) => r.dynamicFindings.length >= 3
+);
+
+assertTypographyCase(
+  '18c-private-ok: Truly private helper with static callers, multi-hop const alias, and non-recursive DAG passes',
+  'src/components/features/PrivateDagOk.jsx',
+  `function Leaf({ className }) { return <span className={className} />; }
+   function MidA({ className }) {
+     const forwardedA = className;
+     const forwardedB = forwardedA;
+     return <Leaf className={forwardedB} />;
+   }
+   function MidB({ className }) { return <Leaf className={cn('type-body', className)} />; }
+   export default function HostPage() {
+     return (
+       <>
+         <MidA className="mt-1" />
+         <MidB className="mb-2" />
+       </>
+     );
+   }`,
+  (r) => r.rawFindings.length === 0 && r.dynamicFindings.length === 0
+);
+
+assertTypographyCase(
+  '18c-cycles: 2-node (A->B->A) and 3-node (Host->A->B->C->B) cycles plus cn(className, dyn) all fail closed with cycle diagnostics',
+  'src/components/features/CyclesAll.jsx',
+  `function A({ className }) { return <B className={className} />; }
+   function B({ className }) { return <C className={className} />; }
+   function C({ className, dyn }) { return <B className={cn(className, dyn)} />; }
+   export default function Host() { return <A className="mt-2" />; }`,
+  (r) => r.dynamicFindings.some((f) => /cycle/i.test(f.message) || /cycle/i.test(f.matched)) && r.dynamicFindings.length >= 2
+);
+
+assertTypographyCase(
+  '18c-unresolvable-forwardref: Unregistered forwardRef default export forwarding className fails closed',
+  'src/components/features/UnregForwardRef.jsx',
+  `import React from 'react';
+   export default React.forwardRef(({ className }, ref) => <div ref={ref} className={className} />);`,
+  (r) => r.dynamicFindings.length >= 1
 );
 
 // -----------------------------------------------------------------------------
