@@ -11,6 +11,9 @@ import { downloadBlob, extensionFor, slugify, uploadRecording } from '@/lib/medi
 import SectionHeader from '@/components/patterns/SectionHeader';
 import Metric from '@/components/patterns/Metric';
 import AppPage from '@/components/patterns/AppPage';
+import { Surface } from '@/components/patterns/Surface';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import ScoreCanvas from '@/components/editor/ScoreCanvas';
 import SyncPlayback from '@/components/performances/SyncPlayback';
 import ShareVideoDialog from '@/components/performances/ShareVideoDialog';
@@ -177,7 +180,7 @@ export default function PracticeSummary() {
         ) : (
           <div className="mt-3">
             <p className="type-body-small text-ink-secondary">No recording was made for this performance.</p>
-            <div className="mt-3 rounded-container border border-line-subtle bg-surface-panel p-3">
+            <Surface padding="sm" className="mt-3 p-3">
               <ScoreCanvas
                 notes={notes}
                 selectedIds={null}
@@ -186,7 +189,7 @@ export default function PracticeSummary() {
                 activeIssueMeasure={markerMeasure}
                 measureStart={measureWindowStart(markerMeasure)}
               />
-            </div>
+            </Surface>
             <p className="mt-2 type-metadata text-ink-tertiary">
               Measures {live.startMeasure}–{live.endMeasure} of this performance are marked on the score.
             </p>
@@ -195,8 +198,9 @@ export default function PracticeSummary() {
       </section>
 
       {/* What actually happened in this session */}
-      <dl className="mt-8 grid grid-cols-2 gap-4 border-t border-line-subtle pt-5 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-line-subtle">
-        <div className="sm:px-4 sm:first:pl-0"><Metric label="Duration" value={fmtClock(durationSeconds)} /></div>
+      <Separator className="mt-8" />
+      <dl className="grid grid-cols-2 gap-4 pt-5 sm:grid-cols-3 sm:gap-0">
+        <div className="sm:pr-4"><Metric label="Duration" value={fmtClock(durationSeconds)} /></div>
         <div className="sm:px-4"><Metric label="Tempo" value={`${tempoBpm} BPM`} /></div>
         <div className="sm:px-4"><Metric label="Section" value={rangeSummary} /></div>
       </dl>
@@ -206,7 +210,8 @@ export default function PracticeSummary() {
 
       {/* Keep / download / share video */}
       {mediaBlob && (
-        <section className="mt-8 border-t border-line-subtle pt-5">
+        <section className="mt-8">
+          <Separator className="mb-5" />
           <SectionHeader title="Keep this performance" />
           <p className="mt-2 type-body-small text-ink-secondary">
             Recording is optional. Nothing is uploaded unless you choose to save it.
@@ -214,9 +219,9 @@ export default function PracticeSummary() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {saved ? (
               <>
-                <span className="flex items-center rounded-control bg-neutral-muted px-4 py-2.5 type-body-small font-semibold text-ink-secondary">
+                <Badge variant="secondary" className="type-body-small">
                   Saved to Performances
-                </span>
+                </Badge>
                 <Link to="/performances" className="type-body-small font-medium text-brand hover:underline">View Performances</Link>
               </>
             ) : (
@@ -248,15 +253,21 @@ export default function PracticeSummary() {
       )}
 
       <div className="mt-8 flex flex-wrap gap-2">
-        <Link to={`/score/${live.scoreId}/setup`} className="flex items-center gap-2 rounded-control border border-line-subtle px-4 py-2.5 type-body-small font-semibold text-ink-primary hover:bg-neutral-hover transition-colors">
-          <RotateCcw className="h-4 w-4" /> Play it again
-        </Link>
-        <Link to="/practice/history" className="flex items-center gap-2 rounded-control border border-line-subtle px-4 py-2.5 type-body-small font-semibold text-ink-primary hover:bg-neutral-hover transition-colors">
-          <History className="h-4 w-4" /> Practice history
-        </Link>
-        <Link to="/practice" className="flex items-center gap-2 rounded-control border border-line-subtle px-4 py-2.5 type-body-small font-semibold text-ink-primary hover:bg-neutral-hover transition-colors">
-          Back to Practice
-        </Link>
+        <Button intent="secondary" size="md" asChild>
+          <Link to={`/score/${live.scoreId}/setup`}>
+            <RotateCcw className="h-4 w-4" /> Play it again
+          </Link>
+        </Button>
+        <Button intent="secondary" size="md" asChild>
+          <Link to="/practice/history">
+            <History className="h-4 w-4" /> Practice history
+          </Link>
+        </Button>
+        <Button intent="secondary" size="md" asChild>
+          <Link to="/practice">
+            Back to Practice
+          </Link>
+        </Button>
       </div>
 
       <p className="mt-6 type-metadata text-ink-tertiary">

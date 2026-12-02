@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
 import { NativeSelect } from '@/components/ui/select';
+import { Separator } from '@/components/ui/separator';
+import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import OrderSummary from '@/components/commercial/OrderSummary';
 import StateMessage from '@/components/patterns/StateMessage';
 
@@ -127,106 +130,110 @@ export default function Checkout() {
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_340px] md:items-start">
         {/* Payment form */}
         <div className="order-2 md:order-1">
-          <form onSubmit={handleSubscribe} className="rounded-container border border-line-subtle bg-surface-panel p-6 space-y-5">
-            <div className="flex items-center justify-between border-b border-line-subtle pb-4">
-              <div className="flex items-center gap-2">
-                <CreditCard className="icon-sm text-ink-primary" />
-                <h2 className="type-section-title text-ink-primary">Payment method</h2>
-              </div>
-              <span className="flex items-center gap-1 type-caption text-ink-tertiary">
-                <Lock className="icon-xs" /> Secure checkout
-              </span>
-            </div>
-
-            {paymentError && (
-              <div role="alert" className="flex items-center gap-2 rounded-control bg-danger/10 p-3 text-danger type-metadata">
-                <AlertCircle className="icon-xs shrink-0" />
-                <span>{paymentError}</span>
-              </div>
-            )}
-
-            <Field label="Cardholder name" htmlFor="cardName" required>
-              <Input
-                id="cardName"
-                value={cardName}
-                onChange={(e) => setCardName(e.target.value)}
-                placeholder="Name on card"
-                disabled={processing}
-                required
-              />
-            </Field>
-
-            <Field label="Card number" htmlFor="cardNumber" required>
-              <div className="relative">
-                <Input
-                  id="cardNumber"
-                  value={cardNumber}
-                  onChange={(e) => setCardNumber(e.target.value)}
-                  placeholder="4242 •••• •••• 4242"
-                  disabled={processing}
-                  required
-                />
-                <span className="absolute right-3 top-1/2 -translate-y-1/2 type-caption text-ink-tertiary">
-                  VISA
+          <Surface asChild padding="lg">
+            <form onSubmit={handleSubscribe} className="space-y-5">
+              <div className="flex items-center justify-between pb-1">
+                <div className="flex items-center gap-2">
+                  <CreditCard className="icon-sm text-ink-primary" />
+                  <h2 className="type-section-title text-ink-primary">Payment method</h2>
+                </div>
+                <span className="flex items-center gap-1 type-caption text-ink-tertiary">
+                  <Lock className="icon-xs" /> Secure checkout
                 </span>
               </div>
-            </Field>
+              <Separator />
 
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Expiration" htmlFor="cardExpiry" required>
+              {paymentError && (
+                <Notice role="alert" tone="danger" padding="sm" className="flex items-center gap-2 type-metadata">
+                  <AlertCircle className="icon-xs shrink-0" />
+                  <span>{paymentError}</span>
+                </Notice>
+              )}
+
+              <Field label="Cardholder name" htmlFor="cardName" required>
                 <Input
-                  id="cardExpiry"
-                  value={cardExpiry}
-                  onChange={(e) => setCardExpiry(e.target.value)}
-                  placeholder="MM / YY"
+                  id="cardName"
+                  value={cardName}
+                  onChange={(e) => setCardName(e.target.value)}
+                  placeholder="Name on card"
                   disabled={processing}
                   required
                 />
               </Field>
 
-              <Field label="Security code" htmlFor="cardCvc" description="CVC / CVV" required>
-                <Input
-                  id="cardCvc"
-                  value={cardCvc}
-                  onChange={(e) => setCardCvc(e.target.value)}
-                  placeholder="123"
-                  maxLength={4}
-                  disabled={processing}
-                  required
-                />
+              <Field label="Card number" htmlFor="cardNumber" required>
+                <div className="relative">
+                  <Input
+                    id="cardNumber"
+                    value={cardNumber}
+                    onChange={(e) => setCardNumber(e.target.value)}
+                    placeholder="4242 •••• •••• 4242"
+                    disabled={processing}
+                    required
+                  />
+                  <span className="pointer-events-none absolute right-3 inset-y-0 flex items-center type-caption text-ink-tertiary">
+                    VISA
+                  </span>
+                </div>
               </Field>
-            </div>
 
-            <Field label="Billing country / region" htmlFor="billingCountry">
-              <NativeSelect
-                id="billingCountry"
-                value={billingCountry}
-                onChange={(e) => setBillingCountry(e.target.value)}
-                disabled={processing}
-              >
-                <option value="United States">United States</option>
-                <option value="Canada">Canada</option>
-                <option value="United Kingdom">United Kingdom</option>
-                <option value="Australia">Australia</option>
-                <option value="Germany">Germany</option>
-                <option value="France">France</option>
-                <option value="Japan">Japan</option>
-              </NativeSelect>
-            </Field>
+              <div className="grid grid-cols-2 gap-4">
+                <Field label="Expiration" htmlFor="cardExpiry" required>
+                  <Input
+                    id="cardExpiry"
+                    value={cardExpiry}
+                    onChange={(e) => setCardExpiry(e.target.value)}
+                    placeholder="MM / YY"
+                    disabled={processing}
+                    required
+                  />
+                </Field>
 
-            <ul className="pt-2 space-y-2 border-t border-line-subtle type-metadata text-ink-secondary">
-              <li className="flex items-start gap-2">
-                <Check className="mt-0.5 icon-xs shrink-0 text-brand" />
-                <span>{plan.name} features activate immediately upon confirmation.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Check className="mt-0.5 icon-xs shrink-0 text-brand" />
-                <span>Renews automatically every {intervalNoun(interval)}. Cancel or change plans anytime.</span>
-              </li>
-            </ul>
+                <Field label="Security code" htmlFor="cardCvc" description="CVC / CVV" required>
+                  <Input
+                    id="cardCvc"
+                    value={cardCvc}
+                    onChange={(e) => setCardCvc(e.target.value)}
+                    placeholder="123"
+                    maxLength={4}
+                    disabled={processing}
+                    required
+                  />
+                </Field>
+              </div>
 
-            <div className="pt-2 flex flex-wrap gap-3">
-              <Button type="submit" intent="primary" size="lg" disabled={processing} className="flex-1 sm:flex-initial">
+              <Field label="Billing country / region" htmlFor="billingCountry">
+                <NativeSelect
+                  id="billingCountry"
+                  value={billingCountry}
+                  onChange={(e) => setBillingCountry(e.target.value)}
+                  disabled={processing}
+                >
+                  <option value="United States">United States</option>
+                  <option value="Canada">Canada</option>
+                  <option value="United Kingdom">United Kingdom</option>
+                  <option value="Australia">Australia</option>
+                  <option value="Germany">Germany</option>
+                  <option value="France">France</option>
+                  <option value="Japan">Japan</option>
+                </NativeSelect>
+              </Field>
+
+              <Separator />
+
+              <ul className="space-y-2 type-metadata text-ink-secondary">
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 icon-xs shrink-0 text-brand" />
+                  <span>{plan.name} features activate immediately upon confirmation.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="mt-0.5 icon-xs shrink-0 text-brand" />
+                  <span>Renews automatically every {intervalNoun(interval)}. Cancel or change plans anytime.</span>
+                </li>
+              </ul>
+
+              <div className="pt-2 flex flex-wrap gap-3">
+                <Button type="submit" intent="primary" size="lg" disabled={processing} className="flex-1 sm:flex-initial">
                 {processing ? (
                   <>
                     <Loader2 className="mr-2 icon-sm animate-spin" />
@@ -243,7 +250,8 @@ export default function Checkout() {
                 Cancel checkout
               </Button>
             </div>
-          </form>
+            </form>
+          </Surface>
         </div>
 
         {/* Order summary sidebar */}

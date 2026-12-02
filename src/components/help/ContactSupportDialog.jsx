@@ -39,9 +39,22 @@ export default function ContactSupportDialog({
 
   const handleSubmit = (e) => {
     e?.preventDefault?.();
-    const subject = encodeURIComponent(topic.trim() || 'Support request');
+    const formEl = e?.currentTarget;
+    if (formEl && typeof formEl.checkValidity === 'function' && !formEl.checkValidity()) {
+      formEl.reportValidity?.();
+      return;
+    }
+
+    const trimmedTopic = topic.trim();
+    const trimmedMessage = message.trim();
+    const trimmedEmail = email.trim();
+    if (!trimmedTopic || !trimmedMessage || !trimmedEmail) {
+      return;
+    }
+
+    const subject = encodeURIComponent(trimmedTopic);
     const bodyText = encodeURIComponent(
-      `From: ${email.trim() || 'Not specified'}\n\n${message.trim()}`
+      `From: ${trimmedEmail}\n\n${trimmedMessage}`
     );
     const mailtoUri = `mailto:${SUPPORT_EMAIL}?subject=${subject}&body=${bodyText}`;
 
@@ -67,29 +80,34 @@ export default function ContactSupportDialog({
         </DialogHeader>
 
         {sent ? (
-          <div className="py-6 text-center">
-            <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-line-subtle bg-surface-canvas text-brand">
-              <Mail className="h-5 w-5" />
+          <>
+            <div className="py-6 text-center" data-qa="contact-support-sent">
+              <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full border border-line-subtle bg-surface-canvas text-brand">
+                <Mail className="h-5 w-5" />
+              </div>
+              <p className="mt-3 type-body-small font-medium text-ink-primary">
+                Email draft prepared
+              </p>
+              <p className="mt-1 type-metadata text-ink-secondary max-w-xs mx-auto">
+                Your browser attempted to open your email application with a draft for {SUPPORT_EMAIL}. Opening an email app does not send the message automatically.
+              </p>
+              <div className="mt-4 rounded-control border border-line-subtle bg-neutral-muted/50 p-2.5 type-detail text-ink-secondary">
+                <span>If your mail app didn&apos;t open, write directly to: </span>
+                <a
+                  href={`mailto:${SUPPORT_EMAIL}`}
+                  className="font-medium text-brand hover:underline inline-flex items-center gap-0.5 ml-1"
+                >
+                  {SUPPORT_EMAIL}
+                  <ArrowUpRight className="h-3 w-3" />
+                </a>
+              </div>
             </div>
-            <p className="mt-3 type-body-small font-medium text-ink-primary">
-              Ready to send email
-            </p>
-            <p className="mt-1 type-metadata text-ink-secondary leading-relaxed max-w-xs mx-auto">
-              Your default email application has been launched to deliver this message directly to {SUPPORT_EMAIL}.
-            </p>
-            <div className="mt-4 rounded-control border border-line-subtle bg-neutral-muted/50 p-2.5 text-xs text-ink-secondary">
-              <span>If your mail app didn't open, write to: </span>
-              <a
-                href={`mailto:${SUPPORT_EMAIL}`}
-                className="font-medium text-brand hover:underline inline-flex items-center gap-0.5 ml-1"
-              >
-                {SUPPORT_EMAIL}
-                <ArrowUpRight className="h-3 w-3" />
-              </a>
-            </div>
-          </div>
+            <DialogFooter>
+              <Button type="button" onClick={handleClose}>Done</Button>
+            </DialogFooter>
+          </>
         ) : (
-          <form onSubmit={handleSubmit} className="space-y-3">
+          <form onSubmit={handleSubmit} className="space-y-3" data-qa="contact-support-form">
             <div className="space-y-1.5">
               <Label htmlFor="support-topic">Topic</Label>
               <Input
@@ -122,26 +140,16 @@ export default function ContactSupportDialog({
                 required
               />
             </div>
-          </form>
-        )}
-
-        <DialogFooter>
-          {sent ? (
-            <Button onClick={handleClose}>Done</Button>
-          ) : (
-            <>
-              <Button intent="secondary" onClick={handleClose}>
+            <DialogFooter className="pt-2">
+              <Button type="button" intent="secondary" onClick={handleClose} data-qa="support-cancel-button">
                 Cancel
               </Button>
-              <Button
-                onClick={handleSubmit}
-                disabled={!topic.trim() || !message.trim() || !email.trim()}
-              >
-                Send
+              <Button type="submit" data-qa="support-submit-button">
+                Open email app
               </Button>
-            </>
-          )}
-        </DialogFooter>
+            </DialogFooter>
+          </form>
+        )}
       </DialogContent>
     </Dialog>
   );

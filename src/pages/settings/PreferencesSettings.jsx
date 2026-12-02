@@ -1,16 +1,20 @@
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Slider } from '@/components/ui/slider';
+import { NativeSelect } from '@/components/ui/select';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import SettingsSection from '@/components/patterns/SettingsSection';
+import { Surface } from '@/components/patterns/Surface';
+import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 
 export default function PreferencesSettings() {
   const prefs = usePrototypeStore((s) => s.preferences);
   const update = usePrototypeStore((s) => s.updatePreferences);
 
   return (
-    <div className="divide-y divide-line-subtle">
-      <SettingsSection title="Practice defaults" desc="Applied when you start a new practice session.">
+    <Surface asChild divided border="none" tone="canvas" radius="none">
+      <div>
+        <SettingsSection title="Practice defaults" desc="Applied when you start a new practice session.">
         <div className="max-w-sm space-y-5">
           <Toggle label="Metronome" desc="Play a click while practicing." checked={prefs.metronome} onChange={(v) => update({ metronome: v })} />
           <Toggle label="Count-in" desc="One bar of clicks before you start." checked={prefs.countIn} onChange={(v) => update({ countIn: v })} />
@@ -30,36 +34,32 @@ export default function PreferencesSettings() {
           </div>
           <div className="space-y-2">
             <Label>Page fit</Label>
-            <div className="inline-flex rounded-control border border-line-subtle bg-neutral-muted p-0.5">
-              {[['width', 'Fit width'], ['page', 'Fit page']].map(([v, l]) => (
-                <button
-                  key={v}
-                  onClick={() => update({ pageFit: v })}
-                  className={`rounded-control px-3 py-1.5 type-body-small transition-all ${
-                    prefs.pageFit === v
-                      ? 'bg-surface-panel font-medium text-ink-primary'
-                      : 'text-ink-secondary hover:text-ink-primary hover:bg-neutral-hover'
-                  }`}
-                >
-                  {l}
-                </button>
-              ))}
-            </div>
+            <SegmentedControl
+              value={prefs.pageFit}
+              onValueChange={(v) => update({ pageFit: v })}
+              size="compact"
+              aria-label="Page fit"
+            >
+              <SegmentedControlItem value="width">Fit width</SegmentedControlItem>
+              <SegmentedControlItem value="page">Fit page</SegmentedControlItem>
+            </SegmentedControl>
           </div>
         </div>
       </SettingsSection>
 
       <SettingsSection title="Language" desc="Interface language.">
-        <select
-          value={prefs.language}
-          onChange={(e) => update({ language: e.target.value })}
-          className="h-9 w-full max-w-sm rounded-control border border-line-subtle bg-surface-panel px-3 type-body-small text-ink-primary"
-        >
-          <option>English</option>
-          <option>中文</option>
-        </select>
+        <div className="max-w-sm">
+          <NativeSelect
+            value={prefs.language}
+            onChange={(e) => update({ language: e.target.value })}
+          >
+            <option>English</option>
+            <option>中文</option>
+          </NativeSelect>
+        </div>
       </SettingsSection>
-    </div>
+      </div>
+    </Surface>
   );
 }
 

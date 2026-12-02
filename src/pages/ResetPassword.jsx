@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Lock, Loader2, AlertTriangle } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { Notice } from "@/components/patterns/Notice";
 
 export default function ResetPassword() {
   const [searchParams] = useSearchParams();
@@ -60,15 +61,15 @@ export default function ResetPassword() {
       subtitle="Enter your new password below"
     >
       {error && (
-        <div className="mb-4 p-3 rounded-control bg-danger/10 text-danger type-caption">
+        <Notice tone="danger" padding="sm" className="mb-4 type-caption">
           {error}
-        </div>
+        </Notice>
       )}
       <form onSubmit={handleSubmit} className="space-y-4 text-left">
         <div className="space-y-1.5">
           <Label htmlFor="password" className="type-label text-ink-primary">New Password</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 icon-sm text-ink-tertiary" aria-hidden="true" />
+            <Lock className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary" aria-hidden="true" />
             <Input
               id="password"
               type="password"
@@ -85,7 +86,7 @@ export default function ResetPassword() {
         <div className="space-y-1.5">
           <Label htmlFor="confirm" className="type-label text-ink-primary">Confirm Password</Label>
           <div className="relative">
-            <Lock className="absolute left-3 top-1/2 -translate-y-1/2 icon-sm text-ink-tertiary" aria-hidden="true" />
+            <Lock className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary" aria-hidden="true" />
             <Input
               id="confirm"
               type="password"

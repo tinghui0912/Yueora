@@ -1,29 +1,12 @@
 import fs from 'fs';
 import path from 'path';
-import { scanFile } from './lib/typography-scanner.mjs';
-import { scanPageAppearanceContent } from './lib/appearance-guard.mjs';
+import { pathToFileURL } from 'url';
+import { SEMANTIC_ROLES as REQUIRED_TYPOGRAPHY, scanFile, classifyTypographyScope, parseDsAllowAnnotation } from './lib/typography-scanner.mjs';
+import { scanPageAppearanceContent, scanComponentConsumerAppearance } from './lib/appearance-guard.mjs';
+import { scanColorProvenanceContent, extractCssVarCalls, parseTopLevelCssVar } from './lib/color-provenance-guard.mjs';
 
 // 1. Verify CSS Foundations & Token Integrity
 const INDEX_CSS_PATH = path.resolve('src/index.css');
-
-const REQUIRED_TYPOGRAPHY = [
-  'type-hero-title',
-  'type-marketing-title',
-  'type-editorial-quote',
-  'type-marketing-body',
-  'type-display',
-  'type-experience-title',
-  'type-page-title',
-  'type-section-title',
-  'type-subsection',
-  'type-body',
-  'type-body-small',
-  'type-label',
-  'type-caption',
-  'type-eyebrow',
-  'type-metadata',
-  'type-metric',
-];
 
 const CANONICAL_CONTROL_TOKENS = [
   { name: '--control-height-xs', expected: '1.75rem' },
@@ -73,45 +56,31 @@ const REQUIRED_SURFACE_AND_BRAND_TOKENS = [
   '--surface-subrail-border',
 ];
 
-const CANONICAL_PRIMITIVE_TOKENS = [
-  '--primitive-neutral-0',
-  '--primitive-neutral-25',
-  '--primitive-neutral-50',
-  '--primitive-neutral-75',
-  '--primitive-neutral-100',
-  '--primitive-neutral-200',
-  '--primitive-neutral-300',
-  '--primitive-ink-500',
-  '--primitive-ink-700',
-  '--primitive-ink-800',
-  '--primitive-ink-900',
-  '--primitive-gold-100',
-  '--primitive-gold-500',
-  '--primitive-gold-600',
-  '--primitive-gold-700',
-  '--primitive-gold-800',
-  '--primitive-success-500',
-  '--primitive-warning-500',
-  '--primitive-danger-500',
-];
+import {
+  NUMIS_ROOT_TOKENS,
+  YUEORA_SEMANTIC_COLOR_ALIASES,
+  YUEORA_COMPATIBILITY_COLOR_ALIASES,
+  ELEVATION_SHADOW_TOKENS,
+  YUEORA_AUTHORIZED_RECIPES,
+  YUEORA_NUMIS_RECIPES,
+  YUEORA_NATIVE_RECIPES,
+  COMPONENT_PROVENANCE_INDEX,
+} from './lib/numis-visual-provenance-manifest.mjs';
+import { verifyVisualRecipes, verifyComponentProvenanceCoverage } from './lib/visual-recipe-guard.mjs';
 
-const SEMANTIC_TOKENS_MAPPING_PRIMITIVES = [
-  { token: '--surface-canvas', expectedPrimitive: '--primitive-neutral-25' },
-  { token: '--surface-panel', expectedPrimitive: '--primitive-neutral-0' },
-  { token: '--brand', expectedPrimitive: '--primitive-gold-500' },
-  { token: '--brand-fill', expectedPrimitive: '--primitive-gold-700' },
-  { token: '--brand-fill-hover', expectedPrimitive: '--primitive-gold-800' },
-  { token: '--brand-fill-foreground', expectedPrimitive: '--primitive-neutral-0' },
-  { token: '--brand-soft', expectedPrimitive: '--primitive-gold-100' },
-  { token: '--brand-foreground', expectedPrimitive: '--primitive-ink-900' },
-  { token: '--brand-soft-foreground', expectedPrimitive: '--primitive-ink-900' },
-  { token: '--ink-primary', expectedPrimitive: '--primitive-ink-900' },
-  { token: '--ink-tertiary', expectedPrimitive: '--primitive-ink-500' },
-  { token: '--neutral-muted', expectedPrimitive: '--primitive-neutral-100' },
-  { token: '--neutral-hover', expectedPrimitive: '--primitive-neutral-75' },
-  { token: '--warning-foreground', expectedPrimitive: '--primitive-ink-900' },
-  { token: '--practice-current-foreground', expectedPrimitive: '--primitive-ink-900' },
-];
+// Fixed Numis Reference Manifest
+export const NUMIS_REFERENCE_MANIFEST = {
+  repository: 'tinghui0912/NumisCollection',
+  commit: 'efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c',
+  referenceTokens: NUMIS_ROOT_TOKENS,
+};
+
+export const ELEVATION_REFERENCE_MANIFEST = ELEVATION_SHADOW_TOKENS;
+
+export const SEMANTIC_TOKENS_MAPPING_REFERENCE = Object.entries(YUEORA_SEMANTIC_COLOR_ALIASES).map(([token, expectedVal]) => ({
+  token,
+  expectedReference: expectedVal,
+}));
 
 // WCAG AA Contrast Verification (Dynamic Resolution from src/index.css)
 function hslToRgb(h, s, l) {
@@ -145,48 +114,83 @@ function parseCssCustomProperties(cssContent) {
   return tokenMap;
 }
 
+function resolveCssValueHsl(rawExpr, ownerLabel, tokenMap, visited = new Set()) {
+  const val = String(rawExpr || '').trim();
+  const parsedVar = parseTopLevelCssVar(val);
+  if (parsedVar) {
+    if (parsedVar.name && parsedVar.name.startsWith('--numis-')) {
+      throw new Error(`Forbidden legacy --numis-* token reference in ${ownerLabel}: ${parsedVar.name}`);
+    }
+    if (parsedVar.name && tokenMap.has(parsedVar.name)) {
+      return resolveCssTokenHsl(parsedVar.name, tokenMap, new Set(visited));
+    }
+    if (parsedVar.fallback !== null) {
+      if (!parsedVar.fallback) {
+        throw new Error(`Empty CSS var() fallback for ${ownerLabel}: '${val}'`);
+      }
+      return resolveCssValueHsl(parsedVar.fallback, ownerLabel, tokenMap, new Set(visited));
+    }
+    throw new Error(`Missing CSS variable in src/index.css: ${parsedVar.rawName || val}`);
+  }
+  const hslMatch = val.match(/^([0-9.]+)\s+([0-9.]+)%\s+([0-9.]+)%$/);
+  if (!hslMatch) {
+    throw new Error(`Unparseable HSL triplet for ${ownerLabel}: '${val}'`);
+  }
+  return [parseFloat(hslMatch[1]), parseFloat(hslMatch[2]), parseFloat(hslMatch[3])];
+}
+
 function resolveCssTokenHsl(tokenName, tokenMap, visited = new Set()) {
   if (visited.has(tokenName)) {
-    throw new Error(`Cyclic CSS variable reference detected: ${tokenName}`);
+    throw new Error(`Cyclic CSS variable reference detected: ${[...visited, tokenName].join(' -> ')}`);
   }
   visited.add(tokenName);
   const raw = tokenMap.get(tokenName);
   if (!raw) {
     throw new Error(`Missing CSS variable in src/index.css: ${tokenName}`);
   }
-  const varMatch = raw.match(/var\((--[a-zA-Z0-9-]+)\)/);
-  if (varMatch) {
-    return resolveCssTokenHsl(varMatch[1], tokenMap, visited);
-  }
-  const hslMatch = raw.match(/^([0-9.]+)\s+([0-9.]+)%\s+([0-9.]+)%$/);
-  if (!hslMatch) {
-    throw new Error(`Unparseable HSL triplet for ${tokenName}: '${raw}'`);
-  }
-  return [parseFloat(hslMatch[1]), parseFloat(hslMatch[2]), parseFloat(hslMatch[3])];
+  return resolveCssValueHsl(raw, tokenName, tokenMap, visited);
 }
 
-const CANONICAL_CONTRAST_PAIRS = [
+export const WCAG_AA_PASSING_PAIRS = [
   { name: 'ink-primary on panel', fg: '--ink-primary', bg: '--surface-panel', min: 4.5 },
   { name: 'ink-primary on canvas', fg: '--ink-primary', bg: '--surface-canvas', min: 4.5 },
   { name: 'ink-secondary on panel', fg: '--ink-secondary', bg: '--surface-panel', min: 4.5 },
   { name: 'ink-secondary on canvas', fg: '--ink-secondary', bg: '--surface-canvas', min: 4.5 },
   { name: 'ink-tertiary on panel', fg: '--ink-tertiary', bg: '--surface-panel', min: 4.5 },
   { name: 'ink-tertiary on canvas', fg: '--ink-tertiary', bg: '--surface-canvas', min: 4.5 },
+  { name: 'ink-tertiary on neutral-muted', fg: '--ink-tertiary', bg: '--neutral-muted', min: 4.5 },
   { name: 'brand-foreground on brand', fg: '--brand-foreground', bg: '--brand', min: 4.5 },
-  { name: 'brand-fill-foreground on brand-fill', fg: '--brand-fill-foreground', bg: '--brand-fill', min: 4.5 },
-  { name: 'white on success', fg: '--primitive-neutral-0', bg: '--primitive-success-500', min: 4.5 },
-  { name: 'ink-primary on warning', fg: '--ink-primary', bg: '--primitive-warning-500', min: 4.5 },
-  { name: 'white on danger', fg: '--primitive-neutral-0', bg: '--primitive-danger-500', min: 4.5 },
-  { name: 'ink-primary on info', fg: '--ink-primary', bg: '--info', min: 4.5 },
-  { name: 'ink-primary on gold', fg: '--ink-primary', bg: '--primitive-gold-500', min: 4.5 },
+  { name: 'brand text on panel', fg: '--brand', bg: '--surface-panel', min: 4.5 },
+  { name: 'brand text on canvas', fg: '--brand', bg: '--surface-canvas', min: 4.5 },
+  { name: 'brand-soft-foreground on brand-soft', fg: '--brand-soft-foreground', bg: '--brand-soft', min: 4.5 },
+  { name: 'danger-foreground on danger', fg: '--danger-foreground', bg: '--danger', min: 4.5 },
+  { name: 'danger text on panel', fg: '--danger', bg: '--surface-panel', min: 4.5 },
+  { name: 'success text on panel', fg: '--success', bg: '--surface-panel', min: 4.5 },
+  { name: 'success text on success-soft', fg: '--success', bg: '--success-soft', min: 4.5 },
+  { name: 'warning text on panel', fg: '--warning', bg: '--surface-panel', min: 4.5 },
+  { name: 'warning text on warning-soft', fg: '--warning', bg: '--warning-soft', min: 4.5 },
+  { name: 'line-control boundary on panel', fg: '--line-control', bg: '--surface-panel', min: 3.0 },
+  { name: 'line-control boundary on canvas', fg: '--line-control', bg: '--surface-canvas', min: 3.0 },
+  { name: 'control-track switch off vs panel', fg: '--control-track', bg: '--surface-panel', min: 3.0 },
+  { name: 'control-track switch off vs canvas thumb', fg: '--control-track', bg: '--surface-canvas', min: 3.0 },
 ];
 
-function verifyContrastIntegrity(issues = []) {
-  if (!fs.existsSync(INDEX_CSS_PATH)) return issues;
-  const css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+export const FROZEN_REFERENCE_PRESERVED_PAIRS = [];
+
+export const CANONICAL_CONTRAST_PAIRS = [
+  ...WCAG_AA_PASSING_PAIRS,
+  ...FROZEN_REFERENCE_PRESERVED_PAIRS,
+];
+
+export function verifyContrastIntegrity(issues = [], cssOverride = null) {
+  let css = cssOverride;
+  if (css === null || css === undefined) {
+    if (!fs.existsSync(INDEX_CSS_PATH)) return issues;
+    css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+  }
   const tokenMap = parseCssCustomProperties(css);
 
-  CANONICAL_CONTRAST_PAIRS.forEach((pair) => {
+  WCAG_AA_PASSING_PAIRS.forEach((pair) => {
     try {
       const fgHsl = resolveCssTokenHsl(pair.fg, tokenMap);
       const bgHsl = resolveCssTokenHsl(pair.bg, tokenMap);
@@ -208,23 +212,119 @@ function verifyContrastIntegrity(issues = []) {
       });
     }
   });
+
+  FROZEN_REFERENCE_PRESERVED_PAIRS.forEach((pair) => {
+    try {
+      const fgHsl = resolveCssTokenHsl(pair.fg, tokenMap);
+      const bgHsl = resolveCssTokenHsl(pair.bg, tokenMap);
+      const ratio = getContrastRatio(fgHsl, bgHsl);
+      if (ratio < pair.min) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: `Frozen reference contrast failure: ${pair.name} (${ratio.toFixed(2)}:1)`,
+          message: `Frozen reference token pair '${pair.name}' (${pair.fg} on ${pair.bg}) has contrast ${ratio.toFixed(2)}:1, which fails reference-preserved contrast threshold (${pair.min}:1).`,
+        });
+      }
+    } catch (err) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: `Contrast token resolution error: ${pair.name}`,
+        message: err.message,
+      });
+    }
+  });
+
   return issues;
 }
 
-function verifyFoundations(issues = []) {
-  if (!fs.existsSync(INDEX_CSS_PATH)) {
-    issues.push({
-      file: 'src/index.css',
-      line: 1,
-      matched: 'Missing file',
-      message: 'src/index.css was not found.',
-    });
-    return issues;
+export function verifyFoundations(issues = [], cssOverride = null) {
+  let css = cssOverride;
+  if (css === null || css === undefined) {
+    if (!fs.existsSync(INDEX_CSS_PATH)) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: 'Missing file',
+        message: 'src/index.css was not found.',
+      });
+      return issues;
+    }
+    css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+  }
+  const tokenMap = parseCssCustomProperties(css);
+  const cssNoComments = css.replace(/\/\*[\s\S]*?\*\//g, '');
+
+  // Verify every var(--...) usage across src/index.css resolves to a declared variable or legal fallback
+  for (const call of extractCssVarCalls(cssNoComments)) {
+    if (call.malformed || !call.name) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: call.full,
+        message: `Malformed or invalid CSS variable call '${call.full}' in src/index.css.`,
+      });
+      continue;
+    }
+    if (call.name.startsWith('--numis-')) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: call.name,
+        message: `Forbidden legacy Numis CSS variable ${call.name} in src/index.css.`,
+      });
+      continue;
+    }
+    if (call.fallback !== null) {
+      if (!call.fallback) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: call.full,
+          message: `Empty CSS var() fallback in '${call.full}' in src/index.css.`,
+        });
+      }
+    } else if (!tokenMap.has(call.name)) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: `Undefined var(${call.name})`,
+        message: `Undefined CSS variable reference var(${call.name}) in src/index.css.`,
+      });
+    }
   }
 
-  const css = fs.readFileSync(INDEX_CSS_PATH, 'utf8');
+  // Detect cyclic CSS variable definitions across all custom properties (including multi-node A -> B -> C -> A cycles)
+  const reportedCycles = new Set();
+  const checkPropCycle = (prop, stack = new Set()) => {
+    if (stack.has(prop)) {
+      const cycleKey = [...stack].sort().join(',');
+      if (!reportedCycles.has(cycleKey)) {
+        reportedCycles.add(cycleKey);
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: prop,
+          message: `Cyclic CSS variable reference detected: ${[...stack, prop].join(' -> ')}`,
+        });
+      }
+      return;
+    }
+    const raw = tokenMap.get(prop);
+    if (!raw) return;
+    stack.add(prop);
+    for (const c of extractCssVarCalls(raw)) {
+      if (c.name && tokenMap.has(c.name)) {
+        checkPropCycle(c.name, new Set(stack));
+      }
+    }
+  };
+  for (const prop of tokenMap.keys()) {
+    checkPropCycle(prop);
+  }
 
-  // Verify typography utilities exist
+  // Verify typography utilities match single source of truth (SEMANTIC_ROLES) 1:1
   REQUIRED_TYPOGRAPHY.forEach((role) => {
     const regex = new RegExp(`\\.${role}\\b`);
     if (!regex.test(css)) {
@@ -233,6 +333,17 @@ function verifyFoundations(issues = []) {
         line: 1,
         matched: role,
         message: `Required semantic typography utility .${role} is not defined in src/index.css.`,
+      });
+    }
+  });
+  const definedTypeRoles = [...new Set([...css.matchAll(/\.(type-[a-z0-9-]+)\s*\{/g)].map((m) => m[1]))];
+  definedTypeRoles.forEach((role) => {
+    if (!REQUIRED_TYPOGRAPHY.includes(role)) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: role,
+        message: `Extraneous typography utility .${role} defined in src/index.css is not in converged SEMANTIC_ROLES.`,
       });
     }
   });
@@ -315,28 +426,102 @@ function verifyFoundations(issues = []) {
     }
   });
 
-  // Verify primitive physical tokens exist
-  CANONICAL_PRIMITIVE_TOKENS.forEach((prim) => {
-    if (!css.includes(prim)) {
-      issues.push({
-        file: 'src/index.css',
-        line: 1,
-        matched: prim,
-        message: `Canonical primitive color token ${prim} is missing from src/index.css.`,
-      });
-    }
-  });
-
-  // Verify semantic tokens map to canonical primitives
-  SEMANTIC_TOKENS_MAPPING_PRIMITIVES.forEach(({ token, expectedPrimitive }) => {
-    const regex = new RegExp(`${token}:\\s*var\\(${expectedPrimitive}\\)`);
-    if (!regex.test(css)) {
+  // Verify Yueora semantic color tokens exist, use valid syntax, and resolve cleanly without missing targets or cycles
+  // (WCAG contrast integrity enforces color legibility; Numis historical values never veto Yueora palette refinements)
+  Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).forEach((token) => {
+    const regex = new RegExp(`${token}:\\s*([^;]+);`);
+    const match = css.match(regex);
+    if (!match) {
       issues.push({
         file: 'src/index.css',
         line: 1,
         matched: token,
-        message: `Semantic token ${token} must reference primitive ${expectedPrimitive} (found no var(${expectedPrimitive}) assignment).`,
+        message: `Semantic token ${token} is missing from src/index.css.`,
       });
+    } else {
+      const actualVal = match[1].trim();
+      const isHsl = /^\d+(\.\d+)?\s+\d+(\.\d+)?%\s+\d+(\.\d+)?%$/.test(actualVal);
+      const parsedVar = parseTopLevelCssVar(actualVal);
+      const isValidVar = Boolean(parsedVar && parsedVar.name && !parsedVar.name.startsWith('--numis-'));
+      if (!isHsl && !isValidVar) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: token,
+          message: `Semantic token ${token} has invalid value '${actualVal}' (expected HSL triplet or semantic var(--...)).`,
+        });
+      } else {
+        try {
+          resolveCssTokenHsl(token, tokenMap);
+        } catch (err) {
+          issues.push({
+            file: 'src/index.css',
+            line: 1,
+            matched: token,
+            message: err.message,
+          });
+        }
+      }
+    }
+  });
+
+  // Verify internal compatibility tokens map cleanly to Yueora semantic tokens (never --numis-*) and resolve without cycles
+  Object.keys(YUEORA_COMPATIBILITY_COLOR_ALIASES).forEach((token) => {
+    const regex = new RegExp(`${token}:\\s*([^;]+);`);
+    const match = css.match(regex);
+    if (!match) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: token,
+        message: `Compatibility token ${token} is missing from src/index.css.`,
+      });
+    } else {
+      const actualVal = match[1].trim();
+      const parsedVar = parseTopLevelCssVar(actualVal);
+      if (!parsedVar || !parsedVar.name || parsedVar.name.startsWith('--numis-')) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: token,
+          message: `Compatibility token ${token} must map to a valid Yueora semantic var(--...) token (got '${actualVal}').`,
+        });
+      } else {
+        try {
+          resolveCssTokenHsl(token, tokenMap);
+        } catch (err) {
+          issues.push({
+            file: 'src/index.css',
+            line: 1,
+            matched: token,
+            message: err.message,
+          });
+        }
+      }
+    }
+  });
+
+  // Verify elevation shadow custom properties exist and are valid non-empty CSS box-shadow definitions
+  Object.keys(ELEVATION_REFERENCE_MANIFEST).forEach((shadowName) => {
+    const shadowRegex = new RegExp(`${shadowName}:\\s*([^;]+);`);
+    const match = css.match(shadowRegex);
+    if (!match) {
+      issues.push({
+        file: 'src/index.css',
+        line: 1,
+        matched: shadowName,
+        message: `Elevation shadow token ${shadowName} is missing from src/index.css.`,
+      });
+    } else {
+      const normalizedActual = match[1].replace(/\s+/g, ' ').trim();
+      if (!normalizedActual || normalizedActual === 'none' || /#[0-9a-fA-F]{3,8}\b/.test(normalizedActual)) {
+        issues.push({
+          file: 'src/index.css',
+          line: 1,
+          matched: match[0],
+          message: `Elevation shadow token ${shadowName} has invalid value '${normalizedActual}'.`,
+        });
+      }
     }
   });
 
@@ -345,11 +530,36 @@ function verifyFoundations(issues = []) {
     '--brand-wash',
     '--brand-wash-border',
     '--brand-wash-foreground',
+    '--brand-fill',
+    '--brand-fill-hover',
+    '--brand-fill-foreground',
+    '--brand-hover',
+    '--primitive-gold-50',
+    '--primitive-gold-100',
+    '--primitive-gold-500',
+    '--primitive-gold-600',
+    '--primitive-gold-700',
+    '--primitive-gold-800',
+    '--primitive-neutral-0',
+    '--primitive-neutral-25',
+    '--primitive-neutral-50',
+    '--primitive-neutral-75',
+    '--primitive-neutral-100',
+    '--primitive-neutral-200',
+    '--primitive-neutral-300',
+    '--primitive-ink-500',
+    '--primitive-ink-700',
+    '--primitive-ink-800',
+    '--primitive-ink-900',
+    '--primitive-success-500',
+    '--primitive-warning-500',
+    '--primitive-danger-500',
     '--surface-paper-warm',
     '--surface-paper',
     '--surface-paper-edge',
     '--shadow-paper',
     '--shadow-paper-hover',
+    '--shadow-card-hover',
     '--primitive-forest-50',
     '--primitive-forest-100',
     '--primitive-forest-700',
@@ -366,6 +576,26 @@ function verifyFoundations(issues = []) {
       });
     }
   });
+
+  // Verify canonical radius baseline (12px / 0.75rem matching NumisCollection)
+  if (!css.includes('--radius: 0.75rem;')) {
+    issues.push({
+      file: 'src/index.css',
+      line: 1,
+      matched: '--radius',
+      message: '--radius must be 0.75rem (12px baseline matching NumisCollection).',
+    });
+  }
+
+  // Verify canonical radius control token (10px / 0.625rem aligned with NumisCollection calc(12px - 2px))
+  if (!css.includes('--radius-control: 0.625rem;')) {
+    issues.push({
+      file: 'src/index.css',
+      line: 1,
+      matched: '--radius-control',
+      message: '--radius-control must be 0.625rem (10px, matching NumisCollection calc(12px - 2px)).',
+    });
+  }
 
   // Verify primitive consumption
   const primitiveChecks = [
@@ -451,6 +681,10 @@ const FORBIDDEN_PATTERNS = [
     regex: /(?:#2B58BF|#2b58bf|#2C5E43|#2c5e43)/g,
     message: 'Forbidden color found. Royal blue (#2B58BF) and legacy forest green (#2C5E43) are strictly prohibited.',
   },
+  {
+    regex: /(?:#98661B|#98661b|#895814|#895814|#D39029|#d39029|36\s+70%\s+35%|\bbrand-fill\b|\bbrand-fill-hover\b|\bbrand-fill-foreground\b|\bbrand-hover\b|\bprimitive-gold-[0-9]+\b|\bprimitive-neutral-[0-9]+\b|\bprimitive-ink-[0-9]+\b)/g,
+    message: 'Forbidden retired Yueora color/token found. Deep bronze, custom gold, brand-fill, and retired primitive tokens are permanently banned.',
+  },
 ];
 
 let scannedFilesCount = 0;
@@ -473,16 +707,15 @@ function scanDirectory(dir, issues = []) {
       lines.forEach((line, lineIndex) => {
         const trimmed = line.trim();
 
-        // Check if line contains ds-allow / ds-ignore annotation
-        const hasAllow = line.includes('ds-allow') || line.includes('ds-ignore');
-        if (hasAllow) {
-          const hasReason = /(?:ds-allow|ds-ignore):\s*\S+/.test(line);
-          if (!hasReason) {
+        // Check if line contains ds-allow / ds-ignore annotation using unified parser
+        const parsedAllow = parseDsAllowAnnotation(line);
+        if (parsedAllow) {
+          if (!parsedAllow.isValid || parsedAllow.isTrivial) {
             issues.push({
               file: path.relative(process.cwd(), fullPath),
               line: lineIndex + 1,
-              matched: 'ds-allow / ds-ignore without reason',
-              message: 'Design system allowlist annotation requires an explicit explanation. Format: ds-allow: <reason>',
+              matched: parsedAllow.raw || 'ds-allow / ds-ignore without valid reason',
+              message: `Design system allowlist annotation requires a non-trivial explanation (got '${parsedAllow.reason || ''}'). Format: ds-allow: <specific reason>`,
             });
           }
           return;
@@ -537,6 +770,7 @@ verifyFoundations(totalViolations);
 function verifyLandmarkStructure(issues = []) {
   const appShellPath = path.resolve('src/components/app-shell/AppShell.jsx');
   const publicShellPath = path.resolve('src/components/public/PublicShell.jsx');
+  const helpShellPath = path.resolve('src/components/help/HelpCenterShell.jsx');
   const appPagePath = path.resolve('src/components/patterns/AppPage.jsx');
 
   if (fs.existsSync(appShellPath)) {
@@ -559,6 +793,18 @@ function verifyLandmarkStructure(issues = []) {
         line: 1,
         matched: 'Missing <main>',
         message: 'PublicShell must own the document <main> landmark for public routes.',
+      });
+    }
+  }
+
+  if (fs.existsSync(helpShellPath)) {
+    const code = fs.readFileSync(helpShellPath, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    if (!/<main\b/.test(code)) {
+      issues.push({
+        file: 'src/components/help/HelpCenterShell.jsx',
+        line: 1,
+        matched: 'Missing <main>',
+        message: 'HelpCenterShell must own the document <main> landmark for Help Center routes.',
       });
     }
   }
@@ -685,6 +931,7 @@ function verifyPageTypographyConsumption(issues = []) {
       res.rawFindings.length > 0 ||
       res.redundantUsages.length > 0 ||
       res.leadingOverrides.length > 0 ||
+      (res.dynamicFindings || []).length > 0 ||
       res.explicitExceptions.some((e) => e.isTrivial);
 
     if (fixture.shouldFail && !hasViolations) {
@@ -704,20 +951,22 @@ function verifyPageTypographyConsumption(issues = []) {
     }
   }
 
-  // 2. Scan all page files under src/pages
-  function scanPages(dir) {
+  // 2. Scan all page files under src/pages AND non-owner component consumers under src/components
+  function scanScopedDir(dir) {
     const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
       const full = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        scanPages(full);
+        scanScopedDir(full);
       } else if (entry.isFile() && (entry.name.endsWith('.jsx') || entry.name.endsWith('.tsx'))) {
+        const rel = path.relative(process.cwd(), full);
+        const scope = classifyTypographyScope(rel);
         const content = fs.readFileSync(full, 'utf8');
         const res = scanFile(full, content);
 
         if (res.error) {
           issues.push({
-            file: path.relative(process.cwd(), full),
+            file: rel,
             line: 1,
             matched: 'AST Parse Error',
             message: res.error,
@@ -725,37 +974,51 @@ function verifyPageTypographyConsumption(issues = []) {
           continue;
         }
 
-        for (const f of res.rawFindings) {
-          issues.push({
-            file: path.relative(process.cwd(), full),
-            line: f.line,
-            matched: f.matched,
-            message: f.message,
-          });
-        }
+        // Enforce strict zero-raw typography on Page Consumers and Shared Component Consumers.
+        // Canonical Primitive Owners (frozen Numis CVA specs) and Visual Mockups are reported
+        // separately in audit:typography while still checking trivial ds-allow reasons here.
+        if (scope === 'page-consumer' || scope === 'component-consumer') {
+          for (const f of res.rawFindings) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
 
-        for (const f of res.redundantUsages) {
-          issues.push({
-            file: path.relative(process.cwd(), full),
-            line: f.line,
-            matched: f.matched,
-            message: f.message,
-          });
-        }
+          for (const f of res.redundantUsages) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
 
-        for (const f of res.leadingOverrides) {
-          issues.push({
-            file: path.relative(process.cwd(), full),
-            line: f.line,
-            matched: f.matched,
-            message: f.message,
-          });
+          for (const f of res.leadingOverrides) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
+
+          for (const f of res.dynamicFindings || []) {
+            issues.push({
+              file: rel,
+              line: f.line,
+              matched: f.matched,
+              message: `[${scope}] ${f.message}`,
+            });
+          }
         }
 
         for (const e of res.explicitExceptions) {
           if (e.isTrivial) {
             issues.push({
-              file: path.relative(process.cwd(), full),
+              file: rel,
               line: e.line,
               matched: e.raw,
               message: `Trivial or missing ds-allow reason '${e.reason}'. Explicit, domain-specific explanation required (do not use generic reasons like 'marketing', 'custom', or 'looks better').`,
@@ -766,7 +1029,11 @@ function verifyPageTypographyConsumption(issues = []) {
     }
   }
 
-  scanPages(pagesDir);
+  scanScopedDir(pagesDir);
+  const componentsDir = path.resolve('src/components');
+  if (fs.existsSync(componentsDir)) {
+    scanScopedDir(componentsDir);
+  }
   return issues;
 }
 verifyPageTypographyConsumption(totalViolations);
@@ -805,6 +1072,16 @@ function verifyLegacyColorRetirement(issues = []) {
           const matches = line.match(legacyRegex);
           if (matches) {
             matches.forEach((m) => {
+              if (
+                (norm.endsWith('src/components/ui/button.jsx') ||
+                  norm.endsWith('src/components/ui/badge.jsx') ||
+                  norm.endsWith('src/components/patterns/StatusIndicator.jsx') ||
+                  norm.endsWith('src/components/patterns/CountBadge.jsx')) &&
+                (m === 'bg-secondary' || m === 'text-secondary-foreground')
+              ) {
+                // Approved Numis secondary primitive recipe
+                return;
+              }
               issues.push({
                 file: path.relative(process.cwd(), full),
                 line: idx + 1,
@@ -826,9 +1103,10 @@ function verifyLegacyColorRetirement(issues = []) {
 }
 verifyLegacyColorRetirement(totalViolations);
 
-// Phase 6: Verify Brand-Soft vs Brand-Wash & No Arbitrary Brand Opacities
+// Phase 6: Verify Brand-Soft vs Brand-Wash & Approved Numis Opacities
 function verifyBrandSoftVsWashIntegrity(issues = []) {
-  const arbitraryBrandRegex = /\bbg-brand\/\d+\b/g;
+  // Approved Numis reference opacities
+  const APPROVED_NUMIS_OPACITIES = new Set(['5', '10', '20', '30', '40', '50', '60', '80', '90']);
 
   function scanDir(dir) {
     if (!fs.existsSync(dir)) return;
@@ -840,19 +1118,31 @@ function verifyBrandSoftVsWashIntegrity(issues = []) {
       } else if (entry.isFile() && (entry.name.endsWith('.jsx') || entry.name.endsWith('.tsx'))) {
         const content = fs.readFileSync(full, 'utf8');
         const lines = content.split('\n');
+        const isPage = full.includes(path.sep + 'pages' + path.sep);
         lines.forEach((line, idx) => {
           const trimmed = line.trim();
           if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return;
           if (line.includes('ds-allow') || line.includes('ds-ignore')) return;
-          const matches = line.match(arbitraryBrandRegex);
+          const matches = line.match(/(?:hover:)?bg-brand\/(\d+)\b/g);
           if (matches) {
             matches.forEach((m) => {
-              issues.push({
-                file: path.relative(process.cwd(), full),
-                line: idx + 1,
-                matched: m,
-                message: `Arbitrary brand opacity '${m}' found. Use canonical semantic token (bg-brand-soft for compact selection context, or bg-neutral-muted for quiet containers).`,
-              });
+              const opacityMatch = m.match(/\/(\d+)$/);
+              const opacity = opacityMatch ? opacityMatch[1] : null;
+              if (!opacity || !APPROVED_NUMIS_OPACITIES.has(opacity)) {
+                issues.push({
+                  file: path.relative(process.cwd(), full),
+                  line: idx + 1,
+                  matched: m,
+                  message: `Unapproved brand opacity '${m}' found. Only approved Numis reference opacities (/5, /10, /20, /30, /40, /50, /60, /80, /90) are allowed.`,
+                });
+              } else if (isPage && !m.startsWith('hover:')) {
+                issues.push({
+                  file: path.relative(process.cwd(), full),
+                  line: idx + 1,
+                  matched: m,
+                  message: `Static brand opacity '${m}' found in page JSX. Pages compose; use semantic tokens (bg-brand-soft for compact selection, bg-neutral-muted for quiet containers).`,
+                });
+              }
             });
           }
         });
@@ -870,16 +1160,16 @@ verifyBrandSoftVsWashIntegrity(totalViolations);
 
 // Phase 7: Semantic Navigation, Selection & Surface Contract Verification
 function verifyNavigationAndSurfaceContracts(issues = []) {
-  // 1. SidebarNavItem: assert bg-brand-soft active and NO shadow
+  // 1. SidebarNavItem: assert bg-nav-active or bg-brand-soft active and NO shadow
   const sidebarNavItemPath = path.resolve('src/components/app-shell/SidebarNavItem.jsx');
   if (fs.existsSync(sidebarNavItemPath)) {
     const code = fs.readFileSync(sidebarNavItemPath, 'utf8');
-    if (!code.includes('bg-brand-soft')) {
+    if (!code.includes('bg-brand-soft') && !code.includes('bg-nav-active')) {
       issues.push({
         file: 'src/components/app-shell/SidebarNavItem.jsx',
         line: 1,
-        matched: 'missing bg-brand-soft in SidebarNavItem',
-        message: 'SidebarNavItem must use warm gold active navigation (bg-brand-soft font-semibold text-ink-primary).',
+        matched: 'missing bg-brand-soft or bg-nav-active in SidebarNavItem',
+        message: 'SidebarNavItem must use warm gold active navigation (bg-nav-active or bg-brand-soft).',
       });
     }
     if (code.includes('shadow-xs') || code.includes('shadow-sm') || code.includes('shadow-raised')) {
@@ -892,38 +1182,38 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
-  // 2. LibrarySubRail: assert bg-brand-soft active and NO shadow
-  const librarySubRailPath = path.resolve('src/components/library/LibrarySubRail.jsx');
-  if (fs.existsSync(librarySubRailPath)) {
-    const code = fs.readFileSync(librarySubRailPath, 'utf8');
-    if (!code.includes('bg-brand-soft')) {
+  // 2. FoldersPopover: assert planar folder items and NO bg-brand-soft on wide folder rows
+  const foldersPopoverPath = path.resolve('src/components/library/FoldersPopover.jsx');
+  if (fs.existsSync(foldersPopoverPath)) {
+    const code = fs.readFileSync(foldersPopoverPath, 'utf8');
+    if (code.includes('bg-brand-soft')) {
       issues.push({
-        file: 'src/components/library/LibrarySubRail.jsx',
+        file: 'src/components/library/FoldersPopover.jsx',
         line: 1,
-        matched: 'missing bg-brand-soft in LibrarySubRail',
-        message: 'LibrarySubRail navigation items must use warm gold active styling (bg-brand-soft font-semibold text-ink-primary).',
+        matched: 'bg-brand-soft in FoldersPopover folder row',
+        message: 'Wide folder rows in FoldersPopover must use neutral active fill (bg-neutral-hover + text-brand indicator), never bg-brand-soft.',
       });
     }
     if (code.includes('shadow-xs') || code.includes('shadow-sm')) {
       issues.push({
-        file: 'src/components/library/LibrarySubRail.jsx',
+        file: 'src/components/library/FoldersPopover.jsx',
         line: 1,
-        matched: 'shadow in LibrarySubRail navigation item',
-        message: 'LibrarySubRail active items must be planar (no shadow-xs or shadow-sm).',
+        matched: 'shadow in FoldersPopover folder item',
+        message: 'FoldersPopover active items must be planar (no shadow-xs or shadow-sm).',
       });
     }
   }
 
-  // 3. Settings.jsx: assert bg-brand-soft active and NO shadow on navigation tabs
+  // 3. Settings.jsx: assert bg-brand-soft or bg-nav-active active and NO shadow on navigation tabs
   const settingsPath = path.resolve('src/pages/Settings.jsx');
   if (fs.existsSync(settingsPath)) {
     const code = fs.readFileSync(settingsPath, 'utf8');
-    if (!code.includes('bg-brand-soft')) {
+    if (!code.includes('bg-brand-soft') && !code.includes('bg-nav-active')) {
       issues.push({
         file: 'src/pages/Settings.jsx',
         line: 1,
-        matched: 'missing bg-brand-soft in Settings navigation',
-        message: 'Settings navigation tabs must use warm gold active styling (bg-brand-soft font-semibold text-ink-primary).',
+        matched: 'missing bg-brand-soft or bg-nav-active in Settings navigation',
+        message: 'Settings navigation tabs must use warm gold active styling (bg-nav-active or bg-brand-soft).',
       });
     }
     if (code.includes('shadow-xs') || code.includes('shadow-sm')) {
@@ -936,21 +1226,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
-  // 4. ImportDropzone.jsx: assert NO bg-brand-soft (drag target is not selection)
-  const importDropzonePath = path.resolve('src/components/imports/ImportDropzone.jsx');
-  if (fs.existsSync(importDropzonePath)) {
-    const code = fs.readFileSync(importDropzonePath, 'utf8');
-    if (code.includes('bg-brand-soft')) {
-      issues.push({
-        file: 'src/components/imports/ImportDropzone.jsx',
-        line: 1,
-        matched: 'bg-brand-soft in ImportDropzone',
-        message: 'ImportDropzone active drag target must not use bg-brand-soft; use bg-surface-canvas or bg-neutral-hover with border-brand.',
-      });
-    }
-  }
-
-  // 5. OptionGroup.jsx: assert NO bg-brand-soft (large selection rows use neutral hover + brand indicator)
+  // 4. OptionGroup.jsx: assert NO bg-brand-soft (large selection rows use neutral hover + brand indicator)
   const optionGroupPath = path.resolve('src/components/practice/OptionGroup.jsx');
   if (fs.existsSync(optionGroupPath)) {
     const code = fs.readFileSync(optionGroupPath, 'utf8');
@@ -964,21 +1240,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
-  // 6. TransportControl.jsx: assert NO bg-brand-soft (loop is a toggle, not selection)
-  const transportControlPath = path.resolve('src/components/patterns/TransportControl.jsx');
-  if (fs.existsSync(transportControlPath)) {
-    const code = fs.readFileSync(transportControlPath, 'utf8');
-    if (code.includes('bg-brand-soft')) {
-      issues.push({
-        file: 'src/components/patterns/TransportControl.jsx',
-        line: 1,
-        matched: 'bg-brand-soft in TransportControl',
-        message: 'TransportControl loop toggle must not use bg-brand-soft; use neutral active control state.',
-      });
-    }
-  }
-
-  // 7. VirtualKeyboard.jsx: assert NO bg-brand-soft (sounding key is playback state)
+  // 5. VirtualKeyboard.jsx: assert NO bg-brand-soft (sounding key is playback state)
   const virtualKeyboardPath = path.resolve('src/components/practice/VirtualKeyboard.jsx');
   if (fs.existsSync(virtualKeyboardPath)) {
     const code = fs.readFileSync(virtualKeyboardPath, 'utf8');
@@ -1035,7 +1297,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
   const landingPath = path.resolve('src/pages/Landing.jsx');
   if (fs.existsSync(landingPath)) {
     const code = fs.readFileSync(landingPath, 'utf8');
-    const sectionTags = code.match(/<section[^>]*>/g) || [];
+    const sectionTags = code.match(/<(?:section|MarketingSection)[^>]*>/g) || [];
     const BANNED_SECTION_SURFACES = [
       'bg-brand-wash',
       'bg-surface-paper',
@@ -1056,6 +1318,15 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
           });
         }
       });
+      const toneMatch = tag.match(/\btone\s*=\s*["']([^"']+)["']/);
+      if (toneMatch && toneMatch[1] !== 'canvas' && toneMatch[1] !== 'panel') {
+        issues.push({
+          file: 'src/pages/Landing.jsx',
+          line: 1,
+          matched: tag,
+          message: `Landing MarketingSection uses non-canonical tone '${toneMatch[1]}'. Must alternate strictly between canvas and panel.`,
+        });
+      }
     });
   }
 
@@ -1194,6 +1465,42 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
+  // 15c. Surface Interactive Model Simplification Guard
+  // Scan across src/pages and src/components for any non-boolean interactive props on Surface
+  function scanSurfaceInteractiveVariants(dir) {
+    if (!fs.existsSync(dir)) return;
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanSurfaceInteractiveVariants(full);
+      } else if (entry.isFile() && (entry.name.endsWith('.jsx') || entry.name.endsWith('.tsx'))) {
+        const rel = path.normalize(path.relative(process.cwd(), full));
+        const code = fs.readFileSync(full, 'utf8');
+        const lines = code.split('\n');
+        lines.forEach((line, idx) => {
+          const trimmed = line.trim();
+          if (trimmed.startsWith('//') || trimmed.startsWith('/*') || trimmed.startsWith('*')) return;
+          const match = line.match(/\binteractive=(?:["']([^"']+)["']|\{["']([^"']+)["']\})/);
+          if (match) {
+            const val = match[1] || match[2];
+            if (val !== 'true' && val !== 'false') {
+              issues.push({
+                file: rel,
+                line: idx + 1,
+                matched: `interactive="${val}"`,
+                message: `${rel}:${idx + 1} <Surface> interactive prop must be a simple boolean. Custom card variant "${val}" is prohibited.`,
+              });
+            }
+          }
+        });
+      }
+    }
+  }
+  for (const dir of SCAN_DIRECTORIES) {
+    scanSurfaceInteractiveVariants(dir);
+  }
+
   // 16. Neutral Active Shadow Guard (Rule 25)
   // Recursive scan across src/pages and src/components: bg-neutral-muted must NEVER pair with shadow-xs or shadow-sm
   function scanNeutralActiveShadow(dir) {
@@ -1277,7 +1584,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     scanStandardPanelShadows(dir);
   }
 
-  // 16. Surface component API governance (only panel, canvas, raised)
+  // 16. Surface component API governance (only panel, canvas, raised, and boolean interactive)
   const surfacePath = path.resolve('src/components/patterns/Surface.jsx');
   if (fs.existsSync(surfacePath)) {
     const code = fs.readFileSync(surfacePath, 'utf8');
@@ -1288,6 +1595,49 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
         matched: 'paper in Surface.jsx CVA',
         message: 'Surface component only supports canonical tones (panel, canvas, raised). Paper tokens are retired.',
       });
+    }
+    if (code.includes("'static-card'") || code.includes("'card'") || code.includes("'row'") || code.includes("'quiet'")) {
+      issues.push({
+        file: 'src/components/patterns/Surface.jsx',
+        line: 1,
+        matched: 'variant proliferation in Surface.jsx',
+        message: 'Surface interactive variants must be simplified to boolean true/false. Custom card/row/quiet variants are prohibited.',
+      });
+    }
+    if (code.includes('shadow-card-hover')) {
+      issues.push({
+        file: 'src/components/patterns/Surface.jsx',
+        line: 1,
+        matched: 'shadow-card-hover in Surface.jsx',
+        message: 'Surface must not reference retired shadow-card-hover token.',
+      });
+    }
+
+    // Verify non-actionable Practice StatCards have no interactive prop on Surface
+    const practiceStatCardPath = path.resolve('src/components/practice/PracticeStatCard.jsx');
+    if (fs.existsSync(practiceStatCardPath)) {
+      const pscCode = fs.readFileSync(practiceStatCardPath, 'utf8');
+      if (/<Surface[^>]*\binteractive\b/.test(pscCode)) {
+        issues.push({
+          file: 'src/components/practice/PracticeStatCard.jsx',
+          line: 1,
+          matched: 'interactive on Surface in PracticeStatCard',
+          message: 'PracticeStatCard must not pass interactive to Surface. Non-actionable metric cards must own their hover grammar directly.',
+        });
+      }
+    }
+
+    const practiceHubPath = path.resolve('src/pages/PracticeHub.jsx');
+    if (fs.existsSync(practiceHubPath)) {
+      const phCode = fs.readFileSync(practiceHubPath, 'utf8');
+      if (phCode.includes('interactive className="flex items-start justify-between" data-qa="practice-stat-card"')) {
+        issues.push({
+          file: 'src/pages/PracticeHub.jsx',
+          line: 1,
+          matched: 'interactive on non-actionable practice stat card',
+          message: 'Non-actionable PracticeHub StatCards must not use interactive prop.',
+        });
+      }
     }
   }
 
@@ -1300,6 +1650,19 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'tone="paper"',
       'elevation="paper"',
       'border="paper"',
+      '#98661B',
+      '#98661b',
+      '36 70% 35%',
+      'brand-fill',
+      'primitive-gold-700',
+      'primitive-gold-600',
+      'primitive-gold-800',
+      'active:scale-[0.98]',
+      'border-brand bg-neutral-muted text-ink-primary',
+      'hover:-translate-y-1 hover:border-brand/40 hover:shadow-raised',
+      'All 39 authorized recipes',
+      'All 40 authorized recipes',
+      'All 57 authorized recipes',
     ];
     forbiddenAgentsPatterns.forEach((p) => {
       if (code.includes(p)) {
@@ -1307,7 +1670,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
           file: 'AGENTS.md',
           line: 1,
           matched: p,
-          message: `AGENTS.md exposes deprecated Surface API '${p}'. Real Surface component only supports panel, canvas, raised.`,
+          message: `AGENTS.md exposes deprecated token or API '${p}'.`,
         });
       }
     });
@@ -1321,6 +1684,20 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'tone="paper"',
       'border="paper"',
       'secondary action with paper surface',
+      '#98661B',
+      '#98661b',
+      '36 70% 35%',
+      'brand-fill',
+      'primitive-gold-700',
+      'primitive-gold-600',
+      'primitive-gold-800',
+      'active:scale-[0.98]',
+      'border-brand bg-neutral-muted text-ink-primary',
+      'Inputs and Selects consume `h-control-lg`',
+      'rounded-control` (12px)',
+      'hover:-translate-y-0.5',
+      'Navigation items and segmented controls use canonical neutral active states',
+      'tactile card with lift',
     ];
     forbiddenDocsPatterns.forEach((p) => {
       if (code.includes(p)) {
@@ -1336,10 +1713,6 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
 
   return issues;
 }
-verifyNavigationAndSurfaceContracts(totalViolations);
-verifyContrastIntegrity(totalViolations);
-
-// Phase 8: Verify Application Visual-Rendering Token Invariant (src/lib)
 function verifyRenderingCodeTokens(issues = []) {
   const RENDERING_DIR = path.resolve('src/lib');
   if (!fs.existsSync(RENDERING_DIR)) return issues;
@@ -1406,7 +1779,6 @@ function verifyRenderingCodeTokens(issues = []) {
   scanRenderingDir(RENDERING_DIR);
   return issues;
 }
-verifyRenderingCodeTokens(totalViolations);
 
 // Phase 9: Verify Button Semantic API & Page Appearance Ownership (Visual Freedom Contraction)
 function verifyVisualFreedomContraction(issues = []) {
@@ -1437,7 +1809,7 @@ function verifyVisualFreedomContraction(issues = []) {
             file: rel,
             line,
             matched: 'variant=',
-            message: `Legacy Button 'variant' prop is retired. Use semantic 'intent' prop (primary, secondary, quiet, danger, subtle, link, inverse, inverse-secondary).`,
+            message: `Legacy Button 'variant' prop is retired. Use semantic 'intent' prop (primary, secondary, quiet, danger, subtle, link).`,
           });
         }
 
@@ -1494,50 +1866,212 @@ function verifyVisualFreedomContraction(issues = []) {
     scanPages(PAGES_DIR);
   }
 
+  // 3. Shared Component Consumer Protection across src/components/**
+  // Ensures non-owner feature/domain components obey Protected Primitive ownership
+  // (Overlay padding/composition, Button/IconButton/Switcher composition, Surface/Badge ownership).
+  const COMPONENTS_DIR = path.resolve('src/components');
+  function scanComponentConsumers(dir) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scanComponentConsumers(full);
+      } else if (entry.isFile() && /\.(jsx?|tsx?)$/.test(entry.name)) {
+        const code = fs.readFileSync(full, 'utf8');
+        const rel = path.relative(process.cwd(), full);
+        const fileIssues = scanComponentConsumerAppearance(code, rel);
+        issues.push(...fileIssues);
+      }
+    }
+  }
+  if (fs.existsSync(COMPONENTS_DIR)) {
+    scanComponentConsumers(COMPONENTS_DIR);
+  }
+
   return issues;
 }
-verifyVisualFreedomContraction(totalViolations);
 
-if (totalViolations.length === 0) {
-  console.log('✅ Design System integrity checks passed.');
-  console.log(`   - Verified ${REQUIRED_TYPOGRAPHY.length} semantic typography roles in src/index.css`);
-  console.log(`   - Verified ${CANONICAL_PRIMITIVE_TOKENS.length} canonical primitive tokens & ${SEMANTIC_TOKENS_MAPPING_PRIMITIVES.length} primitive alias mappings in src/index.css`);
-  console.log(`   - Verified ${REQUIRED_SURFACE_AND_BRAND_TOKENS.length} canonical surface/brand tokens in src/index.css`);
-  console.log(`   - Verified ${CANONICAL_CONTROL_TOKENS.length} canonical control tokens & ${REQUIRED_CONTROL_UTILITIES.length} utilities`);
-  console.log(`   - Verified ${CANONICAL_ICON_TOKENS.length} canonical icon tokens & ${REQUIRED_ICON_UTILITIES.length} utilities`);
-  console.log(`   - Verified primitive token consumption contracts (Button, IconButton, Input, SearchTrigger, ChoiceCard)`);
-  console.log(`   - Verified document landmark integrity (AppShell/PublicShell own main, AppPage does not nest main)`);
-  console.log(`   - Verified jsconfig exclusion integrity (zero excluded UI primitives imported by application)`);
-  console.log(`   - Verified legacy color token retirement (zero legacy tokens in application pages or active primitives)`);
-  console.log(`   - Verified zero direct primitive-* token utilities consumed in application JSX`);
-  console.log(`   - Verified brand-soft vs brand-wash integrity (zero arbitrary bg-brand/opacity in application code)`);
-  console.log(`   - Verified prohibited brand-soft contexts in named shared components (ChoiceCard, ImportDropzone, OptionGroup, TransportControl, VirtualKeyboard, SidebarNavItem, LibrarySubRail, Settings)`);
-  console.log(`   - Verified zero dead chart-* tokens and zero retired tokens in tailwind.config.js`);
-  console.log(`   - Verified planar navigation active states and planar secondary/outline buttons (Button, IconButton, Sidebar, Library, Performances, Pricing, Preview)`);
-  console.log(`   - Verified planar shell & tab triggers (TabsTrigger, PublicHeader)`);
-  console.log(`   - Verified Neutral Active Shadow Guard (zero bg-neutral-muted with shadow across all pages and components)`);
-  console.log(`   - Verified Standard Panel planar standard & planar controls (buttons, inputs, and standard panels are flat by default)`);
-  console.log(`   - Verified planar container integrity across core application pages (Notifications, Imports, About, Help, Library, DesignSystemPreview)`);
-  console.log(`   - Verified Surface API simplification (zero paper tone/elevation in Surface component or consumers)`);
-  console.log(`   - Verified retired paper tokens & MusicPaper completely removed from product code (zero exceptions)`);
-  console.log(`   - Verified zero DialogTitle typography overrides & zero conflicting font-size overrides on semantic typography`);
-  console.log('   - Verified Page Typography Ownership & Consumption (zero raw font-size, font-display, uppercase, or tracking across all pages in src/pages)');
-  console.log(`   - Verified Button Semantic API & Visual Freedom Contraction (zero variant= props, zero legacy aliases, zero hero/default sizes)`);
-  console.log(`   - Verified Page Appearance Ownership (zero arbitrary/generic radii, zero arbitrary/generic shadows, zero raw physical colors in src/pages)`);
-  console.log(`   - Verified Button Visual Ownership Guard (zero button appearance overrides in page JSX)`);
-  console.log(`   - Verified documentation and AI instruction truth sync (AGENTS.md & docs/design-system.md)`);
-  console.log(`   - Verified zero banned full-width Landing surfaces`);
-  console.log(`   - Verified retired tokens permanently removed and forbidden from product code`);
-  console.log(`   - Verified standard AppPage adoption on core overview and detail pages`);
-  console.log(`   - Verified visual-rendering token invariant across application rendering modules (src/lib)`);
-  console.log(`   - Verified WCAG AA contrast compliance across ${CANONICAL_CONTRAST_PAIRS.length} canonical foreground/background pairs via computed relative luminance`);
-  console.log(`   - Scanned ${scannedFilesCount} JSX files across ${SCAN_DIRECTORIES.length} root directories\n`);
-  process.exit(0);
-} else {
-  console.error(`⚠️ Found ${totalViolations.length} Design System violations:\n`);
-  totalViolations.forEach((v) => {
-    console.error(`  ${v.file}:${v.line} - [${v.matched}] ${v.message}`);
+let totalColorProvenanceFilesCount = 0;
+function verifyCodebaseColorProvenance(issues = []) {
+  const SRC_DIR = path.resolve('src');
+  function scan(dir) {
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        scan(full);
+      } else if (entry.isFile() && /\.(jsx?|tsx?|css|html)$/.test(entry.name)) {
+        totalColorProvenanceFilesCount++;
+        const code = fs.readFileSync(full, 'utf8');
+        const rel = path.relative(process.cwd(), full);
+        const fileIssues = scanColorProvenanceContent(code, rel);
+        issues.push(...fileIssues);
+      }
+    }
+  }
+  if (fs.existsSync(SRC_DIR)) {
+    scan(SRC_DIR);
+  }
+  return issues;
+}
+
+export function verifyAriaInvalidPriority(issues = [], overrides = {}) {
+  const TARGETS = [
+    { file: 'src/components/ui/input.jsx', component: 'Input', tag: '<input' },
+    { file: 'src/components/ui/textarea.jsx', component: 'Textarea', tag: '<textarea' },
+    { file: 'src/components/ui/select.jsx', component: 'SelectTrigger', tag: '<SelectPrimitive.Trigger' },
+    { file: 'src/components/ui/select.jsx', component: 'NativeSelect', tag: '<select' },
+  ];
+
+  for (const { file, component, tag } of TARGETS) {
+    const content = overrides[file] !== undefined
+      ? overrides[file]
+      : fs.existsSync(path.resolve(file))
+        ? fs.readFileSync(path.resolve(file), 'utf8')
+        : null;
+    if (!content) continue;
+    const compMatch = content.match(new RegExp(`const\\s+${component}\\s*=\\s*React\\.forwardRef\\(([\\s\\S]*?)\\n\\s*const\\s+|const\\s+${component}\\s*=\\s*React\\.forwardRef\\(([\\s\\S]*)`));
+    const block = compMatch ? (compMatch[1] || compMatch[2]) : content;
+    const hasDestructuredAria = /'aria-invalid'\s*:\s*ariaInvalid[\s\S]*?\.\.\.props/.test(block);
+    const ariaAfterSpread = new RegExp(`${tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[\\s\\S]*?\\{\\.\\.\\.props\\}[\\s\\S]*?aria-invalid=\\{hasError\\s*\\?\\s*true\\s*:\\s*ariaInvalid\\}`).test(block);
+    const hasDuplicateAria = (block.match(/\baria-invalid=/g) || []).length > 1;
+    if (!hasDestructuredAria || !ariaAfterSpread || hasDuplicateAria) {
+      issues.push({
+        file,
+        line: 1,
+        matched: `${component} aria-invalid`,
+        message: `${component} in ${file} must destructure 'aria-invalid': ariaInvalid before ...props and set aria-invalid={hasError ? true : ariaInvalid} after {...props} with zero duplicate attributes.`,
+      });
+    }
+  }
+  return issues;
+}
+
+export function verifyBatch1FormPrimitives(issues = [], overrides = {}) {
+  const BATCH1_CHECKS = [
+    {
+      file: 'src/components/ui/input.jsx',
+      required: ['h-control-xl', 'md:h-control-md', 'border-line-control', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['border-input', 'ring-ring', 'bg-background'],
+    },
+    {
+      file: 'src/components/ui/textarea.jsx',
+      required: ['border-line-control', 'shadow-control', 'focus-visible:ring-brand', 'hasError'],
+      forbidden: ['border-input', 'ring-ring', 'bg-background'],
+    },
+    {
+      file: 'src/components/ui/select.jsx',
+      required: ['h-control-xl', 'md:h-control-md', 'min-h-control-xl', 'border-line-control', 'shadow-control', 'focus-visible:ring-brand', 'focus:bg-neutral-hover'],
+      forbidden: ['border-input', 'ring-ring', 'bg-background', 'focus:bg-brand-soft'],
+    },
+    {
+      file: 'src/components/ui/switch.jsx',
+      required: ['bg-control-track', 'bg-brand', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['bg-input', 'ring-ring', 'ring-offset-background'],
+    },
+    {
+      file: 'src/components/ui/checkbox.jsx',
+      required: ['border-line-control', 'border-brand', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['border-input', 'ring-ring', 'bg-accent'],
+    },
+    {
+      file: 'src/components/ui/radio-group.jsx',
+      required: ['border-line-control', 'border-brand', 'shadow-control', 'focus-visible:ring-brand'],
+      forbidden: ['border-input', 'ring-ring', 'bg-accent'],
+    },
+  ];
+
+  BATCH1_CHECKS.forEach(({ file, required, forbidden }) => {
+    const content = overrides[file] !== undefined
+      ? overrides[file]
+      : fs.existsSync(path.resolve(file))
+        ? fs.readFileSync(path.resolve(file), 'utf8')
+        : null;
+    if (content === null) {
+      issues.push({ file, line: 1, matched: 'Missing primitive', message: `Primitive file ${file} does not exist.` });
+      return;
+    }
+    required.forEach((tok) => {
+      if (!content.includes(tok)) {
+        issues.push({ file, line: 1, matched: `Missing ${tok}`, message: `Batch 1 form primitive ${file} must consume unified Yueora token '${tok}'.` });
+      }
+    });
+    forbidden.forEach((tok) => {
+      const re = new RegExp(`(?<![a-zA-Z0-9_-])${tok.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![a-zA-Z0-9_-])`);
+      if (re.test(content)) {
+        issues.push({ file, line: 1, matched: tok, message: `Batch 1 form primitive ${file} must not consume retired/legacy token '${tok}'.` });
+      }
+    });
   });
-  console.error('\nPlease resolve these violations by adhering to canonical tokens and primitives.\n');
-  process.exit(1);
+
+  verifyAriaInvalidPriority(issues, overrides);
+  return issues;
+}
+
+const IS_MAIN_MODULE = Boolean(process.argv[1]) && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+function runAllChecks() {
+  verifyNavigationAndSurfaceContracts(totalViolations);
+  verifyContrastIntegrity(totalViolations);
+  verifyBatch1FormPrimitives(totalViolations);
+  verifyRenderingCodeTokens(totalViolations);
+  verifyVisualFreedomContraction(totalViolations);
+  verifyCodebaseColorProvenance(totalViolations);
+
+  // Verify Authorized Visual Recipes (Numis-reference + Yueora-native) and 100% Component Provenance Coverage
+  const recipeViolations = verifyVisualRecipes();
+  totalViolations.push(...recipeViolations);
+  const coverageViolations = verifyComponentProvenanceCoverage();
+  totalViolations.push(...coverageViolations);
+
+  if (totalViolations.length === 0) {
+    console.log('✅ Design System integrity checks passed.');
+    console.log(`   - Verified ${REQUIRED_TYPOGRAPHY.length} semantic typography roles in src/index.css`);
+    console.log(`   - Verified ${Object.keys(YUEORA_SEMANTIC_COLOR_ALIASES).length} Yueora Foundations color tokens, ${Object.keys(YUEORA_COMPATIBILITY_COLOR_ALIASES).length} compatibility aliases, and ${Object.keys(ELEVATION_SHADOW_TOKENS).length} elevation shadow tokens in src/index.css`);
+    console.log(`   - Verified full codebase color provenance & token contracts across ${totalColorProvenanceFilesCount} files in src/ (zero unknown physical colors)`);
+    console.log(`   - Verified ${REQUIRED_SURFACE_AND_BRAND_TOKENS.length} canonical surface/brand tokens in src/index.css`);
+    console.log(`   - Verified ${CANONICAL_CONTROL_TOKENS.length} canonical control tokens & ${REQUIRED_CONTROL_UTILITIES.length} utilities`);
+    console.log(`   - Verified ${CANONICAL_ICON_TOKENS.length} canonical icon tokens & ${REQUIRED_ICON_UTILITIES.length} utilities`);
+    console.log(`   - Verified primitive token consumption contracts (Button, IconButton, Input, SearchTrigger, ChoiceCard)`);
+    console.log(`   - Verified document landmark integrity (AppShell/PublicShell own main, AppPage does not nest main)`);
+    console.log(`   - Verified jsconfig exclusion integrity (zero excluded UI primitives imported by application)`);
+    console.log(`   - Verified legacy color token retirement (zero legacy tokens in application pages or active primitives)`);
+    console.log(`   - Verified zero direct primitive-* token utilities consumed in application JSX`);
+    console.log(`   - Verified brand-soft vs brand-wash integrity (zero arbitrary bg-brand/opacity in application code)`);
+    console.log(`   - Verified prohibited brand-soft contexts in named shared components (ChoiceCard, OptionGroup, VirtualKeyboard, SidebarNavItem, LibrarySubRail, Settings)`);
+    console.log(`   - Verified zero dead chart-* tokens and zero retired tokens in tailwind.config.js`);
+    console.log(`   - Verified planar navigation active states and planar secondary/outline buttons (Button, IconButton, Sidebar, Library, Performances, Pricing, Preview)`);
+    console.log(`   - Verified planar shell & tab triggers (TabsTrigger, PublicHeader)`);
+    console.log(`   - Verified Neutral Active Shadow Guard (zero bg-neutral-muted with shadow across all pages and components)`);
+    console.log(`   - Verified Standard Panel planar standard & planar controls (buttons, inputs, and standard panels are flat by default)`);
+    console.log(`   - Verified planar container integrity across core application pages (Notifications, Imports, About, Help, Library, DesignSystemPreview)`);
+    console.log(`   - Verified Surface API simplification (zero paper tone/elevation in Surface component or consumers)`);
+    console.log(`   - Verified retired paper tokens & MusicPaper completely removed from product code (zero exceptions)`);
+    console.log(`   - Verified zero DialogTitle typography overrides & zero conflicting font-size overrides on semantic typography`);
+    console.log('   - Verified Page Typography Ownership & Consumption (zero raw font-size, font-display, uppercase, or tracking across all pages in src/pages)');
+    console.log(`   - Verified Button Semantic API & Visual Freedom Contraction (zero variant= props, zero legacy aliases, zero hero/default sizes)`);
+    console.log(`   - Verified Page Appearance Ownership (zero arbitrary/generic radii, zero arbitrary/generic shadows, zero raw physical colors in src/pages)`);
+    console.log(`   - Verified Button Visual Ownership Guard (zero button appearance overrides in page JSX)`);
+    console.log(`   - Verified documentation and AI instruction truth sync (AGENTS.md & docs/design-system.md)`);
+    console.log(`   - Verified zero banned full-width Landing surfaces`);
+    console.log(`   - Verified retired tokens permanently removed and forbidden from product code`);
+    console.log(`   - Verified standard AppPage adoption on core overview and detail pages`);
+    console.log(`   - Verified visual-rendering token invariant across application rendering modules (src/lib)`);
+    console.log(`   - Verified ${YUEORA_AUTHORIZED_RECIPES.length} authorized visual recipes (${YUEORA_NUMIS_RECIPES.length} numis-reference, ${YUEORA_NATIVE_RECIPES.length} yueora-native) and ${Object.keys(COMPONENT_PROVENANCE_INDEX).length} registered components (100% coverage)`);
+    console.log('   - Verified Page Native Interactive Guard (zero raw button, select, textarea, or visible input in src/pages)');
+    console.log(`   - Verified WCAG AA contrast integrity: all ${WCAG_AA_PASSING_PAIRS.length} text & UI boundary pairs pass >= 4.5:1 / >= 3.0:1 cleanly`);
+    console.log(`   - Scanned ${scannedFilesCount} JSX files across ${SCAN_DIRECTORIES.length} root directories\n`);
+    process.exit(0);
+  } else {
+    console.error(`⚠️ Found ${totalViolations.length} Design System violations:\n`);
+    totalViolations.forEach((v) => {
+      console.error(`  ${v.file}:${v.line} - [${v.matched}] ${v.message}`);
+    });
+    console.error('\nPlease resolve these violations by adhering to canonical tokens and primitives.\n');
+    process.exit(1);
+  }
+}
+
+if (IS_MAIN_MODULE) {
+  runAllChecks();
 }

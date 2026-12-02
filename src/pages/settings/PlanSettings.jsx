@@ -8,6 +8,11 @@ import { NativeSelect } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import { Separator } from '@/components/ui/separator';
+import { Progress } from '@/components/ui/progress';
 import SettingsSection from '@/components/patterns/SettingsSection';
 import { checkoutPath, formatPrice, intervalLabel, intervalNoun, PLAN_ORDER, yearlySavingPercent } from '@/lib/commercial';
 import { getStorageUsageState, parseStorageToBytes } from '@/lib/commercialEntitlements';
@@ -98,188 +103,200 @@ export default function PlanSettings() {
   const saving = yearlySavingPercent(targetPlanForSaving);
 
   return (
-    <div className="divide-y divide-line-subtle">
-      {/* 1. Current Plan */}
-      <SettingsSection
-        title="Current plan"
-        desc={isPaid
-          ? (isCancelling ? `${currentPlan.name} until ${subscription.cancelAt}, then Free.` : `You're on ${currentPlan.name}. Thanks for being on Yueora.`)
-          : "You're on the Free plan."}
-      >
-        <Surface padding="md">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <p className="type-subsection font-medium text-ink-primary">{currentPlan.name}</p>
-              <p className="type-body-small text-ink-secondary">
-                {isPaid
-                  ? `${intervalLabel(subscription.billingInterval)} billing · renews ${subscription.renewal}`
-                  : 'No billing interval — the Free plan never renews.'}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {isPaid && !isCancelling ? (
-                <>
-                  <Button intent="secondary" size="sm" onClick={() => setDialog('downgrade')}>Downgrade</Button>
-                  <Button intent="secondary" size="sm" onClick={() => setDialog('cancel')}>Cancel subscription</Button>
-                </>
-              ) : isPaid && isCancelling ? (
-                <Button size="sm" onClick={() => { resumeSubscription(); setDone('resume'); setTimeout(() => setDone(null), 2500); }}>
-                  Resume subscription
-                </Button>
-              ) : null}
-            </div>
-          </div>
-
-          <ul className="mt-4 grid gap-1.5 border-t border-line-subtle pt-3 type-metadata text-ink-secondary sm:grid-cols-2">
-            <li>{currentPlan.scores} in your library</li>
-            <li>{currentPlan.imports}</li>
-            <li>{currentPlan.storage} of storage</li>
-            <li>{currentPlan.sharing} sharing</li>
-          </ul>
-        </Surface>
-
-        {isPaid && isCancelling && (
-          <div className="mt-3 flex items-start gap-2 rounded-container border border-line-subtle bg-surface-panel p-3 type-body-small text-ink-secondary">
-            <AlertCircle className="mt-0.5 icon-xs shrink-0 text-ink-tertiary" />
-            <span>
-              Your {currentPlan.name} plan stays active until {subscription.cancelAt}. Nothing changes before then, and you can resume
-              at any time.
-            </span>
-          </div>
-        )}
-        {done && (
-          <p className="mt-2 type-body-small text-brand">
-            {done === 'resume'
-              ? 'Subscription resumed — welcome back.'
-              : done === 'downgrade'
-                ? `You'll keep ${currentPlan.name} until ${subscription.cancelAt}, then move to Free.`
-                : `Subscription cancelled. ${currentPlan.name} stays active until the end of the period.`}
-          </p>
-        )}
-      </SettingsSection>
-
-      {/* 2. Usage Section */}
-      <SettingsSection title="Usage" desc="How much of your current plan quota you're using.">
-        <div className="space-y-3">
-          <UsageBar label="Scores" value={liveScoresCount} limit={currentPlan.scores} />
-          <UsageBar label="Imports this month" value={subscription.usage.imports} limit={currentPlan.imports} />
-          <UsageBar label="Storage" value={subscription.usage.storage} limit={currentPlan.storage} />
-          {storageState.isAtLimit ? (
-            <p className="type-metadata text-ink-primary bg-neutral-muted p-2.5 rounded-control border border-line-subtle">
-              Storage limit reached. Free up space or upgrade your plan.
-            </p>
-          ) : storageState.isNearLimit ? (
-            <p className="type-metadata text-ink-secondary bg-neutral-muted p-2.5 rounded-control border border-line-subtle">
-              Storage is nearly full. New recordings may require additional space.
-            </p>
-          ) : null}
-        </div>
-      </SettingsSection>
-
-      {/* 3. Available Paid Plan Options */}
-      {availablePlans.length > 0 && (
+    <Surface asChild divided border="none" tone="canvas" radius="none">
+      <div>
+        {/* 1. Current Plan */}
         <SettingsSection
-          title={isFree ? 'Upgrade plan' : 'Change plan'}
-          desc={isFree ? 'Unlock more score capacity, practice insights, and storage.' : 'Switch to another plan that fits your practice cadence.'}
+          title="Current plan"
+          desc={isPaid
+            ? (isCancelling ? `${currentPlan.name} until ${subscription.cancelAt}, then Free.` : `You're on ${currentPlan.name}. Thanks for being on Yueora.`)
+            : "You're on the Free plan."}
         >
-          <div className="mb-4 flex items-center justify-between">
-            <span className="type-body-small text-ink-secondary font-medium">Billing interval</span>
-            <div className="flex items-center gap-2">
-              <span className={`type-metadata ${!annual ? 'text-ink-primary font-medium' : 'text-ink-secondary'}`}>Monthly</span>
-              <Switch checked={annual} onCheckedChange={setAnnual} aria-label="Choose yearly billing" />
-              <span className={`type-metadata ${annual ? 'text-ink-primary font-medium' : 'text-ink-secondary'}`}>Yearly{saving > 0 ? ` (save ${saving}%)` : ''}</span>
+          <Surface padding="md">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <p className="type-subsection font-medium text-ink-primary">{currentPlan.name}</p>
+                <p className="type-body-small text-ink-secondary">
+                  {isPaid
+                    ? `${intervalLabel(subscription.billingInterval)} billing · renews ${subscription.renewal}`
+                    : 'No billing interval — the Free plan never renews.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {isPaid && !isCancelling ? (
+                  <>
+                    <Button intent="secondary" size="sm" onClick={() => setDialog('downgrade')}>Downgrade</Button>
+                    <Button intent="secondary" size="sm" onClick={() => setDialog('cancel')}>Cancel subscription</Button>
+                  </>
+                ) : isPaid && isCancelling ? (
+                  <Button size="sm" onClick={() => { resumeSubscription(); setDone('resume'); setTimeout(() => setDone(null), 2500); }}>
+                    Resume subscription
+                  </Button>
+                ) : null}
+              </div>
             </div>
-          </div>
 
-          <div className="grid gap-4 sm:grid-cols-2">
-            {availablePlans.map((p) => {
-              const price = annual ? p.priceYearly : p.priceMonthly;
-              const isUpgrade = currentPlanId === 'free' || (currentPlanId === 'plus' && p.id === 'pro');
-              return (
-                <div key={p.id} className="rounded-container border border-line-subtle bg-surface-panel p-5 flex flex-col justify-between">
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <p className="type-subsection font-medium text-ink-primary">{p.name}</p>
-                      <span className="type-caption text-ink-tertiary">
-                        {p.id === 'plus' ? 'Most Popular' : 'Unlimited'}
-                      </span>
-                    </div>
-                    <p className="mt-2 type-section-title font-medium text-ink-primary">
-                      {formatPrice(price)}
-                      <span className="type-metadata font-normal text-ink-tertiary"> / {intervalNoun(chosenInterval)}</span>
-                    </p>
-                    <ul className="mt-4 space-y-2 type-body-small text-ink-secondary">
-                      <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> {p.scores} in library</li>
-                      <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> {p.imports}</li>
-                      <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> {p.storage} storage</li>
-                      {p.analytics && <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> Practice insights</li>}
-                      {p.export && <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> Recording downloads</li>}
-                    </ul>
-                  </div>
+            <Separator className="mt-4" />
+            <ul className="grid gap-1.5 pt-3 type-metadata text-ink-secondary sm:grid-cols-2">
+              <li>{currentPlan.scores} in your library</li>
+              <li>{currentPlan.imports}</li>
+              <li>{currentPlan.storage} of storage</li>
+              <li>{currentPlan.sharing} sharing</li>
+            </ul>
+          </Surface>
 
-                  <div className="mt-6">
-                    <Button className="w-full" asChild>
-                      <Link to={checkoutPath(p.id, chosenInterval)}>
-                        {isUpgrade ? `Upgrade to ${p.name}` : `Switch to ${p.name}`} <ArrowRight className="ml-1.5 icon-xs" />
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
+          {isPaid && isCancelling && (
+            <Surface padding="sm" className="mt-3 flex items-start gap-2 p-3 type-body-small">
+              <AlertCircle className="mt-0.5 icon-xs shrink-0 text-ink-tertiary" />
+              <span className="text-ink-secondary">
+                Your {currentPlan.name} plan stays active until {subscription.cancelAt}. Nothing changes before then, and you can resume
+                at any time.
+              </span>
+            </Surface>
+          )}
+          {done && (
+            <p className="mt-2 type-body-small text-brand">
+              {done === 'resume'
+                ? 'Subscription resumed — welcome back.'
+                : done === 'downgrade'
+                  ? `You'll keep ${currentPlan.name} until ${subscription.cancelAt}, then move to Free.`
+                  : `Subscription cancelled. ${currentPlan.name} stays active until the end of the period.`}
+            </p>
+          )}
+        </SettingsSection>
+
+        {/* 2. Usage Section */}
+        <SettingsSection title="Usage" desc="How much of your current plan quota you're using.">
+          <div className="space-y-3">
+            <UsageBar label="Scores" value={liveScoresCount} limit={currentPlan.scores} />
+            <UsageBar label="Imports this month" value={subscription.usage.imports} limit={currentPlan.imports} />
+            <UsageBar label="Storage" value={subscription.usage.storage} limit={currentPlan.storage} />
+            {storageState.isAtLimit ? (
+              <Notice tone="neutral" padding="sm" asChild>
+                <p className="type-metadata p-2.5">
+                  Storage limit reached. Free up space or upgrade your plan.
+                </p>
+              </Notice>
+            ) : storageState.isNearLimit ? (
+              <Notice tone="neutral" padding="sm" asChild>
+                <p className="type-metadata p-2.5">
+                  Storage is nearly full. New recordings may require additional space.
+                </p>
+              </Notice>
+            ) : null}
           </div>
         </SettingsSection>
-      )}
 
-      {/* 4. Payment Method */}
-      <SettingsSection title="Payment method" desc={`How you pay for ${isPaid ? currentPlan.name : 'your subscription'}.`}>
-        <Surface padding="md" className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-control bg-neutral-muted text-ink-primary shrink-0">
-              <CreditCard className="icon-sm" />
-            </span>
-            <div>
-              <p className="type-body-small font-medium text-ink-primary">
-                {payment.brand || 'Visa'} •••• {payment.last4 || '4242'}
-              </p>
-              <p className="type-metadata text-ink-secondary">
-                Expires {payment.expMonth || '08'}/{payment.expYear || '29'}
-              </p>
+        {/* 3. Available Paid Plan Options */}
+        {availablePlans.length > 0 && (
+          <SettingsSection
+            title={isFree ? 'Upgrade plan' : 'Change plan'}
+            desc={isFree ? 'Unlock more score capacity, practice insights, and storage.' : 'Switch to another plan that fits your practice cadence.'}
+          >
+            <div className="mb-4 flex items-center justify-between">
+              <span className="type-body-small text-ink-secondary font-medium">Billing interval</span>
+              <div className="flex items-center gap-2">
+                {!annual ? (
+                  <span className="type-metadata text-ink-primary font-medium">Monthly</span>
+                ) : (
+                  <span className="type-metadata text-ink-secondary">Monthly</span>
+                )}
+                <Switch checked={annual} onCheckedChange={setAnnual} aria-label="Choose yearly billing" />
+                {annual ? (
+                  <span className="type-metadata text-ink-primary font-medium">Yearly{saving > 0 ? ` (save ${saving}%)` : ''}</span>
+                ) : (
+                  <span className="type-metadata text-ink-secondary">Yearly{saving > 0 ? ` (save ${saving}%)` : ''}</span>
+                )}
+              </div>
             </div>
-          </div>
-          <Button intent="secondary" size="sm" onClick={() => setEditCardOpen(true)}>
-            Change payment method
-          </Button>
-        </Surface>
-      </SettingsSection>
 
-      {/* 5. Billing History */}
-      <SettingsSection title="Billing history" desc="Past payments and itemized invoice receipts.">
-        {billingHistory.length === 0 ? (
-          <p className="type-body-small text-ink-secondary">No billing records yet.</p>
-        ) : (
-          <div className="rounded-container border border-line-subtle bg-surface-panel overflow-hidden">
-            <div className="divide-y divide-line-subtle type-body-small">
+            <div className="grid gap-4 sm:grid-cols-2">
+              {availablePlans.map((p) => {
+                const price = annual ? p.priceYearly : p.priceMonthly;
+                const isUpgrade = currentPlanId === 'free' || (currentPlanId === 'plus' && p.id === 'pro');
+                return (
+                  <Surface key={p.id} padding="md" className="p-5 flex flex-col justify-between">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <p className="type-subsection font-medium text-ink-primary">{p.name}</p>
+                        <span className="type-caption text-ink-tertiary">
+                          {p.id === 'plus' ? 'Most Popular' : 'Unlimited'}
+                        </span>
+                      </div>
+                      <p className="mt-2 type-section-title font-medium text-ink-primary">
+                        {formatPrice(price)}
+                        <span className="type-metadata font-normal text-ink-tertiary"> / {intervalNoun(chosenInterval)}</span>
+                      </p>
+                      <ul className="mt-4 space-y-2 type-body-small text-ink-secondary">
+                        <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> {p.scores} in library</li>
+                        <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> {p.imports}</li>
+                        <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> {p.storage} storage</li>
+                        {p.analytics && <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> Practice insights</li>}
+                        {p.export && <li className="flex items-center gap-2"><Check className="icon-xs text-brand" /> Recording downloads</li>}
+                      </ul>
+                    </div>
+
+                    <div className="mt-6">
+                      <Button className="w-full" asChild>
+                        <Link to={checkoutPath(p.id, chosenInterval)}>
+                          {isUpgrade ? `Upgrade to ${p.name}` : `Switch to ${p.name}`} <ArrowRight className="ml-1.5 icon-xs" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </Surface>
+                );
+              })}
+            </div>
+          </SettingsSection>
+        )}
+
+        {/* 4. Payment Method */}
+        <SettingsSection title="Payment method" desc={`How you pay for ${isPaid ? currentPlan.name : 'your subscription'}.`}>
+          <Surface padding="md" className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <Surface tone="canvas" radius="control" className="flex h-10 w-10 shrink-0 items-center justify-center">
+                <CreditCard className="icon-sm text-ink-primary" />
+              </Surface>
+              <div>
+                <p className="type-body-small font-medium text-ink-primary">
+                  {payment.brand || 'Visa'} •••• {payment.last4 || '4242'}
+                </p>
+                <p className="type-metadata text-ink-secondary">
+                  Expires {payment.expMonth || '08'}/{payment.expYear || '29'}
+                </p>
+              </div>
+            </div>
+            <Button intent="secondary" size="sm" onClick={() => setEditCardOpen(true)}>
+              Change payment method
+            </Button>
+          </Surface>
+        </SettingsSection>
+
+        {/* 5. Billing History */}
+        <SettingsSection title="Billing history" desc="Past payments and itemized invoice receipts.">
+          {billingHistory.length === 0 ? (
+            <p className="type-body-small text-ink-secondary">No billing records yet.</p>
+          ) : (
+            <Surface divided className="overflow-hidden type-body-small">
               {billingHistory.map((b) => (
-                <div key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4 hover:bg-neutral-hover/40 transition-colors">
+                <InteractiveRow key={b.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
                   <div className="min-w-0">
                     <p className="font-medium text-ink-primary">{b.date} · {b.amount}</p>
-                    <p className="type-metadata text-ink-tertiary">
-                      {b.plan} · {b.invoice}
-                      <span className="ml-2 rounded-control bg-neutral-muted px-2 py-0.5 type-caption text-ink-primary">
+                    <div className="flex flex-wrap items-center gap-2 type-metadata text-ink-tertiary">
+                      <span>{b.plan} · {b.invoice}</span>
+                      <Badge variant="secondary" className="type-caption">
                         Paid
-                      </span>
-                    </p>
+                      </Badge>
+                    </div>
                   </div>
                   <Button intent="secondary" size="sm" onClick={() => setSelectedReceipt(b)}>
                     <Receipt className="mr-1.5 icon-xs" /> View receipt
                   </Button>
-                </div>
+                </InteractiveRow>
               ))}
-            </div>
-          </div>
-        )}
-      </SettingsSection>
+            </Surface>
+          )}
+        </SettingsSection>
 
       {/* Downgrade / Cancel Dialog */}
       <Dialog open={dialog !== null} onOpenChange={(o) => !o && setDialog(null)}>
@@ -307,10 +324,10 @@ export default function PlanSettings() {
           </DialogHeader>
           <form onSubmit={handleSaveCard} className="space-y-4">
             {cardError && (
-              <div role="alert" className="flex items-center gap-2 rounded-control bg-danger/10 p-2.5 text-danger type-metadata">
+              <Notice role="alert" tone="danger" padding="sm" className="flex items-center gap-2 p-2.5 type-metadata">
                 <AlertCircle className="icon-xs shrink-0" />
                 <span>{cardError}</span>
-              </div>
+              </Notice>
             )}
             <Field label="Cardholder name" htmlFor="editCardName" required>
               <Input
@@ -382,16 +399,17 @@ export default function PlanSettings() {
           </DialogHeader>
           {selectedReceipt && (
             <div className="space-y-4 type-body-small">
-              <div className="rounded-container border border-line-subtle bg-surface-panel p-4 space-y-3">
-                <div className="flex items-center justify-between border-b border-line-subtle pb-3">
+              <Surface padding="sm" className="p-4 space-y-3">
+                <div className="flex items-center justify-between pb-1">
                   <div>
                     <p className="type-caption text-ink-tertiary">Invoice Number</p>
                     <p className="type-body-small font-mono font-medium text-ink-primary">{selectedReceipt.invoice}</p>
                   </div>
-                  <span className="rounded-control bg-neutral-muted px-2.5 py-0.5 type-caption text-ink-primary">
+                  <Badge variant="secondary" className="type-caption">
                     Paid
-                  </span>
+                  </Badge>
                 </div>
+                <Separator />
 
                 <div className="grid grid-cols-2 gap-3 type-metadata">
                   <div>
@@ -415,14 +433,16 @@ export default function PlanSettings() {
                   </div>
                 </div>
 
-                <div className="border-t border-line-subtle pt-3 type-metadata">
+                <Separator />
+                <div className="pt-1 type-metadata">
                   <span className="type-caption text-ink-tertiary">Billed To</span>
                   <p className="type-body-small font-medium text-ink-primary mt-0.5">{account?.displayName || 'Alex Morgan'}</p>
                   <p className="type-caption text-ink-secondary">{account?.email || 'you@example.com'}</p>
                   <p className="type-caption text-ink-tertiary mt-0.5">123 Music Row, Suite 400, Los Angeles, CA 90028</p>
                 </div>
 
-                <div className="border-t border-line-subtle pt-3 space-y-1.5 type-metadata">
+                <Separator />
+                <div className="pt-1 space-y-1.5 type-metadata">
                   <div className="flex justify-between text-ink-secondary">
                     <span>Subtotal</span>
                     <span>{selectedReceipt.amount}</span>
@@ -431,12 +451,13 @@ export default function PlanSettings() {
                     <span>Tax (0%)</span>
                     <span>$0.00</span>
                   </div>
-                  <div className="flex justify-between border-t border-line-subtle pt-1.5 type-body-small font-medium text-ink-primary">
+                  <Separator />
+                  <div className="flex justify-between pt-1 type-body-small font-medium text-ink-primary">
                     <span>Total Paid</span>
                     <span>{selectedReceipt.amount}</span>
                   </div>
                 </div>
-              </div>
+              </Surface>
 
               <div className="flex justify-between items-center pt-1">
                 <Button intent="secondary" size="sm" onClick={() => window.print()}>
@@ -450,7 +471,8 @@ export default function PlanSettings() {
           )}
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </Surface>
   );
 }
 
@@ -469,9 +491,7 @@ function UsageBar({ label, value, limit }) {
         <span className="text-ink-primary">{value} / {limit}</span>
       </div>
       {pct !== null && (
-        <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-neutral-muted">
-          <div className="h-full rounded-full bg-brand" style={{ width: `${pct}%` }} />
-        </div>
+        <Progress value={pct} className="mt-1 h-1.5" />
       )}
     </div>
   );

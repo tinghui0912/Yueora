@@ -12,7 +12,7 @@ import { ScoreSheetGlyph } from '@/components/brand/MusicalGlyphs';
  */
 export default function PublicFooter() {
   return (
-    <footer className="border-t border-line-subtle/80 bg-surface-panel/40">
+    <footer className="border-t border-line-subtle bg-surface-panel">
       <div className="mx-auto max-w-7xl px-6 md:px-10 py-16 md:py-20">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-12 lg:gap-16">
           {/* Brand & Editorial Manifesto Block */}
@@ -20,17 +20,17 @@ export default function PublicFooter() {
             <Link to="/" className="inline-flex items-center">
               <Logo variant="full" size="lg" />
             </Link>
-            <p className="mt-5 font-display italic text-lg md:text-xl leading-relaxed text-ink-secondary">
+            <p className="mt-5 type-editorial-quote text-ink-secondary">
               &ldquo;Bring the music that already matters to you. Keep it, play it, return to it, and preserve the moments you choose.&rdquo;
             </p>
-            <div className="mt-6 flex items-center gap-2.5 text-xs tracking-wider uppercase text-ink-tertiary">
+            <div className="mt-6 flex items-center gap-2.5 type-caption text-ink-tertiary">
               <ScoreSheetGlyph className="h-4 w-4 text-ink-primary" />
               <span>喜欢，就弹。· Play what you love.</span>
             </div>
           </div>
 
           {/* Grouped Secondary Navigation */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12 text-sm">
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12 type-body-small">
             {/* Product */}
             <div>
               <p className="type-eyebrow text-ink-primary mb-4">
@@ -97,8 +97,8 @@ export default function PublicFooter() {
               </p>
               <ul className="space-y-3 text-ink-secondary">
                 <li>
-                  <Link to="/help" className="hover:text-ink-primary transition-colors">
-                    Help &amp; FAQ
+                  <Link to="/help" data-qa="public-footer-help-link" className="hover:text-ink-primary transition-colors">
+                    Help &amp; Support
                   </Link>
                 </li>
                 <li>
@@ -127,9 +127,9 @@ export default function PublicFooter() {
         </div>
 
         {/* Minimal Bottom Baseline */}
-        <div className="mt-16 pt-8 border-t border-line-subtle/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-ink-tertiary">
+        <div className="mt-16 pt-8 border-t border-line-subtle flex flex-col sm:flex-row items-center justify-between gap-4 type-detail text-ink-tertiary">
           <p>© 2026 Yueora Inc. Made for musicians who love the pieces they play.</p>
-          <p className="font-display italic text-sm text-ink-secondary">Every piece has a life in Yueora.</p>
+          <p className="type-body-small italic text-ink-secondary">Every piece has a life in Yueora.</p>
         </div>
       </div>
     </footer>

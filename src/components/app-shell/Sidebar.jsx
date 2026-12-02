@@ -1,81 +1,61 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { Plus, Inbox } from 'lucide-react';
-import { usePrototypeStore } from '@/stores/prototypeStore';
+import { NavLink, useLocation } from 'react-router-dom';
 import Logo from '@/components/brand/Logo';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
+import { getActiveWorkspace } from '@/lib/navigation';
 import { SidebarNavItem } from './SidebarNavItem';
-import { SidebarSectionLabel } from './SidebarSectionLabel';
-import { Button } from '@/components/ui/button';
 
+/**
+ * Sidebar — Desktop primary workspace navigation rail.
+ * Scoped strictly to the three core musical workspaces: Practice, Repertoire, and Preserved Takes.
+ */
 export default function Sidebar() {
-  const navigate = useNavigate();
-  const imports = usePrototypeStore((s) => s.imports);
-  const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review').length;
+  const { pathname } = useLocation();
+  const activeWorkspace = getActiveWorkspace(pathname);
 
   return (
-    <div className="flex h-full flex-col px-4 py-5 select-none">
+    <div className="flex h-full flex-col p-6 select-none" data-qa="desktop-sidebar">
       {/* Brand Header */}
-      <div className="px-2 pt-1">
-        <NavLink to="/practice" aria-label="Yueora Practice" className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded">
-          <Logo variant="full" size="md" />
-        </NavLink>
-      </div>
-
-      {/* Add score - refined secondary action */}
-      <div className="mt-6 px-1">
-        <Button
-          intent="secondary"
-          size="md"
-          className="w-full justify-center"
-          onClick={() => navigate('/add-score')}
+      <div>
+        <NavLink
+          to="/practice"
+          aria-label="Yueora Practice"
+          className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
         >
-          <Plus className="text-brand" />
-          <span>Add sheet or file</span>
-        </Button>
+          <Logo variant="full" size="sidebar" />
+        </NavLink>
+        <p data-qa="sidebar-descriptor" className="mt-1 type-detail text-ink-tertiary">
+          Musical sanctuary
+        </p>
       </div>
 
-      {/* Primary musical spaces */}
-      <div className="mt-6">
-        <SidebarSectionLabel>Spaces</SidebarSectionLabel>
-        <nav className="mt-2 space-y-1">
-          <SidebarNavItem
-            to="/practice"
-            icon={PracticeGlyph}
-            label="Practice"
-          />
-          <SidebarNavItem
-            to="/library"
-            icon={RepertoireGlyph}
-            label="Repertoire"
-          />
-          <SidebarNavItem
-            to="/performances"
-            icon={MemoryGlyph}
-            label="Preserved Takes"
-          />
-        </nav>
-      </div>
+      {/* Primary Workspaces */}
+      <nav className="mt-8 space-y-1" aria-label="Primary workspaces">
+        <SidebarNavItem
+          to="/practice"
+          icon={PracticeGlyph}
+          label="Practice"
+          isActive={activeWorkspace === 'practice'}
+        />
+        <SidebarNavItem
+          to="/library"
+          icon={RepertoireGlyph}
+          label="Repertoire"
+          isActive={activeWorkspace === 'repertoire'}
+        />
+        <SidebarNavItem
+          to="/performances"
+          icon={MemoryGlyph}
+          label="Preserved Takes"
+          isActive={activeWorkspace === 'performances'}
+        />
+      </nav>
 
-      {/* Studio / Preparation */}
-      <div className="mt-6 border-t border-line-subtle pt-4">
-        <SidebarSectionLabel>Studio</SidebarSectionLabel>
-        <div className="mt-2 space-y-1">
-          <SidebarNavItem
-            to="/imports"
-            icon={Inbox}
-            label="Recognition Queue"
-            badge={
-              activeImports > 0 ? (
-                <span className="h-2 w-2 rounded-full bg-brand" aria-label={`${activeImports} active imports`} />
-              ) : null
-            }
-          />
-        </div>
-      </div>
+      <div className="flex-1 min-h-6" />
 
-      {/* Brand motto / warmth */}
-      <div className="mt-auto px-3 type-metadata text-ink-secondary/80">
-        <p className="font-display italic">A personal musical journey.</p>
+      <div className="border-t border-line-subtle/50 pt-4">
+        <p className="type-metadata text-ink-tertiary">
+          Quick search anytime with <span className="font-medium text-ink-secondary">⌘K</span>
+        </p>
       </div>
     </div>
   );

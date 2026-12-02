@@ -3,6 +3,8 @@ import { base44 } from '@/api/base44Client';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import SettingsSection from '@/components/patterns/SettingsSection';
+import { Surface } from '@/components/patterns/Surface';
+import { Avatar, AvatarImage, AvatarFallback } from '@/components/ui/avatar';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
@@ -63,43 +65,51 @@ export default function AccountSettings() {
   };
 
   return (
-    <div className="divide-y divide-line-subtle">
-      <SettingsSection title="Profile" desc="Your name and email as shown across Yueora.">
-        <div className="max-w-md space-y-5">
-          {/* Avatar row */}
-          <div className="flex items-center gap-3">
-            {account.avatar ? (
-              <img src={account.avatar} alt="Avatar" className="h-12 w-12 rounded-full object-cover border border-line-subtle" />
-            ) : (
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-brand text-brand-foreground font-medium">
-                {name.slice(0, 1).toUpperCase()}
-              </div>
-            )}
-            <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onAvatarChange} />
-            <Button intent="secondary" size="sm" onClick={() => fileRef.current?.click()}>
-              <Camera className="mr-1.5 icon-xs" /> Change avatar
-            </Button>
-            {account.avatar && (
-              <Button intent="quiet" size="sm" onClick={() => setAvatar(null)}>Remove</Button>
-            )}
+    <Surface asChild divided border="none" tone="canvas" radius="none">
+      <div>
+        {/* Profile Banner (NumisCollection parity) */}
+        <div className="flex items-center gap-4 pb-6">
+          <Avatar className="h-16 w-16">
+            <AvatarImage src={account.avatar} alt="Avatar" className="object-cover" />
+            <AvatarFallback className="type-panel-title font-semibold">
+              {name.slice(0, 1).toUpperCase()}
+            </AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <h2 className="type-panel-title text-ink-primary truncate">{name}</h2>
+            <p className="type-body-small text-ink-secondary truncate mt-0.5">{account.email}</p>
           </div>
+        </div>
 
-          {/* Display Name */}
-          <Field label="Display name" htmlFor="name">
-            <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
-          </Field>
-
-          {/* Email row */}
-          <Field label="Email" htmlFor="email">
-            <div className="flex items-center gap-2">
-              <Input id="email" value={account.email} disabled />
-              <Button intent="secondary" size="sm" onClick={() => setEmailModal(true)}>Change</Button>
+        <SettingsSection title="Profile details" desc="Your name and email as shown across Yueora.">
+          <div className="max-w-md space-y-5">
+            {/* Avatar row */}
+            <div className="flex items-center gap-3">
+              <input ref={fileRef} type="file" accept="image/*" className="hidden" onChange={onAvatarChange} />
+              <Button intent="secondary" size="sm" onClick={() => fileRef.current?.click()}>
+                <Camera className="mr-1.5 icon-xs" /> Change avatar
+              </Button>
+              {account.avatar && (
+                <Button intent="quiet" size="sm" onClick={() => setAvatar(null)}>Remove avatar</Button>
+              )}
             </div>
-          </Field>
 
-          {/* Pending email banner if email change is in flight */}
-          {account.pendingEmail && (
-            <div className="rounded-container border border-line-subtle bg-surface-panel p-3.5 space-y-2">
+            {/* Display Name */}
+            <Field label="Display name" htmlFor="name">
+              <Input id="name" value={name} onChange={(e) => setName(e.target.value)} />
+            </Field>
+
+            {/* Email row */}
+            <Field label="Email" htmlFor="email">
+              <div className="flex items-center gap-2">
+                <Input id="email" value={account.email} disabled />
+                <Button intent="secondary" size="sm" onClick={() => setEmailModal(true)}>Change</Button>
+              </div>
+            </Field>
+
+            {/* Pending email banner if email change is in flight */}
+            {account.pendingEmail && (
+              <Surface padding="sm" className="p-3.5 space-y-2">
               <div className="flex items-start gap-2.5">
                 <Mail className="icon-xs text-ink-secondary shrink-0 mt-0.5" />
                 <div className="min-w-0 flex-1">
@@ -124,7 +134,7 @@ export default function AccountSettings() {
                   Cancel change
                 </Button>
               </div>
-            </div>
+            </Surface>
           )}
 
           {/* Login provider */}
@@ -181,6 +191,7 @@ export default function AccountSettings() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+      </div>
+    </Surface>
   );
 }

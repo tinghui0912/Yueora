@@ -14,12 +14,12 @@ export default function OrderSummary({ plan, interval, className = '' }) {
       <div className="border-b border-line-subtle px-5 py-4">
         <p className="type-caption text-ink-tertiary">Order summary</p>
         <div className="mt-1 flex items-baseline justify-between gap-3">
-          <p className="font-display text-xl font-medium text-ink-primary">{plan.name}</p>
+          <p className="type-section-title font-medium text-ink-primary">{plan.name}</p>
           <p className="type-metadata text-ink-secondary">{intervalLabel(interval)} billing</p>
         </div>
       </div>
 
-      <dl className="divide-y divide-line-subtle px-5 text-sm">
+      <dl className="divide-y divide-line-subtle px-5 type-body-small">
         <div className="flex items-baseline justify-between py-3">
           <dt className="text-ink-secondary">Plan</dt>
           <dd className="text-ink-primary">Yueora {plan.name}</dd>
@@ -40,7 +40,7 @@ export default function OrderSummary({ plan, interval, className = '' }) {
         )}
         <div className="flex items-baseline justify-between py-3">
           <dt className="font-medium text-ink-primary">Due today</dt>
-          <dd className="font-display text-lg font-medium text-ink-primary">{formatPrice(price)}</dd>
+          <dd className="type-panel-title font-medium text-ink-primary">{formatPrice(price)}</dd>
         </div>
       </dl>
 

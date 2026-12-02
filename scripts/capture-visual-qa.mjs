@@ -4,21 +4,260 @@ import path from 'node:path';
 import fs from 'node:fs';
 import os from 'node:os';
 import http from 'node:http';
+import { pathToFileURL } from 'node:url';
+import { YUEORA_NATIVE_RECIPES } from './lib/numis-visual-provenance-manifest.mjs';
 
 const OUT_DIR = path.resolve('.taste-skill/shots');
-if (!fs.existsSync(OUT_DIR)) {
-  fs.mkdirSync(OUT_DIR, { recursive: true });
-} else {
-  // Clean previous run screenshots so count is exact and truthful
-  for (const file of fs.readdirSync(OUT_DIR)) {
-    if (file.endsWith('.png')) {
-      try { fs.unlinkSync(path.join(OUT_DIR, file)); } catch { /* ignore */ }
+const IS_MAIN_MODULE = Boolean(
+  process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href
+);
+
+function prepareOutputDir() {
+  if (!fs.existsSync(OUT_DIR)) {
+    fs.mkdirSync(OUT_DIR, { recursive: true });
+  } else {
+    // Clean previous run screenshots so count is exact and truthful
+    for (const file of fs.readdirSync(OUT_DIR)) {
+      if (file.endsWith('.png')) {
+        try { fs.unlinkSync(path.join(OUT_DIR, file)); } catch { /* ignore */ }
+      }
     }
   }
 }
 
+const BASE44_OFFLINE_404_URL_RE =
+  /^http:\/\/(?:127\.0\.0\.1|localhost):\d+\/api\/apps\/(?:public\/prod\/public-settings\/by-id\/[^/?#]+|undefined\/(?:analytics\/track\/batch|integration-endpoints\/Core\/CreateFileSignedUrl))$/;
+const BASE44_SDK_404_TEXT_RE = /^\[Base44 SDK Error\] 404: Request failed with status code 404$/;
+const LOOPBACK_URL_RE = /^https?:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?(?:\/|$)/i;
+const GOOGLE_FONTS_CSS_RE = /^https:\/\/fonts\.googleapis\.com\/css2?(?:\?[^#]*)?$/;
+const GOOGLE_FONTS_FILE_RE = /^https:\/\/fonts\.gstatic\.com\/s\/[^#]+$/;
+
+export function resolveQaOfflineEnv({
+  env = process.env,
+  argv = process.argv,
+  baseUrl = process.env.BASE_URL || 'http://127.0.0.1:5350',
+} = {}) {
+  const flagRaw = String(env?.YUEORA_QA_OFFLINE_ENV ?? '').trim().toLowerCase();
+  if (flagRaw === '0' || flagRaw === 'false' || argv?.includes('--no-offline-dev')) {
+    return false;
+  }
+  const hasExplicitOfflineSignal =
+    flagRaw === '1' || flagRaw === 'true' || Boolean(argv?.includes('--offline-dev'));
+  if (!hasExplicitOfflineSignal) {
+    return false;
+  }
+  return LOOPBACK_URL_RE.test(String(baseUrl || ''));
+}
+
+function isExpectedLocalNavigationUrl(url, context = {}) {
+  const target = String(url || '');
+  if (!target) return false;
+  let parsed;
+  try {
+    parsed = new URL(target);
+  } catch {
+    return false;
+  }
+  if (Array.isArray(context.allowedOrigins) && context.allowedOrigins.length > 0) {
+    return context.allowedOrigins.includes(parsed.origin);
+  }
+  return /^http:\/\/(?:127\.0\.0\.1|localhost)(?::\d+)?$/.test(parsed.origin);
+}
+
+export function matchAllowlistedQaEvent(event, context = { isLocalOfflineEnv: false }) {
+  if (context?.isLocalOfflineEnv !== true) {
+    return { allowlisted: false, reason: null };
+  }
+  const kind = event?.kind;
+  const text = String(event?.text || '');
+  const url = String(event?.url || '');
+  const status = Number(event?.status || 0);
+  const resourceType = String(event?.resourceType || '');
+
+  // Never allowlist React hook errors or uncaught JS error signatures
+  if (/Invalid hook call|useRef|TypeError|ReferenceError|SyntaxError/i.test(text)) {
+    return { allowlisted: false, reason: null };
+  }
+
+  if (kind === 'httpError') {
+    if (status === 404 && BASE44_OFFLINE_404_URL_RE.test(url)) {
+      return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
+    }
+    return { allowlisted: false, reason: null };
+  }
+
+  if (kind === 'consoleError') {
+    const reqId = String(event?.requestId || '').trim();
+    if (
+      reqId &&
+      url &&
+      BASE44_OFFLINE_404_URL_RE.test(url) &&
+      BASE44_SDK_404_TEXT_RE.test(text) &&
+      context.correlatedBase44Http404 === true
+    ) {
+      return { allowlisted: true, reason: 'offline-local-base44-sdk-404' };
+    }
+    return { allowlisted: false, reason: null };
+  }
+
+  if (kind === 'netFailure') {
+    if (
+      resourceType === 'Document' &&
+      event?.canceled === true &&
+      String(event?.errorText || '') === 'net::ERR_ABORTED' &&
+      isExpectedLocalNavigationUrl(url, context)
+    ) {
+      return { allowlisted: true, reason: 'canceled-navigation-abort' };
+    }
+    if (resourceType === 'Stylesheet' && GOOGLE_FONTS_CSS_RE.test(url)) {
+      return { allowlisted: true, reason: 'offline-external-google-fonts' };
+    }
+    if (resourceType === 'Font' && GOOGLE_FONTS_FILE_RE.test(url)) {
+      return { allowlisted: true, reason: 'offline-external-google-fonts' };
+    }
+    return { allowlisted: false, reason: null };
+  }
+
+  return { allowlisted: false, reason: null };
+}
+
+export function findAndConsumeMatchingBase44Credit(credits, evObj) {
+  const evReqId = String(evObj?.requestId || '').trim();
+  const evUrl = String(evObj?.url || '').trim();
+  // Strict Fail-Closed identity: BOTH requestId and exact allowlisted URL are required.
+  // Never infer request equivalence from text or temporal proximity alone.
+  if (!evReqId || !evUrl || !BASE44_OFFLINE_404_URL_RE.test(evUrl)) {
+    return false;
+  }
+
+  const evTs = typeof evObj?.ts === 'number' && Number.isFinite(evObj.ts) ? evObj.ts : null;
+
+  for (const credit of credits) {
+    if (credit.consumed) continue;
+    if (credit.status !== 404) continue;
+    if (!credit.requestId || credit.requestId !== evReqId) continue;
+    if (!credit.url || credit.url !== evUrl) continue;
+    if (credit.ts !== null || evTs !== null) {
+      if (credit.ts === null || evTs === null) continue;
+      if (evTs < credit.ts - 50 || evTs - credit.ts > 5000) continue;
+    }
+    credit.consumed = true;
+    return true;
+  }
+  return false;
+}
+
+export function evaluateQaTelemetry(telemetry = {}, context = { isLocalOfflineEnv: false }) {
+  const safeCtx = { isLocalOfflineEnv: false, ...context };
+  const rawExceptions = telemetry.exceptions || [];
+  const rawConsoleErrors = telemetry.consoleErrors || [];
+  const rawHttpErrors = telemetry.httpErrors || [];
+  const rawNetFailures = telemetry.netFailures || [];
+
+  const allowlisted = [];
+  const blocking = {
+    exceptions: [],
+    consoleErrors: [],
+    httpErrors: [],
+    netFailures: [],
+  };
+
+  for (const item of rawExceptions) {
+    const text = typeof item === 'string' ? item : item?.text || String(item);
+    blocking.exceptions.push({ kind: 'exception', text });
+  }
+
+  const base44Credits = [];
+  const mintedRequestIds = new Set();
+  for (const item of rawHttpErrors) {
+    let evObj;
+    if (typeof item === 'string') {
+      const sp = item.match(/^(\d{3})\s+(.+)$/);
+      evObj = { kind: 'httpError', status: sp ? Number(sp[1]) : 0, url: sp ? sp[2] : item, text: item };
+    } else {
+      evObj = { kind: 'httpError', ...item };
+    }
+    const reqId = String(evObj.requestId || '').trim();
+    const url = String(evObj.url || '').trim();
+    const m = matchAllowlistedQaEvent(evObj, safeCtx);
+    const hasUniqueIdentity = Boolean(reqId && url && !mintedRequestIds.has(reqId));
+    if (m.allowlisted && m.reason === 'offline-local-base44-sdk-404') {
+      if (!hasUniqueIdentity || Number(evObj.status) !== 404) {
+        blocking.httpErrors.push(evObj);
+      } else {
+        mintedRequestIds.add(reqId);
+        allowlisted.push({ ...evObj, reason: m.reason });
+        base44Credits.push({
+          requestId: reqId,
+          status: 404,
+          url,
+          ts: typeof evObj.ts === 'number' && Number.isFinite(evObj.ts) ? evObj.ts : null,
+          consumed: false,
+        });
+      }
+    } else if (m.allowlisted) {
+      allowlisted.push({ ...evObj, reason: m.reason });
+    } else {
+      blocking.httpErrors.push(evObj);
+    }
+  }
+
+  for (const item of rawConsoleErrors) {
+    const evObj = typeof item === 'string' ? { kind: 'consoleError', text: item } : { kind: 'consoleError', ...item };
+    let correlated = false;
+    if (safeCtx.isLocalOfflineEnv === true && BASE44_SDK_404_TEXT_RE.test(String(evObj.text || ''))) {
+      correlated = findAndConsumeMatchingBase44Credit(base44Credits, evObj);
+    }
+    const m = matchAllowlistedQaEvent(evObj, {
+      ...safeCtx,
+      correlatedBase44Http404: correlated,
+    });
+    if (m.allowlisted) allowlisted.push({ ...evObj, reason: m.reason });
+    else blocking.consoleErrors.push(evObj);
+  }
+
+  for (const item of rawNetFailures) {
+    const evObj = typeof item === 'string' ? { kind: 'netFailure', text: item } : { kind: 'netFailure', ...item };
+    const m = matchAllowlistedQaEvent(evObj, safeCtx);
+    if (m.allowlisted) allowlisted.push({ ...evObj, reason: m.reason });
+    else blocking.netFailures.push(evObj);
+  }
+
+  const uncorrelatedBase44Console404Count = blocking.consoleErrors.filter((e) =>
+    BASE44_SDK_404_TEXT_RE.test(String(e?.text || ''))
+  ).length;
+  const reactHookErrors = blocking.consoleErrors.filter((e) => /Invalid hook call|useRef/i.test(e.text));
+  const failureCount =
+    blocking.exceptions.length +
+    blocking.consoleErrors.length +
+    blocking.httpErrors.length +
+    blocking.netFailures.length;
+
+  return {
+    passed: failureCount === 0,
+    failureCount,
+    allowlisted,
+    blocking,
+    reactHookErrors,
+    uncorrelatedBase44Console404Count,
+  };
+}
+
+function getPngDimensions(filePath) {
+  const fd = fs.openSync(filePath, 'r');
+  const buffer = Buffer.alloc(24);
+  fs.readSync(fd, buffer, 0, 24, 0);
+  fs.closeSync(fd);
+  if (buffer[0] !== 0x89 || buffer[1] !== 0x50 || buffer[2] !== 0x4E || buffer[3] !== 0x47) {
+    throw new Error(`File ${filePath} is not a valid PNG`);
+  }
+  return { width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) };
+}
+
 const PORT = process.env.PORT || 5350;
 const BASE_URL = process.env.BASE_URL || `http://127.0.0.1:${PORT}`;
+const HARNESS_PORT = process.env.HARNESS_PORT || 5351;
+const HARNESS_URL = process.env.HARNESS_URL || `http://127.0.0.1:${HARNESS_PORT}`;
 
 const TARGETS = [
   // Public & Commercial Pages across calibrated viewports
@@ -31,9 +270,14 @@ const TARGETS = [
   { name: 'pricing-390', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'about-1440', category: 'Public', path: '/about', w: 1440, h: 900 },
   { name: 'help-1440', category: 'Public', path: '/help', w: 1440, h: 900 },
+  { name: 'help-1280', category: 'Public', path: '/help', w: 1280, h: 800 },
+  { name: 'help-1024', category: 'Public', path: '/help', w: 1024, h: 768 },
+  { name: 'help-768', category: 'Public', path: '/help', w: 768, h: 900 },
   { name: 'help-390', category: 'Public', path: '/help', w: 390, h: 844 },
+  { name: 'help-320', category: 'Public', path: '/help', w: 320, h: 568 },
   { name: 'help-article-1440', category: 'Public', path: '/help/change-plan', w: 1440, h: 900 },
   { name: 'help-article-390', category: 'Public', path: '/help/change-plan', w: 390, h: 844 },
+  { name: 'help-article-320', category: 'Public', path: '/help/recognition-failure', w: 320, h: 568 },
   { name: 'login-desktop', category: 'Public', path: '/login', w: 1440, h: 900 },
   { name: 'register-desktop', category: 'Public', path: '/register', w: 1440, h: 900 },
 
@@ -61,6 +305,13 @@ const TARGETS = [
   { name: 'sharing-pro', category: 'DEV Demo', path: '/score/clair-de-lune?dialog=sharing&plan=pro&demo=true', w: 1440, h: 900, isDialog: true },
   { name: 'perf-locked-download', category: 'DEV Demo', path: '/performances/perf-clair-take-1?plan=free&demo=true', w: 1440, h: 900 },
   { name: 'perf-pro-download', category: 'DEV Demo', path: '/performances/perf-clair-take-1?plan=pro&demo=true', w: 1440, h: 900 },
+  { name: 'performances-desktop', category: 'DEV Demo', path: '/performances?demo=true', w: 1440, h: 900 },
+  { name: 'performances-mobile', category: 'DEV Demo', path: '/performances?demo=true', w: 390, h: 844 },
+  { name: 'library-mobile', category: 'DEV Demo', path: '/library?demo=true', w: 390, h: 844 },
+  { name: 'editor-desktop', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 1440, h: 900 },
+  { name: 'editor-mobile', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 390, h: 844 },
+  { name: 'settings-preferences-mobile', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 390, h: 844 },
+  { name: 'design-system-desktop', category: 'DEV Demo', path: '/design-system?demo=true', w: 1440, h: 900 },
 
   // Interactive Component State Captures (Visual QA Verification)
   { name: 'hover-button-primary', category: 'Interaction', path: '/design-system?demo=true', w: 1440, h: 900, isInteraction: 'hover-button-primary' },
@@ -69,10 +320,11 @@ const TARGETS = [
   { name: 'hover-score-card', category: 'Interaction', path: '/library?demo=true', w: 1440, h: 900, isInteraction: 'hover-score-card' },
   { name: 'hover-sidebar-nav', category: 'Interaction', path: '/library?demo=true', w: 1440, h: 900, isInteraction: 'hover-sidebar-nav' },
   { name: 'open-dropdown', category: 'Interaction', path: '/library?demo=true', w: 1440, h: 900, isInteraction: 'open-dropdown' },
+  { name: 'score-card-focus', category: 'Interaction', path: '/library?demo=true', w: 1440, h: 900, isInteraction: 'score-card-focus' },
+  { name: 'mobile-shell-practice', category: 'DEV Demo', path: '/practice?demo=true', w: 390, h: 844 },
+  { name: 'mobile-account-menu-open', category: 'Interaction', path: '/practice?demo=true', w: 390, h: 844, isInteraction: 'mobile-account-menu-open' },
+  { name: 'mobile-search-open', category: 'Interaction', path: '/practice?demo=true', w: 390, h: 844, isInteraction: 'mobile-search-open' },
 ];
-
-console.log('📸 Starting Yueora Automated Visual QA Screenshot Capture...');
-console.log(`Target server: ${BASE_URL}\n`);
 
 function findChrome() {
   const local = process.env.LOCALAPPDATA
@@ -141,8 +393,16 @@ async function ensureServerRunning(port) {
   console.log(`  ⏳ Spawning Vite development server on port ${port}...`);
   const isWin = process.platform === 'win32';
   const serverProc = isWin
-    ? spawn('cmd.exe', ['/d', '/s', '/c', `npx.cmd vite --host 127.0.0.1 --port ${port} --strictPort`], { stdio: 'ignore' })
-    : spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+    ? spawn('cmd.exe', ['/d', '/s', '/c', `npx.cmd vite --host 127.0.0.1 --port ${port} --strictPort`], { stdio: ['ignore', 'pipe', 'pipe'] })
+    : spawn('npx', ['vite', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: ['ignore', 'pipe', 'pipe'], detached: true });
+  serverProc.stdout?.on('data', (d) => {
+    const s = String(d);
+    if (s.includes('optimiz') || s.includes('error') || s.includes('504')) console.log(`  [vite:${port}] ${s.trim()}`);
+  });
+  serverProc.stderr?.on('data', (d) => {
+    const s = String(d);
+    if (s.includes('optimiz') || s.includes('error') || s.includes('504')) console.error(`  [vite:${port} err] ${s.trim()}`);
+  });
 
   const healthy = await waitForHealthy(`http://127.0.0.1:${port}/`, 15000);
   if (!healthy) {
@@ -150,11 +410,53 @@ async function ensureServerRunning(port) {
     throw new Error(`Failed to start Vite dev server on port ${port}`);
   }
 
-  console.log(`  ✓ Dev server ready on port ${port}\n`);
+  // Warm up entry & lazy routes so Vite completes initial optimizeDeps pre-bundling
+  // before CDP opens tabs, preventing mid-navigation dependency re-optimization reloads.
+  const warmupPaths = ['/', '/src/main.jsx', '/src/App.jsx', '/src/pages/DesignSystemPreview.jsx'];
+  for (const warmupPath of warmupPaths) {
+    await new Promise((resolve, reject) => {
+      const req = http.get(`http://127.0.0.1:${port}${warmupPath}`, (res) => {
+        res.resume();
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode < 500) resolve();
+          else reject(new Error(`Warmup ${warmupPath} failed with HTTP ${res.statusCode}`));
+        });
+      });
+      req.on('error', reject);
+      req.setTimeout(30000, () => {
+        req.destroy(new Error(`Warmup ${warmupPath} timed out`));
+      });
+    });
+  }
+
+  console.log(`  ✓ Dev server ready & pre-bundled on port ${port}\n`);
   return serverProc;
 }
 
-async function createCdpClient() {
+async function ensureHarnessRunning(port) {
+  const isRunning = await checkHealthy(`http://127.0.0.1:${port}/`);
+  if (isRunning) {
+    console.log(`  ✓ Detected existing frozen Numis harness server running on port ${port}`);
+    return null;
+  }
+
+  console.log(`  ⏳ Spawning Frozen Numis Reference Harness server on port ${port}...`);
+  const isWin = process.platform === 'win32';
+  const harnessProc = isWin
+    ? spawn('cmd.exe', ['/d', '/s', '/c', `npx.cmd vite --config scripts/harness/vite.config.mjs --host 127.0.0.1 --port ${port} --strictPort`], { stdio: 'ignore' })
+    : spawn('npx', ['vite', '--config', 'scripts/harness/vite.config.mjs', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], { stdio: 'ignore', detached: true });
+
+  const healthy = await waitForHealthy(`http://127.0.0.1:${port}/`, 20000);
+  if (!healthy) {
+    killProcess(harnessProc);
+    throw new Error(`Failed to start Frozen Numis harness server on port ${port}`);
+  }
+
+  console.log(`  ✓ Frozen Numis harness ready on port ${port}\n`);
+  return harnessProc;
+}
+
+async function createCdpClient(qaContext = { isLocalOfflineEnv: false, allowedOrigins: [] }) {
   const tempProfile = path.join(os.tmpdir(), `yueora-qa-${process.pid}-${Math.random().toString(36).slice(2)}`);
   if (!fs.existsSync(tempProfile)) fs.mkdirSync(tempProfile, { recursive: true });
   const portFile = path.join(tempProfile, 'DevToolsActivePort');
@@ -223,7 +525,16 @@ async function createCdpClient() {
 
   const send = (method, params = {}, sessionId) => new Promise((r) => {
     const i = ++id;
-    pend.set(i, r);
+    const timer = setTimeout(() => {
+      if (pend.has(i)) {
+        pend.delete(i);
+        r({ error: { message: `CDP timeout after 30000ms for ${method}` } });
+      }
+    }, 30000);
+    pend.set(i, (msg) => {
+      clearTimeout(timer);
+      r(msg);
+    });
     ws.send(JSON.stringify({ id: i, method, params, sessionId }));
   });
 
@@ -243,6 +554,100 @@ async function createCdpClient() {
 
   await S('Page.enable');
   await S('Runtime.enable');
+  await S('Network.enable');
+  const runtimeTelemetry = {
+    exceptions: [],
+    consoleErrors: [],
+    httpErrors: [],
+    netFailures: [],
+  };
+  const requestUrls = new Map();
+  const livePendingBase44Credits = [];
+  const liveMintedRequestIds = new Set();
+  subs.push((m) => {
+    const now = Date.now();
+    if (m.method === 'Network.requestWillBeSent' && m.params?.requestId) {
+      requestUrls.set(m.params.requestId, m.params.request?.url || '');
+      if (requestUrls.size > 1000) {
+        const firstKey = requestUrls.keys().next().value;
+        requestUrls.delete(firstKey);
+      }
+    } else if (m.method === 'Runtime.exceptionThrown') {
+      const ex = m.params?.exceptionDetails;
+      const msg = `${ex?.text || 'exception'} ${ex?.exception?.description || ex?.exception?.value || ''}`.trim();
+      runtimeTelemetry.exceptions.push({ kind: 'exception', text: msg, ts: now });
+      console.error('  [browser exception]', ex?.text, ex?.exception?.description || ex?.exception?.value || '');
+    } else if (m.method === 'Runtime.consoleAPICalled' && m.params?.type === 'error') {
+      const text = (m.params.args || []).map((a) => a.value || a.description || '').join(' ');
+      // CDP Runtime.consoleAPICalled does not emit network requestId or URL for Base44 SDK strings.
+      // Keep them null rather than guessing correlation; strict evaluator keeps uncorrelatable errors blocking.
+      const evObj = { kind: 'consoleError', requestId: null, url: null, text, ts: now };
+      runtimeTelemetry.consoleErrors.push(evObj);
+      const correlated =
+        qaContext.isLocalOfflineEnv === true && BASE44_SDK_404_TEXT_RE.test(text)
+          ? findAndConsumeMatchingBase44Credit(livePendingBase44Credits, evObj)
+          : false;
+      if (
+        !matchAllowlistedQaEvent(evObj, {
+          ...qaContext,
+          correlatedBase44Http404: correlated,
+        }).allowlisted
+      ) {
+        console.error('  [browser console error]', text);
+      }
+    } else if (m.method === 'Network.responseReceived' && m.params?.response?.status >= 400) {
+      const reqId = String(m.params.requestId || '').trim();
+      const respUrl = String(m.params.response.url || '').trim();
+      const evObj = {
+        kind: 'httpError',
+        requestId: reqId || null,
+        status: m.params.response.status,
+        url: respUrl,
+        ts: now,
+        text: `${m.params.response.status} ${respUrl}`,
+      };
+      runtimeTelemetry.httpErrors.push(evObj);
+      const mRes = matchAllowlistedQaEvent(evObj, qaContext);
+      if (
+        mRes.allowlisted &&
+        mRes.reason === 'offline-local-base44-sdk-404' &&
+        evObj.status === 404 &&
+        reqId &&
+        respUrl &&
+        !liveMintedRequestIds.has(reqId)
+      ) {
+        liveMintedRequestIds.add(reqId);
+        livePendingBase44Credits.push({
+          requestId: reqId,
+          status: 404,
+          url: respUrl,
+          ts: now,
+          consumed: false,
+        });
+        if (livePendingBase44Credits.length > 250) {
+          livePendingBase44Credits.splice(0, livePendingBase44Credits.length - 250);
+        }
+      } else {
+        console.error('  [browser http error]', m.params.response.status, respUrl);
+      }
+    } else if (m.method === 'Network.loadingFailed') {
+      const reqUrl = requestUrls.get(m.params?.requestId) || '';
+      const evObj = {
+        kind: 'netFailure',
+        requestId: m.params?.requestId || null,
+        resourceType: m.params?.type || '',
+        url: reqUrl,
+        errorText: m.params?.errorText || '',
+        canceled: Boolean(m.params?.canceled),
+        ts: now,
+        text: `${m.params?.type} ${m.params?.errorText} canceled=${Boolean(m.params?.canceled)} ${reqUrl}`.trim(),
+      };
+      runtimeTelemetry.netFailures.push(evObj);
+      if (!matchAllowlistedQaEvent(evObj, qaContext).allowlisted) {
+        console.error('  [browser net fail]', m.params?.type, m.params?.errorText, m.params?.canceled, reqUrl);
+      }
+    }
+  });
 
   return {
     chromeProc,
@@ -251,6 +656,7 @@ async function createCdpClient() {
     S,
     ev,
     subs,
+    runtimeTelemetry,
     async close() {
       try { ws.close(); } catch {}
       try { killProcess(chromeProc); } catch {}
@@ -268,7 +674,7 @@ async function verifyLandingViewports(client, baseUrl) {
 
   // Wait until React mounts the application header
   let headerMounted = false;
-  for (let i = 0; i < 60; i++) {
+  for (let i = 0; i < 120; i++) {
     await new Promise((r) => setTimeout(r, 500));
     const hasHeader = await ev('Boolean(document.querySelector("header a[aria-label=\'Yueora home\']"))');
     if (hasHeader) {
@@ -280,7 +686,8 @@ async function verifyLandingViewports(client, baseUrl) {
     }
   }
   if (!headerMounted) {
-    throw new Error('Timed out waiting for Landing header to mount in DOM.');
+    const debugState = await ev('({ url: window.location.href, title: document.title, text: document.body ? document.body.innerText.slice(0, 400) : "", rootHtml: document.querySelector("#root") ? document.querySelector("#root").innerHTML.slice(0, 400) : "" })');
+    throw new Error(`Timed out waiting for Landing header to mount in DOM. Debug state: ${JSON.stringify(debugState)}`);
   }
 
   await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
@@ -450,6 +857,21 @@ async function verifyComputedStyles(client, baseUrl) {
   }
   await new Promise((r) => setTimeout(r, 400));
 
+  const nativePreviewAnchors = YUEORA_NATIVE_RECIPES.map((r) => r.previewAnchor);
+  const missingPreviewAnchors = await ev(`(() => {
+    const anchors = ${JSON.stringify(nativePreviewAnchors)};
+    return anchors.filter(a => {
+      const el = document.querySelector('[data-qa="' + a + '"]') || document.getElementById(a);
+      if (!el) return true;
+      const r = el.getBoundingClientRect();
+      return r.width === 0 || r.height === 0;
+    });
+  })()`);
+  if (missingPreviewAnchors.length > 0) {
+    throw new Error(`DesignSystemPreview missing/hidden Yueora-native specimens: ${missingPreviewAnchors.join(', ')}`);
+  }
+  console.log(`  ✓ DesignSystemPreview verified ${nativePreviewAnchors.length}/${nativePreviewAnchors.length} registered native preview specimens rendered.`);
+
   const componentStyles = await ev(`(() => {
     // Primary Button (md)
     const primaryBtn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Primary Action');
@@ -487,9 +909,13 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  XL Button Height: ${componentStyles.xlBtn?.height}`);
   console.log(`  Standard Input: height=${componentStyles.input.height}, radius=${componentStyles.input.borderRadius}`);
 
-  // Assert primary button background is deep bronze (rgb(152, 102, 27) = #98661B)
-  if (!componentStyles.primaryBtn.backgroundColor.includes('152, 102, 27')) {
-    throw new Error(`Primary button background mismatch: ${componentStyles.primaryBtn.backgroundColor} (expected rgb(152, 102, 27) / #98661B)`);
+  // Assert primary button background is Yueora calibrated bronze primary (rgb(139, 91, 19) = #8B5B13)
+  if (!componentStyles.primaryBtn.backgroundColor.includes('139, 91, 19')) {
+    throw new Error(`Primary button background mismatch: ${componentStyles.primaryBtn.backgroundColor} (expected rgb(139, 91, 19) / #8B5B13)`);
+  }
+  // Assert primary button foreground is warm white matching --numis-primary-foreground (rgb(251, 250, 249))
+  if (!componentStyles.primaryBtn.color.includes('251, 250, 249')) {
+    throw new Error(`Primary button foreground mismatch: ${componentStyles.primaryBtn.color} (expected rgb(251, 250, 249))`);
   }
   // Assert button height is 36px (h-control-md)
   if (Math.round(parseFloat(componentStyles.primaryBtn.height)) !== 36) {
@@ -507,6 +933,214 @@ async function verifyComputedStyles(client, baseUrl) {
     throw new Error(`Standard input border radius is not 10px: ${componentStyles.input.borderRadius}`);
   }
 
+  // 2a. Button Direct Counterpart Computed Parity Assertions (sm, md, lg)
+  const buttonMetrics = await ev(`(() => {
+    function getMetrics(sel) {
+      const btn = document.querySelector(sel);
+      if (!btn) return null;
+      const cs = window.getComputedStyle(btn);
+      const rect = btn.getBoundingClientRect();
+      const svg = btn.querySelector('svg');
+      const svgRect = svg ? svg.getBoundingClientRect() : null;
+      const svgCs = svg ? window.getComputedStyle(svg) : null;
+      return {
+        height: Math.round(rect.height),
+        fontSize: Math.round(parseFloat(cs.fontSize)),
+        fontWeight: parseInt(cs.fontWeight, 10),
+        columnGap: Math.round(parseFloat(cs.columnGap || cs.gap || 0)),
+        paddingLeft: Math.round(parseFloat(cs.paddingLeft)),
+        paddingRight: Math.round(parseFloat(cs.paddingRight)),
+        paddingTop: Math.round(parseFloat(cs.paddingTop)),
+        paddingBottom: Math.round(parseFloat(cs.paddingBottom)),
+        borderRadius: Math.round(parseFloat(cs.borderRadius)),
+        transitionDuration: cs.transitionDuration,
+        transitionProperty: cs.transitionProperty,
+        svgWidth: svgRect ? Math.round(svgRect.width) : (svgCs ? Math.round(parseFloat(svgCs.width)) : null),
+        svgHeight: svgRect ? Math.round(svgRect.height) : (svgCs ? Math.round(parseFloat(svgCs.height)) : null),
+      };
+    }
+    return {
+      sm: getMetrics('[data-qa="button-sm"]'),
+      md: getMetrics('[data-qa="button-md"]'),
+      lg: getMetrics('[data-qa="button-lg"]'),
+    };
+  })()`);
+
+  if (!buttonMetrics?.sm) throw new Error('Button sm [data-qa="button-sm"] not found on /design-system');
+  if (!buttonMetrics?.md) throw new Error('Button md [data-qa="button-md"] not found on /design-system');
+  if (!buttonMetrics?.lg) throw new Error('Button lg [data-qa="button-lg"] not found on /design-system');
+
+  // sm: height=32, fontSize=12, fontWeight=500, columnGap=8, paddingLeft=12, paddingRight=12, borderRadius=10, svg=16x16
+  if (buttonMetrics.sm.height !== 32) throw new Error(`Button sm height mismatch: ${buttonMetrics.sm.height}px (expected 32px)`);
+  if (buttonMetrics.sm.fontSize !== 12) throw new Error(`Button sm fontSize mismatch: ${buttonMetrics.sm.fontSize}px (expected 12px)`);
+  if (buttonMetrics.sm.fontWeight !== 500) throw new Error(`Button sm fontWeight mismatch: ${buttonMetrics.sm.fontWeight} (expected 500)`);
+  if (buttonMetrics.sm.columnGap !== 8) throw new Error(`Button sm columnGap mismatch: ${buttonMetrics.sm.columnGap}px (expected 8px)`);
+  if (buttonMetrics.sm.paddingLeft !== 12 || buttonMetrics.sm.paddingRight !== 12) {
+    throw new Error(`Button sm padding mismatch: px=[${buttonMetrics.sm.paddingLeft}, ${buttonMetrics.sm.paddingRight}] (expected 12px)`);
+  }
+  if (buttonMetrics.sm.borderRadius !== 10) throw new Error(`Button sm borderRadius mismatch: ${buttonMetrics.sm.borderRadius}px (expected 10px)`);
+  if (buttonMetrics.sm.svgWidth !== 16 || buttonMetrics.sm.svgHeight !== 16) {
+    throw new Error(`Button sm icon mismatch: ${buttonMetrics.sm.svgWidth}x${buttonMetrics.sm.svgHeight}px (expected 16x16px)`);
+  }
+
+  // md: height=36, fontSize=14, fontWeight=500, columnGap=8, paddingLeft=16, paddingRight=16, paddingTop=8, paddingBottom=8, borderRadius=10, svg=16x16
+  if (buttonMetrics.md.height !== 36) throw new Error(`Button md height mismatch: ${buttonMetrics.md.height}px (expected 36px)`);
+  if (buttonMetrics.md.fontSize !== 14) throw new Error(`Button md fontSize mismatch: ${buttonMetrics.md.fontSize}px (expected 14px)`);
+  if (buttonMetrics.md.fontWeight !== 500) throw new Error(`Button md fontWeight mismatch: ${buttonMetrics.md.fontWeight} (expected 500)`);
+  if (buttonMetrics.md.columnGap !== 8) throw new Error(`Button md columnGap mismatch: ${buttonMetrics.md.columnGap}px (expected 8px)`);
+  if (buttonMetrics.md.paddingLeft !== 16 || buttonMetrics.md.paddingRight !== 16) {
+    throw new Error(`Button md padding mismatch: px=[${buttonMetrics.md.paddingLeft}, ${buttonMetrics.md.paddingRight}] (expected 16px)`);
+  }
+  if (buttonMetrics.md.paddingTop !== 8 || buttonMetrics.md.paddingBottom !== 8) {
+    throw new Error(`Button md py mismatch: py=[${buttonMetrics.md.paddingTop}, ${buttonMetrics.md.paddingBottom}] (expected 8px / py-2)`);
+  }
+  if (buttonMetrics.md.borderRadius !== 10) throw new Error(`Button md borderRadius mismatch: ${buttonMetrics.md.borderRadius}px (expected 10px)`);
+  if (buttonMetrics.md.svgWidth !== 16 || buttonMetrics.md.svgHeight !== 16) {
+    throw new Error(`Button md icon mismatch: ${buttonMetrics.md.svgWidth}x${buttonMetrics.md.svgHeight}px (expected 16x16px)`);
+  }
+
+  // lg: height=40, fontSize=14, fontWeight=500, columnGap=8, paddingLeft=32, paddingRight=32, borderRadius=10, svg=16x16
+  if (buttonMetrics.lg.height !== 40) throw new Error(`Button lg height mismatch: ${buttonMetrics.lg.height}px (expected 40px)`);
+  if (buttonMetrics.lg.fontSize !== 14) throw new Error(`Button lg fontSize mismatch: ${buttonMetrics.lg.fontSize}px (expected 14px)`);
+  if (buttonMetrics.lg.fontWeight !== 500) throw new Error(`Button lg fontWeight mismatch: ${buttonMetrics.lg.fontWeight} (expected 500)`);
+  if (buttonMetrics.lg.columnGap !== 8) throw new Error(`Button lg columnGap mismatch: ${buttonMetrics.lg.columnGap}px (expected 8px)`);
+  if (buttonMetrics.lg.paddingLeft !== 32 || buttonMetrics.lg.paddingRight !== 32) {
+    throw new Error(`Button lg padding mismatch: px=[${buttonMetrics.lg.paddingLeft}, ${buttonMetrics.lg.paddingRight}] (expected 32px)`);
+  }
+  if (buttonMetrics.lg.borderRadius !== 10) throw new Error(`Button lg borderRadius mismatch: ${buttonMetrics.lg.borderRadius}px (expected 10px)`);
+  if (buttonMetrics.lg.svgWidth !== 16 || buttonMetrics.lg.svgHeight !== 16) {
+    throw new Error(`Button lg icon mismatch: ${buttonMetrics.lg.svgWidth}x${buttonMetrics.lg.svgHeight}px (expected 16x16px)`);
+  }
+
+  // transition duration & timing (150ms / transition-colors)
+  const durationMs = Math.round(parseFloat(buttonMetrics.md.transitionDuration) * 1000);
+  if (durationMs !== 150) {
+    throw new Error(`Button transitionDuration mismatch: ${buttonMetrics.md.transitionDuration} (expected 0.15s / 150ms)`);
+  }
+
+  console.log(`  Button sm:`);
+  console.log(`    ${buttonMetrics.sm.height}px / ${buttonMetrics.sm.fontSize}px / ${buttonMetrics.sm.fontWeight} / gap ${buttonMetrics.sm.columnGap}px / icon ${buttonMetrics.sm.svgWidth}px`);
+  console.log(`  Button md:`);
+  console.log(`    ${buttonMetrics.md.height}px / ${buttonMetrics.md.fontSize}px / ${buttonMetrics.md.fontWeight} / gap ${buttonMetrics.md.columnGap}px / px${buttonMetrics.md.paddingLeft} / py${buttonMetrics.md.paddingTop} / icon ${buttonMetrics.md.svgWidth}px`);
+  console.log(`  Button lg:`);
+  console.log(`    ${buttonMetrics.lg.height}px / ${buttonMetrics.lg.fontSize}px / ${buttonMetrics.lg.fontWeight} / gap ${buttonMetrics.lg.columnGap}px / px${buttonMetrics.lg.paddingLeft} / icon ${buttonMetrics.lg.svgWidth}px`);
+  console.log(`  transition duration:`);
+  console.log(`    ${durationMs}ms`);
+  console.log(`  ✓ Button computed physical parity verified`);
+
+  // 2b. Secondary Button & Input Interaction Assertions (Section 63 & 64)
+  const secBtnInfo = await ev(`(() => {
+    const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Secondary Action');
+    if (!btn) return null;
+    btn.scrollIntoView({ block: 'center', inline: 'center' });
+    const cs = window.getComputedStyle(btn);
+    const r = btn.getBoundingClientRect();
+    return {
+      restingBg: cs.backgroundColor,
+      coords: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+    };
+  })()`);
+  if (secBtnInfo) {
+    const isTransparent = secBtnInfo.restingBg === 'transparent' || secBtnInfo.restingBg === 'rgba(0, 0, 0, 0)';
+    if (!isTransparent) {
+      throw new Error(`Secondary button resting background must be transparent, got: ${secBtnInfo.restingBg}`);
+    }
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: secBtnInfo.coords.x, y: secBtnInfo.coords.y });
+    await new Promise((r) => setTimeout(r, 200));
+
+    const secHover = await ev(`(() => {
+      const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Secondary Action');
+      if (!btn) return null;
+      const cs = window.getComputedStyle(btn);
+      return {
+        borderColor: cs.borderColor,
+        transform: cs.transform,
+        backgroundColor: cs.backgroundColor,
+      };
+    })()`);
+    if (secHover) {
+      if (secHover.borderColor.includes('139, 91, 19')) {
+        throw new Error(`Secondary button hover must NOT turn gold, got borderColor: ${secHover.borderColor}`);
+      }
+      if (secHover.transform !== 'none') {
+        throw new Error(`Secondary button hover transform must be none (no active scale), got: ${secHover.transform}`);
+      }
+      const isWarmHover = secHover.backgroundColor.includes('242, 232')
+        || secHover.backgroundColor.includes('241, 232')
+        || secHover.backgroundColor.includes('247, 241')
+        || secHover.backgroundColor.includes('248, 241');
+      if (!isWarmHover) {
+        throw new Error(`Secondary button hover background must be warm soft gold (bg-brand-soft), got: ${secHover.backgroundColor}`);
+      }
+      console.log(`  ✓ Secondary Button Hover: resting transparent, warm soft gold hover (${secHover.backgroundColor}), stable border (${secHover.borderColor}), transform=${secHover.transform}`);
+    }
+  }
+
+  // Input Hover & Focus Treatment (Section 64)
+  const inputCoords = await ev(`(() => {
+    const el = document.querySelector('input#demo-title');
+    if (!el) return null;
+    el.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = el.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (inputCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: inputCoords.x, y: inputCoords.y });
+    await new Promise((r) => setTimeout(r, 200));
+
+    // Focus input
+    await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: inputCoords.x, y: inputCoords.y, button: 'left', clickCount: 1 });
+    await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: inputCoords.x, y: inputCoords.y, button: 'left', clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 200));
+
+    const inputFocus = await ev(`(() => {
+      const el = document.querySelector('input#demo-title');
+      if (!el) return null;
+      const cs = window.getComputedStyle(el);
+      return {
+        boxShadow: cs.boxShadow,
+        outlineStyle: cs.outlineStyle,
+        isFocused: document.activeElement === el,
+      };
+    })()`);
+
+    if (inputFocus && inputFocus.isFocused) {
+      const hasFocusRing = (inputFocus.boxShadow && inputFocus.boxShadow !== 'none') || (inputFocus.outlineStyle && inputFocus.outlineStyle !== 'none');
+      if (!hasFocusRing) {
+        throw new Error(`Standard input must have visible focus treatment (boxShadow or outline), got boxShadow=${inputFocus.boxShadow}`);
+      }
+      console.log(`  ✓ Standard Input: 10px radius verified, visible 1px focus ring confirmed.`);
+    }
+  }
+
+  // 2c. Segmented Control Geometry & State Verification
+  const tabsData = await ev(`(() => {
+    const list = document.querySelector('[data-qa="design-system-tabs-list"]');
+    const trigger = document.querySelector('[data-qa="design-system-tabs-trigger"]');
+    if (!list || !trigger) return null;
+    const lcs = window.getComputedStyle(list);
+    const tcs = window.getComputedStyle(trigger);
+    return {
+      listRadius: parseFloat(lcs.borderRadius),
+      triggerRadius: parseFloat(tcs.borderRadius),
+      triggerShadow: tcs.boxShadow,
+      triggerBg: tcs.backgroundColor,
+    };
+  })()`);
+  if (tabsData) {
+    if (Math.round(tabsData.listRadius) !== 12) {
+      throw new Error(`Segmented control list radius must be 12px (rounded-nav), got: ${tabsData.listRadius}px`);
+    }
+    if (Math.round(tabsData.triggerRadius) !== 10) {
+      throw new Error(`Segmented control trigger radius must be 10px (rounded-control), got: ${tabsData.triggerRadius}px`);
+    }
+    const hasShadow = tabsData.triggerShadow && tabsData.triggerShadow !== 'none';
+    if (!hasShadow) {
+      throw new Error(`Segmented control active trigger must have subtle shadow (shadow-sm), got: ${tabsData.triggerShadow}`);
+    }
+    console.log(`  ✓ Segmented Control: 12px outer list radius, 10px trigger radius, active card surface with shadow-sm verified.`);
+  }
+
   // 3. Authenticated App Nav & Card Lift on /library?demo=true
   await navigateAndWait(`${baseUrl}/library?demo=true`);
   for (let i = 0; i < 60; i++) {
@@ -516,25 +1150,349 @@ async function verifyComputedStyles(client, baseUrl) {
   }
   await new Promise((r) => setTimeout(r, 400));
 
-  const appStyles = await ev(`(() => {
-    // Active sidebar nav
-    const activeNav = document.querySelector('aside nav a[href="/library"]') || document.querySelector('aside nav a.bg-brand-soft');
+  // 3a. Brand Wordmark & Sidebar Descriptor & Geometry & Active Nav (Section 59, 60, 61)
+  const wordmarkStyles = await ev(`(() => {
+    const el = document.querySelector('[data-qa="brand-wordmark"]');
+    if (!el) return null;
+    const cs = window.getComputedStyle(el);
+    return {
+      fontSize: parseFloat(cs.fontSize),
+      fontWeight: parseInt(cs.fontWeight, 10),
+      fontFamily: cs.fontFamily.toLowerCase(),
+    };
+  })()`);
+  if (!wordmarkStyles) throw new Error('Brand wordmark [data-qa="brand-wordmark"] not found in desktop sidebar');
+  if (Math.round(wordmarkStyles.fontSize) !== 24) {
+    throw new Error(`Brand wordmark fontSize is ${wordmarkStyles.fontSize}px (expected 24px / text-2xl Playfair 700)`);
+  }
+  if (wordmarkStyles.fontWeight < 700) {
+    throw new Error(`Brand wordmark fontWeight is ${wordmarkStyles.fontWeight} (expected >= 700 bold)`);
+  }
+  if (!wordmarkStyles.fontFamily.includes('playfair')) {
+    throw new Error(`Brand wordmark fontFamily must include Playfair, got: ${wordmarkStyles.fontFamily}`);
+  }
+  console.log(`  ✓ Brand Wordmark: 24px Playfair 700 bold verified.`);
+
+  // Workspace Title on /library?demo=true
+  const workspaceTitleStyles = await ev(`(() => {
+    const title = document.querySelector('.type-workspace-title');
+    if (!title) return null;
+    const cs = window.getComputedStyle(title);
+    return {
+      fontSize: parseFloat(cs.fontSize),
+      fontWeight: parseInt(cs.fontWeight, 10),
+      fontFamily: cs.fontFamily.toLowerCase(),
+    };
+  })()`);
+  if (!workspaceTitleStyles) throw new Error('.type-workspace-title not found on /library');
+  if (Math.round(workspaceTitleStyles.fontSize) !== 30) {
+    throw new Error(`Workspace title fontSize is ${workspaceTitleStyles.fontSize}px (expected 30px / type-workspace-title)`);
+  }
+  if (workspaceTitleStyles.fontWeight < 700) {
+    throw new Error(`Workspace title fontWeight is ${workspaceTitleStyles.fontWeight} (expected >= 700)`);
+  }
+  if (!workspaceTitleStyles.fontFamily.includes('playfair')) {
+    throw new Error(`Workspace title fontFamily must include Playfair, got: ${workspaceTitleStyles.fontFamily}`);
+  }
+  console.log(`  ✓ Workspace Title: 30px Playfair 700 bold verified on /library.`);
+
+  const sidebarStyles = await ev(`(() => {
+    const descriptor = document.querySelector('[data-qa="sidebar-descriptor"]') || document.querySelector('.type-detail');
+    const descCs = descriptor ? window.getComputedStyle(descriptor) : null;
+
+    const activeNav = document.querySelector('aside nav a[href="/library"]')
+      || document.querySelector('aside nav a.bg-nav-active')
+      || document.querySelector('aside nav a.bg-brand-soft');
     const navCs = activeNav ? window.getComputedStyle(activeNav) : null;
+    const activeIcon = activeNav ? activeNav.querySelector('svg') : null;
+    const activeIconCs = activeIcon ? window.getComputedStyle(activeIcon) : null;
+    const iconRect = activeIcon ? activeIcon.getBoundingClientRect() : null;
 
     return {
+      descriptor: descCs ? {
+        fontSize: descCs.fontSize,
+        fontWeight: descCs.fontWeight,
+        textTransform: descCs.textTransform,
+      } : null,
       activeNav: navCs ? {
+        color: navCs.color,
         backgroundColor: navCs.backgroundColor,
         boxShadow: navCs.boxShadow,
+        paddingLeft: parseFloat(navCs.paddingLeft),
+        paddingTop: parseFloat(navCs.paddingTop),
+        borderRadius: parseFloat(navCs.borderRadius),
+        iconColor: activeIconCs ? activeIconCs.color : null,
+        iconWidth: iconRect ? Math.round(iconRect.width) : 0,
+        iconHeight: iconRect ? Math.round(iconRect.height) : 0,
       } : null,
     };
   })()`);
 
-  if (appStyles.activeNav) {
-    console.log(`  Active Nav: bg=${appStyles.activeNav.backgroundColor}, shadow=${appStyles.activeNav.boxShadow}`);
-    if (appStyles.activeNav.boxShadow !== 'none') {
-      throw new Error(`Active navigation must be planar (no shadow), got: ${appStyles.activeNav.boxShadow}`);
+  if (!sidebarStyles.descriptor) throw new Error('Sidebar descriptor element not found on /library');
+  if (Math.round(parseFloat(sidebarStyles.descriptor.fontSize)) !== 12) {
+    throw new Error(`Sidebar descriptor fontSize is ${sidebarStyles.descriptor.fontSize} (expected 12px)`);
+  }
+  if (parseInt(sidebarStyles.descriptor.fontWeight, 10) > 500) {
+    throw new Error(`Sidebar descriptor fontWeight is ${sidebarStyles.descriptor.fontWeight} (expected <= 500)`);
+  }
+  if (sidebarStyles.descriptor.textTransform !== 'none') {
+    throw new Error(`Sidebar descriptor textTransform is ${sidebarStyles.descriptor.textTransform} (expected 'none')`);
+  }
+  console.log(`  ✓ Sidebar Descriptor: 12px Inter normal-case verified.`);
+
+  if (!sidebarStyles.activeNav) throw new Error('Active sidebar nav item not found on /library');
+  if (!sidebarStyles.activeNav.color.includes('139, 91, 19')) {
+    throw new Error(`Active sidebar nav color mismatch: ${sidebarStyles.activeNav.color} (expected bronze rgb(139, 91, 19))`);
+  }
+  if (sidebarStyles.activeNav.iconColor && !sidebarStyles.activeNav.iconColor.includes('139, 91, 19')) {
+    throw new Error(`Active sidebar nav icon color mismatch: ${sidebarStyles.activeNav.iconColor} (expected bronze rgb(139, 91, 19))`);
+  }
+  const isNavActive = sidebarStyles.activeNav.backgroundColor.includes('139, 91, 19, 0.1')
+    || sidebarStyles.activeNav.backgroundColor.includes('rgba(139, 91, 19, 0.1)');
+  if (!isNavActive) {
+    throw new Error(`Active sidebar nav background mismatch: ${sidebarStyles.activeNav.backgroundColor} (expected primary/10 rgba(139, 91, 19, 0.1))`);
+  }
+  if (sidebarStyles.activeNav.boxShadow !== 'none') {
+    throw new Error(`Active navigation must be planar (no shadow), got: ${sidebarStyles.activeNav.boxShadow}`);
+  }
+  if (Math.round(sidebarStyles.activeNav.paddingLeft) !== 16) {
+    throw new Error(`Sidebar nav paddingLeft is ${sidebarStyles.activeNav.paddingLeft}px (expected 16px / px-4)`);
+  }
+  if (Math.round(sidebarStyles.activeNav.paddingTop) !== 12) {
+    throw new Error(`Sidebar nav paddingTop is ${sidebarStyles.activeNav.paddingTop}px (expected 12px / py-3)`);
+  }
+  if (Math.round(sidebarStyles.activeNav.borderRadius) !== 12) {
+    throw new Error(`Sidebar nav borderRadius is ${sidebarStyles.activeNav.borderRadius}px (expected 12px / rounded-nav)`);
+  }
+  if (sidebarStyles.activeNav.iconWidth !== 20 || sidebarStyles.activeNav.iconHeight !== 20) {
+    throw new Error(`Sidebar nav icon size is ${sidebarStyles.activeNav.iconWidth}x${sidebarStyles.activeNav.iconHeight} (expected 20x20)`);
+  }
+  console.log(`  ✓ Sidebar Active Nav & Geometry: gold text/icon, bg-nav-active, 12px radius, 16x12 padding, 20px icon verified.`);
+
+  // CountBadge Geometry & Semantic Difference
+  const badgeStyles = await ev(`(() => {
+    const badges = Array.from(document.querySelectorAll('[data-qa="count-badge"]'));
+    return badges.map(b => {
+      const cs = window.getComputedStyle(b);
+      return {
+        tone: b.getAttribute('data-tone'),
+        text: b.textContent.trim(),
+        height: parseFloat(cs.height),
+        fontSize: parseFloat(cs.fontSize),
+        backgroundColor: cs.backgroundColor,
+        color: cs.color,
+      };
+    });
+  })()`);
+  if (badgeStyles && badgeStyles.length > 0) {
+    for (const badge of badgeStyles) {
+      if (Math.round(badge.height) !== 20) {
+        throw new Error(`CountBadge height is ${badge.height}px (expected 20px / h-5)`);
+      }
+      if (Math.round(badge.fontSize) !== 11) {
+        throw new Error(`CountBadge fontSize is ${badge.fontSize}px (expected 11px / text-[11px])`);
+      }
+    }
+    const infoBadge = badgeStyles.find(b => b.tone === 'informational');
+    const attBadge = badgeStyles.find(b => b.tone === 'attention');
+    if (infoBadge) {
+      const isInfoSecondary = infoBadge.backgroundColor.includes('239, 238, 235') || infoBadge.backgroundColor.includes('239, 238') || infoBadge.backgroundColor.includes('240, 238');
+      if (!isInfoSecondary) {
+        throw new Error(`Informational CountBadge background mismatch: ${infoBadge.backgroundColor} (expected bg-secondary / rgb(239, 238, 235))`);
+      }
+    }
+    if (attBadge) {
+      if (!attBadge.backgroundColor.includes('139, 91, 19')) {
+        throw new Error(`Attention CountBadge background mismatch: ${attBadge.backgroundColor} (expected bg-brand rgb(139, 91, 19))`);
+      }
+    }
+    console.log(`  ✓ CountBadge: 20px height, 11px font, informational (bg-secondary) vs attention (bg-brand) verified.`);
+  }
+
+  // 3b. Sidebar Inactive Hover (Section 62)
+  const inactiveLinkCoords = await ev(`(() => {
+    const link = document.querySelector('aside nav a[href="/practice"]')
+      || document.querySelector('aside nav a[href="/imports"]')
+      || document.querySelector('aside nav a:not(.bg-nav-active):not(.bg-brand-soft)');
+    if (!link) return null;
+    const r = link.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (inactiveLinkCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: inactiveLinkCoords.x, y: inactiveLinkCoords.y });
+    await new Promise((r) => setTimeout(r, 200));
+
+    const inactiveHover = await ev(`(() => {
+      const link = document.querySelector('aside nav a[href="/practice"]')
+        || document.querySelector('aside nav a[href="/imports"]')
+        || document.querySelector('aside nav a:not(.bg-nav-active):not(.bg-brand-soft)');
+      if (!link) return null;
+      const cs = window.getComputedStyle(link);
+      const icon = link.querySelector('svg');
+      const iconCs = icon ? window.getComputedStyle(icon) : null;
+      return {
+        color: cs.color,
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        iconTransform: iconCs ? iconCs.transform : 'none',
+      };
+    })()`);
+    if (inactiveHover) {
+      if (inactiveHover.backgroundColor.includes('139, 91, 19') || inactiveHover.backgroundColor.includes('242, 232, 217') || inactiveHover.backgroundColor.includes('247, 241, 232')) {
+        throw new Error(`Inactive sidebar hover must NOT have gold background, got ${inactiveHover.backgroundColor}`);
+      }
+      if (inactiveHover.iconTransform !== 'none') {
+        throw new Error(`Inactive sidebar hover icon must not scale, got transform: ${inactiveHover.iconTransform}`);
+      }
+      console.log(`  ✓ Sidebar Inactive Hover: foreground darkens (${inactiveHover.color}), no gold background, icon transform is none.`);
     }
   }
+
+  // 3c. ScoreCard Typography & Values (Section 66b)
+  const scoreCardTypography = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    if (!card) return null;
+    const title = card.querySelector('[data-qa="score-card-title"]') || card.querySelector('h3');
+    const titleCs = title ? window.getComputedStyle(title) : null;
+    const composer = card.querySelector('[data-qa="score-card-composer"]') || card.querySelector('.type-body-small');
+    const composerCs = composer ? window.getComputedStyle(composer) : null;
+    const bottomLabel = card.querySelector('[data-qa="score-card-value-label"]') || card.querySelector('.type-detail');
+    const bottomLabelCs = bottomLabel ? window.getComputedStyle(bottomLabel) : null;
+    const bottomValue = card.querySelector('[data-qa="score-card-value"]') || card.querySelector('.type-panel-title');
+    const bottomValueCs = bottomValue ? window.getComputedStyle(bottomValue) : null;
+
+    return {
+      title: titleCs ? {
+        fontSize: titleCs.fontSize,
+        fontWeight: titleCs.fontWeight,
+        fontFamily: titleCs.fontFamily,
+      } : null,
+      composer: composerCs ? {
+        fontSize: composerCs.fontSize,
+        fontFamily: composerCs.fontFamily,
+      } : null,
+      bottomLabel: bottomLabelCs ? {
+        fontSize: bottomLabelCs.fontSize,
+        textTransform: bottomLabelCs.textTransform,
+      } : null,
+      bottomValue: bottomValueCs ? {
+        fontSize: bottomValueCs.fontSize,
+        fontWeight: bottomValueCs.fontWeight,
+        fontFamily: bottomValueCs.fontFamily,
+        color: bottomValueCs.color,
+      } : null,
+    };
+  })()`);
+
+  if (scoreCardTypography && scoreCardTypography.title) {
+    if (Math.round(parseFloat(scoreCardTypography.title.fontSize)) !== 18) {
+      throw new Error(`ScoreCard title fontSize is ${scoreCardTypography.title.fontSize} (expected 18px / type-card-title)`);
+    }
+    if (!scoreCardTypography.title.fontFamily.toLowerCase().includes('playfair')) {
+      throw new Error(`ScoreCard title fontFamily must be Playfair, got ${scoreCardTypography.title.fontFamily}`);
+    }
+    if (scoreCardTypography.bottomLabel) {
+      if (Math.round(parseFloat(scoreCardTypography.bottomLabel.fontSize)) !== 12) {
+        throw new Error(`ScoreCard bottom label fontSize is ${scoreCardTypography.bottomLabel.fontSize} (expected 12px)`);
+      }
+      if (scoreCardTypography.bottomLabel.textTransform !== 'none') {
+        throw new Error(`ScoreCard bottom label textTransform is ${scoreCardTypography.bottomLabel.textTransform} (expected 'none')`);
+      }
+    }
+    if (scoreCardTypography.bottomValue) {
+      if (Math.round(parseFloat(scoreCardTypography.bottomValue.fontSize)) < 14) {
+        throw new Error(`ScoreCard bottom value fontSize is ${scoreCardTypography.bottomValue.fontSize} (expected >= 14px)`);
+      }
+    }
+    console.log(`  ✓ ScoreCard Typography: 18px Playfair title, 14px Inter composer, 12px normal-case bottom label, and clear status value verified.`);
+  }
+
+  // 3d. Library Active FilterTab Check
+  const libFilterTab = await ev(`(() => {
+    const activeTab = document.querySelector('[data-qa="filter-tab"][data-active="true"]');
+    if (!activeTab) return null;
+    const cs = window.getComputedStyle(activeTab);
+    return {
+      backgroundColor: cs.backgroundColor,
+      borderRadius: parseFloat(cs.borderRadius),
+      fontWeight: parseInt(cs.fontWeight, 10),
+    };
+  })()`);
+
+  // 4. PracticeHub StatCard & Panel Headings (Section 65, 66)
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  for (let i = 0; i < 60; i++) {
+    const hasDashboard = await ev('Boolean(document.querySelector("[data-qa=\'practice-dashboard\']"))');
+    if (hasDashboard) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  await new Promise((r) => setTimeout(r, 400));
+
+  const practiceStyles = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]') || document.querySelector('[data-qa="practice-stat-cards"] > div');
+    const label = card ? (card.querySelector('[data-qa="practice-stat-label"]') || card.querySelector('.type-stat-label')) : null;
+    const labelCs = label ? window.getComputedStyle(label) : null;
+    const metric = card ? (card.querySelector('[data-qa="practice-stat-metric"]') || card.querySelector('.type-metric')) : null;
+    const metricCs = metric ? window.getComputedStyle(metric) : null;
+    const iconContainer = card ? (card.querySelector('[data-qa="practice-stat-icon"]') || card.querySelector('.rounded-nav')) : null;
+    const iconCs = iconContainer ? window.getComputedStyle(iconContainer) : null;
+
+    const heading = document.querySelector('[data-qa="practice-recent-heading"]') || document.querySelector('.type-panel-title');
+    const headingCs = heading ? window.getComputedStyle(heading) : null;
+
+    return {
+      label: labelCs ? {
+        fontSize: labelCs.fontSize,
+        textTransform: labelCs.textTransform,
+        fontFamily: labelCs.fontFamily,
+      } : null,
+      metric: metricCs ? {
+        fontSize: metricCs.fontSize,
+        fontWeight: metricCs.fontWeight,
+        fontFamily: metricCs.fontFamily,
+      } : null,
+      iconContainer: iconCs ? {
+        borderRadius: parseFloat(iconCs.borderRadius),
+        backgroundColor: iconCs.backgroundColor,
+      } : null,
+      heading: headingCs ? {
+        fontSize: headingCs.fontSize,
+        fontWeight: headingCs.fontWeight,
+        fontFamily: headingCs.fontFamily,
+      } : null,
+    };
+  })()`);
+
+  if (!practiceStyles.label || !practiceStyles.metric) {
+    throw new Error('StatCard elements not found on /practice');
+  }
+  if (Math.round(parseFloat(practiceStyles.label.fontSize)) !== 14) {
+    throw new Error(`StatCard label fontSize is ${practiceStyles.label.fontSize} (expected 14px / type-stat-label)`);
+  }
+  if (practiceStyles.label.textTransform !== 'uppercase') {
+    throw new Error(`StatCard label textTransform is ${practiceStyles.label.textTransform} (expected uppercase)`);
+  }
+  const metricSize = Math.round(parseFloat(practiceStyles.metric.fontSize));
+  if (metricSize !== 30 && metricSize !== 32) {
+    throw new Error(`StatCard metric fontSize is ${practiceStyles.metric.fontSize} (expected 30px or 32px / type-metric)`);
+  }
+  if (!practiceStyles.metric.fontFamily.toLowerCase().includes('playfair')) {
+    throw new Error(`StatCard metric fontFamily must be Playfair, got ${practiceStyles.metric.fontFamily}`);
+  }
+  if (practiceStyles.iconContainer) {
+    if (Math.round(practiceStyles.iconContainer.borderRadius) !== 12) {
+      throw new Error(`StatCard icon container radius is ${practiceStyles.iconContainer.borderRadius}px (expected 12px / rounded-nav)`);
+    }
+  }
+  if (practiceStyles.heading) {
+    if (Math.round(parseFloat(practiceStyles.heading.fontSize)) !== 18) {
+      throw new Error(`Panel heading fontSize is ${practiceStyles.heading.fontSize} (expected 18px / type-panel-title, not 24px)`);
+    }
+    if (!practiceStyles.heading.fontFamily.toLowerCase().includes('playfair')) {
+      throw new Error(`Panel heading fontFamily must be Playfair, got ${practiceStyles.heading.fontFamily}`);
+    }
+  }
+  console.log(`  ✓ Practice Dashboard: 14px uppercase label, 30-32px Playfair metric, 12px icon radius, 18px Playfair panel title verified.`);
 
   // Verify interactive card lift on hover
   const cardCoords = await ev(`(() => {
@@ -562,11 +1520,2674 @@ async function verifyComputedStyles(client, baseUrl) {
 
     console.log(`  Card Hover: transform=${cardHover?.transform}, shadow=${cardHover?.boxShadow ? 'raised' : 'none'}, border=${cardHover?.borderColor}`);
     if (cardHover && cardHover.transform !== 'none') {
-      console.log(`  ✓ Card hover lift verified: ${cardHover.transform}`);
+      throw new Error(`Unexpected card hover lift transform (${cardHover.transform}) — frozen Numis ItemCard/StatCard runtime transform is none`);
     }
   }
 
+  // 5. Notifications FilterTabs Consistency Check
+  await navigateAndWait(`${baseUrl}/notifications?demo=true`);
+  for (let i = 0; i < 60; i++) {
+    const hasTabs = await ev('Boolean(document.querySelector("[data-qa=\'filter-tab\']"))');
+    if (hasTabs) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const notifFilterTab = await ev(`(() => {
+    const activeTab = document.querySelector('[data-qa="filter-tab"][data-active="true"]');
+    if (!activeTab) return null;
+    const cs = window.getComputedStyle(activeTab);
+    return {
+      backgroundColor: cs.backgroundColor,
+      borderRadius: parseFloat(cs.borderRadius),
+      fontWeight: parseInt(cs.fontWeight, 10),
+    };
+  })()`);
+
+  if (libFilterTab && notifFilterTab) {
+    if (Math.round(libFilterTab.borderRadius) !== 10 || Math.round(notifFilterTab.borderRadius) !== 10) {
+      throw new Error(`FilterTab radius mismatch: Library=${libFilterTab.borderRadius}px, Notifications=${notifFilterTab.borderRadius}px (expected 10px / rounded-control)`);
+    }
+    const libSoft = libFilterTab.backgroundColor.includes('242, 232') || libFilterTab.backgroundColor.includes('241, 232');
+    const notifSoft = notifFilterTab.backgroundColor.includes('242, 232') || notifFilterTab.backgroundColor.includes('241, 232');
+    if (!libSoft || !notifSoft) {
+      throw new Error(`Active FilterTab must use bg-brand-soft: Library=${libFilterTab.backgroundColor}, Notifications=${notifFilterTab.backgroundColor}`);
+    }
+    console.log(`  ✓ FilterTabs Consistency: 10px radius, bg-brand-soft active state verified across Library and Notifications.`);
+  }
+
+  // 5b. Notifications Desktop Layout & Product Taxonomy Verification (Phase 10)
+  const notifDesktopData = await ev(`(() => {
+    const mainEl = document.querySelector('main') || document.querySelector('[class*="page-"]');
+    const containerWidth = mainEl ? mainEl.getBoundingClientRect().width : 0;
+    
+    // Filter tabs
+    const tabEls = Array.from(document.querySelectorAll('[data-qa="filter-tab"]'));
+    const tabTexts = tabEls.map((t) => t.textContent.trim());
+
+    // Section headings (Today / Earlier)
+    const headings = Array.from(document.querySelectorAll('h2, h3, [class*="type-section-title"], [class*="type-subsection"]')).map((h) => h.textContent.trim());
+
+    return {
+      containerWidth,
+      tabTexts,
+      headings,
+    };
+  })()`);
+
+  if (notifDesktopData.containerWidth <= 416) {
+    throw new Error(`Notifications desktop container width (${notifDesktopData.containerWidth}px) is too narrow (expected standard width > 416px)`);
+  }
+
+  const expectedFilterLabels = ['All', 'Unread', 'Scores', 'Preserved Takes', 'Comments', 'Imports', 'System'];
+  for (const label of expectedFilterLabels) {
+    if (!notifDesktopData.tabTexts.some((t) => t.includes(label))) {
+      throw new Error(`Notifications filter tab missing '${label}', found: ${notifDesktopData.tabTexts.join(', ')}`);
+    }
+  }
+
+  console.log(`  ✓ Notifications Desktop Product Preservation: width ${Math.round(notifDesktopData.containerWidth)}px > 416px, all 7 filter tabs verified.`);
+
+  // 6. Primitive Pixel-Parity Specimen Assertions (/design-system?demo=true)
+  await navigateAndWait(`${baseUrl}/design-system?demo=true`);
+  for (let i = 0; i < 60; i++) {
+    const hasSpecimen = await ev('Boolean(document.querySelector("[data-qa=\'primitive-parity-section\']"))');
+    if (hasSpecimen) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  // 6a. Checkbox & Radio & Switch Assertions
+  const formPrimitives = await ev(`(() => {
+    const cb = document.querySelector('[data-qa="design-system-checkbox"]');
+    const cbUnchecked = document.querySelector('[data-qa="design-system-checkbox-unchecked"]');
+    const cbIcon = cb ? cb.querySelector('svg') : null;
+    const radio = document.querySelector('[data-qa="design-system-radio"] button');
+    const radioUnchecked = document.querySelector('#ds-radio-digital');
+    const radioIcon = radio ? radio.querySelector('svg') : null;
+    const sw = document.querySelector('[data-qa="design-system-switch"]');
+    const swUnchecked = document.querySelector('[data-qa="design-system-switch-unchecked"]');
+    const swThumb = sw ? sw.querySelector('span') : null;
+    const badge = document.querySelector('[data-qa="design-system-badge"]');
+    const filterTabs = document.querySelector('[data-qa="design-system-filter-tabs"]');
+    const filterBtn = filterTabs ? filterTabs.querySelector('button') : null;
+
+    const getCs = (el) => el ? window.getComputedStyle(el) : null;
+    const cbCs = getCs(cb);
+    const cbUncheckedCs = getCs(cbUnchecked);
+    const cbIconCs = getCs(cbIcon);
+    const radioCs = getCs(radio);
+    const radioUncheckedCs = getCs(radioUnchecked);
+    const radioIconCs = getCs(radioIcon);
+    const swCs = getCs(sw);
+    const swUncheckedCs = getCs(swUnchecked);
+    const swThumbCs = getCs(swThumb);
+    const badgeCs = getCs(badge);
+    const filterTabsRole = filterTabs ? filterTabs.getAttribute('role') : null;
+    const filterBtnPressed = filterBtn ? filterBtn.getAttribute('aria-pressed') : null;
+    const filterBtnRole = filterBtn ? filterBtn.getAttribute('role') : null;
+
+    return {
+      checkbox: cbCs ? {
+        width: Math.round(parseFloat(cbCs.width)),
+        height: Math.round(parseFloat(cbCs.height)),
+        borderRadius: Math.round(parseFloat(cbCs.borderRadius)),
+        backgroundColor: cbCs.backgroundColor,
+        uncheckedBg: cbUncheckedCs ? cbUncheckedCs.backgroundColor : null,
+        borderColor: cbCs.borderColor,
+        iconWidth: cbIcon ? Math.round(cbIcon.getBoundingClientRect().width) : 0,
+        iconHeight: cbIcon ? Math.round(cbIcon.getBoundingClientRect().height) : 0,
+        iconClass: cbIcon ? (cbIcon.getAttribute('class') || '') : '',
+      } : null,
+      radio: radioCs ? {
+        width: Math.round(parseFloat(radioCs.width)),
+        height: Math.round(parseFloat(radioCs.height)),
+        uncheckedBg: radioUncheckedCs ? radioUncheckedCs.backgroundColor : null,
+        borderColor: radioCs.borderColor,
+        iconWidth: radioIcon ? Math.round(radioIcon.getBoundingClientRect().width) : 0,
+        iconHeight: radioIcon ? Math.round(radioIcon.getBoundingClientRect().height) : 0,
+      } : null,
+      switchControl: swCs ? {
+        width: Math.round(parseFloat(swCs.width)),
+        height: Math.round(parseFloat(swCs.height)),
+        checkedBg: swCs.backgroundColor,
+        uncheckedBg: swUncheckedCs ? swUncheckedCs.backgroundColor : null,
+        boxShadow: swCs.boxShadow,
+        thumbWidth: swThumbCs ? Math.round(parseFloat(swThumbCs.width)) : 0,
+        thumbHeight: swThumbCs ? Math.round(parseFloat(swThumbCs.height)) : 0,
+        thumbShadow: swThumbCs ? swThumbCs.boxShadow : null,
+        thumbBg: swThumbCs ? swThumbCs.backgroundColor : null,
+      } : null,
+      badge: badgeCs ? {
+        fontSize: Math.round(parseFloat(badgeCs.fontSize)),
+        borderRadius: Math.round(parseFloat(badgeCs.borderRadius)),
+        backgroundColor: badgeCs.backgroundColor,
+        color: badgeCs.color,
+        boxShadow: badgeCs.boxShadow,
+        textTransform: badgeCs.textTransform,
+      } : null,
+      filterSemantics: {
+        containerRole: filterTabsRole,
+        buttonPressed: filterBtnPressed,
+        buttonRole: filterBtnRole,
+      },
+    };
+  })()`);
+
+  if (!formPrimitives.checkbox) throw new Error('Checkbox specimen not found in /design-system');
+  if (formPrimitives.checkbox.width !== 16 || formPrimitives.checkbox.height !== 16) {
+    throw new Error(`Checkbox size is ${formPrimitives.checkbox.width}x${formPrimitives.checkbox.height} (expected 16x16)`);
+  }
+  if (formPrimitives.checkbox.borderRadius !== 8) {
+    throw new Error(`Checkbox radius is ${formPrimitives.checkbox.borderRadius}px (expected 8px / rounded-sm via --radius: 0.75rem)`);
+  }
+  if (formPrimitives.checkbox.uncheckedBg && !formPrimitives.checkbox.uncheckedBg.includes('rgba(0, 0, 0, 0)')) {
+    throw new Error(`Checkbox unchecked background must be transparent, got '${formPrimitives.checkbox.uncheckedBg}'`);
+  }
+  if (!formPrimitives.checkbox.iconClass.includes('h-4') || !formPrimitives.checkbox.iconClass.includes('w-4')) {
+    throw new Error(`Checkbox indicator must have h-4 w-4 class, got: '${formPrimitives.checkbox.iconClass}'`);
+  }
+  if (formPrimitives.checkbox.iconWidth < 14 || formPrimitives.checkbox.iconHeight !== 16) {
+    throw new Error(`Checkbox indicator size is ${formPrimitives.checkbox.iconWidth}x${formPrimitives.checkbox.iconHeight} (expected 14-16px / h-4 w-4)`);
+  }
+  console.log(`  ✓ Checkbox Primitive: 16x16, 8px radius (rounded-sm), transparent unchecked, 16px indicator verified.`);
+
+  // Focus Checkbox and assert 1px focus ring
+  const cbFocusedRing = await ev(`(() => {
+    try {
+      const cb = document.querySelector('[data-qa="design-system-checkbox"]');
+      if (!cb) return { error: 'not_found' };
+      cb.focus();
+      const cs = window.getComputedStyle(cb);
+      const bs = cs.boxShadow || '';
+      const match = bs.match(/rgb\\(139,\\s*91,\\s*19\\)[^,]*/);
+      const lengths = match ? match[0].match(/-?\\d+(?:\\.\\d+)?px/g) : null;
+      return {
+        boxShadow: bs,
+        hasBrandRing: Boolean(match),
+        matchedLayer: match ? match[0] : null,
+        lengths: lengths,
+        spread: lengths && lengths.length >= 4 ? lengths[3] : (lengths && lengths.length >= 1 ? lengths[lengths.length - 1] : null),
+      };
+    } catch (err) {
+      return { error: err.message };
+    }
+  })()`);
+  if (!cbFocusedRing || cbFocusedRing.error || !cbFocusedRing.hasBrandRing) {
+    throw new Error(`Checkbox focus ring not visible when focused: error=${cbFocusedRing?.error}, boxShadow=${cbFocusedRing?.boxShadow}`);
+  }
+  if (cbFocusedRing.spread !== '1px') {
+    throw new Error(`Checkbox focus ring thickness is ${cbFocusedRing.spread} (expected 1px, matchedLayer: "${cbFocusedRing.matchedLayer}", lengths: ${JSON.stringify(cbFocusedRing.lengths)}, raw boxShadow: "${cbFocusedRing.boxShadow}")`);
+  }
+  console.log(`  ✓ Checkbox Focus: 1px brand focus ring verified via live element focus.`);
+
+  if (!formPrimitives.radio) throw new Error('RadioGroup specimen not found in /design-system');
+  if (formPrimitives.radio.width !== 16 || formPrimitives.radio.height !== 16) {
+    throw new Error(`Radio size is ${formPrimitives.radio.width}x${formPrimitives.radio.height} (expected 16x16)`);
+  }
+  if (formPrimitives.radio.uncheckedBg && !formPrimitives.radio.uncheckedBg.includes('rgba(0, 0, 0, 0)')) {
+    throw new Error(`Radio unchecked background must be transparent, got '${formPrimitives.radio.uncheckedBg}'`);
+  }
+  if (formPrimitives.radio.iconWidth !== 14 || formPrimitives.radio.iconHeight !== 14) {
+    throw new Error(`Radio indicator circle size is ${formPrimitives.radio.iconWidth}x${formPrimitives.radio.iconHeight} (expected 14x14 / h-3.5 w-3.5)`);
+  }
+  console.log(`  ✓ Radio Primitive: 16x16, transparent unchecked, 14x14 indicator verified.`);
+
+  // Focus Radio and assert 1px focus ring
+  const radioFocusedRing = await ev(`(() => {
+    try {
+      const radio = document.querySelector('[data-qa="design-system-radio"] button');
+      if (!radio) return { error: 'not_found' };
+      radio.focus();
+      const cs = window.getComputedStyle(radio);
+      const bs = cs.boxShadow || '';
+      const match = bs.match(/rgb\\(139,\\s*91,\\s*19\\)[^,]*/);
+      const lengths = match ? match[0].match(/-?\\d+(?:\\.\\d+)?px/g) : null;
+      return {
+        boxShadow: bs,
+        hasBrandRing: Boolean(match),
+        matchedLayer: match ? match[0] : null,
+        lengths: lengths,
+        spread: lengths && lengths.length >= 4 ? lengths[3] : (lengths && lengths.length >= 1 ? lengths[lengths.length - 1] : null),
+      };
+    } catch (err) {
+      return { error: err.message };
+    }
+  })()`);
+  if (!radioFocusedRing || radioFocusedRing.error || !radioFocusedRing.hasBrandRing) {
+    throw new Error(`Radio focus ring not visible when focused: error=${radioFocusedRing?.error}, boxShadow=${radioFocusedRing?.boxShadow}`);
+  }
+  if (radioFocusedRing.spread !== '1px') {
+    throw new Error(`Radio focus ring thickness is ${radioFocusedRing.spread} (expected 1px, must prove 1px ring spread)`);
+  }
+  console.log(`  ✓ Radio Focus: 1px brand focus ring verified via live element focus.`);
+
+  if (!formPrimitives.switchControl) throw new Error('Switch specimen not found in /design-system');
+  if (formPrimitives.switchControl.width !== 36 || formPrimitives.switchControl.height !== 20) {
+    throw new Error(`Switch size is ${formPrimitives.switchControl.width}x${formPrimitives.switchControl.height} (expected 36x20 / h-5 w-9)`);
+  }
+  if (formPrimitives.switchControl.thumbWidth !== 16 || formPrimitives.switchControl.thumbHeight !== 16) {
+    throw new Error(`Switch thumb size is ${formPrimitives.switchControl.thumbWidth}x${formPrimitives.switchControl.thumbHeight} (expected 16x16)`);
+  }
+  const isUncheckedTrack = formPrimitives.switchControl.uncheckedBg.includes('137, 127, 112') || formPrimitives.switchControl.uncheckedBg.includes('137,127,112');
+  if (!isUncheckedTrack) {
+    throw new Error(`Switch unchecked background is ${formPrimitives.switchControl.uncheckedBg} (expected rgb(137, 127, 112) / bg-control-track)`);
+  }
+  const isCheckedBrand = formPrimitives.switchControl.checkedBg.includes('139, 91, 19') || formPrimitives.switchControl.checkedBg.includes('139,91,19');
+  if (!isCheckedBrand) {
+    throw new Error(`Switch checked background is ${formPrimitives.switchControl.checkedBg} (expected brand rgb(139, 91, 19))`);
+  }
+  if (!formPrimitives.switchControl.boxShadow || formPrimitives.switchControl.boxShadow === 'none') {
+    throw new Error(`Switch track must have shadow-sm`);
+  }
+  if (!formPrimitives.switchControl.thumbShadow || formPrimitives.switchControl.thumbShadow === 'none') {
+    throw new Error(`Switch thumb must have shadow-lg`);
+  }
+  const isThumbWarmCanvas = formPrimitives.switchControl.thumbBg && (
+    formPrimitives.switchControl.thumbBg.includes('249, 248, 246') ||
+    formPrimitives.switchControl.thumbBg.includes('247, 245, 240')
+  );
+  if (!isThumbWarmCanvas) {
+    throw new Error(`Switch thumb background is ${formPrimitives.switchControl.thumbBg} (expected warm canvas background, e.g. rgb(249, 248, 246) / bg-surface-canvas, not white)`);
+  }
+  console.log(`  ✓ Switch Primitive: 36x20 track, 16x16 thumb, bg-input unchecked, warm canvas thumb background, shadow-sm track, shadow-lg thumb verified.`);
+
+  if (formPrimitives.filterSemantics.containerRole !== 'group') {
+    throw new Error(`FilterTabs container role must be 'group', got '${formPrimitives.filterSemantics.containerRole}'`);
+  }
+  if (formPrimitives.filterSemantics.buttonRole === 'tab') {
+    throw new Error(`FilterTab button must NOT have role='tab'`);
+  }
+  if (formPrimitives.filterSemantics.buttonPressed === null) {
+    throw new Error(`FilterTab button must have aria-pressed attribute`);
+  }
+  console.log(`  ✓ FilterTabs Semantics: role="group" and aria-pressed toggle verified.`);
+
+  // 6b. Badge Assertions
+  if (!formPrimitives.badge) throw new Error('Badge specimen not found');
+  if (formPrimitives.badge.fontSize !== 12) {
+    throw new Error(`Badge font size is ${formPrimitives.badge.fontSize}px (expected 12px / text-xs)`);
+  }
+  if (formPrimitives.badge.borderRadius !== 10) {
+    throw new Error(`Badge radius is ${formPrimitives.badge.borderRadius}px (expected 10px / rounded-md)`);
+  }
+  if (!formPrimitives.badge.backgroundColor.includes('139, 91, 19')) {
+    throw new Error(`Default Badge background is ${formPrimitives.badge.backgroundColor} (expected calibrated brand bronze)`);
+  }
+  if (!formPrimitives.badge.color.includes('251, 250, 249') && !formPrimitives.badge.color.includes('253, 253, 252')) {
+    throw new Error(`Default Badge foreground is ${formPrimitives.badge.color} (expected warm white matching Numis primary-foreground)`);
+  }
+  if (!formPrimitives.badge.boxShadow || formPrimitives.badge.boxShadow === 'none') {
+    throw new Error(`Default Badge must have shadow (matching Numis default badge)`);
+  }
+
+  // Real Badge hover assertion via CDP pointer dispatch
+  const badgeCoords = await ev(`(() => {
+    const b = document.querySelector('[data-qa="design-system-badge"]');
+    if (!b) return null;
+    b.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = b.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (badgeCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: badgeCoords.x, y: badgeCoords.y });
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const badgeHoverBg = await ev(`(() => {
+    const b = document.querySelector('[data-qa="design-system-badge"]');
+    return b ? window.getComputedStyle(b).backgroundColor : null;
+  })()`);
+  if (badgeHoverBg) {
+    if (badgeHoverBg.includes('211, 144, 41')) {
+      throw new Error(`Badge hover background is ${badgeHoverBg} (detected unapproved hover color, must use softened hover:bg-brand/80)`);
+    }
+    const isSoftenedGoldHover = badgeHoverBg.includes('rgba(139, 91, 19, 0.8)') || badgeHoverBg.includes('0.8');
+    if (!isSoftenedGoldHover) {
+      throw new Error(`Badge hover background is ${badgeHoverBg} (expected softened bronze rgba(139, 91, 19, 0.8))`);
+    }
+  }
+  // Move pointer away
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await new Promise((r) => setTimeout(r, 100));
+  console.log(`  ✓ Badge Primitive: 12px text, 10px radius, shadow, brand background, warm white foreground, reference softened hover verified.`);
+
+  // 6c. Popover Assertions
+  await ev(`document.querySelector('[data-qa="design-system-popover-trigger"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const popoverStyles = await ev(`(() => {
+    const pop = document.querySelector('[data-qa="design-system-popover"]');
+    if (!pop) return null;
+    const cs = window.getComputedStyle(pop);
+    return {
+      borderRadius: Math.round(parseFloat(cs.borderRadius)),
+      boxShadow: cs.boxShadow,
+      borderWidth: parseFloat(cs.borderWidth),
+    };
+  })()`);
+  if (!popoverStyles) throw new Error('PopoverContent did not mount on trigger click');
+  if (popoverStyles.borderRadius !== 10) {
+    throw new Error(`Popover radius is ${popoverStyles.borderRadius}px (expected 10px / rounded-md)`);
+  }
+  if (!popoverStyles.boxShadow.includes('rgba(0, 0, 0, 0.1)') && !popoverStyles.boxShadow.includes('0 4px 6px')) {
+    throw new Error(`Popover boxShadow does not match shadow-md: ${popoverStyles.boxShadow}`);
+  }
+  if (popoverStyles.borderWidth <= 0) {
+    throw new Error(`Popover borderWidth must be > 0`);
+  }
+  // Close popover
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await new Promise((r) => setTimeout(r, 200));
+  console.log(`  ✓ Popover Primitive: 10px radius, shadow-md, full border verified.`);
+
+  // 6d. Dialog Assertions
+  await ev(`document.querySelector('[data-qa="design-system-dialog-trigger"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 350));
+  const dialogStyles = await ev(`(() => {
+    const diag = document.querySelector('[data-qa="design-system-dialog"]');
+    if (!diag) return null;
+    const cs = window.getComputedStyle(diag);
+    return {
+      borderRadius: Math.round(parseFloat(cs.borderRadius)),
+      boxShadow: cs.boxShadow,
+      borderColor: cs.borderColor,
+      transitionDuration: cs.transitionDuration,
+    };
+  })()`);
+  if (!dialogStyles) throw new Error('DialogContent did not mount on trigger click');
+  if (dialogStyles.borderRadius !== 12) {
+    throw new Error(`Dialog radius is ${dialogStyles.borderRadius}px (expected 12px / sm:rounded-dialog)`);
+  }
+  if (!dialogStyles.boxShadow.includes('0 10px 15px') && !dialogStyles.boxShadow.includes('rgba(0, 0, 0, 0.1)')) {
+    throw new Error(`Dialog boxShadow does not match shadow-lg: ${dialogStyles.boxShadow}`);
+  }
+  const isLineSubtleFull = dialogStyles.borderColor.includes('229, 225, 220') || dialogStyles.borderColor.includes('229,225,220');
+  if (!isLineSubtleFull) {
+    throw new Error(`Dialog borderColor is ${dialogStyles.borderColor} (expected full border-line-subtle rgb(229, 225, 220), not /50)`);
+  }
+  if (dialogStyles.transitionDuration !== '0.2s') {
+    throw new Error(`Dialog transitionDuration is ${dialogStyles.transitionDuration} (expected 0.2s / duration-200)`);
+  }
+  // Close dialog
+  await ev(`document.querySelector('[data-qa="design-system-dialog"] button[type="button"]')?.click()`);
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  for (let i = 0; i < 20; i++) {
+    const isClosed = await ev('!document.querySelector(\'[data-qa="design-system-dialog"]\')');
+    if (isClosed) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  console.log(`  ✓ Dialog Primitive: 12px radius, shadow-lg, full border-line-subtle, 200ms duration verified.`);
+
+  // 6e. Toast Assertions
+  const toastStyles = await ev(`(() => {
+    const defaultToast = document.querySelector('[data-qa="design-system-toast"]');
+    const destToast = document.querySelector('[data-qa="design-system-toast-destructive"]');
+    const defClose = defaultToast ? defaultToast.querySelector('button[toast-close], button') : null;
+    const desc = defaultToast ? defaultToast.querySelector('div.type-body-small') || defaultToast.querySelectorAll('p')[1] : null;
+
+    const destTitle = destToast ? destToast.querySelector('div.font-semibold') : null;
+    const destDesc = destToast ? destToast.querySelector('div.opacity-90') : null;
+
+    const getCs = (el) => el ? window.getComputedStyle(el) : null;
+    const defCs = getCs(defaultToast);
+    const destCs = getCs(destToast);
+    const closeCs = getCs(defClose);
+    const descCs = getCs(desc);
+    const destTitleCs = getCs(destTitle);
+    const destDescCs = getCs(destDesc);
+
+    return {
+      defaultToast: defCs ? {
+        borderRadius: Math.round(parseFloat(defCs.borderRadius)),
+        boxShadow: defCs.boxShadow,
+        closeOpacity: closeCs ? parseFloat(closeCs.opacity) : null,
+        descFontSize: descCs ? Math.round(parseFloat(descCs.fontSize)) : null,
+        descTextTransform: descCs ? descCs.textTransform : null,
+      } : null,
+      destructiveToast: destCs ? {
+        backgroundColor: destCs.backgroundColor,
+        color: destCs.color,
+        titleColor: destTitleCs ? destTitleCs.color : null,
+        descColor: destDescCs ? destDescCs.color : null,
+      } : null,
+    };
+  })()`);
+  if (!toastStyles.defaultToast) throw new Error('Default Toast specimen not found');
+  if (toastStyles.defaultToast.borderRadius !== 10) {
+    throw new Error(`Toast radius is ${toastStyles.defaultToast.borderRadius}px (expected 10px / rounded-md)`);
+  }
+  if (!toastStyles.defaultToast.boxShadow.includes('0 10px 15px') && !toastStyles.defaultToast.boxShadow.includes('rgba(0, 0, 0, 0.1)')) {
+    throw new Error(`Toast boxShadow does not match shadow-lg: ${toastStyles.defaultToast.boxShadow}`);
+  }
+  if (toastStyles.defaultToast.descFontSize !== 14) {
+    throw new Error(`Toast description fontSize is ${toastStyles.defaultToast.descFontSize}px (expected 14px / type-body-small)`);
+  }
+  if (toastStyles.defaultToast.descTextTransform !== 'none') {
+    throw new Error(`Toast description textTransform is ${toastStyles.defaultToast.descTextTransform} (expected none)`);
+  }
+  if (toastStyles.defaultToast.closeOpacity !== 0) {
+    throw new Error(`Toast close button default opacity is ${toastStyles.defaultToast.closeOpacity} (expected 0, visible on hover/focus)`);
+  }
+  if (!toastStyles.destructiveToast) throw new Error('Destructive Toast specimen not found');
+  if (!toastStyles.destructiveToast.backgroundColor.includes('206, 34, 34')) {
+    throw new Error(`Destructive Toast background is ${toastStyles.destructiveToast.backgroundColor} (expected danger rgb(206, 34, 34))`);
+  }
+  if (!toastStyles.destructiveToast.color.includes('250, 250, 250') && !toastStyles.destructiveToast.color.includes('253, 253, 252') && !toastStyles.destructiveToast.color.includes('255, 255, 255')) {
+    throw new Error(`Destructive Toast text color is ${toastStyles.destructiveToast.color} (expected white/danger-foreground)`);
+  }
+  if (!toastStyles.destructiveToast.titleColor) {
+    throw new Error('Destructive Toast title element not found for computed color check');
+  }
+  if (!toastStyles.destructiveToast.titleColor.includes('250, 250, 250') && !toastStyles.destructiveToast.titleColor.includes('253, 253, 252') && !toastStyles.destructiveToast.titleColor.includes('255, 255, 255')) {
+    throw new Error(`Destructive Toast title color is ${toastStyles.destructiveToast.titleColor} (expected light danger-foreground, child must inherit root color)`);
+  }
+  if (!toastStyles.destructiveToast.descColor) {
+    throw new Error('Destructive Toast description element not found for computed color check');
+  }
+  const isDestDescWhite = toastStyles.destructiveToast.descColor.includes('250, 250, 250') ||
+    toastStyles.destructiveToast.descColor.includes('253, 253, 252') ||
+    toastStyles.destructiveToast.descColor.includes('255, 255, 255') ||
+    toastStyles.destructiveToast.descColor.includes('rgba(250, 250, 250') ||
+    toastStyles.destructiveToast.descColor.includes('rgba(253, 253, 252') ||
+    toastStyles.destructiveToast.descColor.includes('rgba(255, 255, 255');
+  if (!isDestDescWhite) {
+    throw new Error(`Destructive Toast description color is ${toastStyles.destructiveToast.descColor} (expected light danger-foreground, child must inherit root color)`);
+  }
+  console.log(`  ✓ Toast Primitive: 10px radius, shadow-lg, 14px normal description, close default opacity 0, danger destructive surface with child foreground inheritance verified.`);
+
+  // 6f. Dropdown Menu Item Assertions
+  await ev(`document.querySelector('[data-qa="design-system-dropdown-trigger"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const hasItem = await ev('Boolean(document.querySelector(\'[data-qa="design-system-dropdown-item"]\'))');
+    if (hasItem) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  const dropdownItemStyles = await ev(`(() => {
+    const item = document.querySelector('[data-qa="design-system-dropdown-item"]');
+    if (!item) return null;
+    const cs = window.getComputedStyle(item);
+    return {
+      borderRadius: Math.round(parseFloat(cs.borderRadius)),
+    };
+  })()`);
+  if (!dropdownItemStyles) throw new Error('DropdownMenu item did not mount on trigger click');
+  if (dropdownItemStyles.borderRadius !== 8) {
+    throw new Error(`DropdownMenu item radius is ${dropdownItemStyles.borderRadius}px (expected 8px / rounded-sm via --radius: 0.75rem)`);
+  }
+  // Focus item
+  await ev(`document.querySelector('[data-qa="design-system-dropdown-item"]')?.focus()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const itemHoverBg = await ev(`(() => {
+    const item = document.querySelector('[data-qa="design-system-dropdown-item"]');
+    if (!item) return null;
+    return window.getComputedStyle(item).backgroundColor;
+  })()`);
+  const isSoftGoldHover = itemHoverBg.includes('241, 232') || itemHoverBg.includes('242, 232');
+  if (!isSoftGoldHover) {
+    throw new Error(`DropdownMenu item focus background is ${itemHoverBg} (expected brand-soft)`);
+  }
+  // Verify DropdownMenuContent shadow-md and DropdownMenuSubContent shadow-lg
+  const menuContentShadow = await ev(`(() => {
+    const m = document.querySelector('[data-qa="design-system-dropdown-content"]');
+    return m ? window.getComputedStyle(m).boxShadow : null;
+  })()`);
+  if (!menuContentShadow || (!menuContentShadow.includes('0 4px 6px') && !menuContentShadow.includes('rgba(0, 0, 0, 0.1)'))) {
+    throw new Error(`DropdownMenuContent boxShadow does not match shadow-md: ${menuContentShadow}`);
+  }
+  const subTriggerCoords = await ev(`(() => {
+    const t = document.querySelector('[data-qa="design-system-dropdown-subtrigger"]');
+    if (!t) return null;
+    t.focus();
+    const r = t.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (subTriggerCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: subTriggerCoords.x, y: subTriggerCoords.y });
+    await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowRight', code: 'ArrowRight', windowsVirtualKeyCode: 39 });
+    for (let i = 0; i < 15; i++) {
+      const hasSub = await ev('Boolean(document.querySelector(\'[data-qa="design-system-dropdown-subcontent"]\'))');
+      if (hasSub) break;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+    const subContentShadow = await ev(`(() => {
+      const s = document.querySelector('[data-qa="design-system-dropdown-subcontent"]');
+      return s ? window.getComputedStyle(s).boxShadow : null;
+    })()`);
+    if (!subContentShadow || (!subContentShadow.includes('0 10px 15px') && !subContentShadow.includes('rgba(0, 0, 0, 0.1)'))) {
+      throw new Error(`DropdownMenuSubContent boxShadow does not match shadow-lg: ${subContentShadow}`);
+    }
+  }
+  // Close menu
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await new Promise((r) => setTimeout(r, 200));
+  console.log(`  ✓ Dropdown Menu Item & SubContent: 8px radius, brand-soft focus, Menu shadow-md & SubContent shadow-lg verified.`);
+
+  // 6f-sheet. Sheet Primitive Assertions (computed surface, overlay shadow, edge border, transition, open/close)
+  await ev(`document.querySelector('[data-qa="design-system-sheet-trigger"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const hasSheet = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
+    if (hasSheet) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  const sheetStyles = await ev(`(() => {
+    const sh = document.querySelector('[data-qa="design-system-sheet"]');
+    if (!sh) return null;
+    const cs = window.getComputedStyle(sh);
+    const rect = sh.getBoundingClientRect();
+    return {
+      backgroundColor: cs.backgroundColor,
+      boxShadow: cs.boxShadow,
+      borderTopWidth: parseFloat(cs.borderTopWidth),
+      transitionDuration: cs.transitionDuration,
+      width: rect.width,
+      viewportWidth: window.innerWidth,
+    };
+  })()`);
+  if (!sheetStyles) throw new Error('SheetContent did not mount on trigger click');
+  if (!sheetStyles.backgroundColor.includes('253, 253, 252') && !sheetStyles.backgroundColor.includes('255, 255, 255')) {
+    throw new Error(`SheetContent background is ${sheetStyles.backgroundColor} (expected surface-raised rgb(253, 253, 252))`);
+  }
+  if (!sheetStyles.boxShadow.includes('0 10px 15px') && !sheetStyles.boxShadow.includes('rgba(0, 0, 0, 0.1)')) {
+    throw new Error(`SheetContent boxShadow does not match shadow-overlay: ${sheetStyles.boxShadow}`);
+  }
+  if (sheetStyles.borderTopWidth <= 0) {
+    throw new Error(`SheetContent bottom drawer borderTopWidth must be > 0 (got ${sheetStyles.borderTopWidth})`);
+  }
+  if (sheetStyles.transitionDuration !== '0.2s') {
+    throw new Error(`SheetContent transitionDuration is ${sheetStyles.transitionDuration} (expected 0.2s / duration-base)`);
+  }
+  if (sheetStyles.width > sheetStyles.viewportWidth) {
+    throw new Error(`SheetContent width ${sheetStyles.width}px overflows viewport ${sheetStyles.viewportWidth}px`);
+  }
+  // Close Sheet via close button
+  await ev(`document.querySelector('[data-qa="design-system-sheet"] button[type="button"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const isClosed = await ev('!document.querySelector(\'[data-qa="design-system-sheet"]\')');
+    if (isClosed) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  const sheetStillOpen = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
+  if (sheetStillOpen) throw new Error('SheetContent failed to unmount cleanly after close click');
+
+  // 6f-sheet-mobile. Verify bottom Sheet computed paddingBottom >= 24px (1.5rem) on 390x844 mobile viewport
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  await ev(`document.querySelector('[data-qa="design-system-sheet-trigger"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const hasSheet = await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))');
+    if (hasSheet) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  await new Promise((r) => setTimeout(r, 250));
+  const mobileSheetStyles = await ev(`(() => {
+    const sh = document.querySelector('[data-qa="design-system-sheet"]');
+    if (!sh) return null;
+    const cs = window.getComputedStyle(sh);
+    const rect = sh.getBoundingClientRect();
+    const contentNodes = Array.from(sh.children).filter((el) => el.tagName !== 'BUTTON');
+    const maxContentBottom = contentNodes.reduce((m, el) => Math.max(m, el.getBoundingClientRect().bottom), 0);
+    const simulatedProbe = document.createElement('div');
+    simulatedProbe.style.cssText = 'position:fixed;visibility:hidden;padding-bottom:max(1.5rem, 34px);';
+    document.body.appendChild(simulatedProbe);
+    const simulatedPaddingBottom = parseFloat(window.getComputedStyle(simulatedProbe).paddingBottom);
+    simulatedProbe.remove();
+    return {
+      paddingBottom: parseFloat(cs.paddingBottom),
+      inlinePaddingBottom: sh.style.paddingBottom,
+      bottomClearance: Math.round((rect.bottom - maxContentBottom) * 100) / 100,
+      rectBottom: Math.round(rect.bottom * 100) / 100,
+      viewportHeight: window.innerHeight,
+      width: rect.width,
+      viewportWidth: window.innerWidth,
+      supportsSafeAreaExpr: typeof CSS !== 'undefined' && typeof CSS.supports === 'function' && CSS.supports('padding-bottom', 'max(1.5rem, env(safe-area-inset-bottom))'),
+      simulatedNonZeroInsetPaddingBottom: simulatedPaddingBottom,
+    };
+  })()`);
+  if (!mobileSheetStyles) throw new Error('SheetContent did not mount on 390x844 mobile trigger click');
+  if (!(mobileSheetStyles.paddingBottom >= 24)) {
+    throw new Error(`SheetContent 390x844 computed paddingBottom is ${mobileSheetStyles.paddingBottom}px (expected >= 24px / max(1.5rem, env(safe-area-inset-bottom)))`);
+  }
+  if (!mobileSheetStyles.inlinePaddingBottom.includes('safe-area-inset-bottom')) {
+    throw new Error(`SheetContent 390x844 missing safe-area-inset-bottom floor (got '${mobileSheetStyles.inlinePaddingBottom}')`);
+  }
+  if (!(mobileSheetStyles.bottomClearance >= 24)) {
+    throw new Error(`SheetContent 390x844 content clearance from viewport bottom is ${mobileSheetStyles.bottomClearance}px (expected >= 24px)`);
+  }
+  if (!mobileSheetStyles.supportsSafeAreaExpr || mobileSheetStyles.simulatedNonZeroInsetPaddingBottom !== 34) {
+    throw new Error(`SheetContent simulated non-zero inset check failed: supports=${mobileSheetStyles.supportsSafeAreaExpr}, simulated=${mobileSheetStyles.simulatedNonZeroInsetPaddingBottom}`);
+  }
+  if (mobileSheetStyles.width > mobileSheetStyles.viewportWidth) {
+    throw new Error(`SheetContent 390x844 width ${mobileSheetStyles.width}px overflows viewport ${mobileSheetStyles.viewportWidth}px`);
+  }
+  await ev(`document.querySelector('[data-qa="design-system-sheet"] button[type="button"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    const isClosed = await ev('!document.querySelector(\'[data-qa="design-system-sheet"]\')');
+    if (isClosed) break;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  if (await ev('Boolean(document.querySelector(\'[data-qa="design-system-sheet"]\'))')) {
+    throw new Error('SheetContent failed to unmount cleanly on 390x844 mobile close click');
+  }
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+  await new Promise((r) => setTimeout(r, 150));
+  console.log(`  ✓ Sheet Primitive: surface-raised, shadow-overlay, edge border, 200ms duration, 390x844 paddingBottom=${mobileSheetStyles.paddingBottom}px, bottomClearance=${mobileSheetStyles.bottomClearance}px, [SIMULATED CSS calc max(1.5rem, 34px)=${mobileSheetStyles.simulatedNonZeroInsetPaddingBottom}px]; Real iOS Safari/PWA hardware inset: Not Verified (desktop/headless Chromium env(safe-area-inset-bottom)=0px).`);
+
+  // 6g. Tooltip Assertions
+  const tooltipCoords = await ev(`(() => {
+    const btn = document.querySelector('[data-qa="design-system-tooltip-trigger"]');
+    if (!btn) return null;
+    btn.scrollIntoView({ block: 'center', inline: 'center' });
+    btn.focus();
+    btn.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
+    btn.dispatchEvent(new PointerEvent('pointerenter', { bubbles: true }));
+    const r = btn.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (tooltipCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: tooltipCoords.x, y: tooltipCoords.y });
+  }
+  for (let i = 0; i < 20; i++) {
+    const ready = await ev('Boolean(document.querySelector(\'[data-qa="design-system-tooltip"]\'))');
+    if (ready) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const tooltipStyles = await ev(`(() => {
+    const tip = document.querySelector('[data-qa="design-system-tooltip"]');
+    if (!tip) return null;
+    const cs = window.getComputedStyle(tip);
+    return {
+      borderRadius: Math.round(parseFloat(cs.borderRadius)),
+      fontSize: Math.round(parseFloat(cs.fontSize)),
+      fontWeight: cs.fontWeight,
+      textTransform: cs.textTransform,
+      backgroundColor: cs.backgroundColor,
+      color: cs.color,
+      boxShadow: cs.boxShadow,
+    };
+  })()`);
+  if (!tooltipStyles) throw new Error('Tooltip did not mount on trigger hover/focus');
+  if (tooltipStyles.fontSize !== 12) {
+    throw new Error(`Tooltip fontSize is ${tooltipStyles.fontSize}px (expected 12px / text-xs)`);
+  }
+  const isFontWeight400 = tooltipStyles.fontWeight === '400' || tooltipStyles.fontWeight === 400 || tooltipStyles.fontWeight === 'normal';
+  if (!isFontWeight400) {
+    throw new Error(`Tooltip fontWeight is ${tooltipStyles.fontWeight} (expected 400 / normal, font-medium must be removed)`);
+  }
+  if (tooltipStyles.borderRadius !== 10) {
+    throw new Error(`Tooltip radius is ${tooltipStyles.borderRadius}px (expected 10px / rounded-md)`);
+  }
+  if (tooltipStyles.boxShadow !== 'none') {
+    throw new Error(`Tooltip boxShadow is ${tooltipStyles.boxShadow} (expected none, shadow must be removed)`);
+  }
+  if (!tooltipStyles.backgroundColor.includes('139, 91, 19')) {
+    throw new Error(`Tooltip background is ${tooltipStyles.backgroundColor} (expected brand gold)`);
+  }
+  if (!tooltipStyles.color.includes('251, 250, 249')) {
+    throw new Error(`Tooltip color is ${tooltipStyles.color} (expected brand-foreground / warm white)`);
+  }
+  console.log(`  ✓ Tooltip Primitive: 12px text, 400 font-weight, 10px radius, no shadow, brand gold background, brand-foreground verified.`);
+
+  // 6b. EmptyState with Action Spacing Invariants (/design-system?demo=true)
+  const emptyStateWithAction = await ev(`(() => {
+    const section = document.querySelector('[data-qa="design-system-patterns-section"]');
+    if (!section) return null;
+    const es = section.querySelector('[data-qa="empty-state"]');
+    if (!es) return null;
+    const desc = es.querySelector('[data-qa="empty-state-description"]');
+    const descCs = desc ? window.getComputedStyle(desc) : null;
+    const action = es.querySelector('[data-qa="empty-state-action"]');
+    const actionCs = action ? window.getComputedStyle(action) : null;
+    return {
+      descMarginBottom: descCs ? Math.round(parseFloat(descCs.marginBottom)) : null,
+      actionMarginTop: actionCs ? Math.round(parseFloat(actionCs.marginTop)) : null,
+    };
+  })()`);
+
+  if (emptyStateWithAction) {
+    if (emptyStateWithAction.descMarginBottom !== 24) {
+      throw new Error(`EmptyState with action description marginBottom is ${emptyStateWithAction.descMarginBottom}px (expected 24px / mb-6 matching Numis)`);
+    }
+    if (emptyStateWithAction.actionMarginTop !== 0) {
+      throw new Error(`EmptyState action wrapper marginTop is ${emptyStateWithAction.actionMarginTop}px (expected 0px, mt-2 must be removed)`);
+    }
+    console.log(`  ✓ EmptyState Spacing (with action): description mb-6 (24px), action wrapper mt-0 (0px extra gap) verified.`);
+  }
+
+  // 7. Responsive AppPage Gutters verification (700px viewport)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 700,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+  await new Promise((r) => setTimeout(r, 200));
+
+  const gutter700 = await ev(`(() => {
+    const page = document.querySelector('main > div');
+    if (!page) return null;
+    const cs = window.getComputedStyle(page);
+    return {
+      paddingLeft: parseFloat(cs.paddingLeft),
+      paddingRight: parseFloat(cs.paddingRight),
+    };
+  })()`);
+
+  if (gutter700) {
+    if (Math.round(gutter700.paddingLeft) !== 24 || Math.round(gutter700.paddingRight) !== 24) {
+      throw new Error(`AppPage gutter at 700px is ${gutter700.paddingLeft}px (expected 24px / px-6 matching NumisCollection, sm:px-8 must be removed)`);
+    }
+    console.log(`  ✓ Responsive AppPage Gutter: 24px at 700px viewport (matching NumisCollection p-6 md:p-10).`);
+  }
+
+  // Restore 1440px desktop
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+
+  // 8. Performances Page Semantics & Divider Check
+  await navigateAndWait(`${baseUrl}/performances?demo=true`);
+  for (let i = 0; i < 60; i++) {
+    const ready = await ev('Boolean(document.querySelector("h1"))');
+    if (ready) break;
+    await new Promise((r) => setTimeout(r, 200));
+  }
+  const perfSemantics = await ev(`(() => {
+    const viewTabs = document.querySelector('[data-qa="segmented-control"]') || document.querySelector('[aria-label="Preserved takes view"]') || document.querySelector('[aria-label="Performances view"]');
+    const filterTabs = document.querySelector('[aria-label="Filter media type"]');
+    const tabsContainer = viewTabs ? viewTabs.closest('.flex') : null;
+    const tabsRowBorder = tabsContainer ? window.getComputedStyle(tabsContainer).borderBottomWidth : '0px';
+
+    return {
+      viewTabsRole: viewTabs ? viewTabs.getAttribute('role') : null,
+      filterTabsRole: filterTabs ? filterTabs.getAttribute('role') : null,
+      hasBottomBorder: parseFloat(tabsRowBorder) > 0,
+    };
+  })()`);
+
+  if (!perfSemantics.viewTabsRole || perfSemantics.viewTabsRole !== 'group') {
+    throw new Error(`Performances view switch must have role='group' (SegmentedControl), got '${perfSemantics.viewTabsRole}'`);
+  }
+  if (!perfSemantics.filterTabsRole || perfSemantics.filterTabsRole !== 'group') {
+    throw new Error(`Performances media filter must have role='group' (FilterTabs), got '${perfSemantics.filterTabsRole}'`);
+  }
+  if (perfSemantics.hasBottomBorder) {
+    throw new Error(`Performances controls container must NOT have persistent border-b divider`);
+  }
+  console.log(`  ✓ Performances Page Semantics: Group view switch (SegmentedControl), FilterTabs media filter, no persistent border-b divider verified.`);
+
+  // 9. SegmentedControl Regular & EmptyState Computed Styles (Numis Estimation Parity)
+  const readSegmentedControlMetrics = async () => {
+    return await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      if (!sc) return null;
+      const scCs = window.getComputedStyle(sc);
+      const items = Array.from(sc.querySelectorAll('[data-qa="segmented-control-item"]'));
+      const activeItem = items.find(i => i.getAttribute('data-state') === 'active');
+      const activeCs = activeItem ? window.getComputedStyle(activeItem) : null;
+      const inactiveItem = items.find(i => i.getAttribute('data-state') === 'inactive');
+      const inactiveCs = inactiveItem ? window.getComputedStyle(inactiveItem) : null;
+      const scRect = sc.getBoundingClientRect();
+      const activeRect = activeItem ? activeItem.getBoundingClientRect() : null;
+      const inactiveRect = inactiveItem ? inactiveItem.getBoundingClientRect() : null;
+      const activeSvg = activeItem ? activeItem.querySelector('svg') : null;
+      const activeSvgRect = activeSvg ? activeSvg.getBoundingClientRect() : null;
+
+      return {
+        dataSize: sc.getAttribute('data-size'),
+        outerRadius: Math.round(parseFloat(scCs.borderRadius)),
+        outerPaddingTop: Math.round(parseFloat(scCs.paddingTop)),
+        outerPaddingLeft: Math.round(parseFloat(scCs.paddingLeft)),
+        outerGap: Math.round(parseFloat(scCs.gap)),
+        outerBackground: scCs.backgroundColor,
+        height: Math.round(scRect.height),
+        itemRoles: items.map(i => i.getAttribute('role')),
+        itemTags: items.map(i => i.tagName),
+        active: activeCs ? {
+          height: Math.round(activeRect.height),
+          borderRadius: Math.round(parseFloat(activeCs.borderRadius)),
+          paddingTop: Math.round(parseFloat(activeCs.paddingTop)),
+          paddingBottom: Math.round(parseFloat(activeCs.paddingBottom)),
+          paddingLeft: Math.round(parseFloat(activeCs.paddingLeft)),
+          paddingRight: Math.round(parseFloat(activeCs.paddingRight)),
+          fontSize: Math.round(parseFloat(activeCs.fontSize)),
+          fontWeight: parseInt(activeCs.fontWeight, 10),
+          backgroundColor: activeCs.backgroundColor,
+          color: activeCs.color,
+          boxShadow: activeCs.boxShadow,
+          transitionDuration: activeCs.transitionDuration,
+          ariaPressed: activeItem.getAttribute('aria-pressed'),
+          hasAriaSelected: activeItem.hasAttribute('aria-selected'),
+          svgWidth: activeSvgRect ? Math.round(activeSvgRect.width) : null,
+          svgHeight: activeSvgRect ? Math.round(activeSvgRect.height) : null,
+        } : null,
+        inactive: inactiveCs ? {
+          backgroundColor: inactiveCs.backgroundColor,
+          color: inactiveCs.color,
+          transitionDuration: inactiveCs.transitionDuration,
+          ariaPressed: inactiveItem.getAttribute('aria-pressed'),
+          hasAriaSelected: inactiveItem.hasAttribute('aria-selected'),
+          cx: Math.round(inactiveRect.left + inactiveRect.width / 2),
+          cy: Math.round(inactiveRect.top + inactiveRect.height / 2),
+        } : null,
+      };
+    })()`);
+  };
+
+  const segmentedStyles = await readSegmentedControlMetrics();
+
+  if (!segmentedStyles) throw new Error('SegmentedControl [data-qa="segmented-control"] not found on /performances');
+  if (segmentedStyles.dataSize !== 'regular') {
+    throw new Error(`/performances SegmentedControl must use size="regular", got data-size="${segmentedStyles.dataSize}"`);
+  }
+  if (segmentedStyles.outerRadius !== 12) {
+    throw new Error(`SegmentedControl outer radius is ${segmentedStyles.outerRadius}px (expected 12px / rounded-overlay)`);
+  }
+  if (segmentedStyles.outerPaddingTop !== 4 || segmentedStyles.outerPaddingLeft !== 4) {
+    throw new Error(`SegmentedControl outer padding is ${segmentedStyles.outerPaddingTop}px (expected 4px / p-1)`);
+  }
+  if (segmentedStyles.outerGap !== 4) {
+    throw new Error(`SegmentedControl gap is ${segmentedStyles.outerGap}px (expected 4px / gap-1)`);
+  }
+  if (segmentedStyles.height < 42 || segmentedStyles.height > 46) {
+    throw new Error(`Regular SegmentedControl container height is ${segmentedStyles.height}px (expected 44px / Numis Estimation 44px)`);
+  }
+  if (!segmentedStyles.active) throw new Error('Active SegmentedControl item not found');
+  for (const tag of segmentedStyles.itemTags) {
+    if (tag !== 'BUTTON') {
+      throw new Error(`SegmentedControl items must be native <button> tags, found: ${tag}`);
+    }
+  }
+  for (const role of segmentedStyles.itemRoles) {
+    if (role === 'tab') {
+      throw new Error(`SegmentedControl items must NOT have role="tab", found role="${role}"`);
+    }
+  }
+  if (segmentedStyles.active.ariaPressed !== 'true') {
+    throw new Error(`SegmentedControl active item must have aria-pressed="true", got: ${segmentedStyles.active.ariaPressed}`);
+  }
+  if (segmentedStyles.active.hasAriaSelected) {
+    throw new Error(`SegmentedControl active item must NOT have aria-selected`);
+  }
+  if (segmentedStyles.inactive.ariaPressed !== 'false') {
+    throw new Error(`SegmentedControl inactive item must have aria-pressed="false", got: ${segmentedStyles.inactive.ariaPressed}`);
+  }
+  if (segmentedStyles.inactive.hasAriaSelected) {
+    throw new Error(`SegmentedControl inactive item must NOT have aria-selected`);
+  }
+  if (segmentedStyles.active.height < 34 || segmentedStyles.active.height > 38) {
+    throw new Error(`Regular SegmentedControl item height is ${segmentedStyles.active.height}px (expected 36px)`);
+  }
+  if (segmentedStyles.active.borderRadius !== 10) {
+    throw new Error(`SegmentedControl active item radius is ${segmentedStyles.active.borderRadius}px (expected 10px / rounded-control)`);
+  }
+  if (segmentedStyles.active.paddingLeft !== 16 || segmentedStyles.active.paddingRight !== 16) {
+    throw new Error(`Regular SegmentedControl active item horizontal padding is ${segmentedStyles.active.paddingLeft}px (expected 16px / px-4)`);
+  }
+  if (segmentedStyles.active.paddingTop !== 8 || segmentedStyles.active.paddingBottom !== 8) {
+    throw new Error(`Regular SegmentedControl active item vertical padding is ${segmentedStyles.active.paddingTop}px (expected 8px / py-2)`);
+  }
+  if (segmentedStyles.active.fontSize !== 14) {
+    throw new Error(`Regular SegmentedControl active item fontSize is ${segmentedStyles.active.fontSize}px (expected 14px / text-sm)`);
+  }
+  if (segmentedStyles.active.fontWeight !== 500) {
+    throw new Error(`Regular SegmentedControl active item fontWeight is ${segmentedStyles.active.fontWeight} (expected 500 / font-medium)`);
+  }
+  if (segmentedStyles.active.transitionDuration !== '0.15s') {
+    throw new Error(`SegmentedControl transitionDuration is ${segmentedStyles.active.transitionDuration} (expected 0.15s)`);
+  }
+  if (!segmentedStyles.active.backgroundColor.includes('253, 253, 252') && !segmentedStyles.active.backgroundColor.includes('255, 255, 255')) {
+    throw new Error(`SegmentedControl active item background is ${segmentedStyles.active.backgroundColor} (expected surface-panel warm white)`);
+  }
+  if (!segmentedStyles.active.color.includes('34, 31, 28')) {
+    throw new Error(`SegmentedControl active text color is ${segmentedStyles.active.color} (expected ink-primary rgb(34, 31, 28))`);
+  }
+  if (!segmentedStyles.inactive.color.includes('104, 97, 90')) {
+    throw new Error(`SegmentedControl inactive text color is ${segmentedStyles.inactive.color} (expected ink-tertiary rgb(104, 97, 90))`);
+  }
+  if (!segmentedStyles.active.boxShadow || segmentedStyles.active.boxShadow === 'none') {
+    throw new Error(`SegmentedControl active item must feature standard Tailwind shadow`);
+  }
+  if (segmentedStyles.active.boxShadow.includes('rgba(0, 0, 0, 0.06)')) {
+    throw new Error(`SegmentedControl active item must use standard shadow, NOT shadow-raised (found shadow-raised 0.06 alpha)`);
+  }
+
+  // Hover parity check via real CDP pointer move: inactive background must remain transparent
+  await S('Input.dispatchMouseEvent', {
+    type: 'mouseMoved',
+    x: segmentedStyles.inactive.cx,
+    y: segmentedStyles.inactive.cy,
+  });
+  await new Promise((r) => setTimeout(r, 180));
+  const hoverCheck = await ev(`(() => {
+    const inactive = document.querySelector('[data-qa="segmented-control"] [data-qa="segmented-control-item"][data-state="inactive"]');
+    const cs = inactive ? window.getComputedStyle(inactive) : null;
+    return cs ? { bg: cs.backgroundColor, color: cs.color } : null;
+  })()`);
+  if (!hoverCheck || (hoverCheck.bg !== 'rgba(0, 0, 0, 0)' && hoverCheck.bg !== 'transparent')) {
+    throw new Error(`SegmentedControl inactive hover background must remain transparent, got: ${hoverCheck?.bg}`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+
+  console.log(`  ✓ SegmentedControl Regular (/performances): container=${segmentedStyles.height}px, item=${segmentedStyles.active.height}px, padding=${segmentedStyles.active.paddingLeft}px/${segmentedStyles.active.paddingTop}px, font=${segmentedStyles.active.fontSize}px/${segmentedStyles.active.fontWeight}, transition=${segmentedStyles.active.transitionDuration}, activeBg=${segmentedStyles.active.backgroundColor}, activeColor=${segmentedStyles.active.color}, inactiveColor=${segmentedStyles.inactive.color}, hoverBg=${hoverCheck.bg}`);
+
+  // Capture close crop of Regular SegmentedControl for human review
+  const scCropRect = await ev(`(() => {
+    const el = document.querySelector('[data-qa="segmented-control"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), width: r.width + 32, height: r.height + 32 };
+  })()`);
+  if (scCropRect) {
+    const { data: scData } = await S('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: scCropRect.x, y: scCropRect.y, width: scCropRect.width, height: scCropRect.height, scale: 1 },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control.png'), Buffer.from(scData, 'base64'));
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control-regular.png'), Buffer.from(scData, 'base64'));
+  }
+
+  // Keyboard focus (Tab) & Enter activation on inactive SegmentedControlItem
+  await ev(`(() => {
+    const items = Array.from(document.querySelectorAll('[data-qa="segmented-control-item"]'));
+    const mineItem = items.find(i => i.textContent.includes('My preserved'));
+    if (mineItem) mineItem.focus();
+  })()`);
+  await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+  await new Promise((r) => setTimeout(r, 120));
+  const kbFocusState = await ev(`(() => {
+    const el = document.activeElement;
+    if (!el) return null;
+    const cs = window.getComputedStyle(el);
+    return {
+      isSegmentedItem: el.getAttribute('data-qa') === 'segmented-control-item',
+      text: el.textContent || '',
+      boxShadow: cs.boxShadow,
+      outlineStyle: cs.outlineStyle,
+    };
+  })()`);
+  if (!kbFocusState?.isSegmentedItem || !kbFocusState.text.includes('Shared')) {
+    throw new Error(`Expected Tab to focus Shared SegmentedControlItem, got: ${JSON.stringify(kbFocusState)}`);
+  }
+  await S('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await new Promise((r) => setTimeout(r, 400));
+
+  // Verify pressed state updated after keyboard Enter
+  const updatedPressed = await ev(`(() => {
+    const items = Array.from(document.querySelectorAll('[data-qa="segmented-control-item"]'));
+    const shared = items.find(i => i.textContent.includes('Shared'));
+    const mine = items.find(i => i.textContent.includes('My preserved'));
+    return {
+      sharedPressed: shared ? shared.getAttribute('aria-pressed') : null,
+      minePressed: mine ? mine.getAttribute('aria-pressed') : null,
+    };
+  })()`);
+  if (updatedPressed.sharedPressed !== 'true') {
+    throw new Error(`After keyboard Enter on Shared item, aria-pressed must be 'true', got '${updatedPressed.sharedPressed}'`);
+  }
+  if (updatedPressed.minePressed !== 'false') {
+    throw new Error(`After keyboard Enter on Shared item, My Preserved item aria-pressed must be 'false', got '${updatedPressed.minePressed}'`);
+  }
+
+  const emptyStateStyles = await ev(`(() => {
+    const es = document.querySelector('[data-qa="empty-state"]');
+    if (!es) return null;
+    const esCs = window.getComputedStyle(es);
+    const surround = es.querySelector('[data-qa="empty-state-icon-surround"]');
+    const surroundCs = surround ? window.getComputedStyle(surround) : null;
+    const icon = es.querySelector('[data-qa="empty-state-icon"]');
+    const iconCs = icon ? window.getComputedStyle(icon) : null;
+    const title = es.querySelector('[data-qa="empty-state-title"]');
+    const titleCs = title ? window.getComputedStyle(title) : null;
+    const desc = es.querySelector('[data-qa="empty-state-description"]');
+    const descCs = desc ? window.getComputedStyle(desc) : null;
+
+    return {
+      paddingTop: Math.round(parseFloat(esCs.paddingTop)),
+      paddingBottom: Math.round(parseFloat(esCs.paddingBottom)),
+      textAlign: esCs.textAlign,
+      surround: surroundCs ? {
+        width: Math.round(parseFloat(surroundCs.width)),
+        height: Math.round(parseFloat(surroundCs.height)),
+        borderRadius: Math.round(parseFloat(surroundCs.borderRadius)),
+        backgroundColor: surroundCs.backgroundColor,
+      } : null,
+      icon: iconCs ? {
+        width: Math.round(parseFloat(iconCs.width)),
+        height: Math.round(parseFloat(iconCs.height)),
+      } : null,
+      title: titleCs ? {
+        fontSize: Math.round(parseFloat(titleCs.fontSize)),
+        fontWeight: parseInt(titleCs.fontWeight, 10),
+        fontFamily: titleCs.fontFamily.toLowerCase(),
+      } : null,
+      desc: descCs ? {
+        fontSize: Math.round(parseFloat(descCs.fontSize)),
+        marginBottom: Math.round(parseFloat(descCs.marginBottom)),
+      } : null,
+    };
+  })()`);
+
+  if (emptyStateStyles) {
+    if (emptyStateStyles.paddingTop !== 80 || emptyStateStyles.paddingBottom !== 80) {
+      throw new Error(`EmptyState container padding is ${emptyStateStyles.paddingTop}px (expected 80px / py-20)`);
+    }
+    if (emptyStateStyles.textAlign !== 'center') {
+      throw new Error(`EmptyState textAlign must be center`);
+    }
+    if (emptyStateStyles.surround) {
+      if (emptyStateStyles.surround.width !== 96 || emptyStateStyles.surround.height !== 96) {
+        throw new Error(`EmptyState icon surround is ${emptyStateStyles.surround.width}x${emptyStateStyles.surround.height}px (expected 96x96px / h-24 w-24)`);
+      }
+    }
+    if (emptyStateStyles.icon) {
+      if (emptyStateStyles.icon.width !== 48 || emptyStateStyles.icon.height !== 48) {
+        throw new Error(`EmptyState icon is ${emptyStateStyles.icon.width}x${emptyStateStyles.icon.height}px (expected 48x48px / h-12 w-12)`);
+      }
+    }
+    if (emptyStateStyles.title) {
+      if (emptyStateStyles.title.fontSize !== 20) {
+        throw new Error(`EmptyState title fontSize is ${emptyStateStyles.title.fontSize}px (expected 20px / text-xl)`);
+      }
+      if (emptyStateStyles.title.fontWeight !== 600) {
+        throw new Error(`EmptyState title fontWeight is ${emptyStateStyles.title.fontWeight} (expected 600)`);
+      }
+      if (!emptyStateStyles.title.fontFamily.includes('playfair')) {
+        throw new Error(`EmptyState title fontFamily must include Playfair, got: ${emptyStateStyles.title.fontFamily}`);
+      }
+    }
+    if (emptyStateStyles.desc) {
+      if (emptyStateStyles.desc.fontSize !== 16) {
+        throw new Error(`EmptyState description fontSize is ${emptyStateStyles.desc.fontSize}px (expected 16px / type-body)`);
+      }
+      if (emptyStateStyles.desc.marginBottom !== 0) {
+        throw new Error(`EmptyState description marginBottom without action is ${emptyStateStyles.desc.marginBottom}px (expected 0px, no trailing margin)`);
+      }
+    }
+    console.log(`  ✓ EmptyState: py-20 (80px), 96px soft brand circle, 48px icon, 20px Playfair title, 16px description (0px trailing margin without action) verified.`);
+
+    // Capture crop of Performances EmptyState
+    const esCropRect = await ev(`(() => {
+      const el = document.querySelector('[data-qa="empty-state"]');
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      return { x: Math.max(0, r.left - 20), y: Math.max(0, r.top - 20), width: r.width + 40, height: r.height + 40 };
+    })()`);
+    if (esCropRect) {
+      const { data: esData } = await S('Page.captureScreenshot', {
+        format: 'png',
+        clip: { x: esCropRect.x, y: esCropRect.y, width: esCropRect.width, height: esCropRect.height, scale: 1 },
+      });
+      fs.writeFileSync(path.join(OUT_DIR, 'crop-performances-empty-state.png'), Buffer.from(esData, 'base64'));
+    }
+  }
+
+  // Restore 'My preserved takes' tab
+  await ev(`(() => {
+    const items = Array.from(document.querySelectorAll('[data-qa="segmented-control-item"]'));
+    const mineItem = items.find(i => i.textContent.includes('My preserved'));
+    if (mineItem) mineItem.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // 10. Cross-page SegmentedControl Regular (/pricing, /score/clair-de-lune/edit) & Compact (/library, /settings/preferences) Parity
+  // Note: Reuse Page.navigate within verifyComputedStyles cleanly
+  const navigateForStyles = async (routePath) => {
+    const loaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+    await S('Page.navigate', { url: `${baseUrl}${routePath}` });
+    await Promise.race([loaded, new Promise((r) => setTimeout(r, 10000))]);
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    for (let i = 0; i < 60; i++) {
+      const ok = await ev(`Boolean(document.querySelector('[data-qa="segmented-control"]'))`);
+      if (ok) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    await new Promise((r) => setTimeout(r, 250));
+  };
+
+  // 10a. /pricing?demo=true -> Regular SegmentedControl
+  await navigateForStyles('/pricing?demo=true');
+  const pricingSc = await readSegmentedControlMetrics();
+  if (!pricingSc || pricingSc.dataSize !== 'regular' || pricingSc.height < 42 || pricingSc.height > 46) {
+    throw new Error(`/pricing SegmentedControl Regular parity failed: ${JSON.stringify(pricingSc)}`);
+  }
+  if (pricingSc.active.paddingLeft !== 16 || pricingSc.active.paddingTop !== 8 || pricingSc.active.fontSize !== 14) {
+    throw new Error(`/pricing SegmentedControl padding/font mismatch: ${JSON.stringify(pricingSc.active)}`);
+  }
+  console.log(`  ✓ SegmentedControl Regular (/pricing): container=${pricingSc.height}px, item=${pricingSc.active.height}px, 16px/8px, 14px/500`);
+
+  // 10b. /score/clair-de-lune/edit?demo=true -> Regular SegmentedControl + 16px SVG icon
+  await navigateForStyles('/score/clair-de-lune/edit?demo=true');
+  const editorSc = await readSegmentedControlMetrics();
+  if (!editorSc || editorSc.dataSize !== 'regular' || editorSc.height < 42 || editorSc.height > 46) {
+    throw new Error(`/editor SegmentedControl Regular parity failed: ${JSON.stringify(editorSc)}`);
+  }
+  if (editorSc.active.svgWidth !== 16 || editorSc.active.svgHeight !== 16) {
+    throw new Error(`/editor SegmentedControl icon must be 16x16 (icon-sm matching Numis w-4 h-4), got ${editorSc.active.svgWidth}x${editorSc.active.svgHeight}`);
+  }
+  console.log(`  ✓ SegmentedControl Regular (/editor): container=${editorSc.height}px, item=${editorSc.active.height}px, icon=${editorSc.active.svgWidth}x${editorSc.active.svgHeight}`);
+
+  // 10c. /library?demo=true -> Compact SegmentedControl (32px height, 24px item)
+  await navigateForStyles('/library?demo=true');
+  const librarySc = await readSegmentedControlMetrics();
+  if (!librarySc || librarySc.dataSize !== 'compact' || librarySc.height < 30 || librarySc.height > 34) {
+    throw new Error(`/library SegmentedControl Compact parity failed (expected ~32px container): ${JSON.stringify(librarySc)}`);
+  }
+  if (librarySc.active.height < 22 || librarySc.active.height > 26 || librarySc.active.borderRadius !== 10) {
+    throw new Error(`/library SegmentedControl Compact item height/radius mismatch: ${JSON.stringify(librarySc.active)}`);
+  }
+  console.log(`  ✓ SegmentedControl Compact (/library): container=${librarySc.height}px, item=${librarySc.active.height}px, icon=${librarySc.active.svgWidth}x${librarySc.active.svgHeight}`);
+
+  // 10d. /settings/preferences?demo=true -> Compact SegmentedControl (labeled: 32px height, 24px item, 12px/4px padding, 12px/500 font) + capture crop
+  await navigateForStyles('/settings/preferences?demo=true');
+  const prefSc = await readSegmentedControlMetrics();
+  if (!prefSc || prefSc.dataSize !== 'compact' || prefSc.height < 30 || prefSc.height > 34) {
+    throw new Error(`/settings/preferences SegmentedControl Compact parity failed: ${JSON.stringify(prefSc)}`);
+  }
+  if (
+    prefSc.active.height < 22 ||
+    prefSc.active.height > 26 ||
+    prefSc.active.paddingLeft !== 12 ||
+    prefSc.active.paddingRight !== 12 ||
+    prefSc.active.paddingTop !== 4 ||
+    prefSc.active.paddingBottom !== 4 ||
+    prefSc.active.fontSize !== 12 ||
+    prefSc.active.fontWeight !== 500 ||
+    prefSc.active.borderRadius !== 10 ||
+    prefSc.active.transitionDuration !== '0.15s' ||
+    !prefSc.active.backgroundColor.includes('253, 253, 252') ||
+    !prefSc.active.boxShadow ||
+    prefSc.active.boxShadow === 'none'
+  ) {
+    throw new Error(`/settings/preferences SegmentedControl Compact item parity failed: ${JSON.stringify(prefSc.active)}`);
+  }
+  const compactCropRect = await ev(`(() => {
+    const el = document.querySelector('[data-qa="segmented-control"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), width: r.width + 32, height: r.height + 32 };
+  })()`);
+  if (compactCropRect) {
+    const { data: compactData } = await S('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: compactCropRect.x, y: compactCropRect.y, width: compactCropRect.width, height: compactCropRect.height, scale: 1 },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control-compact.png'), Buffer.from(compactData, 'base64'));
+  }
+  console.log(`  ✓ SegmentedControl Compact (/settings/preferences): container=${prefSc.height}px, item=${prefSc.active.height}px, padding=${prefSc.active.paddingLeft}px/${prefSc.active.paddingTop}px, font=${prefSc.active.fontSize}px/${prefSc.active.fontWeight}, transition=${prefSc.active.transitionDuration}`);
+
   console.log(`✅ All computed style assertions passed.\n`);
+}
+
+async function verifyPageStructure(client, baseUrl) {
+  console.log(`🔍 Verifying Page-Level Visual Transplant structure (Section 32-36)...`);
+  const { S, ev, subs } = client;
+
+  const navigateAndWait = async (url) => {
+    const loaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+    await S('Page.navigate', { url });
+    await Promise.race([loaded, new Promise((r) => setTimeout(r, 12000))]);
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    for (let i = 0; i < 60; i++) {
+      const ready = await ev('Boolean(document.querySelector("#root")?.children?.length > 0)');
+      if (ready) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+    await new Promise((r) => setTimeout(r, 300));
+  };
+
+  // 1. App Shell & Library Page Parity on desktop (1440px)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+
+  const shellAndLibrary = await ev(`(() => {
+    const aside = document.querySelector('[data-qa="desktop-sidebar"]') || document.querySelector('aside');
+    const asideRect = aside ? aside.getBoundingClientRect() : null;
+    const mobileHeader = document.querySelector('[data-qa="mobile-header"]');
+    const mobileHeaderDisplay = mobileHeader ? window.getComputedStyle(mobileHeader).display : 'none';
+    const desktopToolbar = document.querySelector('[data-qa="desktop-toolbar"]');
+    const desktopToolbarDisplay = desktopToolbar ? window.getComputedStyle(desktopToolbar).display : 'none';
+    const main = document.querySelector('main');
+    const mainRect = main ? main.getBoundingClientRect() : null;
+
+    const libraryPage = document.querySelector('[data-qa="library-collection-page"]');
+    const cards = Array.from(document.querySelectorAll('[data-qa="score-card"]'));
+    const firstCard = cards[0];
+    const aspectVisual = firstCard ? firstCard.querySelector('[class*="aspect-"]') : null;
+    const cardTitle = firstCard ? (firstCard.querySelector('[data-qa="score-card-title"]') || firstCard.querySelector('h3')) : null;
+    const titleFont = cardTitle ? window.getComputedStyle(cardTitle).fontFamily : '';
+    const footerButtons = firstCard ? Array.from(firstCard.querySelectorAll('button')).filter(b => !b.closest('.absolute')) : [];
+
+    return {
+      asideWidth: asideRect ? Math.round(asideRect.width) : 0,
+      mobileHeaderHidden: mobileHeaderDisplay === 'none',
+      desktopToolbarVisible: desktopToolbarDisplay === 'flex',
+      mainLeft: mainRect ? Math.round(mainRect.left) : 0,
+      hasLibraryPage: !!libraryPage,
+      cardCount: cards.length,
+      hasAspectVisual: !!aspectVisual,
+      titleFont,
+      footerButtonCount: footerButtons.length,
+    };
+  })()`);
+
+  console.log(`  Sidebar Width: ${shellAndLibrary.asideWidth}px (expected 256px / w-64)`);
+  if (Math.abs(shellAndLibrary.asideWidth - 256) > 4) {
+    throw new Error(`Desktop sidebar width is ${shellAndLibrary.asideWidth}px (expected 256px / w-64)`);
+  }
+  if (!shellAndLibrary.mobileHeaderHidden || !shellAndLibrary.desktopToolbarVisible) {
+    throw new Error('Mobile header must be hidden on desktop and Global Toolbar must be visible');
+  }
+  if (Math.abs(shellAndLibrary.mainLeft - 256) > 4) {
+    throw new Error(`Main content must be directly adjacent to sidebar at 256px, got left: ${shellAndLibrary.mainLeft}px`);
+  }
+  if (!shellAndLibrary.hasLibraryPage) {
+    throw new Error('Library collection page must have data-qa="library-collection-page"');
+  }
+  if (!shellAndLibrary.hasAspectVisual) {
+    throw new Error('ScoreCard must feature an aspect-ratio artwork visual zone (~50% height)');
+  }
+  if (!shellAndLibrary.titleFont.toLowerCase().includes('playfair')) {
+    throw new Error(`ScoreCard title font must be Playfair Display, got: ${shellAndLibrary.titleFont}`);
+  }
+  if (shellAndLibrary.footerButtonCount > 0) {
+    throw new Error(`ScoreCard must not have legacy two-button toolbar footer, found: ${shellAndLibrary.footerButtonCount} buttons`);
+  }
+
+  // 1a. ScoreCard 4 rendered columns check
+  const columnData = await ev(`(() => {
+    const cards = Array.from(document.querySelectorAll('[data-qa="score-card"]'));
+    if (cards.length === 0) return { columnCount: 0 };
+    const firstCardTop = Math.round(cards[0].getBoundingClientRect().top);
+    const firstRowCards = cards.filter(c => Math.abs(Math.round(c.getBoundingClientRect().top) - firstCardTop) < 15);
+    return {
+      columnCount: firstRowCards.length,
+      leftOffsets: firstRowCards.map(c => Math.round(c.getBoundingClientRect().left)),
+    };
+  })()`);
+  console.log(`  Library Desktop Grid: ${columnData.columnCount} columns rendered in first row at 1440px (offsets: ${columnData.leftOffsets.join(', ')})`);
+  if (columnData.columnCount !== 4) {
+    throw new Error(`Library desktop grid must render exactly 4 columns at 1440px, found: ${columnData.columnCount}`);
+  }
+
+  // 1b. ScoreCard visual artwork ratio check (visualHeight / cardHeight between 0.40 and 0.65)
+  const visualRatio = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    if (!card) return 0;
+    const cardRect = card.getBoundingClientRect();
+    const visual = card.querySelector('[data-qa="score-card-visual"]') || card.querySelector('[class*="aspect-"]');
+    const visualRect = visual ? visual.getBoundingClientRect() : null;
+    return visualRect && cardRect.height > 0 ? (visualRect.height / cardRect.height) : 0;
+  })()`);
+  console.log(`  ScoreCard Visual Ratio: ${(visualRatio * 100).toFixed(1)}% (expected 40% - 65%)`);
+  if (visualRatio < 0.40 || visualRatio > 0.65) {
+    throw new Error(`ScoreCard visual artwork ratio ${(visualRatio * 100).toFixed(1)}% is outside expected range (40% - 65%)`);
+  }
+
+  // 1b-ii. ScoreCard image zoom removal check (no hover zoom on artwork preview)
+  const scoreCardZoomClass = await ev(`(() => {
+    const visual = document.querySelector('[data-qa="score-card-visual"] img, [data-qa="score-card-visual"] svg, [data-qa="score-card-visual"] [class*="object-cover"]');
+    return visual ? (visual.getAttribute('class') || '') : '';
+  })()`);
+  if (scoreCardZoomClass.includes('scale') || scoreCardZoomClass.includes('hover:scale') || scoreCardZoomClass.includes('group-hover:scale')) {
+    throw new Error(`ScoreCard visual preview must NOT zoom on hover (found scale class: ${scoreCardZoomClass})`);
+  }
+  console.log(`  ✓ ScoreCard Artwork: geometrically stable preview verified (no hover zoom).`);
+
+  // 1b-iii. ScoreCard Full Interaction-State Parity (Frozen Numis /banknotes ItemCard runtime truth)
+  await ev(`document.querySelector('[data-qa="score-card"]')?.scrollIntoView({ block: 'center' })`);
+  await new Promise((r) => setTimeout(r, 150));
+  const scRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const link = card?.querySelector('[data-qa="score-card-link"]');
+    const title = card?.querySelector('[data-qa="score-card-title"]');
+    if (!card || !link || !title) return null;
+    const cs = window.getComputedStyle(card);
+    const rect = card.getBoundingClientRect();
+    return {
+      top: rect.top,
+      transform: cs.transform,
+      borderColor: cs.borderColor,
+      boxShadow: cs.boxShadow,
+      transitionDuration: cs.transitionDuration,
+      linkCursor: window.getComputedStyle(link).cursor,
+      titleColor: window.getComputedStyle(title).color,
+      center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+    };
+  })()`);
+  if (!scRest) throw new Error('ScoreCard rest metrics missing on /library');
+  if (scRest.transform !== 'none') throw new Error(`ScoreCard must rest with transform: none, got ${scRest.transform}`);
+  if (scRest.linkCursor !== 'pointer') throw new Error(`ScoreCard link cursor must be pointer, got ${scRest.linkCursor}`);
+
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: scRest.center.x, y: scRest.center.y });
+  await new Promise((r) => setTimeout(r, 400));
+  const scHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const title = card?.querySelector('[data-qa="score-card-title"]');
+    const cs = window.getComputedStyle(card);
+    const rect = card.getBoundingClientRect();
+    return {
+      deltaTop: Math.abs(rect.top - ${scRest.top}),
+      transform: cs.transform,
+      borderColor: cs.borderColor,
+      boxShadow: cs.boxShadow,
+      transitionDuration: cs.transitionDuration,
+      titleColor: window.getComputedStyle(title).color,
+    };
+  })()`);
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await new Promise((r) => setTimeout(r, 100));
+
+  if (scHover.transform !== 'none' || scHover.deltaTop > 0.5) {
+    throw new Error(`ScoreCard hover must match frozen Numis ItemCard runtime (motion.div inline transform: none, deltaTop=0); got transform=${scHover.transform}, deltaTop=${scHover.deltaTop}`);
+  }
+  if (scHover.borderColor !== 'rgba(139, 91, 19, 0.4)') {
+    throw new Error(`ScoreCard hover border must equal brand/40 rgba(139, 91, 19, 0.4), got ${scHover.borderColor}`);
+  }
+  if (!scHover.boxShadow || scHover.boxShadow === 'none') {
+    throw new Error('ScoreCard hover must apply warm elevated shadow-xl shadow-brand/5');
+  }
+  if (scHover.titleColor !== 'rgb(139, 91, 19)') {
+    throw new Error(`ScoreCard hover title color must highlight to calibrated brand bronze rgb(139, 91, 19), got ${scHover.titleColor}`);
+  }
+  if (scHover.transitionDuration !== '0.3s') {
+    throw new Error(`ScoreCard transitionDuration must be 0.3s, got ${scHover.transitionDuration}`);
+  }
+  console.log(`  ✓ ScoreCard Desktop Hover Parity (/library vs Numis /banknotes): transform=none, deltaTop=0px, border=${scHover.borderColor}, title=${scHover.titleColor}, duration=${scHover.transitionDuration}`);
+
+  // 1c. ScoreCard keyboard focus treatment & exact Enter navigation test via CDP
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Shift', code: 'ShiftLeft', windowsVirtualKeyCode: 16 });
+  const cardData = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const link = card ? card.querySelector('[data-qa="score-card-link"]') : null;
+    if (!link) return null;
+    link.focus();
+    const cs = window.getComputedStyle(link);
+    const hasVisibleOutline = Boolean(cs.outlineStyle && cs.outlineStyle !== 'none' && parseFloat(cs.outlineWidth) > 0);
+    const hasVisibleRing = Boolean(cs.boxShadow && cs.boxShadow !== 'none');
+    return {
+      scoreId: card.getAttribute('data-score-id'),
+      isFocused: document.activeElement === link,
+      boxShadow: cs.boxShadow,
+      outline: cs.outline,
+      hasOutlineOrRing: hasVisibleOutline || hasVisibleRing,
+    };
+  })()`);
+  if (!cardData || !cardData.isFocused) throw new Error('Failed to focus score-card-link');
+  if (!cardData.scoreId) throw new Error('data-score-id missing on score-card');
+  if (!cardData.hasOutlineOrRing) {
+    throw new Error(`ScoreCard link must render a visible focus outline or ring, got outline='${cardData.outline}', boxShadow='${cardData.boxShadow}'`);
+  }
+  console.log(`  ✓ ScoreCard link focused (scoreId: ${cardData.scoreId}, ring/outline: ${cardData.boxShadow})`);
+
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13 });
+  await new Promise((r) => setTimeout(r, 400));
+  const navPath = await ev('window.location.pathname');
+  if (navPath !== `/score/${cardData.scoreId}`) {
+    throw new Error(`ScoreCard Enter navigation failed: expected /score/${cardData.scoreId}, got ${navPath}`);
+  }
+  console.log(`  ✓ ScoreCard Enter navigation verified: navigated to exact score path ${navPath}`);
+
+  // Navigate back to /library?demo=true
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+
+  // 1d-i. ScoreCard checkbox hidden in normal mode, revealed cleanly in Select mode
+  const hiddenInBrowse = await ev(`!document.querySelector('[data-qa="score-card-checkbox"]')`);
+  if (!hiddenInBrowse) throw new Error('ScoreCard selection checkbox must remain hidden in normal browsing mode');
+  const enteredSelect = await ev(`(() => {
+    const toggle = document.querySelector('[data-qa="library-select-toggle"]');
+    if (!toggle) return false;
+    toggle.click();
+    return true;
+  })()`);
+  if (!enteredSelect) throw new Error('Library Select toggle not found');
+  await new Promise((r) => setTimeout(r, 250));
+  const checkboxClicked = await ev(`(() => {
+    const cb = document.querySelector('[data-qa="score-card-checkbox"]');
+    if (!cb) return false;
+    cb.click();
+    return true;
+  })()`);
+  if (!checkboxClicked) throw new Error('Checkbox not found on score card in selection mode');
+  await new Promise((r) => setTimeout(r, 400));
+  let stayPath = await ev('window.location.pathname');
+  if (stayPath !== '/library') {
+    throw new Error(`ScoreCard checkbox click must NOT navigate: expected /library, got ${stayPath}`);
+  }
+  const selectedStyles = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const cs = window.getComputedStyle(card);
+    return { borderColor: cs.borderColor, boxShadow: cs.boxShadow };
+  })()`);
+  if (!selectedStyles.borderColor.includes('139, 91, 19') || selectedStyles.boxShadow === 'none') {
+    throw new Error(`ScoreCard selected state must apply border-brand ring-2 ring-brand, got ${JSON.stringify(selectedStyles)}`);
+  }
+  // Toggle checkbox back off
+  await ev(`document.querySelector('[data-qa="score-card-checkbox"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 350));
+  console.log(`  ✓ ScoreCard checkbox independent click & active selected ring verified: stayed on /library`);
+
+  // 1d-ii. ScoreCard checkbox keyboard Space activation test (does not navigate)
+  const cbFocused = await ev(`(() => {
+    const cb = document.querySelector('[data-qa="score-card-checkbox"]');
+    if (!cb) return false;
+    cb.focus();
+    return document.activeElement === cb;
+  })()`);
+  if (cbFocused) {
+    await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
+    await S('Input.dispatchKeyEvent', { type: 'keyUp', key: ' ', code: 'Space', windowsVirtualKeyCode: 32 });
+    await new Promise((r) => setTimeout(r, 200));
+    stayPath = await ev('window.location.pathname');
+    if (stayPath !== '/library') {
+      throw new Error(`ScoreCard checkbox Space key must NOT navigate: expected /library, got ${stayPath}`);
+    }
+    console.log(`  ✓ ScoreCard checkbox keyboard Space toggle verified: stayed on /library`);
+  }
+  await ev(`document.querySelector('[data-qa="library-select-toggle"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  console.log(`  ✓ App Shell & Library Collection Page assertions passed.`);
+
+  // 2. PracticeHub Dashboard (1440px)
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  const practiceData = await ev(`(() => {
+    const dashboard = document.querySelector('[data-qa="practice-dashboard"]');
+    const statCardsContainer = document.querySelector('[data-qa="practice-stat-cards"]');
+    const statCards = statCardsContainer ? statCardsContainer.children.length : 0;
+    const resumeModule = document.querySelector('[data-qa="practice-resume-module"]');
+    const recentHeading = document.querySelector('[data-qa="practice-recent-heading"]')?.textContent?.trim() || '';
+    const firstRow = document.querySelector('[data-qa="practice-recent-row"]');
+    const firstPlayLink = firstRow ? firstRow.querySelector('a[href$="/setup"]') : null;
+
+    return {
+      hasDashboard: !!dashboard,
+      statCardCount: statCards,
+      hasResumeModule: !!resumeModule,
+      recentHeading,
+      firstPlayHref: firstPlayLink ? firstPlayLink.getAttribute('href') : '',
+    };
+  })()`);
+
+  if (!practiceData.hasDashboard) {
+    throw new Error('PracticeHub must render data-qa="practice-dashboard"');
+  }
+  if (practiceData.statCardCount !== 4) {
+    throw new Error(`PracticeHub must feature 4 StatCards, found: ${practiceData.statCardCount}`);
+  }
+  if (practiceData.hasResumeModule) {
+    throw new Error('PracticeHub must NOT render removed Continue practicing resume module');
+  }
+  if (practiceData.recentHeading !== 'Recently Practiced' || !practiceData.firstPlayHref.includes('/setup')) {
+    throw new Error(`PracticeHub Recently Practiced invalid: ${JSON.stringify(practiceData)}`);
+  }
+  console.log(`  ✓ Practice Dashboard: 4 StatCards & Recently Practiced verified (first CTA: ${practiceData.firstPlayHref}).`);
+
+  // 2a. PracticeStatCard Hover Feedback Invariants (Numis Parity)
+  const statCardRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]');
+    if (!card) return null;
+    const cs = window.getComputedStyle(card);
+    const r = card.getBoundingClientRect();
+    return {
+      cursor: cs.cursor,
+      transform: cs.transform,
+      borderColor: cs.borderColor,
+      boxShadow: cs.boxShadow,
+      center: { x: r.left + r.width / 2, y: r.top + r.height / 2 },
+    };
+  })()`);
+
+  if (!statCardRest) throw new Error('PracticeStatCard [data-qa="practice-stat-card"] not found');
+  if (statCardRest.cursor !== 'default') {
+    throw new Error(`PracticeStatCard cursor is '${statCardRest.cursor}' (expected 'default')`);
+  }
+  if (statCardRest.transform !== 'none') {
+    throw new Error(`PracticeStatCard must have no transform at rest, got: ${statCardRest.transform}`);
+  }
+  if (!statCardRest.borderColor) {
+    throw new Error('PracticeStatCard must have a defined border color at rest');
+  }
+
+  // Capture rest crop of PracticeStatCard for human review
+  const statCardCropRect = await ev(`(() => {
+    const el = document.querySelector('[data-qa="practice-stat-card"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return { x: Math.max(0, r.left - 10), y: Math.max(0, r.top - 10), width: r.width + 20, height: r.height + 20 };
+  })()`);
+  if (statCardCropRect) {
+    const { data: scRestData } = await S('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: statCardCropRect.x, y: statCardCropRect.y, width: statCardCropRect.width, height: statCardCropRect.height, scale: 1 },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-practice-stat-card-rest.png'), Buffer.from(scRestData, 'base64'));
+  }
+
+  // Hover over StatCard
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: statCardRest.center.x, y: statCardRest.center.y });
+  await new Promise((r) => setTimeout(r, 350));
+
+  const statCardHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]');
+    if (!card) return null;
+    const cs = window.getComputedStyle(card);
+    return {
+      cursor: cs.cursor,
+      transform: cs.transform,
+      borderColor: cs.borderColor,
+      boxShadow: cs.boxShadow,
+    };
+  })()`);
+
+  if (statCardHover.cursor !== 'default') {
+    throw new Error(`PracticeStatCard hover cursor must remain 'default', got: ${statCardHover.cursor}`);
+  }
+  if (statCardHover.transform !== 'none') {
+    throw new Error(`PracticeStatCard hover must have zero geometric transform (Numis parity), got: ${statCardHover.transform}`);
+  }
+  if (!statCardHover.boxShadow || statCardHover.boxShadow === 'none' || statCardHover.boxShadow === statCardRest.boxShadow) {
+    throw new Error(`PracticeStatCard hover must feature soft elevation changing from rest (hover:shadow-lg hover:shadow-brand/5)`);
+  }
+  if (!statCardHover.borderColor || statCardHover.borderColor === statCardRest.borderColor) {
+    throw new Error(`PracticeStatCard hover must feature border feedback changing toward brand/30 (rest='${statCardRest.borderColor}', hover='${statCardHover.borderColor}')`);
+  }
+  console.log(`  ✓ PracticeStatCard Hover: cursor-default, zero transform, border changing toward brand/30, soft warm elevation verified.`);
+
+  // Capture hover crop of PracticeStatCard for human review
+  if (statCardCropRect) {
+    const { data: scHoverData } = await S('Page.captureScreenshot', {
+      format: 'png',
+      clip: { x: statCardCropRect.x, y: statCardCropRect.y, width: statCardCropRect.width, height: statCardCropRect.height, scale: 1 },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-practice-stat-card-hover.png'), Buffer.from(scHoverData, 'base64'));
+  }
+
+  // Move mouse away to reset hover
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await new Promise((r) => setTimeout(r, 100));
+
+  // 2b. PracticeHub Recently Practiced Row Real Mouse Navigation Test
+  const recentBtnCoords = await ev(`(() => {
+    const row = document.querySelector('[data-qa="practice-recent-row"]');
+    if (!row) return null;
+    const btn = row.querySelector('a[href$="/setup"]');
+    if (!btn) return null;
+    const r = btn.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
+  })()`);
+
+  if (!recentBtnCoords || recentBtnCoords.width === 0) {
+    throw new Error('Visible Recently Practiced CTA button not found or hidden');
+  }
+
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: recentBtnCoords.x, y: recentBtnCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: recentBtnCoords.x, y: recentBtnCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 450));
+
+  const setupNavPath = await ev('window.location.pathname');
+  console.log(`  Recently Practiced Practice CTA click navigated to: ${setupNavPath}`);
+  if (!setupNavPath.endsWith('/setup')) {
+    throw new Error(`Clicking Recently Practiced Practice CTA must navigate to setup route (got ${setupNavPath})`);
+  }
+  console.log(`  ✓ Recently Practiced Practice CTA navigation verified: ${setupNavPath}.`);
+
+  // Navigate back to /practice?demo=true
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+
+  // 2c. Recently Practiced Score Title Real Mouse Click Test
+  const detailsBtnCoords = await ev(`(() => {
+    const row = document.querySelector('[data-qa="practice-recent-row"]');
+    if (!row) return null;
+    const btn = row.querySelector('a[href^="/score/"]:not([href$="/setup"])');
+    if (!btn) return null;
+    const r = btn.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+
+  if (!detailsBtnCoords) throw new Error('Score title link not found in Recently Practiced row');
+
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: detailsBtnCoords.x, y: detailsBtnCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: detailsBtnCoords.x, y: detailsBtnCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 450));
+
+  const detailsNavPath = await ev('window.location.pathname');
+  console.log(`  Recently Practiced title click navigated to: ${detailsNavPath}`);
+  if (detailsNavPath.endsWith('/setup') || !detailsNavPath.startsWith('/score/')) {
+    throw new Error(`Clicking Recently Practiced title must navigate to score detail (/score/:id), got: ${detailsNavPath}`);
+  }
+  console.log(`  ✓ Score Details Navigation: real mouse click successfully navigated to ${detailsNavPath}.`);
+
+  // Navigate back to /practice?demo=true
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+
+  // 2d. Weekly Rhythm & Panel Header Navigation Invariants (No Bottom PracticeQuickLink Card)
+  const practiceIa = await ev(`(() => {
+    const recentPanel = document.querySelector('[data-qa="practice-recent-panel"]');
+    const recentHeader = document.querySelector('[data-qa="practice-recent-header"]');
+    const recentHeading = document.querySelector('[data-qa="practice-recent-heading"]');
+    const historyLinks = Array.from(document.querySelectorAll('a[href="/practice/history"]'));
+    const historyLink = document.querySelector('[data-qa="practice-history-link"]');
+
+    const rhythmPanel = document.querySelector('[data-qa="practice-weekly-rhythm-panel"]');
+    const rhythmHeader = document.querySelector('[data-qa="practice-weekly-rhythm-header"]');
+    const rhythmHeading = document.querySelector('[data-qa="practice-weekly-rhythm-heading"]');
+    const progressLinks = Array.from(document.querySelectorAll('a[href="/practice/progress"]'));
+    const progressLink = document.querySelector('[data-qa="practice-progress-link"]');
+
+    const rhythmInternalButtons = rhythmPanel ? Array.from(rhythmPanel.querySelectorAll('button')) : [];
+    const rhythmBodyLinks = rhythmPanel
+      ? Array.from(rhythmPanel.querySelectorAll('a')).filter((a) => !rhythmHeader?.contains(a))
+      : [];
+
+    return {
+      hasRecentPanel: !!recentPanel,
+      historyLinkInRecentHeader: Boolean(recentHeader && historyLink && recentHeader.contains(historyLink) && recentHeader.contains(recentHeading)),
+      historyLinkInRecentPanel: Boolean(recentPanel && historyLink && recentPanel.contains(historyLink)),
+      historyLinkCount: historyLinks.length,
+      historyHref: historyLink?.getAttribute('href') || null,
+      hasRhythmPanel: !!rhythmPanel,
+      progressLinkInRhythmHeader: Boolean(rhythmHeader && progressLink && rhythmHeader.contains(progressLink) && rhythmHeader.contains(rhythmHeading)),
+      progressLinkInRhythmPanel: Boolean(rhythmPanel && progressLink && rhythmPanel.contains(progressLink)),
+      progressLinkCount: progressLinks.length,
+      progressHref: progressLink?.getAttribute('href') || null,
+      rhythmInternalButtonCount: rhythmInternalButtons.length,
+      rhythmBodyLinkCount: rhythmBodyLinks.length,
+      quickLinksWrapperCount: document.querySelectorAll('[data-qa="practice-quick-links"]').length,
+      quickLinkCount: document.querySelectorAll('[data-qa="practice-quick-link"]').length,
+    };
+  })()`);
+
+  if (!practiceIa.hasRecentPanel || !practiceIa.historyLinkInRecentHeader || !practiceIa.historyLinkInRecentPanel || practiceIa.historyLinkCount !== 1 || practiceIa.historyHref !== '/practice/history') {
+    throw new Error(`PracticeHub Recently Practiced header contract failed: ${JSON.stringify(practiceIa)}`);
+  }
+  if (!practiceIa.hasRhythmPanel || !practiceIa.progressLinkInRhythmHeader || !practiceIa.progressLinkInRhythmPanel || practiceIa.progressLinkCount !== 1 || practiceIa.progressHref !== '/practice/progress') {
+    throw new Error(`PracticeHub Weekly Rhythm header contract failed: ${JSON.stringify(practiceIa)}`);
+  }
+  if (practiceIa.rhythmInternalButtonCount > 0 || practiceIa.rhythmBodyLinkCount > 0) {
+    throw new Error(`Weekly Rhythm must contain only its header Progress link (0 buttons, 0 body/footer links), got buttons=${practiceIa.rhythmInternalButtonCount}, bodyLinks=${practiceIa.rhythmBodyLinkCount}`);
+  }
+  if (practiceIa.quickLinksWrapperCount > 0 || practiceIa.quickLinkCount > 0) {
+    throw new Error(`PracticeHub must NOT render bottom PracticeQuickLink cards on /practice, found wrappers=${practiceIa.quickLinksWrapperCount}, cards=${practiceIa.quickLinkCount}`);
+  }
+  console.log(`  ✓ Practice Information Architecture: Recently Practiced & Weekly Rhythm own single header links, Weekly Rhythm body is action-free, bottom QuickLink removed.`);
+
+  // 2e. PracticeQuickLink Computed Visual & Hover Parity (Numis Dashboard Parity via DesignSystemPreview specimen)
+  await navigateAndWait(`${baseUrl}/design-system?demo=true`);
+  for (let i = 0; i < 40; i++) {
+    if (await ev('Boolean(document.querySelector("[data-qa=\'practice-quick-link\']"))')) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  // Scroll quick link specimen into view so coordinates and crop are cleanly inside viewport
+  await ev(`(() => {
+    const el = document.querySelector('[data-qa="practice-quick-link"]');
+    if (el) el.scrollIntoView({ behavior: 'instant', block: 'center' });
+  })()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  const quickLinkVisual = await ev(`(() => {
+    const ql = document.querySelector('[data-qa="practice-quick-link"]');
+    if (!ql) return null;
+    const cs = window.getComputedStyle(ql);
+    const rect = ql.getBoundingClientRect();
+    const icon = ql.querySelector('[data-qa="practice-quick-link-icon"]');
+    const iconCs = icon ? window.getComputedStyle(icon) : null;
+    const iconRect = icon ? icon.getBoundingClientRect() : null;
+    const title = ql.querySelector('[data-qa="practice-quick-link-title"]');
+    const titleCs = title ? window.getComputedStyle(title) : null;
+    const desc = ql.querySelector('[data-qa="practice-quick-link-description"]');
+    const descCs = desc ? window.getComputedStyle(desc) : null;
+    const arrow = ql.querySelector('[data-qa="practice-quick-link-arrow"]');
+    const arrowCs = arrow ? window.getComputedStyle(arrow) : null;
+    const arrowRect = arrow ? arrow.getBoundingClientRect() : null;
+
+    // Check that icon has NO background container / surround box
+    const iconParent = icon ? icon.parentElement : null;
+    const iconParentHasSurround = iconParent && (
+      iconParent.classList.contains('rounded-control') ||
+      iconParent.classList.contains('rounded-full') ||
+      iconParent.classList.contains('bg-brand-soft')
+    );
+
+    return {
+      radius: Math.round(parseFloat(cs.borderRadius)),
+      paddingTop: Math.round(parseFloat(cs.paddingTop)),
+      paddingBottom: Math.round(parseFloat(cs.paddingBottom)),
+      paddingLeft: Math.round(parseFloat(cs.paddingLeft)),
+      paddingRight: Math.round(parseFloat(cs.paddingRight)),
+      borderColor: cs.borderColor,
+      backgroundImage: cs.backgroundImage,
+      center: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
+      icon: iconRect ? {
+        width: Math.round(iconRect.width),
+        height: Math.round(iconRect.height),
+        hasSurround: !!iconParentHasSurround,
+      } : null,
+      title: titleCs ? {
+        fontSize: Math.round(parseFloat(titleCs.fontSize)),
+        fontWeight: parseInt(titleCs.fontWeight, 10),
+      } : null,
+      desc: descCs ? {
+        fontSize: Math.round(parseFloat(descCs.fontSize)),
+      } : null,
+      arrow: arrowRect ? {
+        width: Math.round(arrowRect.width),
+        height: Math.round(arrowRect.height),
+        left: arrowRect.left,
+        transform: arrowCs.transform,
+      } : null,
+    };
+  })()`);
+
+  if (!quickLinkVisual) throw new Error('PracticeQuickLink not found on /design-system');
+  if (quickLinkVisual.radius !== 16) {
+    throw new Error(`PracticeQuickLink radius is ${quickLinkVisual.radius}px (expected 16px / rounded-container)`);
+  }
+  if (quickLinkVisual.paddingTop !== 24 || quickLinkVisual.paddingLeft !== 24) {
+    throw new Error(`PracticeQuickLink padding is ${quickLinkVisual.paddingTop}px (expected 24px / p-6)`);
+  }
+  if (!quickLinkVisual.icon) throw new Error('PracticeQuickLink icon not found');
+  if (quickLinkVisual.icon.hasSurround) {
+    throw new Error('PracticeQuickLink must have direct icon without background surround box');
+  }
+  if (quickLinkVisual.icon.width !== 32 || quickLinkVisual.icon.height !== 32) {
+    throw new Error(`PracticeQuickLink icon size is ${quickLinkVisual.icon.width}x${quickLinkVisual.icon.height}px (expected 32x32px / h-8 w-8)`);
+  }
+  if (!quickLinkVisual.title || quickLinkVisual.title.fontSize !== 16) {
+    throw new Error(`PracticeQuickLink title fontSize is ${quickLinkVisual.title?.fontSize}px (expected 16px)`);
+  }
+  if (!quickLinkVisual.desc || quickLinkVisual.desc.fontSize !== 14) {
+    throw new Error(`PracticeQuickLink description fontSize is ${quickLinkVisual.desc?.fontSize}px (expected 14px)`);
+  }
+  if (!quickLinkVisual.arrow || quickLinkVisual.arrow.width !== 20 || quickLinkVisual.arrow.height !== 20) {
+    throw new Error(`PracticeQuickLink arrow size is ${quickLinkVisual.arrow?.width}x${quickLinkVisual.arrow?.height}px (expected 20x20px / h-5 w-5)`);
+  }
+
+  // Capture crop of Practice Quick Link specimen for human review
+  const qlCropRect = await ev(`(() => {
+    const el = document.querySelector('[data-qa="practice-quick-link"]');
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    return {
+      x: Math.max(0, r.left + window.scrollX - 10),
+      y: Math.max(0, r.top + window.scrollY - 10),
+      width: r.width + 20,
+      height: r.height + 20,
+    };
+  })()`);
+  if (qlCropRect) {
+    const { data: qlData } = await S('Page.captureScreenshot', {
+      format: 'png',
+      captureBeyondViewport: true,
+      clip: { x: qlCropRect.x, y: qlCropRect.y, width: qlCropRect.width, height: qlCropRect.height, scale: 1 },
+    });
+    fs.writeFileSync(path.join(OUT_DIR, 'crop-practice-quick-links.png'), Buffer.from(qlData, 'base64'));
+  }
+
+  // Hover over QuickLink
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: quickLinkVisual.center.x, y: quickLinkVisual.center.y });
+  await new Promise((r) => setTimeout(r, 350));
+
+  const quickLinkHover = await ev(`(() => {
+    const ql = document.querySelector('[data-qa="practice-quick-link"]');
+    if (!ql) return null;
+    const cs = window.getComputedStyle(ql);
+    const arrow = ql.querySelector('[data-qa="practice-quick-link-arrow"]');
+    const arrowCs = arrow ? window.getComputedStyle(arrow) : null;
+    const arrowRect = arrow ? arrow.getBoundingClientRect() : null;
+    let matrixTx = 0;
+    if (arrowCs && arrowCs.transform && arrowCs.transform !== 'none') {
+      matrixTx = new DOMMatrix(arrowCs.transform).m41;
+    }
+    return {
+      borderColor: cs.borderColor,
+      arrowTransform: arrowCs ? arrowCs.transform : null,
+      matrixTx,
+      rectDeltaX: arrowRect ? (arrowRect.left - ${quickLinkVisual.arrow.left}) : 0,
+    };
+  })()`);
+
+  if (!quickLinkHover) throw new Error('QuickLink hover element not found');
+  if (quickLinkHover.borderColor === quickLinkVisual.borderColor) {
+    throw new Error(`QuickLink hover must strengthen border (hover:border-brand/30), rest='${quickLinkVisual.borderColor}', hover='${quickLinkHover.borderColor}'`);
+  }
+  if (!quickLinkHover.arrowTransform || quickLinkHover.arrowTransform === 'none' || quickLinkHover.arrowTransform === quickLinkVisual.arrow.transform) {
+    throw new Error(`QuickLink arrow must translate rightward on hover, got transform: '${quickLinkHover.arrowTransform}'`);
+  }
+  if (quickLinkHover.matrixTx < 3 || quickLinkHover.matrixTx > 5 || quickLinkHover.rectDeltaX < 3 || quickLinkHover.rectDeltaX > 5) {
+    throw new Error(`QuickLink arrow must translate rightward by ~4px (translate-x-1), got matrixTx=${quickLinkHover.matrixTx}px, rectDeltaX=${quickLinkHover.rectDeltaX}px`);
+  }
+  console.log(`  ✓ PracticeQuickLink: 16px radius, 24px padding, 32px direct icon, 16px title, 14px description, 20px arrow, hover border & arrow +${quickLinkHover.matrixTx.toFixed(1)}px X-translation verified.`);
+
+  // 2f. Real Component Rendering Verification Across Practice Lifecycle States A-G
+  const setPracticeStoreAndReload = async (patch) => {
+    await ev(`(() => {
+      const raw = JSON.parse(localStorage.getItem('yueora-prototype') || '{}');
+      const st = raw.state || {};
+      localStorage.setItem('yueora-prototype', JSON.stringify({ ...raw, version: 9, state: { ...st, ...(${JSON.stringify(patch)}) } }));
+    })()`);
+    await navigateAndWait(`${baseUrl}/practice?demo=true`);
+    for (let i = 0; i < 40; i++) {
+      if (await ev('Boolean(document.querySelector("[data-qa=\'practice-dashboard\']"))')) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
+  const readLifecycleDom = async () => ev(`(() => ({
+    hasStats: Boolean(document.querySelector('[data-qa="practice-stat-cards"]')),
+    hasWeeklyRhythm: Boolean(document.querySelector('[data-qa="practice-weekly-rhythm-heading"]')),
+    heading: document.querySelector('[data-qa="practice-recent-heading"]')?.textContent?.trim() || null,
+    contextHref: document.querySelector('[data-qa="practice-recent-context-link"]')?.getAttribute('href') || null,
+    recentHeaderHasHistory: Boolean(document.querySelector('[data-qa="practice-recent-header"] [data-qa="practice-history-link"]')),
+    rhythmHeaderHasProgress: Boolean(document.querySelector('[data-qa="practice-weekly-rhythm-header"] [data-qa="practice-progress-link"]')),
+    historyLinks: document.querySelectorAll('a[href="/practice/history"]').length,
+    progressLinks: document.querySelectorAll('a[href="/practice/progress"]').length,
+    quickLinksWrapperCount: document.querySelectorAll('[data-qa="practice-quick-links"]').length,
+    quickLinkCount: document.querySelectorAll('[data-qa="practice-quick-link"]').length,
+    rows: document.querySelectorAll('[data-qa="practice-recent-row"]').length,
+    firstRowTitle: document.querySelector('[data-qa="practice-recent-row"]')?.innerText?.split('\\n')[0]?.trim() || null,
+    firstNoticeBtns: document.querySelectorAll('[data-qa="practice-first-session-notice"] a').length,
+    hasNoPlayable: Boolean(document.querySelector('[data-qa="practice-no-playable-notice"]')),
+    bodyText: document.body.innerText,
+  }))()`);
+
+  // Case A: 0 scores + 0 history
+  await setPracticeStoreAndReload({ scores: [], practiceActivities: [] });
+  const domA = await readLifecycleDom();
+  if (domA.hasStats || domA.hasWeeklyRhythm || domA.heading !== null || domA.historyLinks > 0 || domA.progressLinks > 0 || domA.quickLinksWrapperCount > 0 || domA.quickLinkCount > 0 || !domA.bodyText.includes('Welcome to Practice') || !domA.bodyText.includes('Add your first score')) {
+    throw new Error(`Lifecycle Case A failed: ${JSON.stringify(domA)}`);
+  }
+
+  // Case B: playable scores + 0 history
+  await setPracticeStoreAndReload({
+    practiceActivities: [],
+    scores: [{ id: 's-b1', title: 'Debussy Arabesque', composer: 'Debussy', ownership: 'mine', created: '2026-09-01' }],
+  });
+  const domB = await readLifecycleDom();
+  if (domB.hasStats || domB.hasWeeklyRhythm || domB.heading !== 'From your Repertoire' || domB.contextHref !== '/library' || domB.historyLinks > 0 || domB.progressLinks > 0 || domB.quickLinksWrapperCount > 0 || domB.quickLinkCount > 0 || domB.firstNoticeBtns !== 0 || domB.rows !== 1) {
+    throw new Error(`Lifecycle Case B failed: ${JSON.stringify(domB)}`);
+  }
+
+  // Case E (from spec §7): non-playable only + 0 history
+  await setPracticeStoreAndReload({
+    practiceActivities: [],
+    scores: [
+      { id: 's-e1', title: 'Shared View Only', composer: 'Bach', ownership: 'shared', permissions: { practice: false } },
+      { id: 's-e2', title: 'Saved Restricted', composer: 'Satie', ownership: 'saved', savedPermission: { canPractice: false } },
+    ],
+  });
+  const domE = await readLifecycleDom();
+  if (!domE.hasNoPlayable || domE.hasStats || domE.hasWeeklyRhythm || domE.historyLinks > 0 || domE.progressLinks > 0 || domE.quickLinksWrapperCount > 0 || domE.quickLinkCount > 0 || domE.bodyText.includes('Ready for your first session')) {
+    throw new Error(`Lifecycle Non-playable Repertoire failed: ${JSON.stringify(domE)}`);
+  }
+
+  // Case D/F/G check on live DOM: returning after 30 days with all scores deleted
+  await setPracticeStoreAndReload({
+    scores: [],
+    practiceActivities: [
+      { id: 'act-30d', ownerId: 'you', scoreId: 'old-id', scoreTitleSnapshot: 'Historical Etude Snapshot', completedAt: new Date(Date.now() - 30 * 86400_000).toISOString(), durationSeconds: 900 },
+    ],
+  });
+  const domDG = await readLifecycleDom();
+  if (!domDG.hasStats || !domDG.hasWeeklyRhythm || domDG.heading !== 'Recently Practiced' || !domDG.recentHeaderHasHistory || !domDG.rhythmHeaderHasProgress || domDG.historyLinks !== 1 || domDG.progressLinks !== 1 || domDG.quickLinksWrapperCount > 0 || domDG.quickLinkCount > 0 || domDG.firstRowTitle !== 'Historical Etude Snapshot' || !domDG.bodyText.includes('Add your first score')) {
+    throw new Error(`Lifecycle Deleted/Returning History failed: ${JSON.stringify(domDG)}`);
+  }
+
+  // PracticeProgress 4-week chart, unified title, and deleted-score Open link guard
+  await setPracticeStoreAndReload({
+    scores: [{ id: 's-live-1', title: 'Live Nocturne', composer: 'Chopin', ownership: 'mine', created: '2026-09-01' }],
+    practiceActivities: [
+      { id: 'act-live', ownerId: 'you', scoreId: 's-live-1', scoreTitleSnapshot: 'Live Nocturne', completedAt: new Date().toISOString(), durationSeconds: 600 },
+      { id: 'act-del', ownerId: 'you', scoreId: 's-gone-1', scoreTitleSnapshot: 'Deleted Etude Snapshot', completedAt: new Date(Date.now() - 10 * 86400_000).toISOString(), durationSeconds: 1200 },
+    ],
+  });
+  await navigateAndWait(`${baseUrl}/practice/progress?plan=pro&demo=true`);
+  for (let i = 0; i < 40; i++) {
+    if (await ev('Boolean(document.querySelector("[data-qa=\'practice-progress-four-weeks\']"))')) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const progressDom = await ev(`(() => {
+    const h1 = document.querySelector('h1')?.textContent?.trim() || null;
+    const fourWeeksEl = document.querySelector('[data-qa="practice-progress-four-weeks"]');
+    const chart = fourWeeksEl?.querySelector('[data-qa="practice-minutes-chart"]');
+    const chartBars = chart ? chart.querySelectorAll('[data-qa="practice-minutes-chart-label"]').length : 0;
+    const rows = Array.from(document.querySelectorAll('[data-qa="practice-progress-piece-row"]')).map((r) => ({
+      text: r.innerText,
+      hasOpenLink: Boolean(r.querySelector('a[data-qa="practice-progress-piece-open"]')),
+      unavailableText: r.querySelector('[data-qa="practice-progress-piece-unavailable"]')?.textContent?.trim() || null,
+    }));
+    return {
+      h1,
+      hasLastFourWeeks: Boolean(fourWeeksEl && fourWeeksEl.innerText.includes('Last four weeks')),
+      hasLastSevenDays: document.body.innerText.includes('Last seven days'),
+      chartBars,
+      rows,
+    };
+  })()`);
+  if (
+    progressDom.h1 !== 'Progress & insights' ||
+    !progressDom.hasLastFourWeeks ||
+    progressDom.hasLastSevenDays ||
+    progressDom.chartBars !== 4 ||
+    progressDom.rows.length !== 2 ||
+    !progressDom.rows.some((r) => r.text.includes('Live Nocturne') && r.hasOpenLink) ||
+    !progressDom.rows.some((r) => r.text.includes('Deleted Etude Snapshot') && !r.hasOpenLink && r.unavailableText === 'Removed')
+  ) {
+    throw new Error(`PracticeProgress 4-week / deleted-score check failed: ${JSON.stringify(progressDom)}`);
+  }
+
+  // Restore clean seed state before continuing remaining checks
+  await ev(`localStorage.removeItem('yueora-prototype')`);
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  console.log('  ✓ Live Practice Lifecycle & PracticeProgress DOM Verification (States A, B, Non-Playable, Deleted + Returning History, 4-Week Chart, Open Guard) passed.');
+
+  // Reset mouse position & scroll back to top
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  await ev('window.scrollTo(0, 0)');
+  await new Promise((r) => setTimeout(r, 100));
+
+  // 3. Settings Card (1440px)
+  await navigateAndWait(`${baseUrl}/settings/account?demo=true`);
+  const settingsData = await ev(`(() => {
+    const page = document.querySelector('[data-qa="settings-page"]');
+    const card = document.querySelector('[data-qa="settings-card"]');
+    const cardCs = card ? window.getComputedStyle(card) : null;
+    return {
+      hasPage: !!page,
+      hasCard: !!card,
+      radius: cardCs ? parseFloat(cardCs.borderRadius) : 0,
+      borderWidth: cardCs ? parseFloat(cardCs.borderWidth) : 0,
+      paddingLeft: cardCs ? parseFloat(cardCs.paddingLeft) : 0,
+    };
+  })()`);
+
+  if (!settingsData.hasPage || !settingsData.hasCard) {
+    throw new Error('Settings must contain data-qa="settings-page" and data-qa="settings-card"');
+  }
+  if (Math.round(settingsData.radius) !== 16) {
+    throw new Error(`Settings card must use rounded-container (16px), got: ${settingsData.radius}px`);
+  }
+  if (settingsData.borderWidth <= 0) {
+    throw new Error(`Settings card must have a visible border, got: ${settingsData.borderWidth}px`);
+  }
+  if (settingsData.paddingLeft < 16) {
+    throw new Error(`Settings card padding must be >= 16px, got: ${settingsData.paddingLeft}px`);
+  }
+  console.log(`  ✓ Settings Page: canonical 16px Surface card verified (radius=${settingsData.radius}px, border=${settingsData.borderWidth}px, padding=${settingsData.paddingLeft}px).`);
+
+  // 3b. HelpCenterShell Independence, PublicShell Global Nav, ContactSupportDialog Validation, Auth States & Search Entry
+  await ev(`localStorage.removeItem('yueora_demo_auth')`);
+  await navigateAndWait(`${baseUrl}/pricing`);
+  const publicShellHelpState = await ev(`(() => ({
+    hasPublicHelpNav: Boolean(document.querySelector('[data-qa="public-desktop-help-link"]')),
+    footerHelpText: document.querySelector('[data-qa="public-footer-help-link"]')?.textContent?.trim() || null,
+    hasPublicAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
+  }))()`);
+  if (!publicShellHelpState.hasPublicHelpNav || publicShellHelpState.footerHelpText !== 'Help & Support' || publicShellHelpState.hasPublicAccountTrigger) {
+    throw new Error(`PublicShell Help navigation check failed on /pricing: ${JSON.stringify(publicShellHelpState)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/help`);
+  const helpHomeLoggedOut = await ev(`(() => {
+    const h1 = document.querySelector('h1')?.textContent?.trim();
+    const pageContainer = document.querySelector('[data-qa="help-center-page"]');
+    const popularLinks = Array.from(document.querySelectorAll('[data-qa="help-popular-link"]'));
+    const topicCards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
+    const cardTop0 = topicCards[0] ? Math.round(topicCards[0].getBoundingClientRect().top) : 0;
+    const firstRowCols = topicCards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - cardTop0) < 15).length;
+    const headerText = document.querySelector('[data-qa="help-center-header"]')?.innerText || '';
+    const footerText = document.querySelector('[data-qa="help-center-footer"]')?.innerText || '';
+    return {
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      hasHelpHeader: Boolean(document.querySelector('[data-qa="help-center-header"]')),
+      hasHelpFooter: Boolean(document.querySelector('[data-qa="help-center-footer"]')),
+      hasHeaderBrand: Boolean(document.querySelector('[data-qa="help-header-brand-link"]')),
+      hasHeaderHome: Boolean(document.querySelector('[data-qa="help-header-home-link"]')),
+      hasHeaderSearchOnHome: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      headerHasMarketingNav: /The Lifecycle|Personal Repertoire|Pricing|About/i.test(headerText),
+      hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"]')),
+      hasHelpAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+      hasHelpLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
+      footerHasManifesto: footerText.includes('Bring the music that already matters'),
+      footerHasLinks: footerText.includes('Contact Support') && footerText.includes('Privacy') && footerText.includes('Terms') && footerText.includes('Back to Yueora'),
+      h1,
+      containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
+      popularCount: popularLinks.length,
+      topicCards: topicCards.map((c) => ({
+        topic: c.getAttribute('data-topic'),
+        countText: c.querySelector('[data-qa="help-topic-card-count"]')?.textContent?.trim() || '',
+      })),
+      firstRowCols,
+      hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-support"]')),
+    };
+  })()`);
+  const totalCardArticles = helpHomeLoggedOut.topicCards.reduce(
+    (sum, item) => sum + (parseInt(item.countText, 10) || 0),
+    0
+  );
+  if (
+    !helpHomeLoggedOut.hasHelpShell ||
+    !helpHomeLoggedOut.hasHelpHeader ||
+    !helpHomeLoggedOut.hasHelpFooter ||
+    !helpHomeLoggedOut.hasHeaderBrand ||
+    !helpHomeLoggedOut.hasHeaderHome ||
+    helpHomeLoggedOut.hasHeaderSearchOnHome ||
+    helpHomeLoggedOut.headerHasMarketingNav ||
+    helpHomeLoggedOut.hasMarketingHamburger ||
+    helpHomeLoggedOut.hasHelpAccountTrigger ||
+    !helpHomeLoggedOut.hasHelpLoginLink ||
+    helpHomeLoggedOut.footerHasManifesto ||
+    !helpHomeLoggedOut.footerHasLinks ||
+    helpHomeLoggedOut.h1 !== 'Help & Support' ||
+    helpHomeLoggedOut.containerWidth < 900 ||
+    helpHomeLoggedOut.popularCount !== 5 ||
+    helpHomeLoggedOut.topicCards.length !== 7 ||
+    helpHomeLoggedOut.firstRowCols !== 3 ||
+    totalCardArticles !== 40 ||
+    !helpHomeLoggedOut.hasContactBtn
+  ) {
+    throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
+  }
+
+  // Test ContactSupportDialog native HTML5 form validation from HelpCenterFooter (invalid empty/email inputs vs valid draft)
+  await ev(`document.querySelector('[data-qa="help-footer-contact-support"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const validationMatrix = await ev(`(() => {
+    const form = document.querySelector('[data-qa="contact-support-form"]');
+    const topicEl = document.querySelector('#support-topic');
+    const msgEl = document.querySelector('#support-msg');
+    const emailEl = document.querySelector('#support-email');
+    const submitBtn = document.querySelector('[data-qa="support-submit-button"]');
+    if (!form || !topicEl || !msgEl || !emailEl || !submitBtn) return { missing: true };
+
+    const setVal = (el, val) => {
+      const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const runCase = (t, m, e) => {
+      setVal(topicEl, t);
+      setVal(msgEl, m);
+      setVal(emailEl, e);
+      submitBtn.click();
+      return {
+        formValid: form.checkValidity(),
+        emailValid: emailEl.validity.valid,
+        sentShown: Boolean(document.querySelector('[data-qa="contact-support-sent"]')),
+      };
+    };
+
+    const submitType = submitBtn.getAttribute('type');
+    const inForm = form.contains(submitBtn);
+    const submitDisabled = submitBtn.disabled;
+    const cEmptyTopic = runCase('', 'Need help', 'alex@example.com');
+    const cEmptyMsg = runCase('Question', '', 'alex@example.com');
+    const cEmptyEmail = runCase('Question', 'Need help', '');
+    const cBadEmailNoAt = runCase('Question', 'Need help', 'abc');
+    const cBadEmailNoHost = runCase('Question', 'Need help', 'abc@');
+    setVal(topicEl, 'Question');
+    setVal(msgEl, 'Need help');
+    setVal(emailEl, 'abc');
+    emailEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+    const enterInvalidBlocked = !document.querySelector('[data-qa="contact-support-sent"]');
+    // Verify valid state prepares cleanly without firing external mailto handler in headless CDP
+    setVal(topicEl, 'Valid support topic');
+    setVal(msgEl, 'Valid support message');
+    setVal(emailEl, 'alex@example.com');
+    const cValidReady = {
+      formValid: form.checkValidity(),
+      emailValid: emailEl.validity.valid,
+    };
+
+    return {
+      submitType,
+      inForm,
+      submitDisabled,
+      cEmptyTopic,
+      cEmptyMsg,
+      cEmptyEmail,
+      cBadEmailNoAt,
+      cBadEmailNoHost,
+      enterInvalidBlocked,
+      cValidReady,
+    };
+  })()`);
+  if (
+    validationMatrix.missing ||
+    validationMatrix.submitType !== 'submit' ||
+    !validationMatrix.inForm ||
+    validationMatrix.submitDisabled ||
+    validationMatrix.cEmptyTopic.formValid || validationMatrix.cEmptyTopic.sentShown ||
+    validationMatrix.cEmptyMsg.formValid || validationMatrix.cEmptyMsg.sentShown ||
+    validationMatrix.cEmptyEmail.formValid || validationMatrix.cEmptyEmail.sentShown ||
+    validationMatrix.cBadEmailNoAt.emailValid || validationMatrix.cBadEmailNoAt.sentShown ||
+    validationMatrix.cBadEmailNoHost.emailValid || validationMatrix.cBadEmailNoHost.sentShown ||
+    !validationMatrix.enterInvalidBlocked ||
+    !validationMatrix.cValidReady.formValid || !validationMatrix.cValidReady.emailValid
+  ) {
+    throw new Error(`ContactSupportDialog native validation matrix failed: ${JSON.stringify(validationMatrix)}`);
+  }
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await new Promise((r) => setTimeout(r, 150));
+
+  // Click Topic Card ("Troubleshooting") -> navigates cleanly via ?topic= and supports All topics return
+  await ev(`document.querySelector('[data-qa="help-topic-card"][data-topic="Troubleshooting"] a')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const tsTopicState = await ev(`({
+    search: window.location.search,
+    heading: document.querySelector('#help-selected-topic-heading')?.textContent?.trim(),
+    articles: Array.from(document.querySelectorAll('[data-qa="help-topic-articles"] [data-qa="help-article-link"]')).map((a) => a.innerText),
+    hasAllTopicsBack: Boolean(document.querySelector('[data-qa="help-back-all-topics"]')),
+  })`);
+  if (
+    !tsTopicState.search.includes('Troubleshooting') ||
+    tsTopicState.heading !== 'Troubleshooting' ||
+    tsTopicState.articles.length < 4 ||
+    !tsTopicState.hasAllTopicsBack
+  ) {
+    throw new Error(`Help Troubleshooting topic drilldown check failed: ${JSON.stringify(tsTopicState)}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-back-all-topics"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Test global search across categories/types using body/file-size keyword ("50 MB") + empty state recovery
+  await ev(`(() => {
+    const input = document.querySelector('#help-search-input');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, '50 MB');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const helpSearchHits = await ev(`(() => ({
+    summary: document.querySelector('[data-qa="help-search-summary"]')?.textContent?.trim(),
+    hrefs: Array.from(document.querySelectorAll('[data-qa="help-search-results"] [data-qa="help-article-link"]')).map((a) => a.getAttribute('href')),
+  }))()`);
+  if (!helpSearchHits.hrefs.includes('/help/supported-formats') || !helpSearchHits.hrefs.includes('/help/import-upload-issues')) {
+    throw new Error(`Help global multi-type search check failed: ${JSON.stringify(helpSearchHits)}`);
+  }
+
+  await ev(`(() => {
+    const input = document.querySelector('#help-search-input');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'zzznonexistentquery');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const helpEmptyText = await ev(`document.querySelector('[data-qa="help-search-empty"]')?.innerText || ''`);
+  if (!helpEmptyText.includes('No articles found') || !helpEmptyText.includes('Try different keywords or browse topics below.')) {
+    throw new Error(`Help search empty state check failed: ${helpEmptyText}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 150));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-topic-grid"]'))`))) {
+    throw new Error('Help clear search button failed to restore Popular Questions & 7 Topic Cards');
+  }
+
+  // Test authenticated UserAccountMenu inside HelpCenterHeader (/help?demo=true) + Sign out
+  await navigateAndWait(`${baseUrl}/help?demo=true`);
+  const helpAuthDesktop = await ev(`(() => ({
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+    hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+    hasOpenYueora: Boolean(document.querySelector('[data-qa="help-header-open-yueora"]')),
+    hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
+  }))()`);
+  if (!helpAuthDesktop.hasHelpShell || !helpAuthDesktop.hasAccountTrigger || !helpAuthDesktop.hasOpenYueora || helpAuthDesktop.hasLoginLink) {
+    throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
+  }
+  const acctTriggerCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!acctTriggerCenter) throw new Error('help-account-trigger bounding box missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 250));
+  const acctMenuText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
+  if (!acctMenuText.includes('Account') || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
+    throw new Error(`HelpCenter UserAccountMenu items check failed: ${acctMenuText}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-signout-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const postLogoutState = await ev(`({
+    hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+    hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
+  })`);
+  if (postLogoutState.hasAccountTrigger || !postLogoutState.hasLoginLink) {
+    throw new Error(`HelpCenter UserAccountMenu logout check failed: ${JSON.stringify(postLogoutState)}`);
+  }
+
+  // Test Authenticated AppShell Global Help Menu (Desktop toolbar -> Help & Support + Contact Support)
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+  const helpBtnCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="desktop-help-menu-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!helpBtnCenter) throw new Error('AppShell desktop-help-menu-trigger missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpBtnCenter.x, y: helpBtnCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpBtnCenter.x, y: helpBtnCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 200));
+  const desktopHelpMenuState = await ev(`({
+    expanded: document.querySelector('[data-qa="desktop-help-menu-trigger"]')?.getAttribute('aria-expanded'),
+    hasHelpLink: Boolean(document.querySelector('[data-qa="global-help-support-link"]')),
+    hasContactItem: Boolean(document.querySelector('[data-qa="global-contact-support-item"]')),
+  })`);
+  if (desktopHelpMenuState.expanded !== 'true' || !desktopHelpMenuState.hasHelpLink || !desktopHelpMenuState.hasContactItem) {
+    throw new Error(`AppShell desktop Help dropdown failed: ${JSON.stringify(desktopHelpMenuState)}`);
+  }
+  await ev(`document.querySelector('[data-qa="global-contact-support-item"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg'))`))) {
+    throw new Error('AppShell global Contact Support dialog failed to open');
+  }
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await new Promise((r) => setTimeout(r, 150));
+
+  // Verify Guide (/help/add-first-score) & Troubleshooting (/help/recognition-failure) detail rendering + Search Help entry -> /help#help-search focus
+  await navigateAndWait(`${baseUrl}/help/recognition-failure`);
+  const tsDetail = await ev(`(() => {
+    const pageEl = document.querySelector('[data-qa="help-article-page"]');
+    return {
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      articleWidth: pageEl ? Math.round(pageEl.getBoundingClientRect().width) : 0,
+      hasHeaderSearchLink: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
+      hasProblem: Boolean(document.querySelector('[data-qa="help-ts-problem"]')),
+      hasCauses: Boolean(document.querySelector('[data-qa="help-ts-causes"]')),
+      hasFixes: Boolean(document.querySelector('[data-qa="help-ts-fixes"]')),
+      relatedCount: document.querySelectorAll('[data-qa="help-related-link"]').length,
+    };
+  })()`);
+  if (
+    !tsDetail.hasHelpShell ||
+    tsDetail.articleWidth > 760 ||
+    !tsDetail.hasHeaderSearchLink ||
+    tsDetail.typeBadge !== 'Troubleshooting' ||
+    !tsDetail.hasProblem ||
+    !tsDetail.hasCauses ||
+    !tsDetail.hasFixes ||
+    tsDetail.relatedCount === 0
+  ) {
+    throw new Error(`Troubleshooting HelpArticle detail check failed: ${JSON.stringify(tsDetail)}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-feedback-yes"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 100));
+  const feedbackState = await ev(`({
+    pressed: document.querySelector('[data-qa="help-feedback-yes"]')?.getAttribute('aria-pressed'),
+    status: document.querySelector('[data-qa="help-feedback-status"]')?.textContent?.trim(),
+  })`);
+  if (feedbackState.pressed !== 'true' || !feedbackState.status?.includes('noted for this session')) {
+    throw new Error(`HelpArticle feedback interaction failed: ${JSON.stringify(feedbackState)}`);
+  }
+
+  // Click Search Help header link from article page -> returns to /help#help-search and focuses search input
+  await ev(`document.querySelector('[data-qa="help-header-search-link"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const searchJump = await ev(`({
+    path: window.location.pathname,
+    hash: window.location.hash,
+    activeId: document.activeElement?.id || null,
+  })`);
+  if (searchJump.path !== '/help' || searchJump.hash !== '#help-search' || searchJump.activeId !== 'help-search-input') {
+    throw new Error(`Search Help header entry navigation/focus failed: ${JSON.stringify(searchJump)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/help/add-first-score`);
+  const guideDetail = await ev(`(() => ({
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+    typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
+    hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
+    stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
+  }))()`);
+  if (!guideDetail.hasHelpShell || guideDetail.typeBadge !== 'Guide' || !guideDetail.hasPrereqs || guideDetail.stepCount < 3) {
+    throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
+  }
+  console.log('  ✓ HelpCenterShell Independence, 7 Topic Cards, ContactSupportDialog Native Validation, Search Entry, Auth UserAccountMenu & AppShell Help menu verified.');
+
+  // 4. Mobile Navigation & Header Feature Reachability (390px)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  const mobileNavData = await ev(`(() => {
+    const nav = document.querySelector('[data-qa="mobile-navigation"]');
+    const slots = nav ? Array.from(nav.querySelectorAll('[data-qa="mobile-nav-slot"]')) : [];
+    const widths = slots.map(s => s.getBoundingClientRect().width);
+    const scrollWidth = document.documentElement.scrollWidth;
+    const clientWidth = document.documentElement.clientWidth;
+    return {
+      hasNav: !!nav,
+      slotCount: slots.length,
+      widths,
+      delta: widths.length > 0 ? (Math.max(...widths) - Math.min(...widths)) : 999,
+      hasHorizontalOverflow: scrollWidth > clientWidth,
+    };
+  })()`);
+
+  if (!mobileNavData.hasNav) {
+    throw new Error('Mobile navigation must be rendered at 390px viewport');
+  }
+  if (mobileNavData.slotCount !== 4) {
+    throw new Error(`Mobile navigation must feature 4 slots, found: ${mobileNavData.slotCount}`);
+  }
+  if (mobileNavData.delta > 4) {
+    throw new Error(`Mobile navigation slot width delta is too large: ${mobileNavData.delta.toFixed(2)}px (expected <= 4px, widths: ${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')})`);
+  }
+  if (mobileNavData.hasHorizontalOverflow) {
+    throw new Error('Mobile viewport has horizontal overflow at 390px');
+  }
+  console.log(`  ✓ Mobile Navigation: 4 equal-width slots verified (delta=${mobileNavData.delta.toFixed(2)}px, widths: [${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')}]).`);
+
+  // 4b. MobileNav Computed Style Invariants (Section 67)
+  const mobileNavComputed = await ev(`(() => {
+    const nav = document.querySelector('[data-qa="mobile-navigation"]');
+    if (!nav) return null;
+    const cs = window.getComputedStyle(nav);
+    const label = nav.querySelector('.type-mobile-nav') || nav.querySelector('span');
+    const labelCs = label ? window.getComputedStyle(label) : null;
+    return {
+      boxShadow: cs.boxShadow,
+      borderTopWidth: parseFloat(cs.borderTopWidth),
+      label: labelCs ? {
+        fontSize: labelCs.fontSize,
+        fontFamily: labelCs.fontFamily,
+      } : null,
+    };
+  })()`);
+  if (!mobileNavComputed) throw new Error('Mobile navigation not found for computed style check');
+  if (mobileNavComputed.boxShadow !== 'none') {
+    throw new Error(`Mobile navigation must not have overlay shadow, got: ${mobileNavComputed.boxShadow}`);
+  }
+  if (mobileNavComputed.borderTopWidth <= 0) {
+    throw new Error(`Mobile navigation must have a top border, got: ${mobileNavComputed.borderTopWidth}px`);
+  }
+  if (mobileNavComputed.label && Math.round(parseFloat(mobileNavComputed.label.fontSize)) !== 10) {
+    throw new Error(`Mobile navigation label fontSize is ${mobileNavComputed.label.fontSize} (expected 10px / type-mobile-nav)`);
+  }
+  console.log(`  ✓ Mobile Navigation: 10px label, no overlay shadow, borderTop verified.`);
+
+  // 5. Mobile Header Feature Reachability (390px)
+  const mobileHeaderData = await ev(`(() => {
+    const searchTrigger = document.querySelector('[data-qa="mobile-search-trigger"]');
+    const helpTrigger = document.querySelector('[data-qa="mobile-help-menu-trigger"]');
+    const notifLink = document.querySelector('[data-qa="mobile-notifications-link"]');
+    const notifBadge = document.querySelector('[data-qa="mobile-notification-badge"]');
+    const accountTrigger = document.querySelector('[data-qa="mobile-account-trigger"]');
+    return {
+      hasSearch: !!searchTrigger,
+      hasHelp: !!helpTrigger,
+      hasNotif: !!notifLink,
+      hasBadge: !!notifBadge,
+      hasAccount: !!accountTrigger,
+    };
+  })()`);
+
+  if (!mobileHeaderData.hasSearch) throw new Error('Mobile header missing search trigger [data-qa="mobile-search-trigger"]');
+  if (!mobileHeaderData.hasHelp) throw new Error('Mobile header missing help menu trigger [data-qa="mobile-help-menu-trigger"]');
+  if (!mobileHeaderData.hasNotif) throw new Error('Mobile header missing notifications link [data-qa="mobile-notifications-link"]');
+  if (!mobileHeaderData.hasBadge) throw new Error('Mobile header missing notification badge [data-qa="mobile-notification-badge"]');
+  if (!mobileHeaderData.hasAccount) throw new Error('Mobile header missing account trigger [data-qa="mobile-account-trigger"]');
+
+  // Open mobile Help menu to verify Help & Support + Contact Support reachability, then Escape
+  const mobileHelpCoords = await ev(`(() => {
+    const btn = document.querySelector('[data-qa="mobile-help-menu-trigger"]');
+    const r = btn?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (mobileHelpCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: mobileHelpCoords.x, y: mobileHelpCoords.y, button: 'left', clickCount: 1 });
+    await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mobileHelpCoords.x, y: mobileHelpCoords.y, button: 'left', clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 250));
+    const mHelpText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
+    if (!mHelpText.includes('Help & Support') || !mHelpText.includes('Contact Support')) {
+      throw new Error(`Mobile AppShell Help dropdown missing items: ${mHelpText}`);
+    }
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  // Click mobile account menu to verify Account, Help & Support, and Sign out reachability
+  const accountTriggerCoords = await ev(`(() => {
+    const btn = document.querySelector('[data-qa="mobile-account-trigger"]');
+    if (!btn) return null;
+    const r = btn.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (accountTriggerCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: accountTriggerCoords.x, y: accountTriggerCoords.y, button: 'left', clickCount: 1 });
+    await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: accountTriggerCoords.x, y: accountTriggerCoords.y, button: 'left', clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 400));
+
+    const menuItems = await ev(`(() => {
+      const text = document.body.innerText;
+      return {
+        hasAccountLink: text.includes('Account'),
+        hasHelpLink: text.includes('Help & Support'),
+        hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
+      };
+    })()`);
+
+    if (!menuItems.hasAccountLink || !menuItems.hasHelpLink || !menuItems.hasSignout) {
+      throw new Error(`Mobile account menu items missing: Account=${menuItems.hasAccountLink}, Help=${menuItems.hasHelpLink}, Signout=${menuItems.hasSignout}`);
+    }
+    console.log(`  ✓ Mobile feature reachability verified: Search, Help menu, Notifications with badge, Account menu with Account, Help & Support, and Sign out.`);
+
+    // Close menu
+    await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await new Promise((r) => setTimeout(r, 200));
+  }
+
+  // 5b. Public Mobile Header Account + Hamburger Non-Overlap & PublicMobileMenu Help Link (390px & 320px)
+  await navigateAndWait(`${baseUrl}/pricing?demo=true`);
+  const pubMobAuth = await ev(`(() => {
+    const acct = document.querySelector('[data-qa="public-account-trigger"]');
+    const burger = document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]');
+    const rA = acct?.getBoundingClientRect();
+    const rB = burger?.getBoundingClientRect();
+    return {
+      hasAcct: Boolean(acct),
+      hasBurger: Boolean(burger),
+      rA: rA ? { left: Math.round(rA.left), right: Math.round(rA.right) } : null,
+      rB: rB ? { left: Math.round(rB.left), right: Math.round(rB.right) } : null,
+      noOverlap: Boolean(rA && rB && rA.right <= rB.left + 1),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  })()`);
+  if (!pubMobAuth.hasAcct || !pubMobAuth.hasBurger || !pubMobAuth.noOverlap || pubMobAuth.overflow) {
+    throw new Error(`Public mobile authenticated header check failed: ${JSON.stringify(pubMobAuth)}`);
+  }
+  await ev(`document.querySelector('header button[aria-label="Open menu"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const mobHelpLinkVisible = await ev(`Boolean(document.querySelector('[data-qa="public-mobile-help-link"]'))`);
+  if (!mobHelpLinkVisible) throw new Error('PublicMobileMenu missing Help & Support link [data-qa="public-mobile-help-link"]');
+  await ev(`document.querySelector('[data-qa="public-mobile-help-link"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const mobHelpNav = await ev(`({
+    path: window.location.pathname,
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+    hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')),
+    acctTouchHeight: Math.round(document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect()?.height || 0),
+    firstRowCols: (() => {
+      const cards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
+      const t0 = cards[0] ? Math.round(cards[0].getBoundingClientRect().top) : 0;
+      return cards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - t0) < 15).length;
+    })(),
+  })`);
+  if (
+    mobHelpNav.path !== '/help' ||
+    !mobHelpNav.hasHelpShell ||
+    mobHelpNav.hasMarketingHamburger ||
+    mobHelpNav.acctTouchHeight < 44 ||
+    mobHelpNav.firstRowCols !== 1
+  ) {
+    throw new Error(`PublicMobileMenu -> HelpCenterShell navigation check failed: ${JSON.stringify(mobHelpNav)}`);
+  }
+
+  // 320px Help Center & Troubleshooting overflow guard
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 568,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/help`);
+  const help320 = await ev(`({
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+    cardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
+  })`);
+  if (help320.overflow || !help320.hasHelpShell || help320.cardCount !== 7) {
+    throw new Error(`320px Help Center check failed: ${JSON.stringify(help320)}`);
+  }
+  await navigateAndWait(`${baseUrl}/help/recognition-failure`);
+  const helpTs320Overflow = await ev(`document.documentElement.scrollWidth > document.documentElement.clientWidth`);
+  if (helpTs320Overflow) {
+    throw new Error('320px HelpArticle Troubleshooting page caused horizontal overflow');
+  }
+  console.log('  ✓ Public Mobile -> HelpCenterShell navigation (44px mobile touch, zero marketing hamburger) and 320px zero-overflow verified.');
+
+  // 6. Responsive Breakpoint md (768px)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 768,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+
+  const mdBreakpoint = await ev(`(() => {
+    const aside = document.querySelector('[data-qa="desktop-sidebar"]') || document.querySelector('aside');
+    const asideCs = aside ? window.getComputedStyle(aside) : null;
+    const asideRect = aside ? aside.getBoundingClientRect() : null;
+    const mobileNav = document.querySelector('[data-qa="mobile-navigation"]');
+    const mobileNavCs = mobileNav ? window.getComputedStyle(mobileNav) : null;
+    const mobileHeader = document.querySelector('header');
+    const mobileHeaderCs = mobileHeader ? window.getComputedStyle(mobileHeader) : null;
+    const scrollWidth = document.documentElement.scrollWidth;
+    const innerWidth = window.innerWidth;
+
+    return {
+      asideDisplay: asideCs ? asideCs.display : 'none',
+      asideWidth: asideRect ? Math.round(asideRect.width) : 0,
+      mobileNavDisplay: mobileNavCs ? mobileNavCs.display : 'none',
+      mobileHeaderDisplay: mobileHeaderCs ? mobileHeaderCs.display : 'none',
+      hasHorizontalOverflow: scrollWidth > innerWidth,
+    };
+  })()`);
+
+  if (mdBreakpoint.asideDisplay === 'none' || Math.abs(mdBreakpoint.asideWidth - 256) > 4) {
+    throw new Error(`Desktop sidebar must be displayed at 768px (md), got display=${mdBreakpoint.asideDisplay}, width=${mdBreakpoint.asideWidth}`);
+  }
+  if (mdBreakpoint.mobileNavDisplay !== 'none') {
+    throw new Error(`Mobile navigation must be hidden at 768px (md), got display=${mdBreakpoint.mobileNavDisplay}`);
+  }
+  if (mdBreakpoint.mobileHeaderDisplay !== 'none') {
+    throw new Error(`Mobile header must be hidden at 768px (md), got display=${mdBreakpoint.mobileHeaderDisplay}`);
+  }
+  if (mdBreakpoint.hasHorizontalOverflow) {
+    throw new Error(`Horizontal overflow at 768px breakpoint`);
+  }
+  console.log(`  ✓ 768px (md) Breakpoint verified: Desktop sidebar visible (256px), mobile header and nav hidden, zero overflow.`);
+
+  // 7. Mobile (390px) Card Interaction Parity (/library ScoreCard & /practice StatCard)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 390,
+    height: 844,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+  const mobileLibRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    if (!card) return null;
+    card.scrollIntoView({ block: 'center' });
+    const r = card.getBoundingClientRect();
+    return { top: r.top, cx: r.left + r.width / 2, cy: r.top + r.height / 2, overflow: document.documentElement.scrollWidth > window.innerWidth };
+  })()`);
+  if (!mobileLibRest || mobileLibRest.overflow) {
+    throw new Error(`Mobile (390px) /library card missing or horizontal overflow detected`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mobileLibRest.cx, y: mobileLibRest.cy });
+  await new Promise((r) => setTimeout(r, 350));
+  const mobileLibHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="score-card"]');
+    const cs = window.getComputedStyle(card);
+    const r = card.getBoundingClientRect();
+    return { deltaTop: Math.abs(r.top - ${mobileLibRest.top}), transform: cs.transform };
+  })()`);
+  if (mobileLibHover.transform !== 'none' || mobileLibHover.deltaTop > 0.5) {
+    throw new Error(`Mobile /library ScoreCard hover must preserve transform: none (deltaTop=0), got ${JSON.stringify(mobileLibHover)}`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  const mobilePracRest = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]');
+    if (!card) return null;
+    card.scrollIntoView({ block: 'center' });
+    const r = card.getBoundingClientRect();
+    return { top: r.top, cx: r.left + r.width / 2, cy: r.top + r.height / 2, overflow: document.documentElement.scrollWidth > window.innerWidth };
+  })()`);
+  if (!mobilePracRest || mobilePracRest.overflow) {
+    throw new Error(`Mobile (390px) /practice StatCard missing or horizontal overflow detected`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: mobilePracRest.cx, y: mobilePracRest.cy });
+  await new Promise((r) => setTimeout(r, 350));
+  const mobilePracHover = await ev(`(() => {
+    const card = document.querySelector('[data-qa="practice-stat-card"]');
+    const cs = window.getComputedStyle(card);
+    const r = card.getBoundingClientRect();
+    return { deltaTop: Math.abs(r.top - ${mobilePracRest.top}), transform: cs.transform };
+  })()`);
+  if (mobilePracHover.transform !== 'none' || mobilePracHover.deltaTop > 0.5) {
+    throw new Error(`Mobile /practice StatCard hover must preserve transform: none (deltaTop=0), got ${JSON.stringify(mobilePracHover)}`);
+  }
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+  console.log(`  ✓ Mobile (390px) Card Runtime Parity verified (/library ScoreCard & /practice StatCard: transform=none, deltaTop=0, zero overflow).`);
+
+  // Reset viewport to desktop
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 1440,
+    height: 900,
+    deviceScaleFactor: 1,
+    mobile: false,
+    dontSetVisibleSize: false,
+  });
+
+  console.log(`✅ All page-level visual transplant structural assertions passed.\n`);
 }
 
 async function captureAndValidateTarget(client, target, baseUrl) {
@@ -586,12 +4207,31 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   await S('Page.navigate', { url: fullUrl });
   await Promise.race([loaded, new Promise((r) => setTimeout(r, 12000))]);
 
-  // Wait for fonts and app rendering
+  // Wait for fonts and app rendering (ignore Suspense RouteLoading text; reload once if Vite optimizeDeps invalidated a lazy chunk)
+  const isRouteMountedExpr = `(() => {
+    const root = document.querySelector("#root");
+    if (!root || root.children.length === 0) return false;
+    const t = document.body ? document.body.innerText.trim() : "";
+    return t.length > 0 && t !== "Opening score…" && t !== "Preparing your music space…";
+  })()`;
   await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
-  for (let i = 0; i < 40; i++) {
-    const mounted = await ev('Boolean(document.querySelector("#root")?.children?.length > 0)');
+  let mounted = false;
+  for (let i = 0; i < 60; i++) {
+    mounted = await ev(isRouteMountedExpr);
     if (mounted) break;
     await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!mounted) {
+    await new Promise((r) => setTimeout(r, 1200));
+    const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+    await S('Page.reload', { ignoreCache: true });
+    await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    for (let i = 0; i < 60; i++) {
+      mounted = await ev(isRouteMountedExpr);
+      if (mounted) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
   await new Promise((r) => setTimeout(r, 300));
 
@@ -631,6 +4271,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const coords = await ev(`(() => {
         const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Primary Action');
         if (!btn) return null;
+        btn.scrollIntoView({ block: 'center', inline: 'center' });
         const r = btn.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
@@ -643,6 +4284,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const coords = await ev(`(() => {
         const btn = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Secondary Action');
         if (!btn) return null;
+        btn.scrollIntoView({ block: 'center', inline: 'center' });
         const r = btn.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
@@ -655,6 +4297,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const coords = await ev(`(() => {
         const input = document.querySelector('input#demo-title');
         if (!input) return null;
+        input.scrollIntoView({ block: 'center', inline: 'center' });
         const r = input.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
@@ -668,6 +4311,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const coords = await ev(`(() => {
         const card = document.querySelector('main [data-score-id]') || document.querySelector('main a[href*="/score/"] > div') || document.querySelector('main .group');
         if (!card) return null;
+        card.scrollIntoView({ block: 'center', inline: 'center' });
         const r = card.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
@@ -675,11 +4319,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: coords.x, y: coords.y });
         await new Promise((r) => setTimeout(r, 350));
       }
-      assertionDescription = 'Hover lift and gold border on score card captured';
+      assertionDescription = 'Hover border and warm shadow on score card captured (zero lift parity)';
     } else if (target.isInteraction === 'hover-sidebar-nav') {
       const coords = await ev(`(() => {
         const link = document.querySelector('aside nav a[href="/practice"]') || document.querySelector('aside nav a[href="/imports"]');
         if (!link) return null;
+        link.scrollIntoView({ block: 'center', inline: 'center' });
         const r = link.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
       })()`);
@@ -687,10 +4332,14 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: coords.x, y: coords.y });
         await new Promise((r) => setTimeout(r, 300));
       }
-      assertionDescription = 'Hover warm soft gold state on sidebar nav captured';
+      assertionDescription = 'Inactive Sidebar hover: foreground darkens, no background, no scale, no shadow';
     } else if (target.isInteraction === 'open-dropdown') {
       const coords = await ev(`(() => {
-        const btn = document.querySelector('header button[aria-haspopup="menu"]') || document.querySelector('button[aria-haspopup="menu"]');
+        const btn = document.querySelector('[data-qa="desktop-sidebar"] [aria-haspopup="dialog"]')
+          || document.querySelector('button[aria-label*="Filter"]')
+          || document.querySelector('[data-qa="desktop-sidebar"] button')
+          || document.querySelector('header button[aria-haspopup="menu"]')
+          || document.querySelector('button[aria-haspopup="menu"]');
         if (!btn) return null;
         const r = btn.getBoundingClientRect();
         return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
@@ -700,7 +4349,43 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
         await new Promise((r) => setTimeout(r, 400));
       }
-      assertionDescription = 'Open state on topbar dropdown menu captured';
+      assertionDescription = 'Open state on action / dropdown trigger captured';
+    } else if (target.isInteraction === 'score-card-focus') {
+      const focused = await ev(`(() => {
+        const link = document.querySelector('[data-qa="score-card-link"]');
+        if (!link) return false;
+        link.scrollIntoView({ block: 'center', inline: 'center' });
+        link.focus();
+        return true;
+      })()`);
+      await new Promise((r) => setTimeout(r, 200));
+      assertionDescription = 'Focus ring state on ScoreCard link captured';
+    } else if (target.isInteraction === 'mobile-account-menu-open') {
+      const coords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="mobile-account-trigger"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (coords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      assertionDescription = 'Mobile account menu dropdown opened';
+    } else if (target.isInteraction === 'mobile-search-open') {
+      const coords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="mobile-search-trigger"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (coords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      assertionDescription = 'Mobile search palette modal opened';
     }
   }
 
@@ -778,6 +4463,42 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check.pass) throw new Error(`perf-pro-download: ${check.reason}`);
     assertionDescription = 'Contains active "Download recording" button without locked badge';
+  } else if (target.name === 'performances-desktop' || target.name === 'performances-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const title = document.querySelector('.type-workspace-title');
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return !!sc && sc.getAttribute('data-size') === 'regular' && !!title && noOverflow;
+    })()`);
+    if (!check) throw new Error(`${target.name} missing Regular SegmentedControl, workspace title, or had horizontal overflow`);
+    assertionDescription = 'Displays Preserved Moments with Regular SegmentedControl and zero horizontal overflow';
+  } else if (target.name === 'library-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      if (!sc) return false;
+      const r = sc.getBoundingClientRect();
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const withinViewport = r.left >= 0 && r.right <= window.innerWidth;
+      return sc.getAttribute('data-size') === 'compact' && noOverflow && withinViewport;
+    })()`);
+    if (!check) throw new Error('library-mobile missing Compact SegmentedControl or had horizontal overflow');
+    assertionDescription = 'Library mobile renders Compact SegmentedControl with zero horizontal overflow';
+  } else if (target.name === 'editor-desktop' || target.name === 'editor-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return !!sc && sc.getAttribute('data-size') === 'regular' && noOverflow;
+    })()`);
+    if (!check) throw new Error(`${target.name} missing Regular SegmentedControl or had horizontal overflow`);
+    assertionDescription = 'Editor renders Regular SegmentedControl with zero horizontal overflow';
+  } else if (target.name === 'settings-preferences-mobile') {
+    const check = await ev(`(() => {
+      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return !!sc && sc.getAttribute('data-size') === 'compact' && noOverflow;
+    })()`);
+    if (!check) throw new Error('settings-preferences-mobile missing Compact SegmentedControl or had horizontal overflow');
+    assertionDescription = 'Preferences settings mobile renders Compact SegmentedControl with zero horizontal overflow';
   } else if (target.name === 'checkout-payment-failure') {
     const check = await ev(`document.body.innerText.includes('declined')`);
     if (!check) throw new Error('checkout-payment-failure missing card declined message');
@@ -790,8 +4511,16 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error('checkout-success missing subscription confirmation card');
     assertionDescription = 'Displays active subscription confirmation receipt';
   } else if (target.name === 'mfa-manage') {
-    const check = await ev(`document.body.innerText.includes('Two-factor') || document.body.innerText.includes('MFA')`);
-    if (!check) throw new Error('mfa-manage missing two-factor authentication header');
+    let mfaReady = false;
+    for (let i = 0; i < 40; i++) {
+      mfaReady = await ev(`Boolean(document.body && (document.body.innerText.includes('Two-factor') || document.body.innerText.includes('MFA')))`);
+      if (mfaReady) break;
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    if (!mfaReady) {
+      const diag = await ev(`JSON.stringify({ href: window.location.href, text: (document.body?.innerText || '').slice(0, 300) })`);
+      throw new Error(`mfa-manage missing two-factor authentication header (${diag})`);
+    }
     assertionDescription = 'Displays two-factor authentication management view';
   } else if (target.name === 'add-score-camera') {
     const check = await ev(`document.body.innerText.includes('Capture') || document.body.innerText.includes('camera') || document.body.innerText.includes('photo')`);
@@ -801,46 +4530,83 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     const check = await ev(`document.body.innerText.includes('MusicXML') || document.body.innerText.includes('Digital score')`);
     if (!check) throw new Error('add-score-musicxml missing MusicXML verification state');
     assertionDescription = 'Displays MusicXML digital score verification state';
+  } else if (target.name === 'score-card-focus') {
+    const check = await ev(`(() => {
+      const link = document.querySelector('[data-qa="score-card-link"]');
+      return link && document.activeElement === link;
+    })()`);
+    if (!check) throw new Error('score-card-focus link is not focused');
+    assertionDescription = 'ScoreCard stretched navigation link is actively focused';
+  } else if (target.name === 'mobile-shell-practice') {
+    const check = await ev(`(() => {
+      const header = document.querySelector('[data-qa="mobile-search-trigger"]');
+      const nav = document.querySelector('[data-qa="mobile-navigation"]');
+      return !!header && !!nav;
+    })()`);
+    if (!check) throw new Error('mobile-shell-practice missing mobile header or mobile nav');
+    assertionDescription = 'Mobile application shell rendered with top header and bottom nav';
+  } else if (target.name === 'mobile-account-menu-open') {
+    const check = await ev(`(() => {
+      const text = document.body.innerText;
+      return text.includes('Account') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
+    })()`);
+    if (!check) throw new Error('mobile-account-menu-open missing menu contents');
+    assertionDescription = 'Mobile account menu rendered with navigation and signout options';
+  } else if (target.name === 'mobile-search-open') {
+    const check = await ev(`(() => {
+      const dlg = document.querySelector('[role="dialog"]');
+      const input = dlg ? dlg.querySelector('input') : null;
+      return !!input;
+    })()`);
+    if (!check) throw new Error('mobile-search-open missing search dialog input');
+    assertionDescription = 'Search palette dialog rendered with active search input';
   }
 
-  // 3. Capture Screenshot via CDP
-  if (target.isDialog || target.isInteraction) {
-    // Viewport screenshot for dialog overlay or interactive state
-    await S('Emulation.setDeviceMetricsOverride', {
-      width: target.w,
-      height: target.h,
-      deviceScaleFactor: 1,
-      mobile: target.w < 600,
-      dontSetVisibleSize: false,
-    });
-    await new Promise((r) => setTimeout(r, 200));
-    const { data } = await S('Page.captureScreenshot', { format: 'png' });
-    fs.writeFileSync(outFile, Buffer.from(data, 'base64'));
-  } else {
-    // Content height screenshot for regular pages
-    const contentH = await ev('Math.min(16000, Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, window.innerHeight))');
-    await S('Emulation.setDeviceMetricsOverride', {
-      width: target.w,
-      height: contentH,
-      deviceScaleFactor: 1,
-      mobile: target.w < 600,
-      dontSetVisibleSize: false,
-    });
-    await new Promise((r) => setTimeout(r, 150));
-    const { data } = await S('Page.captureScreenshot', { format: 'png', captureBeyondViewport: true });
-    fs.writeFileSync(outFile, Buffer.from(data, 'base64'));
-    // Reset back to viewport height
-    await S('Emulation.setDeviceMetricsOverride', {
-      width: target.w,
-      height: target.h,
-      deviceScaleFactor: 1,
-      mobile: target.w < 600,
-      dontSetVisibleSize: false,
-    });
+  // 3. Capture Viewport Screenshot via CDP (viewport remains strictly target.w × target.h)
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: target.w,
+    height: target.h,
+    deviceScaleFactor: 1,
+    mobile: target.w < 600,
+    dontSetVisibleSize: false,
+  });
+  await new Promise((r) => setTimeout(r, 200));
+
+  // Primary human-review viewport screenshot: EXACT declared viewport dimensions
+  const { data: viewportData } = await S('Page.captureScreenshot', { format: 'png' });
+  fs.writeFileSync(outFile, Buffer.from(viewportData, 'base64'));
+
+  // Assert actual PNG dimensions equal declared viewport dimensions
+  const pngDim = getPngDimensions(outFile);
+  if (pngDim.width !== target.w || pngDim.height !== target.h) {
+    throw new Error(`Viewport screenshot dimension mismatch for ${target.name}.png: actual ${pngDim.width}x${pngDim.height} !== declared ${target.w}x${target.h}`);
+  }
+
+  // B. Optional Full-Page Screenshot (for scrollable regular pages, without altering viewport dimensions!)
+  let fullInfo = '';
+  if (!target.isDialog && !target.isInteraction) {
+    const scrollH = await ev('Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, window.innerHeight)');
+    if (scrollH > target.h + 20) {
+      const fullOutFile = path.join(OUT_DIR, `${target.name}-full.png`);
+      const { data: fullData } = await S('Page.captureScreenshot', {
+        format: 'png',
+        captureBeyondViewport: true,
+        clip: {
+          x: 0,
+          y: 0,
+          width: target.w,
+          height: Math.min(16000, scrollH),
+          scale: 1,
+        },
+      });
+      fs.writeFileSync(fullOutFile, Buffer.from(fullData, 'base64'));
+      const fullDim = getPngDimensions(fullOutFile);
+      fullInfo = ` + full-page: ${target.name}-full.png (${fullDim.width}x${fullDim.height})`;
+    }
   }
 
   const stat = fs.statSync(outFile);
-  console.log(`✓ [${target.category}] ${target.name} (${target.w}x${target.h}) -> ${path.relative(process.cwd(), outFile)} (${Math.round(stat.size / 1024)} KB)`);
+  console.log(`✓ [${target.category}] ${target.name} (${pngDim.width}x${pngDim.height}) -> ${path.relative(process.cwd(), outFile)} (${Math.round(stat.size / 1024)} KB)${fullInfo}`);
 
   return {
     Target: target.name,
@@ -848,18 +4614,401 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     Category: target.category,
     Status: 'PASS',
     Assertion: assertionDescription,
+    Dimensions: `${pngDim.width}x${pngDim.height}`,
   };
 }
 
+async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
+  console.log('\n🔬 Running Dual-Runtime Visual Parity Verification (Yueora vs Live Frozen NumisCollection Harness)...');
+  const { S, ev } = client;
+
+  const setViewport = async (width, height, mobile) => {
+    await S('Emulation.setDeviceMetricsOverride', {
+      width,
+      height,
+      deviceScaleFactor: 1,
+      mobile,
+      dontSetVisibleSize: false,
+    });
+    await new Promise((r) => setTimeout(r, 150));
+  };
+
+  const navigateAndSettle = async (url, readySelector, extraMs = 750) => {
+    await S('Page.navigate', { url });
+    let ready = false;
+    for (let i = 0; i < 80; i++) {
+      await new Promise((r) => setTimeout(r, 150));
+      ready = await ev(`Boolean(document.querySelector(${JSON.stringify(readySelector)}))`);
+      if (ready) break;
+    }
+    if (!ready) {
+      throw new Error(`Timed out waiting for selector '${readySelector}' at ${url}`);
+    }
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    await new Promise((r) => setTimeout(r, extraMs));
+  };
+
+  const resetMouse = async () => {
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
+    await new Promise((r) => setTimeout(r, 150));
+  };
+
+  const probeCard = async (cardSelector, titleSelector) => {
+    await resetMouse();
+    await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      if (card) card.scrollIntoView({ behavior: 'instant', block: 'center' });
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+
+    const rest = await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      if (!card) return null;
+      const title = ${JSON.stringify(titleSelector)} ? card.querySelector(${JSON.stringify(titleSelector)}) : null;
+      const cs = window.getComputedStyle(card);
+      const r = card.getBoundingClientRect();
+      return {
+        top: Math.round(r.top * 100) / 100,
+        cx: Math.round(r.left + r.width / 2),
+        cy: Math.round(r.top + Math.min(48, Math.max(12, r.height / 2))),
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        borderRadius: Math.round(parseFloat(cs.borderRadius)),
+        boxShadow: cs.boxShadow,
+        transform: cs.transform,
+        transitionDuration: cs.transitionDuration,
+        cursor: cs.cursor,
+        titleColor: title ? window.getComputedStyle(title).color : null,
+      };
+    })()`);
+    if (!rest) throw new Error(`Card missing for dual parity probe: ${cardSelector}`);
+
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.max(1, rest.cx - 4), y: Math.max(1, rest.cy - 4) });
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rest.cx, y: rest.cy });
+    await new Promise((r) => setTimeout(r, 500));
+
+    const hover = await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      if (!card) return null;
+      const title = ${JSON.stringify(titleSelector)} ? card.querySelector(${JSON.stringify(titleSelector)}) : null;
+      const cs = window.getComputedStyle(card);
+      const r = card.getBoundingClientRect();
+      const hitEl = document.elementFromPoint(${rest.cx}, ${rest.cy});
+      return {
+        deltaTop: Math.round(Math.abs(r.top - ${rest.top}) * 100) / 100,
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        boxShadow: cs.boxShadow,
+        transform: cs.transform,
+        transitionDuration: cs.transitionDuration,
+        cursor: cs.cursor,
+        titleColor: title ? window.getComputedStyle(title).color : null,
+        debugPoint: {
+          cx: ${rest.cx},
+          cy: ${rest.cy},
+          scrollY: window.scrollY,
+          cardTop: Math.round(r.top),
+          cardBottom: Math.round(r.bottom),
+          hitTag: hitEl ? hitEl.tagName : null,
+          insideCard: hitEl ? card.contains(hitEl) : false,
+        },
+      };
+    })()`);
+    await resetMouse();
+    return { rest, hover };
+  };
+
+  const probeQuickLink = async (hoverSelector, cardSelector, arrowSelector) => {
+    await resetMouse();
+    const rest = await ev(`(() => {
+      const target = document.querySelector(${JSON.stringify(hoverSelector)});
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      const arrow = document.querySelector(${JSON.stringify(arrowSelector)});
+      if (!target || !card || !arrow) return null;
+      target.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const r = target.getBoundingClientRect();
+      const cardCs = window.getComputedStyle(card);
+      const arrowRect = arrow.getBoundingClientRect();
+      const arrowCs = window.getComputedStyle(arrow);
+      return {
+        cx: r.left + r.width / 2,
+        cy: r.top + r.height / 2,
+        borderRadius: Math.round(parseFloat(cardCs.borderRadius)),
+        paddingTop: Math.round(parseFloat(cardCs.paddingTop)),
+        paddingLeft: Math.round(parseFloat(cardCs.paddingLeft)),
+        borderColor: cardCs.borderColor,
+        arrowWidth: Math.round(arrowRect.width),
+        arrowHeight: Math.round(arrowRect.height),
+        arrowLeft: arrowRect.left,
+        arrowTransform: arrowCs.transform,
+      };
+    })()`);
+    if (!rest) throw new Error(`QuickLink missing for dual parity probe: ${cardSelector}`);
+
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rest.cx, y: rest.cy });
+    await new Promise((r) => setTimeout(r, 380));
+
+    const hover = await ev(`(() => {
+      const card = document.querySelector(${JSON.stringify(cardSelector)});
+      const arrow = document.querySelector(${JSON.stringify(arrowSelector)});
+      if (!card || !arrow) return null;
+      const cardCs = window.getComputedStyle(card);
+      const arrowCs = window.getComputedStyle(arrow);
+      const arrowRect = arrow.getBoundingClientRect();
+      const matrixTx = arrowCs.transform && arrowCs.transform !== 'none'
+        ? new DOMMatrix(arrowCs.transform).m41
+        : 0;
+      return {
+        borderColor: cardCs.borderColor,
+        arrowTransform: arrowCs.transform,
+        arrowTranslateX: Math.round(matrixTx * 100) / 100,
+        rectDeltaX: Math.round((arrowRect.left - ${rest.arrowLeft}) * 100) / 100,
+      };
+    })()`);
+    await resetMouse();
+    return { rest, hover };
+  };
+
+  const probeSwitcher = async (containerSelector) => {
+    const metrics = await ev(`(() => {
+      const root = document.querySelector(${JSON.stringify(containerSelector)});
+      if (!root) return null;
+      root.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const rootCs = window.getComputedStyle(root);
+      const rootRect = root.getBoundingClientRect();
+      const active = root.querySelector('[data-active="true"], [aria-pressed="true"]');
+      const activeCs = active ? window.getComputedStyle(active) : null;
+      const activeRect = active ? active.getBoundingClientRect() : null;
+      return {
+        track: {
+          height: Math.round(rootRect.height),
+          borderRadius: Math.round(parseFloat(rootCs.borderRadius)),
+          backgroundColor: rootCs.backgroundColor,
+          paddingTop: Math.round(parseFloat(rootCs.paddingTop)),
+          paddingLeft: Math.round(parseFloat(rootCs.paddingLeft)),
+        },
+        active: activeCs && activeRect ? {
+          height: Math.round(activeRect.height),
+          borderRadius: Math.round(parseFloat(activeCs.borderRadius)),
+          backgroundColor: activeCs.backgroundColor,
+          boxShadow: activeCs.boxShadow,
+          color: activeCs.color,
+          fontSize: Math.round(parseFloat(activeCs.fontSize)),
+          fontWeight: parseInt(activeCs.fontWeight, 10),
+          paddingLeft: Math.round(parseFloat(activeCs.paddingLeft)),
+          paddingTop: Math.round(parseFloat(activeCs.paddingTop)),
+        } : null,
+      };
+    })()`);
+    if (!metrics || !metrics.active) {
+      throw new Error(`Switcher or active item missing for ${containerSelector}`);
+    }
+    return metrics;
+  };
+
+  const collectViewportRuntime = async ({ width, height, mobile }) => {
+    // A. Measure Frozen Numis Reference Harness
+    await setViewport(width, height, mobile);
+    await navigateAndSettle(`${harnessBaseUrl}/`, '[data-qa="frozen-harness-ready"]', 750);
+    const frozen = {
+      statCard: await probeCard('[data-qa="frozen-stat-card-wrap"] > div', null),
+      itemCard: await probeCard('[data-qa="frozen-item-card-wrap"] > div', 'h3'),
+      quickLink: await probeQuickLink(
+        '[data-qa="frozen-quick-link-group"]',
+        '[data-qa="frozen-quick-link-card"]',
+        '[data-qa="frozen-quick-link-arrow"]'
+      ),
+      switcherCompact: await probeSwitcher('[data-qa="frozen-compact-switcher"]'),
+      switcherRegular: await probeSwitcher('[data-qa="frozen-regular-switcher"]'),
+    };
+
+    // B. Measure Live Yueora Application
+    await navigateAndSettle(`${yueoraBaseUrl}/practice?demo=true`, '[data-qa="practice-stat-card"]', 650);
+    const yueoraStatCard = await probeCard('[data-qa="practice-stat-card"]', null);
+
+    await navigateAndSettle(`${yueoraBaseUrl}/library?demo=true`, '[data-qa="score-card"]', 650);
+    const yueoraScoreCard = await probeCard('[data-qa="score-card"]', '[data-qa="score-card-title"]');
+
+    await navigateAndSettle(`${yueoraBaseUrl}/design-system?demo=true`, '[data-qa="design-system-segmented-regular"]', 500);
+    const yueoraQuickLink = await probeQuickLink(
+      '[data-qa="practice-quick-link"]',
+      '[data-qa="practice-quick-link"]',
+      '[data-qa="practice-quick-link-arrow"]'
+    );
+    const yueoraSwitcherRegular = await probeSwitcher('[data-qa="design-system-segmented-regular"]');
+    const yueoraSwitcherCompact = await probeSwitcher('[data-qa="design-system-segmented-compact"]');
+
+    const yueora = {
+      statCard: yueoraStatCard,
+      scoreCard: yueoraScoreCard,
+      quickLink: yueoraQuickLink,
+      switcherCompact: yueoraSwitcherCompact,
+      switcherRegular: yueoraSwitcherRegular,
+    };
+
+    // C. Strict Frozen Numis <-> Yueora Equality Assertions
+    const label = `${width}x${height}`;
+
+    // 1. StatCard <-> PracticeStatCard
+    if (yueora.statCard.rest.backgroundColor !== frozen.statCard.rest.backgroundColor) {
+      throw new Error(`[${label}] PracticeStatCard bg '${yueora.statCard.rest.backgroundColor}' !== Frozen StatCard '${frozen.statCard.rest.backgroundColor}'`);
+    }
+    if (yueora.statCard.rest.borderRadius !== frozen.statCard.rest.borderRadius) {
+      throw new Error(`[${label}] PracticeStatCard radius ${yueora.statCard.rest.borderRadius}px !== Frozen StatCard ${frozen.statCard.rest.borderRadius}px`);
+    }
+    if (yueora.statCard.hover.transform !== frozen.statCard.hover.transform || yueora.statCard.hover.deltaTop > 0.5) {
+      throw new Error(`[${label}] PracticeStatCard hover transform mismatch: yueora=${yueora.statCard.hover.transform} (deltaTop=${yueora.statCard.hover.deltaTop}) vs frozen=${frozen.statCard.hover.transform}`);
+    }
+    if (yueora.statCard.hover.borderColor !== 'rgba(139, 91, 19, 0.3)') {
+      throw new Error(`[${label}] PracticeStatCard hover border '${yueora.statCard.hover.borderColor}' !== expected 'rgba(139, 91, 19, 0.3)'`);
+    }
+    if (yueora.statCard.hover.transitionDuration !== frozen.statCard.hover.transitionDuration) {
+      throw new Error(`[${label}] PracticeStatCard duration '${yueora.statCard.hover.transitionDuration}' !== Frozen StatCard '${frozen.statCard.hover.transitionDuration}'`);
+    }
+    if (yueora.statCard.hover.boxShadow === 'none' || yueora.statCard.hover.boxShadow === yueora.statCard.rest.boxShadow) {
+      throw new Error(`[${label}] PracticeStatCard hover must apply warm shadow matching Frozen StatCard`);
+    }
+
+    // 2. ItemCard <-> ScoreCard
+    if (yueora.scoreCard.rest.backgroundColor !== frozen.itemCard.rest.backgroundColor) {
+      throw new Error(`[${label}] ScoreCard bg '${yueora.scoreCard.rest.backgroundColor}' !== Frozen ItemCard '${frozen.itemCard.rest.backgroundColor}'`);
+    }
+    if (yueora.scoreCard.rest.borderRadius !== frozen.itemCard.rest.borderRadius) {
+      throw new Error(`[${label}] ScoreCard radius ${yueora.scoreCard.rest.borderRadius}px !== Frozen ItemCard ${frozen.itemCard.rest.borderRadius}px`);
+    }
+    if (yueora.scoreCard.hover.transform !== frozen.itemCard.hover.transform || yueora.scoreCard.hover.deltaTop > 0.5 || frozen.itemCard.hover.deltaTop > 0.5) {
+      throw new Error(`[${label}] ScoreCard hover runtime transform mismatch: yueora=${yueora.scoreCard.hover.transform} (deltaTop=${yueora.scoreCard.hover.deltaTop}) vs frozen=${frozen.itemCard.hover.transform} (deltaTop=${frozen.itemCard.hover.deltaTop})`);
+    }
+    if (yueora.scoreCard.hover.borderColor !== 'rgba(139, 91, 19, 0.4)') {
+      throw new Error(`[${label}] ScoreCard hover border '${yueora.scoreCard.hover.borderColor}' !== expected 'rgba(139, 91, 19, 0.4)'`);
+    }
+    if (yueora.scoreCard.hover.titleColor !== 'rgb(139, 91, 19)') {
+      throw new Error(`[${label}] ScoreCard hover titleColor '${yueora.scoreCard.hover.titleColor}' !== expected 'rgb(139, 91, 19)'`);
+    }
+    if (yueora.scoreCard.hover.transitionDuration !== frozen.itemCard.hover.transitionDuration) {
+      throw new Error(`[${label}] ScoreCard duration '${yueora.scoreCard.hover.transitionDuration}' !== Frozen ItemCard '${frozen.itemCard.hover.transitionDuration}'`);
+    }
+
+    // 3. QuickLink <-> PracticeQuickLink
+    if (yueora.quickLink.rest.borderRadius !== frozen.quickLink.rest.borderRadius) {
+      throw new Error(`[${label}] PracticeQuickLink radius ${yueora.quickLink.rest.borderRadius}px !== Frozen QuickLink ${frozen.quickLink.rest.borderRadius}px`);
+    }
+    if (yueora.quickLink.rest.paddingTop !== frozen.quickLink.rest.paddingTop || yueora.quickLink.rest.paddingLeft !== frozen.quickLink.rest.paddingLeft) {
+      throw new Error(`[${label}] PracticeQuickLink padding ${yueora.quickLink.rest.paddingTop}/${yueora.quickLink.rest.paddingLeft} !== Frozen ${frozen.quickLink.rest.paddingTop}/${frozen.quickLink.rest.paddingLeft}`);
+    }
+    if (yueora.quickLink.rest.arrowWidth !== frozen.quickLink.rest.arrowWidth || yueora.quickLink.rest.arrowHeight !== frozen.quickLink.rest.arrowHeight) {
+      throw new Error(`[${label}] PracticeQuickLink arrow size ${yueora.quickLink.rest.arrowWidth}x${yueora.quickLink.rest.arrowHeight} !== Frozen ${frozen.quickLink.rest.arrowWidth}x${frozen.quickLink.rest.arrowHeight}`);
+    }
+    if (Math.abs(yueora.quickLink.hover.arrowTranslateX - frozen.quickLink.hover.arrowTranslateX) > 0.5 || yueora.quickLink.hover.arrowTranslateX < 3) {
+      throw new Error(`[${label}] PracticeQuickLink arrow translateX (${yueora.quickLink.hover.arrowTranslateX}px) does not match Frozen QuickLink (${frozen.quickLink.hover.arrowTranslateX}px)`);
+    }
+    if (yueora.quickLink.hover.borderColor === yueora.quickLink.rest.borderColor || frozen.quickLink.hover.borderColor === frozen.quickLink.rest.borderColor) {
+      throw new Error(`[${label}] QuickLink hover border must change from resting border in both Yueora and Frozen harness`);
+    }
+
+    // 4. Compact & Regular Switchers <-> SegmentedControl
+    for (const [key, sizeLabel] of [['switcherCompact', 'compact'], ['switcherRegular', 'regular']]) {
+      const f = frozen[key];
+      const y = yueora[key];
+      if (Math.abs(y.track.height - f.track.height) > 1) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) track height ${y.track.height}px !== Frozen ${f.track.height}px`);
+      }
+      if (Math.abs(y.active.height - f.active.height) > 1) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active item height ${y.active.height}px !== Frozen ${f.active.height}px`);
+      }
+      if (y.active.backgroundColor !== f.active.backgroundColor) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active bg '${y.active.backgroundColor}' !== Frozen '${f.active.backgroundColor}'`);
+      }
+      if (y.active.boxShadow !== f.active.boxShadow) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active boxShadow '${y.active.boxShadow}' !== Frozen '${f.active.boxShadow}'`);
+      }
+      if (y.active.fontSize !== f.active.fontSize) {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active fontSize ${y.active.fontSize}px !== Frozen ${f.active.fontSize}px`);
+      }
+    }
+
+    console.log(`  ✓ Dual-Runtime Parity [${label}]: StatCard, ItemCard/ScoreCard, QuickLink (+${frozen.quickLink.hover.arrowTranslateX}px arrow), and Regular/Compact Switchers matched Frozen NumisCollection live.`);
+    return { viewport: label, frozen, yueora };
+  };
+
+  const desktop = await collectViewportRuntime({ width: 1440, height: 900, mobile: false });
+  const mobile = await collectViewportRuntime({ width: 390, height: 844, mobile: true });
+
+  // D. Audit all Yueora-native previewAnchor specimens rendered on /design-system?demo=true (at 1440x900)
+  await setViewport(1440, 900, false);
+  await new Promise((r) => setTimeout(r, 350));
+
+  const anchorList = YUEORA_NATIVE_RECIPES.map((r) => ({
+    id: r.id,
+    component: r.component,
+    previewAnchor: r.previewAnchor,
+    expectedMinRadius: r.specs?.geometry?.borderRadius || null,
+  }));
+
+  const nativeSpecimens = await ev(`(() => {
+    const anchors = ${JSON.stringify(anchorList)};
+    return anchors.map((item) => {
+      const el = document.querySelector('[data-qa="' + item.previewAnchor + '"]');
+      if (!el) return { ...item, found: false };
+      el.scrollIntoView({ behavior: 'instant', block: 'center' });
+      const cs = window.getComputedStyle(el);
+      const r = el.getBoundingClientRect();
+      return {
+        ...item,
+        found: true,
+        width: Math.round(r.width * 100) / 100,
+        height: Math.round(r.height * 100) / 100,
+        backgroundColor: cs.backgroundColor,
+        borderColor: cs.borderColor,
+        borderRadius: cs.borderRadius,
+        color: cs.color,
+        boxShadow: cs.boxShadow,
+      };
+    });
+  })()`);
+
+  const missingNative = nativeSpecimens.filter((s) => !s.found || s.width <= 0 || s.height <= 0);
+  if (missingNative.length > 0) {
+    throw new Error(`Yueora-native preview specimen audit failed for anchors: ${missingNative.map((m) => `${m.previewAnchor}(found=${m.found},w=${m.width},h=${m.height})`).join(', ')}`);
+  }
+  console.log(`  ✓ Verified all ${nativeSpecimens.length} Yueora-native previewAnchor specimens on /design-system rendered with non-zero geometry & computed styles.`);
+
+  const report = {
+    generatedAt: new Date().toISOString(),
+    frozenReference: {
+      repository: 'tinghui0912/NumisCollection',
+      commit: 'efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c',
+      harnessUrl: harnessBaseUrl,
+    },
+    desktop,
+    mobile,
+    nativeSpecimensCount: nativeSpecimens.length,
+    nativeSpecimens,
+  };
+
+  const reportPath = path.join(OUT_DIR, 'runtime-parity-report.json');
+  fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+  console.log(`  ✓ Wrote dual-runtime parity report: ${path.relative(process.cwd(), reportPath)}\n`);
+}
+
 async function main() {
+  prepareOutputDir();
+  const isLocalOfflineEnv = resolveQaOfflineEnv({ baseUrl: BASE_URL });
+  const qaTelemetryContext = {
+    isLocalOfflineEnv,
+    allowedOrigins: [new URL(BASE_URL).origin, new URL(HARNESS_URL).origin],
+  };
+  console.log('📸 Starting Yueora Automated Visual QA Screenshot Capture...');
+  console.log(`Target server: ${BASE_URL} | Telemetry mode: ${isLocalOfflineEnv ? 'explicit-local-offline-dev' : 'strict-fail-closed-online'}\n`);
   let serverProcess = null;
+  let harnessProcess = null;
   let client = null;
   let failures = 0;
   const assertionResults = [];
 
   try {
     serverProcess = await ensureServerRunning(PORT);
-    client = await createCdpClient();
+    client = await createCdpClient(qaTelemetryContext);
 
     // 1. Verify responsive layout viewports on Landing via CDP
     await verifyLandingViewports(client, BASE_URL);
@@ -867,7 +5016,14 @@ async function main() {
     // 2. Verify computed styles and Design System V2 parity via CDP
     await verifyComputedStyles(client, BASE_URL);
 
-    // 3. Capture screenshot suite and assert semantic DOM invariants
+    // 3. Verify Page-Level Visual Transplant structure (Section 32-36)
+    await verifyPageStructure(client, BASE_URL);
+
+    // 4. Verify Dual-Runtime Visual Parity (Yueora vs Live Frozen NumisCollection Harness + Native Specimens)
+    harnessProcess = await ensureHarnessRunning(HARNESS_PORT);
+    await verifyDualRuntimeParity(client, BASE_URL, HARNESS_URL);
+
+    // 4. Capture screenshot suite and assert semantic DOM invariants
     console.log(`\n📸 Capturing & Asserting ${TARGETS.length} Visual QA targets...`);
     for (const target of TARGETS) {
       try {
@@ -890,8 +5046,8 @@ async function main() {
     console.log('\n📊 Visual QA Semantic DOM Assertions Table:');
     console.table(assertionResults);
 
-    // 4. Verify file counts and non-zero bytes on disk
-    console.log('\n🔍 Verifying screenshot artifacts on disk...');
+    // 4. Verify file counts and non-zero bytes on disk, and assert exact PNG dimensions
+    console.log('\n🔍 Verifying screenshot artifacts and PNG dimensions on disk...');
     for (const target of TARGETS) {
       const filePath = path.join(OUT_DIR, `${target.name}.png`);
       if (!fs.existsSync(filePath)) {
@@ -903,7 +5059,25 @@ async function main() {
           failures++;
           console.error(`❌ Screenshot file is too small (${stat.size} bytes): ${target.name}.png`);
         }
+        const dim = getPngDimensions(filePath);
+        if (dim.width !== target.w || dim.height !== target.h) {
+          failures++;
+          console.error(`❌ PNG dimension assertion failed for ${target.name}.png: actual ${dim.width}x${dim.height} !== declared ${target.w}x${target.h}`);
+        }
       }
+    }
+    console.log('\n🔍 Verifying browser runtime cleanliness (exceptions, React hooks, console errors, HTTP >=400, network failures)...');
+    const telemetryReport = evaluateQaTelemetry(client.runtimeTelemetry, qaTelemetryContext);
+    const rawTelemetry = client.runtimeTelemetry || { exceptions: [], consoleErrors: [], httpErrors: [], netFailures: [] };
+    console.log(
+      `   - Blocking exceptions: ${telemetryReport.blocking.exceptions.length} | Console errors: ${telemetryReport.blocking.consoleErrors.length} (React hook/useRef: ${telemetryReport.reactHookErrors.length}; Uncorrelatable Base44 SDK 404 logs without requestId/url: ${telemetryReport.uncorrelatedBase44Console404Count}) | HTTP >=400: ${telemetryReport.blocking.httpErrors.length} | Network failures: ${telemetryReport.blocking.netFailures.length}`
+    );
+    console.log(
+      `   - Allowlisted offline-dev events suppressed: ${telemetryReport.allowlisted.length} (raw counts -> ex:${rawTelemetry.exceptions.length}, console:${rawTelemetry.consoleErrors.length}, http:${rawTelemetry.httpErrors.length}, net:${rawTelemetry.netFailures.length})`
+    );
+    if (!telemetryReport.passed) {
+      failures += telemetryReport.failureCount;
+      console.error('❌ Detected blocking browser telemetry event(s) during QA:', telemetryReport.blocking);
     }
   } catch (globalErr) {
     console.error('Fatal visual QA runner error:', globalErr);
@@ -916,6 +5090,10 @@ async function main() {
       console.log('\n  🧹 Terminating spawned dev server...');
       killProcess(serverProcess);
     }
+    if (harnessProcess) {
+      console.log('  🧹 Terminating frozen Numis harness server...');
+      killProcess(harnessProcess);
+    }
   }
 
   if (failures > 0) {
@@ -923,9 +5101,15 @@ async function main() {
     process.exit(1);
   }
 
-  const actualCount = fs.readdirSync(OUT_DIR).filter((f) => f.endsWith('.png')).length;
-  console.log(`\n✅ Automated screenshot capture complete. All ${actualCount} targets captured and asserted successfully in .taste-skill/shots/`);
+  const allPngs = fs.readdirSync(OUT_DIR).filter((f) => f.endsWith('.png'));
+  const fullPageCount = allPngs.filter((f) => f.includes('-full')).length;
+  console.log(`\n✅ Automated screenshot capture complete:`);
+  console.log(`   - ${TARGETS.length} viewport QA targets validated.`);
+  console.log(`   - ${fullPageCount} full-page companion captures generated.`);
+  console.log(`   - ${allPngs.length} PNG files total in .taste-skill/shots/\n`);
   process.exit(0);
 }
 
-main();
+if (IS_MAIN_MODULE) {
+  main();
+}

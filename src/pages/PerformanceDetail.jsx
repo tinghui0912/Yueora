@@ -14,6 +14,8 @@ import SectionHeader from '@/components/patterns/SectionHeader';
 import StateMessage from '@/components/patterns/StateMessage';
 import AppPage from '@/components/patterns/AppPage';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Separator } from '@/components/ui/separator';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -84,7 +86,7 @@ export default function PerformanceDetail() {
             tone="neutral"
             title="This performance is not here"
             description="It may have been deleted, or the link belongs to something else."
-            primaryAction={<Button asChild><Link to="/performances">Back to Performances</Link></Button>}
+            primaryAction={<Button asChild><Link to="/performances">Back to Preserved Takes</Link></Button>}
           />
         </div>
       </AppPage>
@@ -99,7 +101,7 @@ export default function PerformanceDetail() {
             tone="neutral"
             title="You do not have access to this performance"
             description="The owner has not shared this recording with you, or access was revoked."
-            primaryAction={<Button asChild><Link to="/performances">Back to Performances</Link></Button>}
+            primaryAction={<Button asChild><Link to="/performances">Back to Preserved Takes</Link></Button>}
           />
         </div>
       </AppPage>
@@ -160,9 +162,7 @@ export default function PerformanceDetail() {
           {isOwner && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="rounded-control border border-line-subtle p-2.5 text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary transition-colors" aria-label="More actions">
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
+                <IconButton icon={MoreHorizontal} label="More actions" tone="outline" size="sm" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuItem onClick={() => setConfirmDelete(true)}>
@@ -207,7 +207,8 @@ export default function PerformanceDetail() {
       </section>
 
       {isOwner ? (
-        <div className="mt-8 border-t border-line-subtle pt-6">
+        <div className="mt-8">
+          <Separator className="mb-6" />
           <PerformanceSharing
             performance={performance}
             members={members}
@@ -218,7 +219,8 @@ export default function PerformanceDetail() {
           />
         </div>
       ) : (
-        <div className="mt-8 border-t border-line-subtle pt-6">
+        <div className="mt-8">
+          <Separator className="mb-6" />
           <SectionHeader title="Access" />
           <p className="mt-2 type-body-small text-ink-secondary">
             This performance was shared with you by {ownerName}. Your access to the score is separate and unchanged.
@@ -226,7 +228,8 @@ export default function PerformanceDetail() {
         </div>
       )}
 
-      <div className="mt-8 border-t border-line-subtle pt-6">
+      <div className="mt-8">
+        <Separator className="mb-6" />
         <PerformanceComments performance={performance} />
       </div>
 

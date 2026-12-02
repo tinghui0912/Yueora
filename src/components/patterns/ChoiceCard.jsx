@@ -86,7 +86,7 @@ export function ChoiceCard({
       <div className="min-w-0">
         <h3 className="type-subsection text-ink-primary font-medium">{title}</h3>
         {description && (
-          <p className="mt-1 type-body-small text-ink-secondary leading-relaxed">
+          <p className="mt-1 type-body-small text-ink-secondary">
             {description}
           </p>
         )}

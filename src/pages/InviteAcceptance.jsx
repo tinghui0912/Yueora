@@ -5,6 +5,8 @@ import { useAuth } from '@/lib/AuthContext';
 import ExternalShell from '@/components/external/ExternalShell';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/components/ui/use-toast';
+import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import StateMessage from '@/components/patterns/StateMessage';
 
 export default function InviteAcceptance() {
@@ -72,15 +74,17 @@ export default function InviteAcceptance() {
             <p className="type-body-small text-ink-secondary">{invitedBy} invited you to</p>
             <h1 className="mt-1 type-page-title">{score?.title || 'Score'}</h1>
             <p className="mt-1 type-body-small text-ink-secondary">{score?.composer}</p>
-            <span className="mt-4 rounded-control border border-line-subtle bg-surface-panel px-3 py-1.5 type-body-small font-medium text-ink-primary">{permission}</span>
+            <Surface asChild radius="control" padding="none">
+              <span className="mt-4 px-3 py-1.5 type-body-small font-medium text-ink-primary">{permission}</span>
+            </Surface>
 
             {isAuthenticated ? (
               wrongAccount ? (
                 <div className="mt-8 flex flex-col items-center gap-3">
-                  <div className="flex items-start gap-2 rounded-control border border-warning/40 bg-warning/10 p-3 text-left">
-                    <AlertTriangle className="mt-0.5 h-4 w-4 text-warning" />
+                  <Notice tone="muted" padding="sm" className="flex items-start gap-2 text-left">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-brand" />
                     <p className="type-body-small text-ink-secondary">This invitation was sent to <strong>{invitedEmail}</strong>, but you are signed in as <strong>{user?.email}</strong>. Switch accounts to accept it.</p>
-                  </div>
+                  </Notice>
                   <div className="flex gap-2">
                     <Button intent="secondary" onClick={() => navigate(`/login?returnTo=/invite/${inviteToken}`)}>Switch account</Button>
                     <Button intent="quiet" onClick={decline}>Decline</Button>
@@ -119,7 +123,7 @@ export default function InviteAcceptance() {
         )}
         {status === 'already_accepted' && (
           <div className="flex flex-col items-center gap-4">
-            <StateMessage tone="success" icon={CheckCircle2} title="You already accepted this" description="This score is in your library under Shared with me." />
+            <StateMessage tone="success" icon={CheckCircle2} title="You already accepted this" description="This score is in your Repertoire under Shared with me." />
             <Button intent="secondary" onClick={() => navigate('/library?view=shared')}>Go to Shared with me</Button>
           </div>
         )}

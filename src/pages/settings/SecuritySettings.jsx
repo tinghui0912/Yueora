@@ -7,6 +7,10 @@ import {
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import SettingsSection from '@/components/patterns/SettingsSection';
+import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
@@ -88,73 +92,74 @@ export default function SecuritySettings() {
   const securityActivity = account?.securityActivity || [];
 
   return (
-    <div className="divide-y divide-line-subtle">
-      {/* 1. Sign-in Method */}
-      <SettingsSection
-        title="Sign-in method"
-        desc="How you authenticate and access your Yueora workspace."
-      >
-        <div className="max-w-md space-y-4">
-          <div className="flex items-start gap-3 rounded-container border border-line-subtle bg-surface-panel p-4">
-            <ShieldCheck className="icon-sm text-ink-primary shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="type-body-small font-medium text-ink-primary">
-                {isGoogleUser ? 'Google Authentication' : 'Email and password'}
-              </p>
-              <p className="mt-1 type-metadata text-ink-secondary">
-                {isGoogleUser
-                  ? 'Your account is secured via Google OAuth. Multi-factor authentication, security keys, and session protection are managed directly through your Google Account.'
-                  : 'Your account is authenticated via your verified email address and local account password.'}
-              </p>
-            </div>
+    <Surface asChild divided border="none" tone="canvas" radius="none">
+      <div>
+        {/* 1. Sign-in Method */}
+        <SettingsSection
+          title="Sign-in method"
+          desc="How you authenticate and access your Yueora workspace."
+        >
+          <div className="max-w-md space-y-4">
+            <Notice tone="muted" padding="md" className="flex items-start gap-3 p-3.5">
+              <ShieldCheck className="icon-sm text-ink-primary shrink-0 mt-0.5" />
+              <div className="min-w-0">
+                <p className="type-body-small font-medium text-ink-primary">
+                  {isGoogleUser ? 'Google Authentication' : 'Email and password'}
+                </p>
+                <p className="mt-1 type-metadata text-ink-secondary">
+                  {isGoogleUser
+                    ? 'Your account is secured via Google OAuth. Multi-factor authentication, security keys, and session protection are managed directly through your Google Account.'
+                    : 'Your account is authenticated via your verified email address and local account password.'}
+                </p>
+              </div>
+            </Notice>
           </div>
-        </div>
-      </SettingsSection>
+        </SettingsSection>
 
-      {/* 2. Password & Credentials */}
-      <SettingsSection
-        title="Password & credentials"
-        desc="Manage password updates and account recovery credentials."
-      >
-        <div className="max-w-md space-y-4">
-          {isGoogleUser ? (
-            <div className="rounded-container border border-line-subtle bg-surface-panel p-4">
-              <div className="flex items-center gap-2">
-                <KeyRound className="icon-xs text-ink-secondary shrink-0" />
-                <span className="type-body-small font-medium text-ink-primary">External credential management</span>
-              </div>
-              <p className="mt-2 type-metadata text-ink-secondary">
-                Because you sign in with Google, Yueora does not store or manage a local password for your account. You can update your credentials anytime in your Google Account dashboard.
-              </p>
-              <div className="mt-3">
-                <Button intent="secondary" size="sm" asChild>
-                  <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">
-                    <span>Manage Google Account</span>
-                    <ExternalLink className="ml-1.5 icon-xs" />
-                  </a>
-                </Button>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleUpdatePassword} className="rounded-container border border-line-subtle bg-surface-panel p-4 space-y-4">
-              <div className="flex items-center gap-2">
-                <KeyRound className="icon-xs text-ink-secondary shrink-0" />
-                <span className="type-body-small font-medium text-ink-primary">Change password</span>
-              </div>
-
-              {passwordError && (
-                <div role="alert" className="flex items-center gap-2 rounded-control bg-danger/10 p-2.5 text-danger type-metadata">
-                  <AlertCircle className="icon-xs shrink-0" />
-                  <span>{passwordError}</span>
+        {/* 2. Password & Credentials */}
+        <SettingsSection
+          title="Password & credentials"
+          desc="Manage password updates and account recovery credentials."
+        >
+          <div className="max-w-md space-y-4">
+            {isGoogleUser ? (
+              <Notice tone="muted" padding="md" className="p-3.5">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="icon-xs text-ink-secondary shrink-0" />
+                  <span className="type-body-small font-medium text-ink-primary">External credential management</span>
                 </div>
-              )}
-
-              {passwordSuccess && (
-                <div role="status" className="flex items-center gap-2 rounded-control bg-neutral-muted p-2.5 text-ink-primary type-metadata border border-line-subtle">
-                  <CheckCircle2 className="icon-xs text-brand shrink-0" />
-                  <span>Password updated successfully.</span>
+                <p className="mt-2 type-metadata text-ink-secondary">
+                  Because you sign in with Google, Yueora does not store or manage a local password for your account. You can update your credentials anytime in your Google Account dashboard.
+                </p>
+                <div className="mt-3">
+                  <Button intent="secondary" size="sm" asChild>
+                    <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">
+                      <span>Manage Google Account</span>
+                      <ExternalLink className="ml-1.5 icon-xs" />
+                    </a>
+                  </Button>
                 </div>
-              )}
+              </Notice>
+            ) : (
+              <form onSubmit={handleUpdatePassword} className="space-y-4">
+                <div className="flex items-center gap-2">
+                  <KeyRound className="icon-xs text-ink-secondary shrink-0" />
+                  <span className="type-body-small font-medium text-ink-primary">Change password</span>
+                </div>
+
+                {passwordError && (
+                  <Notice role="alert" tone="danger" padding="sm" className="flex items-center gap-2 p-2.5 type-metadata">
+                    <AlertCircle className="icon-xs shrink-0" />
+                    <span>{passwordError}</span>
+                  </Notice>
+                )}
+
+                {passwordSuccess && (
+                  <Notice role="status" tone="neutral" padding="sm" className="flex items-center gap-2 p-2.5 type-metadata">
+                    <CheckCircle2 className="icon-xs text-brand shrink-0" />
+                    <span>Password updated successfully.</span>
+                  </Notice>
+                )}
 
               <Field label="Current password" htmlFor="currentPassword" required>
                 <Input
@@ -217,7 +222,7 @@ export default function SecuritySettings() {
         desc="Require a verification code when signing in from an unfamiliar device."
       >
         <div className="max-w-md space-y-4">
-          <div className="rounded-container border border-line-subtle bg-surface-panel p-4 space-y-3">
+          <Notice tone="muted" padding="md" className="p-4 space-y-3">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <Smartphone className="icon-xs text-ink-secondary shrink-0" />
@@ -231,7 +236,8 @@ export default function SecuritySettings() {
               </span>
             </div>
 
-            <div className="border-t border-line-subtle pt-3 flex items-center justify-between gap-3">
+            <Separator />
+            <div className="pt-1 flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5">
                 <Mail className="icon-xs text-ink-secondary shrink-0" />
                 <div>
@@ -244,14 +250,15 @@ export default function SecuritySettings() {
               </span>
             </div>
 
-            <div className="border-t border-line-subtle pt-3">
+            <Separator />
+            <div className="pt-1">
               <Button intent="secondary" size="sm" asChild>
                 <Link to="/mfa?returnTo=/settings/security">
                   Manage MFA
                 </Link>
               </Button>
             </div>
-          </div>
+          </Notice>
         </div>
       </SettingsSection>
 
@@ -261,7 +268,7 @@ export default function SecuritySettings() {
         desc="Devices and browsers currently signed in to your Yueora workspace."
       >
         <div className="max-w-md space-y-3">
-          <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
+          <Surface divided>
             {sessions.map((session) => (
               <div key={session.id} className="flex items-center justify-between gap-3 p-3.5">
                 <div className="flex items-start gap-3 min-w-0">
@@ -270,9 +277,9 @@ export default function SecuritySettings() {
                     <div className="flex items-center gap-2">
                       <p className="type-body-small font-medium text-ink-primary truncate">{session.device}</p>
                       {session.current && (
-                        <span className="rounded-control bg-neutral-muted px-2 py-0.5 type-caption text-ink-primary">
+                        <Badge variant="secondary" className="type-caption">
                           This device
-                        </span>
+                        </Badge>
                       )}
                     </div>
                     <p className="type-metadata text-ink-tertiary truncate">
@@ -294,7 +301,7 @@ export default function SecuritySettings() {
                 )}
               </div>
             ))}
-          </div>
+          </Surface>
 
           {otherSessions.length > 0 && (
             <Button
@@ -317,7 +324,7 @@ export default function SecuritySettings() {
           {securityActivity.length === 0 ? (
             <p className="type-body-small text-ink-secondary">No recent security events.</p>
           ) : (
-            <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
+            <Surface divided>
               {securityActivity.map((activity) => (
                 <div key={activity.id} className="flex items-start gap-3 p-3.5">
                   <Clock className="icon-xs text-ink-secondary shrink-0 mt-0.5" />
@@ -328,7 +335,7 @@ export default function SecuritySettings() {
                   </div>
                 </div>
               ))}
-            </div>
+            </Surface>
           )}
         </div>
       </SettingsSection>
@@ -339,7 +346,7 @@ export default function SecuritySettings() {
         desc="Confirmed contact address for account recovery."
       >
         <div className="max-w-md space-y-3">
-          <div className="flex items-center justify-between rounded-container border border-line-subtle bg-surface-panel p-4">
+          <Surface padding="sm" className="flex items-center justify-between p-4">
             <div className="flex items-center gap-3 min-w-0">
               <Mail className="icon-xs text-ink-secondary shrink-0" />
               <div className="min-w-0">
@@ -352,22 +359,22 @@ export default function SecuritySettings() {
               </div>
             </div>
             {account?.emailVerified ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-muted px-2.5 py-0.5 type-caption text-ink-primary shrink-0">
+              <Badge variant="secondary" className="gap-1 shrink-0 type-caption">
                 <CheckCircle2 className="h-3 w-3 text-brand" />
                 Verified
-              </span>
+              </Badge>
             ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-muted px-2.5 py-0.5 type-caption text-ink-secondary shrink-0">
+              <Badge variant="secondary" className="shrink-0 type-caption">
                 Not verified
-              </span>
+              </Badge>
             )}
-          </div>
+          </Surface>
 
           {verificationNotice && (
-            <div role="status" className="flex items-center gap-2 rounded-control bg-neutral-muted p-2.5 text-ink-primary type-metadata border border-line-subtle">
+            <Notice role="status" tone="neutral" padding="sm" className="flex items-center gap-2 p-2.5 type-metadata">
               <CheckCircle2 className="icon-xs text-brand shrink-0" />
               <span>Verification email dispatched. Check your inbox.</span>
-            </div>
+            </Notice>
           )}
 
           <div className="flex items-center justify-between">
@@ -380,17 +387,19 @@ export default function SecuritySettings() {
               {resendingVerification ? 'Sending…' : 'Resend verification email'}
             </Button>
             {import.meta.env.DEV && (
-              <button
+              <Button
                 type="button"
+                intent="link"
+                size="xs"
                 onClick={() => setEmailVerified?.(!account?.emailVerified)}
-                className="type-caption text-ink-tertiary hover:text-ink-primary underline cursor-pointer"
               >
                 {account?.emailVerified ? 'Simulate unverified' : 'Simulate verified'}
-              </button>
+              </Button>
             )}
           </div>
         </div>
       </SettingsSection>
-    </div>
+      </div>
+    </Surface>
   );
 }

@@ -71,10 +71,12 @@ import {
 /**
  * @typedef {Object} RecognitionIssue
  * @property {string} id
+ * @property {number} page
  * @property {number} measure
  * @property {string} type
  * @property {string} detail
  * @property {'low' | 'medium' | 'high'} confidence
+ * @property {'unreviewed' | 'confirmed' | 'corrected' | 'skipped'} status
  * @property {boolean} resolved
  */
 
@@ -174,9 +176,9 @@ const clone = (obj) => JSON.parse(JSON.stringify(obj));
 // ---- Recognition issues seed (per import) ----
 const recognitionIssuesSeed = {
   'imp-prelude': [
-    { id: 'i1', measure: 7, type: 'Missing accidental', detail: 'A sharp not detected on the second beat.', confidence: 'low', resolved: false },
-    { id: 'i2', measure: 14, type: 'Wrong rhythm', detail: 'Recognized as a quarter note, looks like an eighth.', confidence: 'medium', resolved: false },
-    { id: 'i3', measure: 22, type: 'Extra note', detail: 'An extra note detected between the chord.', confidence: 'low', resolved: false },
+    { id: 'i1', page: 1, measure: 7, type: 'Missing accidental', detail: 'A sharp not detected on the second beat.', confidence: 'low', status: 'unreviewed', resolved: false },
+    { id: 'i2', page: 2, measure: 14, type: 'Wrong rhythm', detail: 'Recognized as a quarter note, looks like an eighth.', confidence: 'medium', status: 'unreviewed', resolved: false },
+    { id: 'i3', page: 2, measure: 22, type: 'Extra note', detail: 'An extra note detected between the chord.', confidence: 'low', status: 'unreviewed', resolved: false },
   ],
 };
 
@@ -267,42 +269,8 @@ const notificationPrefsSeed = {
   practicePreferredTime: 'Evening',
 };
 
-// ---- Permission helpers ----
-// View, edit, practice and download are separate grants. Nothing is implied:
-// being able to edit a shared score does not hand over permission to download
-// it, and being able to view one does not hand over permission to practise it.
-export function getPermissions(score) {
-  if (!score) return {};
-  const o = score.ownership;
-  if (o === 'mine') {
-    return { canView: true, canEdit: true, canShare: true, canDelete: true, canPractice: true, canDownload: true };
-  }
-  if (o === 'shared') {
-    const granted = score.permissions || {};
-    return {
-      canView: true,
-      canEdit: score.permission === 'Can edit',
-      canShare: false,
-      canDelete: false,
-      canPractice: granted.practice === true,
-      canDownload: granted.download === true,
-    };
-  }
-  if (o === 'saved') {
-    // Saving a shared score must never broaden access: permissions are inherited
-    // from the share link at save time, and a missing permission means denied.
-    const saved = score.savedPermission || {};
-    return {
-      canView: true,
-      canEdit: false,
-      canShare: false,
-      canDelete: false,
-      canPractice: saved.canPractice === true,
-      canDownload: saved.canDownload === true,
-    };
-  }
-  return {};
-}
+import { getPermissions } from '@/lib/permissions';
+export { getPermissions };
 
 // ---- Token generator ----
 function genToken() {
@@ -320,13 +288,33 @@ function computeExpiresAt(expiration) {
 }
 
 // ---- Generate mock recognition issues for a new import ----
-function generateRecognitionIssues(importId) {
+function generateRecognitionIssues(importId, pages = 1) {
+  const safePages = Math.max(1, Number(pages) || 1);
   const templates = [
-    { measure: 7, type: 'Missing accidental', detail: 'A sharp not detected on the second beat.', confidence: 'low' },
-    { measure: 14, type: 'Wrong rhythm', detail: 'Recognized as a quarter note, looks like an eighth.', confidence: 'medium' },
-    { measure: 22, type: 'Extra note', detail: 'An extra note detected between the chord.', confidence: 'low' },
+    { page: 1, measure: 7, type: 'Missing accidental', detail: 'A sharp not detected on the second beat.', confidence: 'low' },
+    { page: Math.min(safePages, 2), measure: 14, type: 'Wrong rhythm', detail: 'Recognized as a quarter note, looks like an eighth.', confidence: 'medium' },
+    { page: safePages, measure: 22, type: 'Extra note', detail: 'An extra note detected between the chord.', confidence: 'low' },
   ];
-  return templates.map((t, i) => ({ id: `iss-${importId}-${i}`, ...t, resolved: false }));
+  return templates.map((t, i) => ({
+    id: `iss-${importId}-${i}`,
+    ...t,
+    status: 'unreviewed',
+    resolved: false,
+  }));
+}
+
+function getIssueStatus(issue) {
+  if (!issue) return 'unreviewed';
+  if (issue.status) return issue.status;
+  return issue.resolved ? 'confirmed' : 'unreviewed';
+}
+
+function appendUniqueNotification(existing, notif) {
+  if (!notif) return existing;
+  if (notif.transitionKey && existing.some((n) => n.transitionKey === notif.transitionKey)) {
+    return existing;
+  }
+  return [notif, ...existing];
 }
 
 // ---- Store ----
@@ -338,6 +326,8 @@ export const usePrototypeStore = create(
       folders: clone(seedFolders),
       imports: clone(seedImports),
       recognitionIssues: clone(recognitionIssuesSeed),
+      scoreNotes: {},
+      scoreNotesMeta: {},
       practiceActivities: clone(seedPracticeActivities),
       savedPerformances: clone(seedSavedPerformances),
       performanceComments: [],
@@ -368,8 +358,9 @@ export const usePrototypeStore = create(
       getRecognitionIssues: (importId) => get().recognitionIssues[importId] || [],
       getUnresolvedIssueCount: (importId) => {
         const issues = get().recognitionIssues[importId] || [];
-        return issues.filter((i) => !i.resolved).length;
+        return issues.filter((i) => getIssueStatus(i) === 'unreviewed').length;
       },
+      getScoreNotes: (scoreId) => get().scoreNotes?.[scoreId] ?? null,
       liveScores: () => get().scores.filter((s) => s.ownership !== 'trash'),
       getShareByToken: (token) => {
         const st = get();
@@ -584,6 +575,11 @@ export const usePrototypeStore = create(
           scores: st.scores.map((s) => (scoreIds.includes(s.id) ? { ...s, favorite: true } : s)),
         })),
 
+      unfavoriteScores: (scoreIds) =>
+        set((st) => ({
+          scores: st.scores.map((s) => (scoreIds.includes(s.id) ? { ...s, favorite: false } : s)),
+        })),
+
       bulkTrashOwned: (scoreIds) =>
         set((st) => ({
           scores: st.scores.map((s) =>
@@ -659,7 +655,7 @@ export const usePrototypeStore = create(
       // ---- Import actions ----
       // Creates an import with pendingScore — does NOT create a score yet.
       // Reserves a repertoire score capacity slot for finite plans while in progress.
-      createImport: ({ title, composer, instrument, pages, measures, source, folder }) =>
+      createImport: ({ title, composer, instrument, pages, measures, source, folder, sourceFiles = null }) =>
         set((st) => {
           const importQuota = getImportQuota(st.subscription?.plan);
           const currentImports = st.subscription?.usage?.imports ?? 8;
@@ -674,13 +670,22 @@ export const usePrototypeStore = create(
           const importId = `imp-${Date.now()}`;
           const scoreId = `score-${Date.now()}`;
           const folderIds = folder ? [folder] : [];
+          const normalizedFiles = Array.isArray(sourceFiles) && sourceFiles.length > 0
+            ? sourceFiles.map((f, idx) => ({
+                id: f.id || `${importId}-f-${idx + 1}`,
+                name: f.name,
+                size: f.size ?? null,
+                type: f.type || '',
+                rotated: Boolean(f.rotated),
+              }))
+            : null;
           const pendingScore = {
             title: title || 'Untitled',
             composer: composer || 'Unknown',
             instrument: instrument || 'Piano',
             tags: [],
             folderIds,
-            pages: pages || 1,
+            pages: pages || (normalizedFiles ? normalizedFiles.length : 1),
             measures: measures || 32,
             source: source || 'PDF',
           };
@@ -692,9 +697,11 @@ export const usePrototypeStore = create(
             status: 'processing',
             progress: 0,
             started: 'just now',
-            pages: pages || 1,
+            pages: pendingScore.pages,
             measures: measures || 32,
             source: source || 'PDF',
+            sourceFiles: normalizedFiles,
+            attempt: 1,
           };
           const nextImportsCount = currentImports + 1;
           return {
@@ -764,7 +771,7 @@ export const usePrototypeStore = create(
                 id: `n-${Date.now()}`,
                 category: 'imports',
                 title: 'Score added',
-                body: `${newScore.title} added directly to your library.`,
+                body: `${newScore.title} added directly to your Repertoire.`,
                 time: 'just now',
                 unread: true,
                 href: `/score/${scoreId}`,
@@ -774,34 +781,160 @@ export const usePrototypeStore = create(
           };
         }),
 
-      // Advances processing imports; when reaching 100, generates recognition issues and sets needs_review.
+      // Advances processing imports; handles real state transitions and emits deduplicated notifications.
       advanceImportProgress: () =>
         set((st) => {
           let newRecognitionIssues = { ...st.recognitionIssues };
+          let nextNotifications = st.notifications || [];
+          const allowImportNotif = st.notificationPrefs?.imports?.inApp !== false;
+          let changed = false;
+
           const imports = st.imports.map((i) => {
             if (i.status !== 'processing') return i;
-            const next = Math.min(100, i.progress + Math.floor(5 + Math.random() * 9));
+            changed = true;
+            const next = Math.min(100, i.progress + Math.floor(8 + Math.random() * 10));
+            const attempt = i.attempt || 1;
             if (next >= 100) {
-              // Generate recognition issues for this import
+              if (i.simulateFailure) {
+                const failure = i.failure || 'Could not detect staff lines cleanly. Try replacing or retrying with a higher-contrast scan.';
+                if (allowImportNotif) {
+                  nextNotifications = appendUniqueNotification(nextNotifications, {
+                    id: `n-imp-fail-${i.id}-${attempt}`,
+                    transitionKey: `${i.id}:${attempt}:failed`,
+                    category: 'imports',
+                    title: 'Import failed',
+                    body: `${i.title} — ${failure}`,
+                    time: 'just now',
+                    unread: true,
+                    href: `/imports/${i.id}`,
+                  });
+                }
+                return { ...i, progress: 0, status: 'failed', failure, simulateFailure: false };
+              }
+
               const isMusicXML = i.source === 'Import MusicXML' || i.source === 'MusicXML';
-              const issues = isMusicXML ? [] : generateRecognitionIssues(i.id);
+              const issues = isMusicXML ? [] : generateRecognitionIssues(i.id, i.pages);
               if (issues.length > 0) newRecognitionIssues[i.id] = issues;
-              return { ...i, progress: 100, status: 'needs_review' };
+              if (allowImportNotif) {
+                nextNotifications = appendUniqueNotification(nextNotifications, {
+                  id: `n-imp-rev-${i.id}-${attempt}`,
+                  transitionKey: `${i.id}:${attempt}:needs_review`,
+                  category: 'imports',
+                  title: 'Score needs review',
+                  body: `${i.title} — ${issues.length} ${issues.length === 1 ? 'spot' : 'spots'} to review before saving to Repertoire.`,
+                  time: 'just now',
+                  unread: true,
+                  href: `/review/${i.id}`,
+                });
+              }
+              return { ...i, progress: 100, status: 'needs_review', issues: issues.length };
             }
             return { ...i, progress: next };
           });
-          return { imports, recognitionIssues: newRecognitionIssues };
+
+          if (!changed) return {};
+          return { imports, recognitionIssues: newRecognitionIssues, notifications: nextNotifications };
+        }),
+
+      failImport: (id, failure = 'Recognition could not complete for this file. Please try again or replace the source.') =>
+        set((st) => {
+          const imp = st.imports.find((i) => i.id === id);
+          if (!imp || imp.status === 'failed') return {};
+          const attempt = imp.attempt || 1;
+          const allowImportNotif = st.notificationPrefs?.imports?.inApp !== false;
+          const nextNotifications = allowImportNotif
+            ? appendUniqueNotification(st.notifications || [], {
+                id: `n-imp-fail-${id}-${attempt}`,
+                transitionKey: `${id}:${attempt}:failed`,
+                category: 'imports',
+                title: 'Import failed',
+                body: `${imp.title} — ${failure}`,
+                time: 'just now',
+                unread: true,
+                href: `/imports/${id}`,
+              })
+            : st.notifications;
+          return {
+            imports: st.imports.map((i) => (i.id === id ? { ...i, status: 'failed', progress: 0, failure } : i)),
+            notifications: nextNotifications,
+          };
         }),
 
       retryImport: (id) =>
         set((st) => ({
-          imports: st.imports.map((i) => (i.id === id ? { ...i, status: 'processing', progress: 0, failure: undefined } : i)),
+          imports: st.imports.map((i) =>
+            i.id === id
+              ? { ...i, status: 'processing', progress: 0, failure: undefined, attempt: (i.attempt || 1) + 1 }
+              : i
+          ),
         })),
 
-      replaceImportSource: (id) =>
-        set((st) => ({
-          imports: st.imports.map((i) => (i.id === id ? { ...i, status: 'processing', progress: 0, failure: undefined } : i)),
-        })),
+      replaceImportSource: (id, payload = {}) =>
+        set((st) => {
+          const nextRecognitionIssues = { ...st.recognitionIssues };
+          delete nextRecognitionIssues[id];
+          const imports = st.imports.map((i) => {
+            if (i.id !== id) return i;
+            const currentFiles = Array.isArray(i.sourceFiles) && i.sourceFiles.length === (i.pages || 1)
+              ? [...i.sourceFiles]
+              : Array.from({ length: i.pages || 1 }, (_, idx) => ({
+                  id: `${i.id}-page-${idx + 1}`,
+                  name: `Page ${idx + 1}.pdf`,
+                  size: null,
+                  type: i.source || 'PDF',
+                }));
+
+            let updatedFiles = currentFiles;
+            let updatedPages = i.pages || 1;
+            let updatedSource = i.source;
+            if (payload.scope === 'page' && Number.isInteger(payload.pageNumber)) {
+              const targetIdx = payload.pageNumber - 1;
+              if (targetIdx >= 0 && targetIdx < updatedFiles.length) {
+                updatedFiles[targetIdx] = {
+                  ...updatedFiles[targetIdx],
+                  name: payload.fileName || updatedFiles[targetIdx].name,
+                  size: payload.fileSize ?? updatedFiles[targetIdx].size,
+                  type: payload.fileType || updatedFiles[targetIdx].type,
+                };
+              }
+            } else if (payload.scope === 'all' && Array.isArray(payload.files) && payload.files.length > 0) {
+              updatedFiles = payload.files.map((f, idx) => ({
+                id: f.id || `${i.id}-replaced-${Date.now()}-${idx}`,
+                name: f.name,
+                size: f.size ?? null,
+                type: f.type || '',
+              }));
+              updatedPages = payload.pages || updatedFiles.length;
+              updatedSource = payload.source || i.source;
+            }
+
+            return {
+              ...i,
+              status: 'processing',
+              progress: 0,
+              failure: undefined,
+              issues: 0,
+              pages: updatedPages,
+              source: updatedSource,
+              sourceFiles: updatedFiles,
+              pendingScore: i.pendingScore ? { ...i.pendingScore, pages: updatedPages, source: updatedSource } : i.pendingScore,
+              attempt: (i.attempt || 1) + 1,
+            };
+          });
+          return { imports, recognitionIssues: nextRecognitionIssues };
+        }),
+
+      cancelImport: (id) =>
+        set((st) => {
+          const imp = st.imports.find((i) => i.id === id);
+          if (!imp || imp.status !== 'processing') return {};
+          const nextRecognitionIssues = { ...st.recognitionIssues };
+          delete nextRecognitionIssues[id];
+          return {
+            imports: st.imports.filter((i) => i.id !== id),
+            recognitionIssues: nextRecognitionIssues,
+          };
+        }),
 
       removeImport: (id) =>
         set((st) => ({
@@ -809,13 +942,12 @@ export const usePrototypeStore = create(
           recognitionIssues: Object.fromEntries(Object.entries(st.recognitionIssues).filter(([k]) => k !== id)),
         })),
 
-      // Completes the import: creates the real score from pendingScore, writes scoreId to import.
+      // Completes the import cleanly without silently marking unreviewed issues as resolved.
       completeImport: (id) =>
         set((st) => {
           const imp = st.imports.find((i) => i.id === id);
           if (!imp) return {};
-          // Already completed? Don't duplicate.
-          if (imp.status === 'completed' && imp.scoreId) return {};
+          if (imp.status === 'completed' && st.scores.some((s) => s.id === imp.scoreId)) return {};
 
           const liveScores = getLiveScores(st.scores);
           const isAlreadyReserving = isImportReservingScore(imp, liveScores);
@@ -827,7 +959,9 @@ export const usePrototypeStore = create(
 
           const ps = imp.pendingScore || {};
           const scoreId = imp.scoreId;
-          const newScore = {
+          const existingScore = st.scores.find((s) => s.id === scoreId);
+          const persistedNotes = st.scoreNotes?.[scoreId];
+          const newScore = existingScore || {
             id: scoreId,
             title: ps.title || imp.title || 'Untitled',
             composer: ps.composer || 'Unknown',
@@ -846,17 +980,30 @@ export const usePrototypeStore = create(
             source: ps.source || imp.source || 'PDF',
             currentVersion: 'Current version',
             versionRestoredAt: null,
+            notes: persistedNotes || undefined,
           };
-          // Mark all recognition issues as resolved/archived
-          const issues = st.recognitionIssues[id] || [];
-          const archivedIssues = issues.map((i) => ({ ...i, resolved: true }));
-          const nextScores = [newScore, ...st.scores];
+
+          const nextScores = existingScore ? st.scores : [newScore, ...st.scores];
           const liveCount = getLiveScores(nextScores).length;
+          const attempt = imp.attempt || 1;
+          const allowImportNotif = st.notificationPrefs?.imports?.inApp !== false;
+          const nextNotifications = allowImportNotif
+            ? appendUniqueNotification(st.notifications || [], {
+                id: `n-imp-done-${id}-${attempt}`,
+                transitionKey: `${id}:${attempt}:completed`,
+                category: 'imports',
+                title: 'Import complete',
+                body: `${newScore.title} is ready in your Repertoire.`,
+                time: 'just now',
+                unread: true,
+                href: `/score/${scoreId}`,
+              })
+            : st.notifications;
+
           return {
             scores: nextScores,
-            imports: st.imports.map((i) => (i.id === id ? { ...i, status: 'completed', scoreId } : i)),
-            sharing: { ...st.sharing, [scoreId]: defaultSharing(newScore) },
-            recognitionIssues: { ...st.recognitionIssues, [id]: archivedIssues },
+            imports: st.imports.map((i) => (i.id === id ? { ...i, status: 'completed', progress: 100, scoreId } : i)),
+            sharing: { ...st.sharing, [scoreId]: st.sharing[scoreId] || defaultSharing(newScore) },
             subscription: {
               ...st.subscription,
               usage: {
@@ -864,14 +1011,46 @@ export const usePrototypeStore = create(
                 scores: liveCount,
               },
             },
-            notifications: [
-              { id: `n-${Date.now()}`, category: 'imports', title: 'Import complete', body: `${newScore.title} is ready in your library.`, time: 'just now', unread: true, href: `/score/${scoreId}` },
-              ...st.notifications,
-            ],
+            notifications: nextNotifications,
           };
         }),
 
       // ---- Recognition issue actions ----
+      setRecognitionIssueStatus: (importId, issueId, status) =>
+        set((st) => {
+          const issues = st.recognitionIssues[importId];
+          if (!issues) return {};
+          const normalized = ['unreviewed', 'confirmed', 'corrected', 'skipped'].includes(status)
+            ? status
+            : 'unreviewed';
+          return {
+            recognitionIssues: {
+              ...st.recognitionIssues,
+              [importId]: issues.map((i) =>
+                i.id === issueId
+                  ? { ...i, status: normalized, resolved: normalized !== 'unreviewed' }
+                  : i
+              ),
+            },
+          };
+        }),
+
+      markRemainingIssuesSkipped: (importId) =>
+        set((st) => {
+          const issues = st.recognitionIssues[importId];
+          if (!issues) return {};
+          return {
+            recognitionIssues: {
+              ...st.recognitionIssues,
+              [importId]: issues.map((i) =>
+                getIssueStatus(i) === 'unreviewed'
+                  ? { ...i, status: 'skipped', resolved: true }
+                  : i
+              ),
+            },
+          };
+        }),
+
       resolveRecognitionIssue: (importId, issueId) =>
         set((st) => {
           const issues = st.recognitionIssues[importId];
@@ -879,10 +1058,42 @@ export const usePrototypeStore = create(
           return {
             recognitionIssues: {
               ...st.recognitionIssues,
-              [importId]: issues.map((i) => (i.id === issueId ? { ...i, resolved: !i.resolved } : i)),
+              [importId]: issues.map((i) => {
+                if (i.id !== issueId) return i;
+                const cur = getIssueStatus(i);
+                const nextStatus = cur === 'unreviewed' ? 'confirmed' : 'unreviewed';
+                return { ...i, status: nextStatus, resolved: nextStatus !== 'unreviewed' };
+              }),
             },
           };
         }),
+
+      // ---- Local score editor persistence ----
+      saveScoreNotes: (scoreId, notes, options = {}) => {
+        if (!scoreId || !Array.isArray(notes)) {
+          return { ok: false, error: 'Missing score identifier or invalid notation payload.' };
+        }
+        if (options?.simulateFail) {
+          return { ok: false, error: 'Unable to persist changes cleanly right now.' };
+        }
+        const savedAt = new Date().toISOString();
+        try {
+          set((st) => ({
+            scoreNotes: { ...st.scoreNotes, [scoreId]: notes },
+            scoreNotesMeta: {
+              ...st.scoreNotesMeta,
+              [scoreId]: {
+                savedAt,
+                revision: (st.scoreNotesMeta?.[scoreId]?.revision || 0) + 1,
+              },
+            },
+            scores: st.scores.map((s) => (s.id === scoreId ? { ...s, notes } : s)),
+          }));
+          return { ok: true, savedAt };
+        } catch (err) {
+          return { ok: false, error: err?.message || 'Failed to save changes locally.' };
+        }
+      },
 
       // ---- Practice Activity (lightweight, permanent) ----
       // Only what happened: which piece, when, how long, in which mode.
@@ -1413,6 +1624,8 @@ export const usePrototypeStore = create(
           folders: clone(seedFolders),
           imports: clone(seedImports),
           recognitionIssues: clone(recognitionIssuesSeed),
+          scoreNotes: {},
+          scoreNotesMeta: {},
           practiceActivities: clone(seedPracticeActivities),
           savedPerformances: clone(seedSavedPerformances),
           performanceComments: [],

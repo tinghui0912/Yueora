@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ArrowRight, Sparkles } from 'lucide-react';
+import { Check, ArrowRight } from 'lucide-react';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
+import { Badge } from '@/components/ui/badge';
+import { Separator } from '@/components/ui/separator';
+import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import Reveal from '@/components/public/Reveal';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { checkoutPath, formatPrice, intervalNoun, monthlyEquivalent, yearlySavingPercent } from '@/lib/commercial';
 import { Button } from '@/components/ui/button';
+import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 
 const features = [
   { label: 'Scores in library', key: 'scores' },
@@ -61,27 +65,20 @@ export default function Pricing() {
               </p>
 
               {/* Billing Cycle Pill Switch */}
-              <div className="mt-8 inline-flex items-center gap-1 rounded-full border border-line-subtle bg-surface-panel p-1.5">
-                <button
-                  onClick={() => setYearly(false)}
-                  className={`rounded-full px-5 py-2 type-label font-medium transition-all ${
-                    !yearly
-                      ? 'bg-neutral-muted font-semibold text-ink-primary border border-line-subtle'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
+              <div className="mt-8">
+                <SegmentedControl
+                  value={yearly ? 'yearly' : 'monthly'}
+                  onValueChange={(val) => setYearly(val === 'yearly')}
+                  size="regular"
+                  aria-label="Billing cycle"
                 >
-                  Monthly
-                </button>
-                <button
-                  onClick={() => setYearly(true)}
-                  className={`rounded-full px-5 py-2 type-label font-medium transition-all ${
-                    yearly
-                      ? 'bg-neutral-muted font-semibold text-ink-primary border border-line-subtle'
-                      : 'text-ink-secondary hover:text-ink-primary'
-                  }`}
-                >
-                  Yearly <span className="ml-1.5 type-metadata text-brand font-semibold">save {saving}%</span>
-                </button>
+                  <SegmentedControlItem value="monthly">
+                    Monthly
+                  </SegmentedControlItem>
+                  <SegmentedControlItem value="yearly">
+                    Yearly <span className="ml-1.5 type-metadata text-brand font-semibold">save {saving}%</span>
+                  </SegmentedControlItem>
+                </SegmentedControl>
               </div>
             </Reveal>
           </div>
@@ -92,7 +89,7 @@ export default function Pricing() {
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             {/* Free Plan (White Panel) */}
             <Reveal delay={0.05} y={32}>
-              <div className="h-full rounded-container p-6 sm:p-8 md:p-9 bg-surface-panel border border-line-subtle flex flex-col justify-between hover:border-line-strong hover:-translate-y-1 transition-all duration-300">
+              <Surface padding="lg" interactive className="h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-6">
                     <span className="type-eyebrow text-ink-tertiary">
@@ -118,7 +115,8 @@ export default function Pricing() {
                     Free forever. No credit card required.
                   </p>
 
-                  <div className="mt-7 pt-5 border-t border-line-subtle">
+                  <Separator className="mt-7" />
+                  <div className="pt-5">
                     <ul className="space-y-3 type-body-small text-ink-secondary">
                       <li className="flex items-start gap-2.5">
                         <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
@@ -151,68 +149,62 @@ export default function Pricing() {
                     </Link>
                   </Button>
                 </div>
-              </div>
+              </Surface>
             </Reveal>
 
-            {/* Plus Plan — Featured Middle Near-Black Inverse Card (Most Popular) */}
+            {/* Plus Plan — Featured Middle Panel (Most Popular) */}
             <Reveal delay={0.1} y={32}>
-              <div className="relative h-full rounded-container p-6 sm:p-8 md:p-9 bg-ink-primary text-surface-canvas border border-ink-primary flex flex-col justify-between hover:-translate-y-1 transition-all duration-300 overflow-hidden">
-                {/* Ambient glow decoration */}
-                <div aria-hidden className="pointer-events-none absolute -bottom-8 -right-8 select-none">
-                  <Sparkles className="w-40 h-40 text-surface-canvas/[0.04]" />
-                </div>
-
+              <Surface padding="lg" border="brand" interactive className="relative h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div className="relative z-10">
                   <div className="flex items-center justify-between mb-6">
-                    <span className="type-eyebrow text-surface-canvas/60">
+                    <span className="type-eyebrow text-brand">
                       Regular Musician
                     </span>
-                    <span className="rounded-full border border-surface-canvas/20 bg-surface-canvas/15 px-3 py-0.5 type-metadata font-medium text-surface-canvas">
-                      Most Popular
-                    </span>
+                    <Badge variant="default">Most Popular</Badge>
                   </div>
 
-                  <h3 className="type-display font-medium text-surface-canvas">
+                  <h3 className="type-display font-medium text-ink-primary">
                     {plans.plus.name}
                   </h3>
-                  <p className="mt-2.5 type-body-small text-surface-canvas/75">
+                  <p className="mt-2.5 type-body-small text-ink-secondary">
                     For active players who build a solid repertoire and value practice insights.
                   </p>
 
                   <div className="mt-6 flex items-baseline gap-1.5">
-                    <span className="type-display font-medium text-surface-canvas">
+                    <span className="type-display font-medium text-ink-primary">
                       {formatPrice(yearly ? plans.plus.priceYearly : plans.plus.priceMonthly)}
                     </span>
-                    <span className="type-metadata text-surface-canvas/70">
+                    <span className="type-metadata text-ink-tertiary">
                       /{intervalNoun(interval)}
                     </span>
                   </div>
-                  <p className="mt-1 type-metadata text-surface-canvas/60">
+                  <p className="mt-1 type-metadata text-ink-tertiary">
                     {yearly
                       ? `${formatPrice(monthlyEquivalent(plans.plus, 'yearly'))} a month, billed annually`
                       : 'Billed monthly. Change or cancel anytime.'}
                   </p>
 
-                  <div className="mt-7 pt-5 border-t border-surface-canvas/15">
-                    <ul className="space-y-3 type-body-small text-surface-canvas/85">
+                  <Separator className="mt-7" />
+                  <div className="pt-5">
+                    <ul className="space-y-3 type-body-small text-ink-primary">
                       <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-surface-canvas shrink-0" />
+                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
                         <span><strong>{plans.plus.scores}</strong> in your library</span>
                       </li>
                       <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-surface-canvas shrink-0" />
+                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
                         <span><strong>{plans.plus.imports}</strong></span>
                       </li>
                       <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-surface-canvas shrink-0" />
+                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
                         <span><strong>{plans.plus.storage}</strong> storage</span>
                       </li>
                       <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-surface-canvas shrink-0" />
+                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
                         <span>{plans.plus.sharing} sharing</span>
                       </li>
                       <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-surface-canvas shrink-0" />
+                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
                         <span>Practice insights &amp; progress journal</span>
                       </li>
                     </ul>
@@ -223,7 +215,7 @@ export default function Pricing() {
                   {onPlus ? (
                     <Button
                       asChild
-                      intent="inverse-secondary"
+                      intent="secondary"
                       size="xl"
                       className="w-full"
                     >
@@ -233,7 +225,7 @@ export default function Pricing() {
                     <>
                       <Button
                         asChild
-                        intent="inverse"
+                        intent="primary"
                         size="xl"
                         className="w-full"
                       >
@@ -242,18 +234,18 @@ export default function Pricing() {
                           <ArrowRight className="w-4 h-4" />
                         </Link>
                       </Button>
-                      <p className="mt-2 text-center type-metadata text-surface-canvas/50">
+                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
                         {isAuthenticated ? 'Continue to checkout.' : 'Create an account, then continue.'}
                       </p>
                     </>
                   )}
                 </div>
-              </div>
+              </Surface>
             </Reveal>
 
             {/* Pro Plan — Highest Capability Tier (White Panel) */}
             <Reveal delay={0.15} y={32}>
-              <div className="h-full rounded-container p-6 sm:p-8 md:p-9 bg-surface-panel border border-line-subtle flex flex-col justify-between hover:border-line-strong hover:-translate-y-1 transition-all duration-300">
+              <Surface padding="lg" interactive className="h-full sm:p-8 md:p-9 flex flex-col justify-between">
                 <div>
                   <div className="flex items-center justify-between mb-6">
                     <span className="type-eyebrow text-ink-tertiary">
@@ -285,7 +277,8 @@ export default function Pricing() {
                       : 'Billed monthly. Change or cancel anytime.'}
                   </p>
 
-                  <div className="mt-7 pt-5 border-t border-line-subtle">
+                  <Separator className="mt-7" />
+                  <div className="pt-5">
                     <ul className="space-y-3 type-body-small text-ink-secondary">
                       <li className="flex items-start gap-2.5">
                         <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
@@ -344,7 +337,7 @@ export default function Pricing() {
                     </>
                   )}
                 </div>
-              </div>
+              </Surface>
             </Reveal>
           </div>
 
@@ -358,28 +351,7 @@ export default function Pricing() {
                 </h2>
               </div>
 
-              <Surface className="overflow-x-auto">
-                <table className="w-full type-body-small">
-                  <thead>
-                    <tr className="border-b border-line-subtle bg-neutral-muted/40">
-                      <th className="px-6 py-4 text-left font-medium text-ink-secondary">Feature</th>
-                      <th className="px-6 py-4 text-center font-medium text-ink-primary">Free</th>
-                      <th className="px-6 py-4 text-center font-medium text-ink-primary bg-neutral-muted/30">Plus</th>
-                      <th className="px-6 py-4 text-center font-medium text-ink-primary">Pro</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line-subtle">
-                    {features.map((f) => (
-                      <tr key={f.key} className="hover:bg-neutral-hover/50 transition-colors">
-                        <td className="px-6 py-4 text-ink-secondary">{f.label}</td>
-                        <td className="px-6 py-4 text-center text-ink-primary">{renderVal(plans.free[f.key])}</td>
-                        <td className="px-6 py-4 text-center font-medium text-ink-primary bg-neutral-muted/20">{renderVal(plans.plus[f.key])}</td>
-                        <td className="px-6 py-4 text-center font-medium text-ink-primary">{renderVal(plans.pro[f.key])}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Surface>
+              <PlanComparisonTable features={features} plans={plans} />
             </Reveal>
 
             {/* Prototype and Legal Footnote */}
@@ -405,10 +377,4 @@ export default function Pricing() {
       </AppPage>
     </PublicShell>
   );
-}
-
-function renderVal(v) {
-  if (v === true) return <Check className="mx-auto h-4 w-4 text-ink-primary" />;
-  if (v === false) return <span className="text-ink-tertiary">—</span>;
-  return v;
 }

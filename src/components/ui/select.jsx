@@ -10,20 +10,27 @@ const SelectGroup = SelectPrimitive.Group
 
 const SelectValue = SelectPrimitive.Value
 
+const SELECT_CONTROL_BASE =
+  "flex h-control-xl min-h-control-xl md:h-control-md md:min-h-control-md w-full items-center rounded-control border border-line-control bg-surface-panel px-3 py-1.5 type-body-small text-ink-primary shadow-control transition-colors enabled:hover:border-ink-tertiary focus:outline-none focus-visible:border-brand focus-visible:ring-1 focus-visible:ring-brand data-[state=open]:border-brand data-[state=open]:ring-1 data-[state=open]:ring-brand disabled:cursor-not-allowed disabled:opacity-50"
+const SELECT_CONTROL_ERROR =
+  "border-danger enabled:hover:border-danger focus-visible:border-danger focus-visible:ring-danger data-[state=open]:border-danger data-[state=open]:ring-1 data-[state=open]:ring-danger"
+
 /**
  * @type {React.ForwardRefExoticComponent<
  *   React.ComponentPropsWithoutRef<typeof SelectPrimitive.Trigger> & { hasError?: boolean } & React.RefAttributes<HTMLButtonElement>
  * >}
  */
-const SelectTrigger = React.forwardRef(({ className = '', children = null, hasError = false, ...props }, ref) => (
+const SelectTrigger = React.forwardRef(({ className = '', children = null, hasError = false, 'aria-invalid': ariaInvalid, ...props }, ref) => (
   <SelectPrimitive.Trigger
     ref={ref}
     className={cn(
-      "flex h-control-md min-h-control-md w-full items-center justify-between whitespace-nowrap rounded-control border border-line-subtle bg-surface-panel px-3.5 py-1.5 type-body-small text-ink-primary shadow-xs ring-offset-background transition-colors placeholder:text-ink-tertiary hover:border-line-strong focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50 [&>span]:line-clamp-1",
-      hasError && "border-danger focus:border-danger focus:ring-danger/20",
+      SELECT_CONTROL_BASE,
+      "justify-between whitespace-nowrap data-[placeholder]:text-ink-tertiary [&>span]:line-clamp-1",
+      hasError && SELECT_CONTROL_ERROR,
       className
     )}
-    {...props}>
+    {...props}
+    aria-invalid={hasError ? true : ariaInvalid}>
     {children}
     <SelectPrimitive.Icon asChild>
       <ChevronDown className="icon-sm text-ink-secondary opacity-70" />
@@ -73,7 +80,7 @@ const SelectContent = React.forwardRef(({ className = '', children = null, posit
     <SelectPrimitive.Content
       ref={ref}
       className={cn(
-        "relative z-50 max-h-96 min-w-[8rem] overflow-hidden rounded-container border border-line-subtle bg-surface-panel text-ink-primary shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
+        "relative z-50 max-h-96 min-w-[8rem] max-w-[var(--radix-select-content-available-width)] overflow-hidden rounded-menu border border-line-subtle bg-surface-raised text-ink-primary shadow-overlay data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2",
         position === "popper" &&
           "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1",
         className
@@ -82,7 +89,7 @@ const SelectContent = React.forwardRef(({ className = '', children = null, posit
       {...props}>
       <SelectScrollUpButton />
       <SelectPrimitive.Viewport
-        className={cn("p-1.5", position === "popper" &&
+        className={cn("p-1", position === "popper" &&
           "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)]")}>
         {children}
       </SelectPrimitive.Viewport>
@@ -100,7 +107,7 @@ SelectContent.displayName = SelectPrimitive.Content.displayName
 const SelectLabel = React.forwardRef(({ className = '', ...props }, ref) => (
   <SelectPrimitive.Label
     ref={ref}
-    className={cn("px-2.5 py-1.5 type-caption font-semibold text-ink-secondary uppercase tracking-wider", className)}
+    className={cn("px-2 py-1.5 type-label font-semibold text-ink-primary", className)}
     {...props} />
 ))
 SelectLabel.displayName = SelectPrimitive.Label.displayName
@@ -114,7 +121,7 @@ const SelectItem = React.forwardRef(({ className = '', children = null, ...props
   <SelectPrimitive.Item
     ref={ref}
     className={cn(
-      "relative flex w-full cursor-default select-none items-center rounded-control py-2 pl-3 pr-8 type-body-small text-ink-primary outline-none transition-colors focus:bg-neutral-hover focus:text-ink-primary data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+      "relative flex min-h-control-xl md:min-h-0 w-full cursor-default select-none items-center rounded-sm py-2.5 md:py-1.5 pl-2 pr-8 type-body-small text-ink-primary outline-none transition-colors focus:bg-neutral-hover focus:text-ink-primary data-[state=checked]:font-medium data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
       className
     )}
     {...props}>
@@ -136,7 +143,7 @@ SelectItem.displayName = SelectPrimitive.Item.displayName
 const SelectSeparator = React.forwardRef(({ className = '', ...props }, ref) => (
   <SelectPrimitive.Separator
     ref={ref}
-    className={cn("-mx-1 my-1 h-px bg-line-subtle", className)}
+    className={cn("-mx-1 my-1 h-px bg-neutral-muted", className)}
     {...props} />
 ))
 SelectSeparator.displayName = SelectPrimitive.Separator.displayName
@@ -147,20 +154,22 @@ SelectSeparator.displayName = SelectPrimitive.Separator.displayName
  *   React.SelectHTMLAttributes<HTMLSelectElement> & { hasError?: boolean } & React.RefAttributes<HTMLSelectElement>
  * >}
  */
-const NativeSelect = React.forwardRef(({ className = '', hasError = false, children = null, ...props }, ref) => (
+const NativeSelect = React.forwardRef(({ className = '', hasError = false, 'aria-invalid': ariaInvalid, children = null, ...props }, ref) => (
   <div className="relative">
     <select
       ref={ref}
       className={cn(
-        "flex h-control-md min-h-control-md w-full appearance-none rounded-control border border-line-subtle bg-surface-panel px-3.5 py-1.5 pr-9 type-body-small text-ink-primary shadow-xs transition-colors hover:border-line-strong focus:outline-none focus:border-brand focus:ring-2 focus:ring-brand/20 disabled:cursor-not-allowed disabled:opacity-50",
-        hasError && "border-danger focus:border-danger focus:ring-danger/20",
+        SELECT_CONTROL_BASE,
+        "peer appearance-none pr-9",
+        hasError && SELECT_CONTROL_ERROR,
         className
       )}
       {...props}
+      aria-invalid={hasError ? true : ariaInvalid}
     >
       {children}
     </select>
-    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 icon-sm text-ink-secondary opacity-70" />
+    <ChevronDown className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 icon-sm text-ink-secondary opacity-70 peer-disabled:opacity-40" />
   </div>
 ))
 NativeSelect.displayName = "NativeSelect"

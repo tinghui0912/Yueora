@@ -7,6 +7,7 @@ import GoogleIcon from "@/components/GoogleIcon";
 import MfaFlow from "@/components/MfaFlow";
 import MfaManage from "@/components/MfaManage";
 import { MfaHeader, MfaNotice, MfaScreen, useAppInfo } from "@/components/MfaParts";
+import { Surface } from "@/components/patterns/Surface";
 import { finishSignIn, resumeMfa, signInToManageMfa, signInWithProvider } from "@/lib/authMfaFlow";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { createPrototypeMfaSession } from "@/lib/prototypeMfaAdapter";
@@ -57,9 +58,9 @@ export default function Mfa() {
 
   if (resuming) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-surface-canvas">
+      <Surface tone="canvas" border="none" padding="none" className="min-h-screen flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-ink-secondary" />
-      </div>
+      </Surface>
     );
   }
   return (

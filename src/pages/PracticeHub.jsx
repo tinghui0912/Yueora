@@ -1,10 +1,20 @@
 import { Link } from 'react-router-dom';
-import { Play, ChevronRight, Clock, BarChart2 } from 'lucide-react';
+import { Play, Clock, Sparkles, Music } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { practiceWeek } from '@/lib/practiceStats';
+import {
+  practiceWeek,
+  getRecentlyPracticed,
+  getFromRepertoire,
+} from '@/lib/practiceStats';
+import { dayLabel } from '@/lib/practiceUtils';
 import ScorePreview from '@/components/library/ScorePreview';
 import AppPage from '@/components/patterns/AppPage';
+import PageHeader from '@/components/patterns/PageHeader';
+import EmptyState from '@/components/patterns/EmptyState';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
+import PracticeStatCard from '@/components/practice/PracticeStatCard';
 import { Button } from '@/components/ui/button';
 import { PracticeGlyph } from '@/components/brand/MusicalGlyphs';
 
@@ -13,26 +23,16 @@ export default function PracticeHub() {
   const activities = usePrototypeStore((s) => s.practiceActivities) || [];
   const activeScores = scores.filter((s) => s.ownership !== 'trash');
 
-  // Pick up where you left off — most recently played score
-  const playedScores = activeScores.filter((s) => s.lastPlayed && s.lastPlayed !== 'never');
-  const continueScore = playedScores.length > 0
-    ? [...playedScores].sort((a, b) => {
-        const order = { today: -1, yesterday: 0, '2 days ago': 1, '3 days ago': 2, '4 days ago': 3, '5 days ago': 4, 'last week': 5 };
-        return (order[a.lastPlayed] ?? 50) - (order[b.lastPlayed] ?? 50);
-      })[0]
-    : null;
+  // Dynamic dashboard list: Recently Practiced (from activities) vs From your Repertoire
+  const recentlyPracticed = getRecentlyPracticed({
+    activities,
+    scores,
+    limit: 4,
+  });
+  const starterPieces = getFromRepertoire({ scores, limit: 4 });
+  const hasPracticeHistory = recentlyPracticed.hasHistory;
 
-  // Recently loved — favorites
-  const recentlyLoved = activeScores.filter((s) => s.favorite).slice(0, 3).map((s) => ({
-    scoreId: s.id, title: s.title, composer: s.composer, reason: 'Favorited score',
-  }));
-
-  // Haven't played in a while
-  const havenPlayed = activeScores.filter((s) => (!s.lastPlayed || s.lastPlayed === 'never' || s.lastPlayed === 'last week')).slice(0, 2).map((s) => ({
-    scoreId: s.id, title: s.title, composer: s.composer, lastPlayed: s.lastPlayed || 'never',
-  }));
-
-  // This week — reflective calendar reflection without streak judgment
+  // Last 7 days — consistent timeframe across all summary metrics
   const week = practiceWeek(activities);
   const thisWeekMinutes = week.totalMinutes;
   const thisWeekSessions = week.sessions;
@@ -40,227 +40,274 @@ export default function PracticeHub() {
   const thisWeekMarks = week.days.map((d) => d.sessions > 0);
 
   return (
-    <AppPage size="standard" className="py-8">
-      {/* Title */}
-      <div>
-        <h1 className="type-experience-title text-ink-primary">
-          What do you feel like playing?
-        </h1>
-        <p className="mt-1 type-body-small text-ink-secondary">
-          A quiet space to play. No streaks, no assignments, no pressure.
-        </p>
-      </div>
+    <AppPage size="wide" className="space-y-8" data-qa="practice-dashboard">
+      {/* 1. Page Header */}
+      <PageHeader
+        title="Practice"
+        description="A calm workspace to play, reflect, and care for your repertoire."
+      />
 
-      {/* Pick up where you left off */}
-      {continueScore && (
-        <section className="mt-8">
-          <p className="type-caption text-ink-secondary/70">
-            Pick up where you left off
-          </p>
-          <div className="mt-3">
-            <Surface
-              interactive
-              padding="none"
-              className="flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:justify-between"
-            >
-              <div className="flex items-center gap-4 min-w-0">
-                <div className="h-16 w-24 shrink-0 overflow-hidden rounded-control border border-line-subtle bg-surface-panel/95">
-                  <ScorePreview id={continueScore.id} className="h-full w-full object-cover" />
-                </div>
-                <div className="min-w-0">
-                  <h2 className="truncate type-section-title text-ink-primary">
-                    {continueScore.title}
-                  </h2>
-                  <p className="type-metadata text-ink-secondary mt-0.5">
-                    {continueScore.composer} · played {continueScore.lastPlayed}
-                  </p>
-                  <p className="mt-1 type-metadata font-medium text-brand">
-                    Continue from bar {continueScore.lastMeasure}
-                  </p>
-                </div>
-              </div>
-              <Button intent="primary" size="md" className="shrink-0 self-start sm:self-center" asChild>
-                <Link to={`/score/${continueScore.id}/setup`}>
-                  <Play className="fill-current" />
-                  <span>Continue playing</span>
+      {/* State A: No Scores & No Practice History */}
+      {!hasPracticeHistory && activeScores.length === 0 ? (
+        <Surface tone="panel" padding="none">
+          <EmptyState
+            icon={PracticeGlyph}
+            title="Welcome to Practice"
+            description="Bring the sheet music you already love. Add your first score to begin playing at your own pace."
+            action={
+              <Button intent="primary" size="md" asChild>
+                <Link to="/add-score">
+                  <span>Add your first score</span>
                 </Link>
               </Button>
-            </Surface>
-          </div>
-        </section>
-      )}
+            }
+          />
+        </Surface>
+      ) : !hasPracticeHistory ? (
+        starterPieces.length > 0 ? (
+          /* State B: Has Playable Scores, No Practice History — Guide first practice without empty analytics */
+          <div className="space-y-6">
+            <Notice tone="muted" padding="lg" data-qa="practice-first-session-notice">
+              <h2 className="type-section-title text-ink-primary">Ready for your first session</h2>
+              <p className="mt-1 type-body-small text-ink-secondary">
+                Choose any score from your Repertoire below to start practicing. Your 7-day rhythm and session log will appear once you complete a session.
+              </p>
+            </Notice>
 
-      {/* Recently loved */}
-      {recentlyLoved.length > 0 && (
-        <section className="mt-10">
-          <p className="type-caption text-ink-secondary/70">
-            Recently loved
-          </p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {recentlyLoved.map((r) => (
-              <Link key={r.scoreId} to={`/score/${r.scoreId}`} className="block">
-                <Surface
-                  interactive
-                  padding="none"
-                  className="flex items-center gap-3.5 p-3.5"
+            <Surface tone="panel" padding="md" className="space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="type-panel-title text-ink-primary" data-qa="practice-recent-heading">
+                  From your Repertoire
+                </h2>
+                <Link
+                  to="/library"
+                  data-qa="practice-recent-context-link"
+                  className="type-body-small text-brand font-medium hover:underline"
                 >
-                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded-control border border-line-subtle bg-surface-panel">
-                    <ScorePreview id={r.scoreId} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate type-subsection text-ink-primary">{r.title}</p>
-                    <p className="truncate type-metadata text-ink-secondary mt-0.5">{r.composer}</p>
-                    <span className="inline-block mt-1 type-metadata font-medium text-brand">Revisit piece →</span>
-                  </div>
-                </Surface>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+                  View all
+                </Link>
+              </div>
 
-      {/* Haven't played in a while */}
-      {havenPlayed.length > 0 && (
-        <section className="mt-10">
-          <p className="type-caption text-ink-secondary/70">
-            Haven't played in a while
-          </p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            {havenPlayed.map((r) => (
-              <Link key={r.scoreId} to={`/score/${r.scoreId}`} className="block">
-                <Surface
-                  interactive
-                  padding="none"
-                  className="flex items-center justify-between p-4"
-                >
-                  <div className="min-w-0">
-                    <p className="type-subsection text-ink-primary">{r.title}</p>
-                    <p className="type-metadata text-ink-secondary mt-0.5">{r.composer} · last played {r.lastPlayed}</p>
-                    <p className="mt-1 type-body-small text-brand font-medium">Feel like revisiting this one?</p>
-                  </div>
-                  <ChevronRight className="icon-sm text-ink-tertiary" />
-                </Surface>
-              </Link>
-            ))}
-          </div>
-        </section>
-      )}
+              <Surface asChild divided border="none">
+                <div>
+                  {starterPieces.map((s) => (
+                    <div key={s.id} className="flex items-center justify-between py-3 gap-3" data-qa="practice-recent-row">
+                      <div className="flex items-center gap-3 min-w-0">
+                        <Surface radius="control" className="h-10 w-14 shrink-0 overflow-hidden">
+                          <ScorePreview id={s.id} className="h-full w-full object-contain" />
+                        </Surface>
+                        <div className="min-w-0">
+                          <Link to={`/score/${s.id}`} className="block truncate type-subsection text-ink-primary hover:text-brand">
+                            {s.title}
+                          </Link>
+                          <p className="truncate type-body-small text-ink-secondary">{s.composer}</p>
+                        </div>
+                      </div>
 
-      {/* If scores exist but no continuation score, surface available pieces to play */}
-      {!continueScore && activeScores.length > 0 && (
-        <section className="mt-8">
-          <p className="type-caption text-ink-secondary/70">
-            Available from your Repertoire
-          </p>
-          <div className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {activeScores.slice(0, 3).map((s) => (
-              <Surface
-                key={s.id}
-                interactive
-                padding="none"
-                className="flex flex-col justify-between p-4"
-              >
-                <div className="flex items-center gap-3.5 min-w-0">
-                  <div className="h-14 w-20 shrink-0 overflow-hidden rounded-control border border-line-subtle bg-surface-panel">
-                    <ScorePreview id={s.id} className="h-full w-full object-cover" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate type-subsection text-ink-primary">{s.title}</p>
-                    <p className="truncate type-metadata text-ink-secondary mt-0.5">{s.composer}</p>
-                  </div>
-                </div>
-                <div className="mt-4 flex items-center justify-between pt-3 border-t border-line-subtle">
-                  <span className="type-metadata text-ink-tertiary">Ready on stand</span>
-                  <Button intent="primary" size="sm" asChild>
-                    <Link to={`/score/${s.id}/setup`}>
-                      <Play className="h-3.5 w-3.5 fill-current mr-1.5" />
-                      <span>Start playing</span>
-                    </Link>
-                  </Button>
+                      <Button intent="subtle" size="xs" asChild className="shrink-0">
+                        <Link to={`/score/${s.id}/setup`}>
+                          <Play className="icon-xs fill-current" />
+                          <span>Practice</span>
+                        </Link>
+                      </Button>
+                    </div>
+                  ))}
                 </div>
               </Surface>
-            ))}
+            </Surface>
           </div>
-        </section>
-      )}
-
-      {/* 0-Score Empty State */}
-      {activeScores.length === 0 && (
-        <section className="mt-8">
-          <Surface padding="none" className="flex flex-col items-center gap-3 p-12 text-center">
-            <PracticeGlyph className="h-8 w-8 text-brand" />
-            <h2 className="type-section-title text-ink-primary">Welcome to Practice</h2>
-            <p className="max-w-sm type-body-small text-ink-secondary">
-              Bring the sheet music you already care about. Add your first piece to begin playing without pressure.
-            </p>
-            <Button intent="primary" size="md" className="mt-3" asChild>
-              <Link to="/add-score">
-                Add your first score
+        ) : (
+          /* Existing Repertoire, Non-Playable Only & No Practice History — Single clear explanation, zero empty charts */
+          <Surface tone="panel" padding="md" className="space-y-4" data-qa="practice-no-playable-notice">
+            <div className="flex items-center justify-between">
+              <h2 className="type-panel-title text-ink-primary" data-qa="practice-recent-heading">
+                From your Repertoire
+              </h2>
+              <Link
+                to="/library"
+                data-qa="practice-recent-context-link"
+                className="type-body-small text-brand font-medium hover:underline"
+              >
+                View all
               </Link>
-            </Button>
-          </Surface>
-        </section>
-      )}
-
-      {/* Reflective Time Spent Playing */}
-      <section className="mt-12 pt-8 border-t border-line-subtle">
-        <p className="type-caption text-ink-secondary/70">
-          This Week in Music
-        </p>
-        <div className="mt-3 grid gap-4 sm:grid-cols-3">
-          <Surface padding="md">
-            <p className="type-metric text-ink-primary">
-              {thisWeekMinutes} <span className="type-body-small font-normal text-ink-secondary">min</span>
-            </p>
-            <p className="type-metadata text-ink-secondary mt-1">across {thisWeekSessions} calm sessions</p>
-          </Surface>
-
-          <Surface padding="md">
-            <p className="type-metric text-ink-primary">
-              {thisWeekPieces}
-            </p>
-            <p className="type-metadata text-ink-secondary mt-1">pieces brought to life</p>
-          </Surface>
-
-          <Surface padding="md" className="flex flex-col justify-between">
-            <div className="flex justify-between items-center pt-1">
-              {week.days.map((d, i) => (
-                <div key={d.key} className="flex flex-col items-center gap-1.5">
-                  <span
-                    className={`h-2.5 w-2.5 rounded-full ${thisWeekMarks[i] ? 'bg-brand' : 'bg-neutral-muted'}`}
-                  />
-                  <span className="type-metadata font-medium text-ink-secondary">{d.label}</span>
-                </div>
-              ))}
             </div>
-            <p className="type-metadata text-ink-secondary mt-2">
-              {thisWeekMarks.filter(Boolean).length} days of music
-            </p>
-          </Surface>
-        </div>
 
-        <div className="mt-6 flex flex-wrap gap-3">
-          <Button intent="secondary" size="md" asChild>
-            <Link to="/practice/history">
-              <Clock />
-              <span>Practice history</span>
-            </Link>
-          </Button>
-          <Button intent="secondary" size="md" asChild>
-            <Link to="/practice/progress">
-              <BarChart2 />
-              <span>Progress &amp; insights</span>
-            </Link>
-          </Button>
-          {activeScores.length > 0 && (
-            <Button intent="quiet" size="md" asChild>
-              <Link to="/library">
-                <span>Browse Repertoire</span>
-              </Link>
-            </Button>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pt-1">
+              <div>
+                <h3 className="type-section-title text-ink-primary">No playable scores available yet</h3>
+                <p className="mt-1 type-body-small text-ink-secondary">
+                  None of the scores in your Repertoire include practice permission. Add a score of your own or ask a score owner for practice access to begin.
+                </p>
+              </div>
+              <Button intent="primary" size="md" asChild className="shrink-0">
+                <Link to="/add-score">
+                  <span>Add score</span>
+                </Link>
+              </Button>
+            </div>
+          </Surface>
+        )
+      ) : (
+        /* State C: Has Practice History — Full analytics, Recently Practiced, Weekly Rhythm, and Progress & insights */
+        <>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-qa="practice-stat-cards">
+            <PracticeStatCard
+              title="Minutes Played"
+              value={thisWeekMinutes}
+              unit="min"
+              subtitle="Last 7 days"
+              icon={Clock}
+            />
+            <PracticeStatCard
+              title="Practice Sessions"
+              value={thisWeekSessions}
+              subtitle="Last 7 days"
+              icon={Play}
+              iconFilled
+            />
+            <PracticeStatCard
+              title="Pieces Practiced"
+              value={thisWeekPieces}
+              subtitle={`Last 7 days · ${activeScores.length} in repertoire`}
+              icon={Music}
+            />
+            <PracticeStatCard
+              title="Days Active"
+              value={thisWeekMarks.filter(Boolean).length}
+              unit="/ 7"
+              subtitle="Last 7 days"
+              icon={Sparkles}
+            />
+          </div>
+
+          {activeScores.length === 0 && (
+            <Notice tone="muted" padding="lg" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-qa="practice-no-scores-with-history-notice">
+              <div>
+                <h2 className="type-section-title text-ink-primary">Your repertoire is currently empty</h2>
+                <p className="mt-1 type-body-small text-ink-secondary">
+                  Your past practice history stays visible below. Add a score whenever you are ready to play again.
+                </p>
+              </div>
+              <Button intent="primary" size="md" asChild className="shrink-0">
+                <Link to="/add-score">
+                  <span>Add your first score</span>
+                </Link>
+              </Button>
+            </Notice>
           )}
-        </div>
-      </section>
+
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <Surface tone="panel" padding="md" className="space-y-4" data-qa="practice-recent-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2" data-qa="practice-recent-header">
+                <h2 className="type-panel-title text-ink-primary" data-qa="practice-recent-heading">
+                  Recently Practiced
+                </h2>
+                <Link
+                  to="/practice/history"
+                  data-qa="practice-history-link"
+                  className="shrink-0 type-body-small text-brand font-medium hover:underline"
+                >
+                  Practice history
+                </Link>
+              </div>
+
+              <Surface asChild divided border="none">
+                <div>
+                  {recentlyPracticed.items.map((item) => {
+                    const timeText = dayLabel(item.completedAt);
+                    const metaText = item.scoreExists
+                      ? item.canPractice
+                        ? [item.composer, timeText].filter(Boolean).join(' · ')
+                        : [item.composer, 'View only', timeText].filter(Boolean).join(' · ')
+                      : ['No longer in Repertoire', timeText].filter(Boolean).join(' · ');
+
+                    return (
+                      <div key={item.activityId} className="flex items-center justify-between py-3 gap-3" data-qa="practice-recent-row">
+                        <div className="flex items-center gap-3 min-w-0">
+                          {item.scoreExists && item.canView ? (
+                            <Surface radius="control" className="h-10 w-14 shrink-0 overflow-hidden">
+                              <ScorePreview id={item.scoreId} className="h-full w-full object-contain" />
+                            </Surface>
+                          ) : (
+                            <Surface tone="canvas" radius="control" className="flex h-10 w-14 shrink-0 items-center justify-center">
+                              <Music className="icon-sm text-ink-tertiary" />
+                            </Surface>
+                          )}
+                          <div className="min-w-0">
+                            {item.scoreExists && item.canView ? (
+                              <Link to={`/score/${item.scoreId}`} className="block truncate type-subsection text-ink-primary hover:text-brand">
+                                {item.title}
+                              </Link>
+                            ) : (
+                              <p className="truncate type-subsection text-ink-primary">{item.title}</p>
+                            )}
+                            <p className="truncate type-body-small text-ink-secondary">{metaText}</p>
+                          </div>
+                        </div>
+
+                        {item.canPractice ? (
+                          <Button intent="subtle" size="xs" asChild className="shrink-0">
+                            <Link to={`/score/${item.scoreId}/setup`}>
+                              <Play className="icon-xs fill-current" />
+                              <span>Practice</span>
+                            </Link>
+                          </Button>
+                        ) : (
+                          <span className="shrink-0 type-metadata text-ink-tertiary">
+                            {item.scoreExists ? 'View only' : 'Removed'}
+                          </span>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </Surface>
+            </Surface>
+
+            <Surface tone="panel" padding="md" className="space-y-5" data-qa="practice-weekly-rhythm-panel">
+              <div className="flex flex-wrap items-baseline justify-between gap-2" data-qa="practice-weekly-rhythm-header">
+                <div className="min-w-0">
+                  <h2 className="type-panel-title text-ink-primary" data-qa="practice-weekly-rhythm-heading">
+                    Weekly Rhythm
+                  </h2>
+                  <p className="type-caption text-ink-tertiary">Last 7 days</p>
+                </div>
+                <Link
+                  to="/practice/progress"
+                  data-qa="practice-progress-link"
+                  className="shrink-0 type-body-small text-brand font-medium hover:underline"
+                >
+                  Progress &amp; insights
+                </Link>
+              </div>
+
+              <Notice tone="muted" padding="md" className="flex justify-between items-center p-4">
+                {week.days.map((d, i) => (
+                  <div key={d.key} className="flex flex-col items-center gap-2">
+                    <StatusIndicator
+                      dot
+                      tone={thisWeekMarks[i] ? 'brand' : 'muted'}
+                      className="h-3 w-3"
+                    />
+                    <span className="type-metadata font-medium text-ink-secondary">{d.label}</span>
+                  </div>
+                ))}
+              </Notice>
+
+              <p className="type-body-small text-ink-secondary">
+                {thisWeekSessions > 0 ? (
+                  <>
+                    You have spent <span className="font-semibold text-ink-primary">{thisWeekMinutes} practice minutes</span> across{' '}
+                    <span className="font-semibold text-ink-primary">{thisWeekSessions} {thisWeekSessions === 1 ? 'session' : 'sessions'}</span> in the last 7 days.
+                  </>
+                ) : (
+                  'No sessions logged in the last 7 days — your earlier sessions remain saved in Practice history.'
+                )}
+              </p>
+            </Surface>
+          </div>
+        </>
+      )}
     </AppPage>
   );
 }

@@ -3,6 +3,7 @@ import { appParams } from "@/lib/app-params";
 import { Button } from "@/components/ui/button";
 import { ShieldCheck, Loader2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { Notice } from "@/components/patterns/Notice";
 
 // App-side OAuth consent page for the app's MCP server. The platform redirects
 // AI clients here (see base44/mcp/config.json `consent_path`) with an opaque
@@ -165,9 +166,9 @@ export default function OAuthConsent() {
   if (reconnect) {
     return (
       <AuthLayout icon={ShieldCheck} title="Reconnect required">
-        <div className="p-3 rounded-control bg-danger/10 text-danger type-body-small">
+        <Notice tone="danger" padding="sm" className="type-body-small">
           {reconnect}
-        </div>
+        </Notice>
       </AuthLayout>
     );
   }
@@ -178,9 +179,9 @@ export default function OAuthConsent() {
   if (error && !info) {
     return (
       <AuthLayout icon={ShieldCheck} title="Authorize access">
-        <div className="p-3 rounded-control bg-danger/10 text-danger type-body-small">
+        <Notice tone="danger" padding="sm" className="type-body-small">
           {error}
-        </div>
+        </Notice>
       </AuthLayout>
     );
   }
@@ -194,9 +195,9 @@ export default function OAuthConsent() {
       subtitle={`${client} wants to access ${appName} on your behalf`}
     >
       {error && (
-        <div className="mb-4 p-3 rounded-control bg-danger/10 text-danger type-body-small">
+        <Notice tone="danger" padding="sm" className="mb-4 type-body-small">
           {error}
-        </div>
+        </Notice>
       )}
 
       <p className="type-body-small font-medium text-ink-primary mb-2">
