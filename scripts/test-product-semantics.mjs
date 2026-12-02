@@ -12,6 +12,13 @@ import {
   formatFileSize,
   stripFileExtension,
 } from '../src/lib/scoreFiles.js';
+import {
+  getSortedCompletedPracticeActivities,
+  getContinuePracticingEntry,
+  getRecentlyPracticed,
+  getFromRepertoire,
+} from '../src/lib/practiceStats.js';
+import { helpArticles, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
 
 console.log('🧪 Running Yueora Product Semantics Regression Tests...\n');
 
@@ -291,10 +298,160 @@ assert(
   'Practice zero-score EmptyState retains Add your first score CTA and removes redundant Browse Repertoire CTA'
 );
 assert(
-  practiceHubCode.includes('Recent Repertoire') &&
+  practiceHubCode.includes('getRecentlyPracticed') &&
+  practiceHubCode.includes('getFromRepertoire') &&
+  practiceHubCode.includes('getContinuePracticingEntry') &&
+  !practiceHubCode.includes('activeScores.slice(0, 4)') &&
+  !practiceHubCode.includes('Recent Repertoire') &&
+  practiceHubCode.includes('Recently Practiced') &&
+  practiceHubCode.includes('From your Repertoire') &&
+  practiceHubCode.includes('to="/practice/history"') &&
   practiceHubCode.includes('to="/library"') &&
-  practiceHubCode.includes('View all ({activeScores.length})'),
-  'Practice Recent Repertoire retains contextual View all link to /library'
+  practiceHubCode.includes('Practice history') &&
+  practiceHubCode.includes('View all'),
+  'PracticeHub dynamically renders Recently Practiced (-> /practice/history) vs From your Repertoire (-> /library) from activity/repertoire selectors'
+);
+
+// Help copy stays consistent with Practice IA
+const tourArticle = helpArticles.find((a) => a.slug === 'tour-practice');
+const tourBody = (tourArticle?.body || []).join(' ');
+assert(
+  Boolean(tourArticle) &&
+  tourBody.includes('Recently Practiced') &&
+  tourBody.includes('Repertoire') &&
+  !tourBody.toLowerCase().includes('recent repertoire'),
+  'Help article "A quick tour of Practice" matches Recently Practiced and From your Repertoire semantics'
+);
+
+// -----------------------------------------------------------------------------
+// 9. PRACTICE ACTIVITY SELECTORS & PERMISSION SEMANTICS (BEHAVIORAL TESTS)
+// -----------------------------------------------------------------------------
+console.log('--- Practice Dashboard Selectors & Permission Semantics ---');
+const testScores = [
+  { id: 's-1', title: 'Moonlight Sonata', composer: 'Beethoven', ownership: 'mine', created: '2026-08-12' },
+  { id: 's-2', title: 'Interstellar', composer: 'Zimmer', ownership: 'mine', created: '2026-08-30' },
+  { id: 's-3', title: 'Prelude in C', composer: 'J. S. Bach', ownership: 'mine', created: '2026-07-30' },
+  { id: 's-4', title: 'Nocturne in Eb', composer: 'Chopin', ownership: 'shared', permissions: { practice: true }, created: '2026-08-25' },
+  { id: 's-view-only', title: 'View Only Study', composer: 'Czerny', ownership: 'shared', permissions: { practice: false, download: false }, created: '2026-09-02' },
+  { id: 's-saved-no-play', title: 'Saved Restricted', composer: 'Ravel', ownership: 'saved', savedPermission: { canPractice: false }, created: '2026-09-01' },
+  { id: 's-trashed', title: 'Trashed Piece', composer: 'Unknown', ownership: 'trash', created: '2026-09-03' },
+  { id: 's-6', title: 'Arabesque No. 1', composer: 'Debussy', ownership: 'mine', created: '2026-05-02' },
+];
+
+const testActivities = [
+  // Out-of-order timestamps, duplicate scoreIds, invalid completedAt, other ownerId, deleted & view-only scores
+  { id: 'a-old-s2', ownerId: 'you', scoreId: 's-2', scoreTitleSnapshot: 'Interstellar', completedAt: '2026-11-02T10:00:00.000Z', durationSeconds: 200 },
+  { id: 'a-other-user', ownerId: 'alice', scoreId: 's-6', scoreTitleSnapshot: 'Arabesque No. 1', completedAt: '2026-12-01T10:00:00.000Z', durationSeconds: 300 },
+  { id: 'a-missing-ts', ownerId: 'you', scoreId: 's-6', scoreTitleSnapshot: 'Arabesque No. 1', completedAt: null, durationSeconds: 150 },
+  { id: 'a-bad-ts', ownerId: 'you', scoreId: 's-6', scoreTitleSnapshot: 'Arabesque No. 1', completedAt: 'not-a-date', durationSeconds: 150 },
+  { id: 'a-new-s2', ownerId: 'you', scoreId: 's-2', scoreTitleSnapshot: 'Interstellar', completedAt: '2026-11-28T10:00:00.000Z', durationSeconds: 420 },
+  { id: 'a-s1', ownerId: 'you', scoreId: 's-1', scoreTitleSnapshot: 'Moonlight Sonata', completedAt: '2026-11-30T10:00:00.000Z', durationSeconds: 600 },
+  { id: 'a-deleted', ownerId: 'you', scoreId: 's-removed-id', scoreTitleSnapshot: 'Deleted Waltz', completedAt: '2026-11-29T10:00:00.000Z', durationSeconds: 180 },
+  { id: 'a-trashed', ownerId: 'you', scoreId: 's-trashed', scoreTitleSnapshot: 'Trashed Piece Snapshot', completedAt: '2026-11-26T10:00:00.000Z', durationSeconds: 210 },
+  { id: 'a-viewonly', ownerId: 'you', scoreId: 's-view-only', scoreTitleSnapshot: 'View Only Study', completedAt: '2026-11-27T10:00:00.000Z', durationSeconds: 240 },
+  { id: 'a-s3', ownerId: 'you', scoreId: 's-3', scoreTitleSnapshot: 'Prelude in C', completedAt: '2026-11-25T10:00:00.000Z', durationSeconds: 300 },
+  { id: 'a-s4', ownerId: 'you', scoreId: 's-4', scoreTitleSnapshot: 'Nocturne in Eb', completedAt: '2026-11-24T10:00:00.000Z', durationSeconds: 310 },
+];
+
+const sortedValid = getSortedCompletedPracticeActivities(testActivities);
+assert(
+  sortedValid.length === 8 &&
+  !sortedValid.some((a) => a.ownerId !== 'you') &&
+  !sortedValid.some((a) => !a.completedAt || a.completedAt === 'not-a-date') &&
+  sortedValid[0].id === 'a-s1' &&
+  sortedValid[sortedValid.length - 1].id === 'a-old-s2',
+  'getSortedCompletedPracticeActivities filters to ownerId=you + valid completedAt and sorts strictly descending'
+);
+
+const continuePicked = getContinuePracticingEntry({
+  activities: [
+    { id: 'a-vo-top', ownerId: 'you', scoreId: 's-view-only', scoreTitleSnapshot: 'View Only Study', completedAt: '2026-12-01T12:00:00.000Z' },
+    { id: 'a-del-top', ownerId: 'you', scoreId: 's-removed-id', scoreTitleSnapshot: 'Deleted Waltz', completedAt: '2026-12-01T11:00:00.000Z' },
+    ...testActivities,
+  ],
+  scores: testScores,
+});
+assert(
+  continuePicked?.score?.id === 's-1' && continuePicked?.completedAt === '2026-11-30T10:00:00.000Z',
+  'getContinuePracticingEntry skips deleted and view-only scores to pick latest playable score'
+);
+
+const recentRes = getRecentlyPracticed({
+  activities: testActivities,
+  scores: testScores,
+  excludeScoreId: continuePicked.score.id,
+  limit: 4,
+});
+assert(
+  recentRes.hasHistory === true &&
+  recentRes.items.length === 4 &&
+  !recentRes.items.some((i) => i.scoreId === 's-1') &&
+  recentRes.items[0].scoreId === 's-removed-id' &&
+  recentRes.items[1].scoreId === 's-2' &&
+  recentRes.items[1].activityId === 'a-new-s2' &&
+  recentRes.items[2].scoreId === 's-view-only' &&
+  recentRes.items[3].scoreId === 's-trashed' &&
+  new Set(recentRes.items.map((i) => i.scoreId)).size === 4,
+  'getRecentlyPracticed deduplicates scoreId keeping newest session, excludes Continue score, caps at 4, and sorts by completedAt desc'
+);
+assert(
+  recentRes.items[0].title === 'Deleted Waltz' &&
+  recentRes.items[0].scoreExists === false &&
+  recentRes.items[0].canView === false &&
+  recentRes.items[0].canPractice === false &&
+  recentRes.items[3].title === 'Trashed Piece Snapshot' &&
+  recentRes.items[3].scoreExists === false &&
+  recentRes.items[3].canPractice === false,
+  'getRecentlyPracticed preserves scoreTitleSnapshot and disables Practice CTA for deleted/trashed scores'
+);
+assert(
+  recentRes.items[2].scoreExists === true &&
+  recentRes.items[2].canView === true &&
+  recentRes.items[2].canPractice === false &&
+  recentRes.items[1].canPractice === true,
+  'getRecentlyPracticed enforces getPermissions(score) and hides Practice CTA for view-only shared scores'
+);
+
+const singlePieceRes = getRecentlyPracticed({
+  activities: [{ id: 'a-only', ownerId: 'you', scoreId: 's-1', scoreTitleSnapshot: 'Moonlight Sonata', completedAt: '2026-12-01T10:00:00.000Z' }],
+  scores: testScores,
+  excludeScoreId: 's-1',
+});
+assert(
+  singlePieceRes.hasHistory === true && singlePieceRes.totalUniquePracticed === 1 && singlePieceRes.items.length === 0,
+  'When only Continue score has history, getRecentlyPracticed stays in hasHistory=true with empty items (no duplicate & no fallback to Repertoire)'
+);
+
+const noHistoryRes = getRecentlyPracticed({
+  activities: [
+    { id: 'a-other', ownerId: 'bob', scoreId: 's-1', completedAt: '2026-12-01T10:00:00.000Z' },
+    { id: 'a-inc', ownerId: 'you', scoreId: 's-1', completedAt: '' },
+  ],
+  scores: testScores,
+});
+assert(noHistoryRes.hasHistory === false && noHistoryRes.items.length === 0, 'Without completed user activities, dashboard transitions to From your Repertoire state');
+
+const starterRes = getFromRepertoire({ scores: testScores, limit: 4 });
+assert(
+  starterRes.length === 4 &&
+  starterRes.map((s) => s.id).join(',') === 's-2,s-4,s-1,s-3' &&
+  !starterRes.some((s) => s.ownership === 'trash' || s.id === 's-view-only' || s.id === 's-saved-no-play'),
+  'getFromRepertoire selects max 4 playable non-trash scores sorted deterministically by created descending'
+);
+
+const seedContinue = getContinuePracticingEntry({ activities: seedActivities, scores: seedScores });
+const seedRecent = getRecentlyPracticed({
+  activities: seedActivities,
+  scores: seedScores,
+  excludeScoreId: seedContinue?.score?.id || null,
+  limit: 4,
+});
+assert(
+  seedContinue?.score?.id === 'moonlight' &&
+  seedRecent.hasHistory === true &&
+  seedRecent.items.length === 4 &&
+  seedRecent.items.map((i) => i.scoreId).join(',') === 'interstellar,prelude-c,etude10-4,clair-de-lune',
+  'Seed data produces Continue=moonlight and Recently Practiced=[interstellar, prelude-c, etude10-4, clair-de-lune]'
 );
 const addScoreHeader = extractPageHeader(addScoreCode);
 assert(

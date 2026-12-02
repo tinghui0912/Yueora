@@ -405,7 +405,26 @@ async function ensureServerRunning(port) {
     throw new Error(`Failed to start Vite dev server on port ${port}`);
   }
 
-  console.log(`  ✓ Dev server ready on port ${port}\n`);
+  // Warm up entry & lazy routes so Vite completes initial optimizeDeps pre-bundling
+  // before CDP opens tabs, preventing mid-navigation dependency re-optimization reloads.
+  const warmupPaths = ['/', '/src/main.jsx', '/src/App.jsx', '/src/pages/DesignSystemPreview.jsx'];
+  for (const warmupPath of warmupPaths) {
+    await new Promise((resolve, reject) => {
+      const req = http.get(`http://127.0.0.1:${port}${warmupPath}`, (res) => {
+        res.resume();
+        res.on('end', () => {
+          if (res.statusCode && res.statusCode < 500) resolve();
+          else reject(new Error(`Warmup ${warmupPath} failed with HTTP ${res.statusCode}`));
+        });
+      });
+      req.on('error', reject);
+      req.setTimeout(30000, () => {
+        req.destroy(new Error(`Warmup ${warmupPath} timed out`));
+      });
+    });
+  }
+
+  console.log(`  ✓ Dev server ready & pre-bundled on port ${port}\n`);
   return serverProc;
 }
 
