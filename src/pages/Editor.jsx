@@ -1,12 +1,12 @@
 import { useMemo, useState, useRef, useEffect } from 'react';
-import { Link, useParams, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useParams, useLocation, useSearchParams, useNavigate } from 'react-router-dom';
 import {
   Undo2, Redo2, Share2, MousePointer2, Music2, Trash2,
-  ZoomIn, ZoomOut, Play, ChevronLeft, ChevronRight, Check, Loader2, AlertCircle,
-  Minus, Hash, Waves, Link2, Copy, Clipboard, ScanLine, X,
+  ZoomIn, ZoomOut, Play, ChevronLeft, ChevronRight, Check, AlertCircle,
+  Minus, Hash, Waves, Link2, Copy, Clipboard, ScanLine, X, ArrowLeft,
 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { generateNotes } from '@/lib/mockData';
+import { getScoreNotation } from '@/lib/scoreNotation';
 import ScoreCanvas from '@/components/editor/ScoreCanvas';
 import MockScanPage from '@/components/visuals/MockScanPage';
 import EditorInspector from '@/components/editor/EditorInspector';
@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import { Badge } from '@/components/ui/badge';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import BackLink from '@/components/patterns/BackLink';
@@ -31,38 +32,72 @@ const tools = [
   { id: 'delete', icon: Trash2, label: 'Delete' },
 ];
 
+function draftStorageKey(scoreId) {
+  return `yueora-editor-draft:${scoreId}`;
+}
+
+function readPendingDraft(scoreId) {
+  try {
+    const raw = sessionStorage.getItem(draftStorageKey(scoreId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed?.notes) ? parsed.notes : null;
+  } catch {
+    return null;
+  }
+}
+
+function writePendingDraft(scoreId, notes) {
+  try {
+    sessionStorage.setItem(draftStorageKey(scoreId), JSON.stringify({ notes, updatedAt: Date.now() }));
+  } catch {
+    // ignore sessionStorage failure
+  }
+}
+
+function clearPendingDraft(scoreId) {
+  try {
+    sessionStorage.removeItem(draftStorageKey(scoreId));
+  } catch {
+    // ignore
+  }
+}
+
 export default function Editor() {
   const { scoreId } = useParams();
   const location = useLocation();
-  const [searchParams] = useSearchParams();
-  const scores = usePrototypeStore((s) => s.scores);
-  const imports = usePrototypeStore((s) => s.imports);
-  const score = useMemo(() => {
-    const sc = scores.find((sc) => sc.id === scoreId);
-    if (sc) return sc;
-    const imp = imports.find((i) => i.scoreId === scoreId);
-    if (imp && imp.pendingScore) {
-      const ps = imp.pendingScore;
-      return {
-        id: imp.scoreId, title: ps.title || imp.title || 'Untitled', composer: ps.composer || 'Unknown',
-        instrument: ps.instrument || 'Piano', tags: ps.tags || [], ownership: 'mine', favorite: false,
-        folderIds: ps.folderIds || [], lastPlayed: 'never', lastMeasure: 1, tempo: 80,
-        pages: ps.pages || imp.pages || 1, measures: 32, difficultSections: [],
-        created: new Date().toISOString().slice(0, 10), source: ps.source || imp.source || 'PDF',
-        currentVersion: 'Current version', versionRestoredAt: null, _pending: true,
-      };
-    }
-    return null;
-  }, [scores, imports, scoreId]);
+  const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
 
-  // Recognition issue context
-  const importId = searchParams.get('import') || location.state?.importId;
-  const activeIssueId = searchParams.get('issue') || location.state?.activeIssueId;
+  const score = usePrototypeStore((s) => s.getScoreOrDraft(scoreId));
+  const storedScoreNotes = usePrototypeStore((s) => s.scoreNotes?.[scoreId] ?? null);
+  const saveScoreNotes = usePrototypeStore((s) => s.saveScoreNotes);
+
+  // Recognition review return context (query params survive reloads; location.state is fallback)
+  const importId = searchParams.get('import') || location.state?.importId || null;
+  const activeIssueId = searchParams.get('issue') || location.state?.activeIssueId || null;
+  const returnTo =
+    searchParams.get('returnTo') ||
+    location.state?.returnTo ||
+    (importId ? `/review/${importId}${activeIssueId ? `?issue=${encodeURIComponent(activeIssueId)}` : ''}` : null);
+
   const issues = usePrototypeStore((s) => (importId ? s.recognitionIssues[importId] || [] : []));
-  const resolveIssue = usePrototypeStore((s) => s.resolveRecognitionIssue);
+  const setIssueStatus = usePrototypeStore((s) => s.setRecognitionIssueStatus);
   const activeIssue = useMemo(() => issues.find((i) => i.id === activeIssueId) || null, [issues, activeIssueId]);
 
-  const [notes, setNotes] = useState(() => generateNotes(scoreId));
+  const [initialBoot] = useState(() => {
+    const unsavedDraft = readPendingDraft(scoreId);
+    if (unsavedDraft) {
+      return { notes: unsavedDraft, hasDraft: true };
+    }
+    if (Array.isArray(storedScoreNotes) && storedScoreNotes.length > 0) {
+      return { notes: storedScoreNotes, hasDraft: false };
+    }
+    const { notes: baseNotes } = getScoreNotation(score, scoreId);
+    return { notes: baseNotes, hasDraft: false };
+  });
+
+  const [notes, setNotes] = useState(initialBoot.notes);
   const [past, setPast] = useState([]);
   const [future, setFuture] = useState([]);
   const [selectedIds, setSelectedIds] = useState(new Set());
@@ -70,26 +105,39 @@ export default function Editor() {
   const [zoom, setZoom] = useState(1);
   const [measure, setMeasure] = useState(1);
   const [sharingOpen, setSharingOpen] = useState(false);
-  const [saveState, setSaveState] = useState('saved');
+  const [saveState, setSaveState] = useState(() => (initialBoot.hasDraft ? 'unsaved' : 'saved'));
+  const [saveError, setSaveError] = useState('');
+  const [recovered, setRecovered] = useState(initialBoot.hasDraft);
   const [view, setView] = useState('score');
   const [mobileInspectorOpen, setMobileInspectorOpen] = useState(false);
   const [clipboard, setClipboard] = useState([]);
   const [tiePending, setTiePending] = useState(null);
   const [slurPending, setSlurPending] = useState(null);
-  const [recovered, setRecovered] = useState(!!(location.state?.importId));
-  const saveTimer = useRef(null);
   const noteCounter = useRef(0);
 
   const selectedList = useMemo(() => notes.filter((n) => selectedIds.has(n.id)), [notes, selectedIds]);
   const firstSelected = selectedList[0] || null;
 
+  const persistNotes = (nextNotes, options = {}) => {
+    writePendingDraft(scoreId, nextNotes);
+    const res = saveScoreNotes(scoreId, nextNotes, options);
+    if (res?.ok) {
+      clearPendingDraft(scoreId);
+      setSaveState('saved');
+      setSaveError('');
+    } else {
+      setSaveState('failed');
+      setSaveError(res?.error || 'Could not save your edits locally.');
+    }
+    return res;
+  };
+
   const commit = (updater) => {
+    const nextNotes = typeof updater === 'function' ? updater(notes) : updater;
     setPast((p) => [...p, notes]);
     setFuture([]);
-    setNotes(updater);
-    setSaveState('saving');
-    clearTimeout(saveTimer.current);
-    saveTimer.current = setTimeout(() => setSaveState('saved'), 900);
+    setNotes(nextNotes);
+    persistNotes(nextNotes);
   };
 
   const undo = () => {
@@ -99,7 +147,9 @@ export default function Editor() {
     setFuture((f) => [notes, ...f]);
     setNotes(prev);
     setSelectedIds(new Set());
+    persistNotes(prev);
   };
+
   const redo = () => {
     if (future.length === 0) return;
     const next = future[0];
@@ -107,26 +157,27 @@ export default function Editor() {
     setPast((p) => [...p, notes]);
     setNotes(next);
     setSelectedIds(new Set());
+    persistNotes(next);
   };
 
   const handleSelect = (id, shiftKey) => {
     if (id === null) { setSelectedIds(new Set()); return; }
     if (tool === 'tie') {
       if (tiePending && tiePending !== id) {
-        commit((prev) => prev.map((n) => n.id === tiePending ? { ...n, tieTo: id } : n));
+        commit((prev) => prev.map((n) => (n.id === tiePending ? { ...n, tieTo: id } : n)));
         setTiePending(null);
       } else { setTiePending(id); }
       return;
     }
     if (tool === 'slur') {
       if (slurPending && slurPending !== id) {
-        commit((prev) => prev.map((n) => n.id === slurPending ? { ...n, slurTo: id } : n));
+        commit((prev) => prev.map((n) => (n.id === slurPending ? { ...n, slurTo: id } : n)));
         setSlurPending(null);
       } else { setSlurPending(id); }
       return;
     }
     if (tool === 'accidental') {
-      commit((prev) => prev.map((n) => n.id === id ? { ...n, accidental: n.accidental === 'sharp' ? undefined : 'sharp' } : n));
+      commit((prev) => prev.map((n) => (n.id === id ? { ...n, accidental: n.accidental === 'sharp' ? undefined : 'sharp' } : n)));
       return;
     }
     if (shiftKey) {
@@ -146,7 +197,6 @@ export default function Editor() {
     commit((prev) => prev.filter((n) => n.id !== id));
     setSelectedIds((prev) => { const next = new Set(prev); next.delete(id); return next; });
   };
-
   const deleteSelected = () => { commit((prev) => prev.filter((n) => !selectedIds.has(n.id))); setSelectedIds(new Set()); };
   const copySelected = () => { setClipboard(selectedList.map((n) => ({ ...n, id: undefined }))); };
   const paste = () => {
@@ -155,20 +205,49 @@ export default function Editor() {
     commit((prev) => [...prev, ...newNotes]);
     setSelectedIds(new Set(newNotes.map((n) => n.id)));
   };
-  const changeDurationSelected = (duration) => { commit((prev) => prev.map((n) => selectedIds.has(n.id) ? { ...n, duration } : n)); };
-
-  useEffect(() => () => clearTimeout(saveTimer.current), []);
+  const changeDurationSelected = (duration) => {
+    commit((prev) => prev.map((n) => (selectedIds.has(n.id) ? { ...n, duration } : n)));
+  };
 
   const issueIdx = activeIssue ? issues.findIndex((i) => i.id === activeIssue.id) : -1;
-  const goPrevIssue = () => { if (issueIdx > 0) { const next = issues[issueIdx - 1]; const url = new URL(window.location.href); url.searchParams.set('issue', next.id); window.history.replaceState(null, '', url.toString()); window.dispatchEvent(new PopStateEvent('popstate')); } };
-  const goNextIssue = () => { if (issueIdx >= 0 && issueIdx < issues.length - 1) { const next = issues[issueIdx + 1]; const url = new URL(window.location.href); url.searchParams.set('issue', next.id); window.history.replaceState(null, '', url.toString()); window.dispatchEvent(new PopStateEvent('popstate')); } };
-  const markIssueFixed = () => { if (activeIssue) resolveIssue(importId, activeIssue.id); };
+  const switchIssue = (nextIssue) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('issue', nextIssue.id);
+    if (importId) {
+      next.set('import', importId);
+      next.set('returnTo', `/review/${importId}?issue=${nextIssue.id}`);
+    }
+    setSearchParams(next, { replace: true });
+  };
+
+  const goPrevIssue = () => { if (issueIdx > 0) switchIssue(issues[issueIdx - 1]); };
+  const goNextIssue = () => { if (issueIdx >= 0 && issueIdx < issues.length - 1) switchIssue(issues[issueIdx + 1]); };
+
+  const activeIssueState = activeIssue?.status || (activeIssue?.resolved ? 'corrected' : 'unreviewed');
+  const toggleIssueCorrected = () => {
+    if (!activeIssue || !importId) return;
+    const nextState = activeIssueState === 'unreviewed' ? 'corrected' : 'unreviewed';
+    setIssueStatus(importId, activeIssue.id, nextState);
+  };
+
+  const backTarget = returnTo || (score?._pending && importId ? `/review/${importId}` : `/score/${scoreId}`);
+  const backLabel = importId ? `Back to review · ${score?.title || 'Score'}` : score?.title || 'Back';
+
+  // Jump initial scan page to active issue page when entering from review
+  const scanPageNumber = activeIssue?.page || 1;
+
+  useEffect(() => {
+    // Sync if external store notes change while draft wasn't dirty
+    if (initialBoot.hasDraft) {
+      persistNotes(initialBoot.notes);
+    }
+  }, []);
 
   if (!score) {
     return (
       <div className="px-8 py-16 text-center">
-        <p>Score not found.</p>
-        <Link to="/library" className="text-brand hover:underline">Back to library</Link>
+        <p className="type-body text-ink-primary">Score not found.</p>
+        <Link to="/library" className="type-body-small text-brand hover:underline">Back to Repertoire</Link>
       </div>
     );
   }
@@ -177,16 +256,21 @@ export default function Editor() {
     <div className="flex h-dvh flex-col">
       {/* Top bar */}
       <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-3 py-2">
-        <div className="flex items-center gap-3">
-          <BackLink to={score._pending && importId ? `/imports/${importId}` : `/score/${scoreId}`} label={score.title} />
+        <div className="flex items-center gap-3 min-w-0">
+          <BackLink to={backTarget} label={backLabel} />
           {activeIssue && (
             <Badge variant="secondary" className="hidden items-center gap-1.5 type-caption sm:inline-flex">
-              <AlertCircle className="icon-xs text-brand" /> Issue {issueIdx + 1} of {issues.length} · Measure {activeIssue.measure} · {activeIssue.type}
+              <AlertCircle className="icon-xs text-brand" />
+              Issue {issueIdx + 1} of {issues.length} · Page {activeIssue.page || 1} · Measure {activeIssue.measure} · {activeIssue.type}
             </Badge>
           )}
         </div>
         <div className="flex items-center gap-1.5 type-body-small text-ink-secondary">
-          <SaveIndicator state={saveState} onRetry={() => { setSaveState('saving'); clearTimeout(saveTimer.current); saveTimer.current = setTimeout(() => setSaveState('saved'), 900); }} onFail={() => setSaveState('failed')} />
+          <SaveIndicator
+            state={saveState}
+            onRetry={() => persistNotes(notes)}
+            onFail={import.meta.env.DEV ? () => persistNotes(notes, { simulateFail: true }) : undefined}
+          />
           <IconButton icon={Undo2} size="sm" tone="quiet" label="Undo" onClick={undo} disabled={past.length === 0} />
           <IconButton icon={Redo2} size="sm" tone="quiet" label="Redo" onClick={redo} disabled={future.length === 0} />
           <IconButton icon={Copy} size="sm" tone="quiet" label="Copy" onClick={copySelected} disabled={selectedIds.size === 0} />
@@ -200,11 +284,27 @@ export default function Editor() {
       </Surface>
       <Separator />
 
-      {/* Recovered unsaved changes banner */}
+      {/* Save failure alert banner (visible across mobile and desktop) */}
+      {saveState === 'failed' && (
+        <>
+          <Notice tone="danger" padding="sm" className="flex items-center justify-between gap-3 px-4 py-2 type-body-small">
+            <span>{saveError || 'Failed to persist edits locally. Changes remain staged in your browser session.'}</span>
+            <Button intent="danger" size="xs" onClick={() => persistNotes(notes)}>
+              Retry
+            </Button>
+          </Notice>
+          <Separator />
+        </>
+      )}
+
+      {/* Recovered unsaved draft banner — shown only when real draft data existed */}
       {recovered && (
         <>
           <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 py-2 type-body-small">
-            <span className="flex items-center gap-2 text-brand"><Check className="icon-sm" aria-hidden="true" /> Recovered unsaved changes from your recognition review.</span>
+            <span className="flex items-center gap-2 text-brand">
+              <Check className="icon-sm" aria-hidden="true" />
+              Restored unsaved local edits from your browser session.
+            </span>
             <IconButton icon={X} label="Dismiss banner" tone="quiet" size="xs" onClick={() => setRecovered(false)} />
           </Surface>
           <Separator />
@@ -214,10 +314,14 @@ export default function Editor() {
       {/* Recognition issue nav bar */}
       {activeIssue && (
         <>
-          <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 py-2">
+          <Surface tone="panel" radius="none" border="none" className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
             <div className="flex items-center gap-2 type-body-small">
-              <span className="font-medium text-brand">Recognition issue {issueIdx + 1} of {issues.length}</span>
-              <span className="text-ink-secondary">· Measure {activeIssue.measure} · {activeIssue.type}</span>
+              <span className="font-medium text-brand">
+                Recognition issue {issueIdx + 1} of {issues.length}
+              </span>
+              <span className="text-ink-secondary">
+                · Page {activeIssue.page || 1} · Measure {activeIssue.measure} · {activeIssue.type}
+              </span>
             </div>
             <div className="flex items-center gap-2">
               <IconButton
@@ -236,7 +340,14 @@ export default function Editor() {
                 onClick={goNextIssue}
                 disabled={issueIdx >= issues.length - 1}
               />
-              <Button size="sm" intent="secondary" onClick={markIssueFixed}>{activeIssue.resolved ? 'Unmark' : 'Mark fixed'}</Button>
+              <Button size="xs" intent="secondary" onClick={toggleIssueCorrected}>
+                {activeIssueState === 'unreviewed' ? 'Mark corrected' : 'Mark unreviewed'}
+              </Button>
+              {returnTo && (
+                <Button size="xs" intent="primary" onClick={() => navigate(returnTo)}>
+                  <ArrowLeft className="icon-xs" /> Return to review
+                </Button>
+              )}
             </div>
           </Surface>
           <Separator />
@@ -304,15 +415,15 @@ export default function Editor() {
         <Surface tone="canvas" radius="none" border="none" className="min-w-0 flex-1 overflow-auto p-6">
           {view === 'original' ? (
             <Surface padding="sm" className="mx-auto max-w-sm">
-              <MockScanPage seed={scoreId + '-orig'} className="aspect-[3/4] w-full" />
-              <p className="mt-2 text-center type-metadata text-ink-secondary">Original scan · Page 1</p>
+              <MockScanPage seed={scoreId + '-orig'} page={scanPageNumber} className="aspect-[3/4] w-full" showHighlight={!!activeIssue} highlightMeasure={activeIssue?.measure} />
+              <p className="mt-2 text-center type-metadata text-ink-secondary">Original scan (preview) · Page {scanPageNumber}</p>
             </Surface>
           ) : view === 'split' ? (
             <div className="flex gap-4">
               <div className="flex-1">
                 <p className="mb-2 type-caption text-ink-tertiary">Original</p>
                 <Surface padding="sm">
-                  <MockScanPage seed={scoreId + '-orig'} className="aspect-[3/4] w-full" />
+                  <MockScanPage seed={scoreId + '-orig'} page={scanPageNumber} className="aspect-[3/4] w-full" showHighlight={!!activeIssue} highlightMeasure={activeIssue?.measure} />
                 </Surface>
               </div>
               <div className="flex-1">
@@ -325,7 +436,7 @@ export default function Editor() {
           ) : (
             <Surface padding="md" className="mx-auto max-w-3xl p-6">
               <ScoreCanvas notes={notes} selectedIds={selectedIds} onSelect={handleSelect} onAddNote={addNote} onDelete={deleteNote} tool={tool} zoom={zoom} activeIssueMeasure={activeIssue?.measure} />
-              <p className="mt-4 text-center type-body-small text-ink-secondary">Page 1 of {score.pages}</p>
+              <p className="mt-4 text-center type-body-small text-ink-secondary">Page {scanPageNumber} of {score.pages}</p>
             </Surface>
           )}
         </Surface>
@@ -390,20 +501,27 @@ export default function Editor() {
 }
 
 function SaveIndicator({ state, onRetry, onFail }) {
-  if (state === 'saving') return <span className="hidden items-center gap-1 type-body-small text-ink-secondary sm:flex"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</span>;
-  if (state === 'failed') return (
-    <span className="hidden items-center gap-2 sm:flex">
-      <Button intent="danger" size="xs" onClick={onRetry}>Retry</Button>
-      {import.meta.env.DEV && (
-        <button onClick={onFail} className="type-metadata text-ink-tertiary underline" title="Demo: simulate save failure">Demo fail</button>
-      )}
-    </span>
-  );
+  if (state === 'failed') {
+    return (
+      <span className="inline-flex items-center gap-2">
+        <Button intent="danger" size="xs" onClick={onRetry}>Retry save</Button>
+      </span>
+    );
+  }
+  if (state === 'unsaved') {
+    return (
+      <span className="hidden items-center gap-2 type-body-small text-ink-secondary sm:flex">
+        <Button intent="secondary" size="xs" onClick={onRetry}>Save draft</Button>
+      </span>
+    );
+  }
   return (
     <span className="hidden items-center gap-2 type-body-small text-brand font-medium sm:flex">
-      <Check className="h-4 w-4" /> Saved
-      {import.meta.env.DEV && (
-        <button onClick={onFail} className="type-metadata text-ink-tertiary underline" title="Demo: simulate save failure">Demo fail</button>
+      <Check className="icon-sm" /> Saved locally
+      {import.meta.env.DEV && onFail && (
+        <Button intent="link" size="xs" onClick={onFail}>
+          Test save error
+        </Button>
       )}
     </span>
   );

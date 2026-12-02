@@ -1,6 +1,12 @@
 import React from 'react';
-import { AlertTriangle, Check, ChevronUp } from 'lucide-react';
+import { AlertTriangle, Check, ChevronUp, SkipForward } from 'lucide-react';
 import { cn } from '@/lib/utils';
+
+const STATUS_BADGE_LABELS = {
+  confirmed: 'Confirmed',
+  corrected: 'Corrected',
+  skipped: 'Skipped',
+};
 
 /**
  * ReviewMobileTrigger — Mobile bottom sheet trigger for recognition review issues.
@@ -20,6 +26,7 @@ export function ReviewMobileTrigger({ count, reviewed, onClick }) {
 
 /**
  * ReviewIssueRow — Domain interactive row for recognition review issues.
+ * Surfaces explicit issue review status (unreviewed, confirmed, corrected, skipped) and source page.
  */
 export function ReviewIssueRow({
   issue,
@@ -28,6 +35,10 @@ export function ReviewIssueRow({
   compact = false,
   className = '',
 }) {
+  const status = issue.status || (issue.resolved ? 'confirmed' : 'unreviewed');
+  const isReviewed = status !== 'unreviewed';
+  const statusLabel = STATUS_BADGE_LABELS[status];
+
   return (
     <button
       type="button"
@@ -42,17 +53,27 @@ export function ReviewIssueRow({
           : compact
             ? 'border-line-subtle'
             : 'border-line-subtle bg-surface-panel hover:bg-neutral-hover',
-        issue.resolved && 'opacity-50',
+        isReviewed && 'opacity-60',
         className
       )}
     >
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between gap-2">
         <span className="flex items-center gap-1.5 type-body-small font-medium">
           <AlertTriangle className={cn('text-brand', compact ? 'h-3.5 w-3.5' : 'icon-xs')} aria-hidden="true" />
-          Measure {issue.measure}
+          <span>
+            Measure {issue.measure}
+            {issue.page ? ` · Page ${issue.page}` : ''}
+          </span>
         </span>
-        {issue.resolved && (
-          <Check className={cn('text-brand', compact ? 'h-3.5 w-3.5' : 'icon-xs')} aria-hidden="true" />
+        {isReviewed && (
+          <span className="inline-flex items-center gap-1 type-metadata text-ink-tertiary">
+            {status === 'skipped' ? (
+              <SkipForward className="h-3 w-3" aria-hidden="true" />
+            ) : (
+              <Check className="h-3 w-3 text-brand" aria-hidden="true" />
+            )}
+            <span>{statusLabel}</span>
+          </span>
         )}
       </div>
       <p className="mt-0.5 type-metadata text-ink-secondary">{issue.type}</p>

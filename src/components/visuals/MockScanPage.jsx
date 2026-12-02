@@ -2,7 +2,7 @@
  * MockScanPage — original mock of a scanned sheet music page.
  * Warm paper tone, notation density, title/composer placeholder,
  * multiple systems, page margin, subtle scan noise, pencil marking.
- * Deterministic per seed. Original/generic notation — no copyrighted material.
+ * Deterministic per seed + page number. Original/generic notation — no copyrighted material.
  */
 function hash(str) {
   let h = 0;
@@ -10,8 +10,15 @@ function hash(str) {
   return h;
 }
 
-export default function MockScanPage({ seed = 'scan-1', className = '', showHighlight = false, highlightMeasure = null }) {
-  const s = hash(seed);
+export default function MockScanPage({
+  seed = 'scan-1',
+  page = 1,
+  className = '',
+  showHighlight = false,
+  highlightMeasure = null,
+}) {
+  const pageSeed = page > 1 ? `${seed}-p${page}` : seed;
+  const s = hash(pageSeed);
   const systems = 4;
   const systemSpacing = 62;
   const startY = 72;
@@ -20,9 +27,9 @@ export default function MockScanPage({ seed = 'scan-1', className = '', showHigh
   // Generate deterministic notes per system
   const systemNotes = Array.from({ length: systems }).map((_, si) => {
     const notes = [];
-    const count = 4 + (hash(seed + 'sys' + si) % 4);
+    const count = 4 + (hash(pageSeed + 'sys' + si) % 4);
     for (let i = 0; i < count; i++) {
-      const v = hash(seed + si + 'n' + i);
+      const v = hash(pageSeed + si + 'n' + i);
       notes.push({
         x: 32 + (v % 80) + i * 16,
         y: (v % 5) * 6,
@@ -41,13 +48,21 @@ export default function MockScanPage({ seed = 'scan-1', className = '', showHigh
       {/* Page margin line */}
       <line x1="20" y1="20" x2="220" y2="20" stroke="hsl(var(--line-subtle))" strokeWidth="0.5" />
 
-      {/* Title placeholder */}
-      <text x="120" y="34" textAnchor="middle" fill="hsl(var(--ink-secondary))" fontSize="7" fontFamily="Georgia, serif">
-        {s % 2 === 0 ? 'Nocturne' : 'Prelude'}
-      </text>
-      <text x="120" y="44" textAnchor="middle" fill="hsl(var(--ink-tertiary))" fontSize="5" fontFamily="Georgia, serif">
-        {s % 3 === 0 ? 'F. Chopin' : s % 3 === 1 ? 'J. S. Bach' : 'L. v. Beethoven'}
-      </text>
+      {/* Title placeholder (page 1 header vs continuation page header) */}
+      {page === 1 ? (
+        <>
+          <text x="120" y="34" textAnchor="middle" fill="hsl(var(--ink-secondary))" fontSize="7" fontFamily="Georgia, serif">
+            {hash(seed) % 2 === 0 ? 'Nocturne' : 'Prelude'}
+          </text>
+          <text x="120" y="44" textAnchor="middle" fill="hsl(var(--ink-tertiary))" fontSize="5" fontFamily="Georgia, serif">
+            {hash(seed) % 3 === 0 ? 'F. Chopin' : hash(seed) % 3 === 1 ? 'J. S. Bach' : 'L. v. Beethoven'}
+          </text>
+        </>
+      ) : (
+        <text x="120" y="38" textAnchor="middle" fill="hsl(var(--ink-tertiary))" fontSize="5.5" fontFamily="Georgia, serif">
+          {hash(seed) % 2 === 0 ? 'Nocturne' : 'Prelude'} · Page {page}
+        </text>
+      )}
 
       {/* Staff systems */}
       {Array.from({ length: systems }).map((_, si) => {
@@ -87,9 +102,7 @@ export default function MockScanPage({ seed = 'scan-1', className = '', showHigh
       })}
 
       {/* Page number */}
-      <text x="120" y="308" textAnchor="middle" fill="hsl(var(--ink-tertiary))" fontSize="4">— 1 —</text>
-
-      {/* Subtle rotation effect via transform on outer group could be added, but keep clean */}
+      <text x="120" y="308" textAnchor="middle" fill="hsl(var(--ink-tertiary))" fontSize="4">— {page} —</text>
     </svg>
   );
 }

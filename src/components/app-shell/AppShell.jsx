@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Outlet, NavLink, Link } from 'react-router-dom';
-import { Search, HelpCircle } from 'lucide-react';
+import { Search, HelpCircle, Plus } from 'lucide-react';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
 import SearchTrigger from './SearchTrigger';
@@ -83,6 +83,13 @@ export default function AppShell() {
             />
 
             <div className="flex items-center gap-2">
+              <Button intent="secondary" size="sm" asChild>
+                <Link to="/add-score" data-qa="desktop-add-score">
+                  <Plus className="icon-xs text-brand" />
+                  <span>Add score</span>
+                </Link>
+              </Button>
+
               <Button intent="quiet" size="sm" asChild>
                 <Link to="/help" aria-label="Help and Guides" data-qa="desktop-help-link">
                   <HelpCircle className="icon-sm text-ink-secondary" />

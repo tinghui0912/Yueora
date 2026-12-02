@@ -5,6 +5,13 @@ import {
   filterNotificationsForRecipient,
   filterNotificationsByTab,
 } from '../src/lib/notificationSemantics.js';
+import { getActiveWorkspace } from '../src/lib/navigation.js';
+import {
+  MAX_SCORE_FILE_BYTES,
+  validateSelectedFiles,
+  formatFileSize,
+  stripFileExtension,
+} from '../src/lib/scoreFiles.js';
 
 console.log('🧪 Running Yueora Product Semantics Regression Tests...\n');
 
@@ -176,6 +183,68 @@ assert(importsCode.includes('<FilterTabs') && !importsCode.includes('SegmentedCo
 assert(helpCode.includes('<FilterTabs') && !helpCode.includes('SegmentedControl'), 'Help retains FilterTabs independently');
 assert(notifCode.includes('<FilterTabs') && !notifCode.includes('SegmentedControl'), 'Notifications retains FilterTabs independently');
 assert(reviewCode.includes('<Tabs') && !reviewCode.includes('SegmentedControl'), 'RecognitionReview keeps Radix Tabs mobile view toggle');
+
+// -----------------------------------------------------------------------------
+// 7. WORKFLOW REFINEMENT, NAVIGATION, FILE VALIDATION & COPY CONSISTENCY
+// -----------------------------------------------------------------------------
+console.log('--- Workflow Refinement, Navigation & File Validation ---');
+
+// 7.1 Unified Workspace Navigation Mapping (Desktop Sidebar & Mobile Nav)
+assert(getActiveWorkspace('/practice') === 'practice', 'Route /practice activates Practice workspace');
+assert(getActiveWorkspace('/practice/history') === 'practice', 'Nested route /practice/history activates Practice workspace');
+assert(getActiveWorkspace('/score/moonlight/setup') === 'practice', 'Route /score/:id/setup activates Practice workspace');
+assert(getActiveWorkspace('/library') === 'repertoire', 'Route /library activates Repertoire workspace');
+assert(getActiveWorkspace('/score/moonlight') === 'repertoire', 'Nested route /score/:id activates Repertoire workspace');
+assert(getActiveWorkspace('/performances') === 'performances', 'Route /performances activates Preserved Takes workspace');
+assert(getActiveWorkspace('/performances/perf-1') === 'performances', 'Nested route /performances/:id activates Preserved Takes workspace');
+assert(getActiveWorkspace('/imports') === null, 'Secondary route /imports does NOT falsely activate primary workspace');
+assert(getActiveWorkspace('/add-score') === null, 'Secondary route /add-score does NOT falsely activate primary workspace');
+
+const sidebarNavItemCode = fs.readFileSync('src/components/app-shell/SidebarNavItem.jsx', 'utf8');
+const mobileNavCode = fs.readFileSync('src/components/app-shell/MobileNav.jsx', 'utf8');
+assert(sidebarCode.includes('getActiveWorkspace') && sidebarNavItemCode.includes('isActive'), 'Desktop Sidebar shares getActiveWorkspace source of truth');
+assert(mobileNavCode.includes('getActiveWorkspace'), 'MobileNav shares getActiveWorkspace source of truth');
+
+// 7.2 Real Score File Validation Helper
+const validPdf = { name: 'Clair_de_Lune.pdf', size: 2048, type: 'application/pdf' };
+const badExt = { name: 'notes.txt', size: 100, type: 'text/plain' };
+const emptyFile = { name: 'empty.pdf', size: 0, type: 'application/pdf' };
+const hugeFile = { name: 'huge.pdf', size: MAX_SCORE_FILE_BYTES + 1, type: 'application/pdf' };
+const res1 = validateSelectedFiles([validPdf, badExt, emptyFile, hugeFile], 'pdf', []);
+assert(res1.accepted.length === 1 && res1.accepted[0].name === 'Clair_de_Lune.pdf', 'validateSelectedFiles accepts valid PDF file');
+assert(res1.errors.length === 3, 'validateSelectedFiles rejects unsupported format, 0-byte, and >50MB files');
+const dupRes = validateSelectedFiles([validPdf], 'pdf', [{ name: 'Clair_de_Lune.pdf', size: 2048 }]);
+assert(dupRes.accepted.length === 0 && dupRes.errors.length === 1, 'validateSelectedFiles rejects duplicate file selection');
+assert(formatFileSize(1536) === '1.5 KB', 'formatFileSize formats KB accurately');
+assert(stripFileExtension('Clair_de_Lune.musicxml') === 'Clair de Lune', 'stripFileExtension formats piece title cleanly');
+
+// 7.3 Workflow Source Contracts
+const appCode = fs.readFileSync('src/App.jsx', 'utf8');
+const addScoreCode = fs.readFileSync('src/pages/AddScore.jsx', 'utf8');
+const importDetailCode = fs.readFileSync('src/pages/ImportDetail.jsx', 'utf8');
+const storeCode = fs.readFileSync('src/stores/prototypeStore.js', 'utf8');
+assert(appCode.includes('startImportLifecycle'), 'AppShell/AuthenticatedApp mounts background startImportLifecycle');
+assert(!importsCode.includes('setInterval'), 'Imports page does NOT rely on page-local setInterval for processing');
+assert(importsCode.includes('Add score') && importsCode.includes('emptyCopyByTab'), 'Imports keeps always-visible Add score CTA and filter-specific empty states');
+assert(libCode.includes("i.status === 'needs_review' || i.status === 'failed'") && libCode.includes('<CountBadge tone="attention">'), 'Library Imports CountBadge counts only needs_review + failed with attention tone');
+assert(!libCode.includes("const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review')"), 'Library no longer groups processing into Imports attention badge');
+assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('getUserMedia') && addScoreCode.includes('readMusicXmlMetadata'), 'AddScore uses real file picker validation, camera capture, and MusicXML inspection');
+assert(importDetailCode.includes('validateSelectedFiles') && importDetailCode.includes('cancelImport') && importDetailCode.includes("replaceTarget?.scope === 'all'"), 'ImportDetail validates replaced source files, supports Cancel import, and distinguishes single-page vs whole-source replace');
+assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemainingIssuesSkipped'), 'RecognitionReview requires explicit confirmation before skipping unreviewed issues');
+assert(reviewCode.includes('setScanPage') && reviewCode.includes('totalPages'), 'RecognitionReview supports multi-page original scan navigation synced to active issue');
+assert(editorCode.includes('saveScoreNotes') && editorCode.includes('returnTo') && editorCode.includes('Retry'), 'Editor persists score notes locally, preserves review return context, and offers Retry on save failure');
+assert(storeCode.includes('transitionKey') && storeCode.includes('setRecognitionIssueStatus') && storeCode.includes('saveScoreNotes'), 'PrototypeStore deduplicates import notifications and persists review/editor state cleanly');
+assert(appShellCode.includes('desktop-add-score'), 'Desktop global toolbar includes secondary + Add score entry');
+assert(perfCode.includes('Clear filters') && perfCode.includes('Delete preserved take?'), 'Performances filtered empty state exposes Clear filters and uses preserved take terminology');
+
+const practiceSetupCode = fs.readFileSync('src/pages/PracticeSetup.jsx', 'utf8');
+const sharedScoreCode = fs.readFileSync('src/pages/SharedScore.jsx', 'utf8');
+const inviteCode = fs.readFileSync('src/pages/InviteAcceptance.jsx', 'utf8');
+const perfRowCode = fs.readFileSync('src/components/performances/PerformanceRow.jsx', 'utf8');
+assert(practiceSetupCode.includes('Back to Repertoire') && !practiceSetupCode.includes('Back to library'), 'PracticeSetup uses Repertoire terminology');
+assert(sharedScoreCode.includes('Save to Repertoire') && !sharedScoreCode.includes('Save to library'), 'SharedScore uses Repertoire terminology');
+assert(inviteCode.includes('in your Repertoire') && !inviteCode.includes('in your library'), 'InviteAcceptance uses Repertoire terminology');
+assert(perfRowCode.includes('no longer in Repertoire') && !perfRowCode.includes('no longer in library'), 'PerformanceRow uses Repertoire terminology');
 
 // -----------------------------------------------------------------------------
 // SUMMARY

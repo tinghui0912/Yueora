@@ -233,7 +233,27 @@ export default function Performances() {
           />
         </div>
       ) : visible.length === 0 ? (
-        <p className="mt-8 type-body-small text-ink-tertiary">No takes match that filter.</p>
+        <div className="mt-8">
+          <EmptyState
+            icon={Search}
+            title="No matching preserved takes"
+            description="Try clearing your filters or searching for another piece."
+            action={
+              <Button
+                intent="secondary"
+                size="md"
+                onClick={() => {
+                  setKind('all');
+                  setQuery('');
+                  if (scoreFilter) clearScoreFilter();
+                }}
+                data-qa="clear-performances-filters"
+              >
+                Clear filters
+              </Button>
+            }
+          />
+        </div>
       ) : (
         <div className="mt-6 space-y-4">
           {visible.map((p) => (
@@ -269,7 +289,7 @@ export default function Performances() {
       {/* Delete confirmation dialog */}
       <Dialog open={!!pendingDelete} onOpenChange={(o) => !o && setPendingDelete(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Delete preserved moment?</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Delete preserved take?</DialogTitle></DialogHeader>
           <p className="type-body-small text-ink-secondary mt-1">
             This will permanently remove the preserved recording of {pendingDelete?.scoreTitleSnapshot}.
           </p>

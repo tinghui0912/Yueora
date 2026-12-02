@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
-import { Check, Pencil, ChevronUp, ChevronDown, ScanLine } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { useNavigate, useParams, useLocation, useSearchParams, Link } from 'react-router-dom';
+import { Check, Pencil, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ScanLine } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { generateNotes } from '@/lib/mockData';
+import { getScoreNotation } from '@/lib/scoreNotation';
 import ScoreCanvas from '@/components/editor/ScoreCanvas';
 import MockScanPage from '@/components/visuals/MockScanPage';
 import { Button } from '@/components/ui/button';
@@ -13,23 +13,68 @@ import Surface from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@/components/ui/dialog';
 import StateMessage from '@/components/patterns/StateMessage';
 import { useToast } from '@/components/ui/use-toast';
 import { ReviewIssueRow, ReviewMobileTrigger } from '@/components/recognition/ReviewIssueRow';
 
+function getIssueState(issue) {
+  if (!issue) return 'unreviewed';
+  if (issue.status) return issue.status;
+  return issue.resolved ? 'confirmed' : 'unreviewed';
+}
+
 export default function RecognitionReview() {
   const { importId } = useParams();
+  const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+
   const imp = usePrototypeStore((s) => s.imports.find((i) => i.id === importId));
+  const score = usePrototypeStore((s) => s.getScoreOrDraft(imp?.scoreId));
+  const savedNotes = usePrototypeStore((s) => (imp?.scoreId ? s.scoreNotes?.[imp.scoreId] : null));
   const issues = usePrototypeStore((s) => s.recognitionIssues[importId] || []);
-  const resolveIssue = usePrototypeStore((s) => s.resolveRecognitionIssue);
+  const setIssueStatus = usePrototypeStore((s) => s.setRecognitionIssueStatus);
+  const markRemainingIssuesSkipped = usePrototypeStore((s) => s.markRemainingIssuesSkipped);
   const completeImport = usePrototypeStore((s) => s.completeImport);
 
-  const [activeIssue, setActiveIssue] = useState(issues[0]?.id ?? null);
-  const [notes] = useState(() => generateNotes(imp?.scoreId || importId));
-  const [mobileView, setMobileView] = useState('recognized'); // 'original' | 'recognized'
+  const requestedIssueId = searchParams.get('issue') || location.state?.activeIssueId;
+  const [activeIssue, setActiveIssue] = useState(() => {
+    if (requestedIssueId && issues.some((i) => i.id === requestedIssueId)) return requestedIssueId;
+    return issues[0]?.id ?? null;
+  });
+
+  useEffect(() => {
+    if (requestedIssueId && issues.some((i) => i.id === requestedIssueId)) {
+      setActiveIssue(requestedIssueId);
+    } else if (!issues.some((i) => i.id === activeIssue)) {
+      setActiveIssue(issues[0]?.id ?? null);
+    }
+  }, [requestedIssueId, issues, activeIssue]);
+
+  const active = issues.find((i) => i.id === activeIssue) || null;
+  const totalPages = Math.max(1, imp?.pages || 1);
+  const [scanPage, setScanPage] = useState(() => Math.min(totalPages, active?.page || 1));
+  const [mobileView, setMobileView] = useState('recognized');
   const [mobileIssuesOpen, setMobileIssuesOpen] = useState(false);
+  const [confirmSkipOpen, setConfirmSkipOpen] = useState(false);
+
+  useEffect(() => {
+    if (active?.page) {
+      setScanPage(Math.min(totalPages, Math.max(1, active.page)));
+    }
+  }, [active?.id, active?.page, totalPages]);
+
+  const { notes } = savedNotes
+    ? { notes: savedNotes }
+    : getScoreNotation(score, imp?.scoreId || importId);
 
   if (!imp) {
     return (
@@ -44,18 +89,64 @@ export default function RecognitionReview() {
     );
   }
 
-  const active = issues.find((i) => i.id === activeIssue);
-  const reviewed = issues.filter((i) => i.resolved).length;
+  const selectIssue = (id) => {
+    setActiveIssue(id);
+    const next = new URLSearchParams(searchParams);
+    if (id) next.set('issue', id);
+    else next.delete('issue');
+    setSearchParams(next, { replace: true });
+  };
 
-  const goPrev = () => { if (!active) return; const idx = issues.findIndex((i) => i.id === active.id); if (idx > 0) setActiveIssue(issues[idx - 1].id); };
-  const goNext = () => { if (!active) return; const idx = issues.findIndex((i) => i.id === active.id); if (idx < issues.length - 1) setActiveIssue(issues[idx + 1].id); };
+  const unreviewedIssues = issues.filter((i) => getIssueState(i) === 'unreviewed');
+  const reviewedCount = issues.length - unreviewedIssues.length;
 
-  const handleMarkFixed = () => { if (active) resolveIssue(importId, active.id); };
-  const handleLooksGood = () => {
+  const goPrev = () => {
+    if (!active) return;
+    const idx = issues.findIndex((i) => i.id === active.id);
+    if (idx > 0) selectIssue(issues[idx - 1].id);
+  };
+  const goNext = () => {
+    if (!active) return;
+    const idx = issues.findIndex((i) => i.id === active.id);
+    if (idx < issues.length - 1) selectIssue(issues[idx + 1].id);
+  };
+
+  const activeStatus = getIssueState(active);
+  const handleToggleConfirm = () => {
+    if (!active) return;
+    const nextStatus = activeStatus === 'unreviewed' ? 'confirmed' : 'unreviewed';
+    setIssueStatus(importId, active.id, nextStatus);
+  };
+
+  const openInEditor = () => {
+    const issueQuery = active ? `&issue=${encodeURIComponent(active.id)}` : '';
+    const returnUrl = `/review/${importId}${active ? `?issue=${encodeURIComponent(active.id)}` : ''}`;
+    navigate(`/score/${imp.scoreId}/edit?import=${encodeURIComponent(importId)}${issueQuery}&returnTo=${encodeURIComponent(returnUrl)}`, {
+      state: { importId, activeIssueId: active?.id, returnTo: returnUrl },
+    });
+  };
+
+  const finalizeImport = () => {
     completeImport(importId);
-    toast({ title: 'Import complete', description: `${imp.title} is ready in your library.` });
+    toast({ title: 'Import complete', description: `${imp.title} is ready in your Repertoire.` });
     navigate(`/score/${imp.scoreId}`);
   };
+
+  const handleCompleteClick = () => {
+    if (unreviewedIssues.length > 0) {
+      setConfirmSkipOpen(true);
+      return;
+    }
+    finalizeImport();
+  };
+
+  const handleSkipRemainingAndComplete = () => {
+    markRemainingIssuesSkipped(importId);
+    setConfirmSkipOpen(false);
+    finalizeImport();
+  };
+
+  const editorPath = `/score/${imp.scoreId}/edit?import=${encodeURIComponent(importId)}${active ? `&issue=${encodeURIComponent(active.id)}` : ''}&returnTo=${encodeURIComponent(`/review/${importId}${active ? `?issue=${encodeURIComponent(active.id)}` : ''}`)}`;
 
   return (
     <div className="flex h-dvh flex-col">
@@ -106,13 +197,50 @@ export default function RecognitionReview() {
       <div className="flex min-h-0 flex-1">
         {/* Original scan — desktop */}
         <div className="hidden w-1/3 shrink-0 flex-col md:flex">
-          <p className="px-4 py-2 type-caption text-ink-tertiary">Original scan</p>
+          <div className="flex items-center justify-between px-4 py-2">
+            <p className="type-caption text-ink-tertiary">Original scan (preview)</p>
+            {totalPages > 1 && (
+              <div className="flex items-center gap-1">
+                <IconButton
+                  icon={ChevronLeft}
+                  label="Previous scan page"
+                  tone="quiet"
+                  size="xs"
+                  disabled={scanPage <= 1}
+                  onClick={() => setScanPage((p) => Math.max(1, p - 1))}
+                />
+                <span className="type-metadata text-ink-secondary">
+                  {scanPage}/{totalPages}
+                </span>
+                <IconButton
+                  icon={ChevronRight}
+                  label="Next scan page"
+                  tone="quiet"
+                  size="xs"
+                  disabled={scanPage >= totalPages}
+                  onClick={() => setScanPage((p) => Math.min(totalPages, p + 1))}
+                />
+              </div>
+            )}
+          </div>
           <Separator />
           <Surface tone="canvas" radius="none" border="none" className="flex-1 overflow-auto p-4">
             <Surface padding="sm" className="mx-auto max-w-sm p-3">
-              <MockScanPage seed={importId + '-scan'} className="aspect-[3/4] w-full" showHighlight={!!active} highlightMeasure={active?.measure} />
-              <p className="mt-2 text-center type-metadata text-ink-tertiary">Page 1 (scan)</p>
-              {active && <p className="mt-1 text-center type-metadata text-brand">Highlight near measure {active.measure}</p>}
+              <MockScanPage
+                seed={importId + '-scan'}
+                page={scanPage}
+                className="aspect-[3/4] w-full"
+                showHighlight={!!active && scanPage === (active.page || 1)}
+                highlightMeasure={active?.measure}
+              />
+              <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                Page {scanPage} of {totalPages}
+              </p>
+              {active && scanPage === (active.page || 1) && (
+                <p className="mt-1 text-center type-metadata text-brand">
+                  Issue region · Measure {active.measure}
+                </p>
+              )}
             </Surface>
           </Surface>
         </div>
@@ -122,40 +250,83 @@ export default function RecognitionReview() {
         {mobileView === 'original' && (
           <Surface tone="canvas" radius="none" border="none" className="flex-1 overflow-auto p-4 md:hidden">
             <Surface padding="sm" className="mx-auto max-w-sm p-3">
-              <MockScanPage seed={importId + '-scan'} className="aspect-[3/4] w-full" showHighlight={!!active} highlightMeasure={active?.measure} />
-              <p className="mt-2 text-center type-metadata text-ink-tertiary">Page 1 (scan)</p>
-              {active && <p className="mt-1 text-center type-metadata text-brand">Highlight near measure {active.measure}</p>}
-            </Surface>
-          </Surface>
-        )}
-
-        {/* Recognized score */}
-        {(mobileView === 'recognized' || typeof window !== 'undefined') && (
-          <Surface tone="canvas" radius="none" border="none" className={mobileView === 'original' ? 'min-w-0 flex-1 overflow-auto p-6 hidden md:block' : 'min-w-0 flex-1 overflow-auto p-6'}>
-            <p className="mb-3 type-caption text-ink-tertiary">Recognized score</p>
-            <Surface padding="lg" className="mx-auto max-w-3xl">
-              <ScoreCanvas notes={notes} selectedIds={new Set()} onSelect={() => {}} zoom={1} activeIssueMeasure={active?.measure} />
-              {active && (
-                <Notice tone="muted" padding="sm" className="mt-3 px-3 py-2">
-                  <p className="type-body-small font-medium">Measure {active.measure}: {active.type}</p>
-                  <p className="type-metadata text-ink-secondary">{active.detail}</p>
-                </Notice>
+              <MockScanPage
+                seed={importId + '-scan'}
+                page={scanPage}
+                className="aspect-[3/4] w-full"
+                showHighlight={!!active && scanPage === (active.page || 1)}
+                highlightMeasure={active?.measure}
+              />
+              <div className="mt-2 flex items-center justify-between">
+                <IconButton
+                  icon={ChevronLeft}
+                  label="Previous scan page"
+                  tone="outline"
+                  size="xs"
+                  disabled={scanPage <= 1}
+                  onClick={() => setScanPage((p) => Math.max(1, p - 1))}
+                />
+                <span className="type-metadata text-ink-tertiary">
+                  Page {scanPage} of {totalPages}
+                </span>
+                <IconButton
+                  icon={ChevronRight}
+                  label="Next scan page"
+                  tone="outline"
+                  size="xs"
+                  disabled={scanPage >= totalPages}
+                  onClick={() => setScanPage((p) => Math.min(totalPages, p + 1))}
+                />
+              </div>
+              {active && scanPage === (active.page || 1) && (
+                <p className="mt-1 text-center type-metadata text-brand">
+                  Issue region · Measure {active.measure}
+                </p>
               )}
             </Surface>
           </Surface>
         )}
 
+        {/* Recognized score */}
+        <Surface
+          tone="canvas"
+          radius="none"
+          border="none"
+          className={mobileView === 'original' ? 'min-w-0 flex-1 overflow-auto p-6 hidden md:block' : 'min-w-0 flex-1 overflow-auto p-6'}
+        >
+          <p className="mb-3 type-caption text-ink-tertiary">Recognized score</p>
+          <Surface padding="lg" className="mx-auto max-w-3xl">
+            <ScoreCanvas notes={notes} selectedIds={new Set()} onSelect={() => {}} zoom={1} activeIssueMeasure={active?.measure} />
+            {active && (
+              <Notice tone="muted" padding="sm" className="mt-3 px-3 py-2">
+                <p className="type-body-small font-medium">
+                  Page {active.page || 1} · Measure {active.measure}: {active.type}
+                </p>
+                <p className="type-metadata text-ink-secondary">{active.detail}</p>
+              </Notice>
+            )}
+          </Surface>
+        </Surface>
+
         {/* Issues panel — desktop */}
         <Separator orientation="vertical" className="hidden md:block" />
         <div className="hidden w-72 shrink-0 overflow-y-auto p-4 md:block">
-          <IssuesPanel issues={issues} activeIssue={activeIssue} setActiveIssue={setActiveIssue} active={active} onMarkFixed={handleMarkFixed} onFixInEditor={() => navigate(`/score/${imp.scoreId}/edit`, { state: { importId, activeIssueId: active?.id } })} />
+          <IssuesPanel
+            issues={issues}
+            activeIssue={activeIssue}
+            setActiveIssue={selectIssue}
+            active={active}
+            activeStatus={activeStatus}
+            onToggleConfirm={handleToggleConfirm}
+            onFixInEditor={openInEditor}
+          />
         </div>
       </div>
 
       {/* Mobile issues button */}
       <ReviewMobileTrigger
         count={issues.length}
-        reviewed={reviewed}
+        reviewed={reviewedCount}
         onClick={() => setMobileIssuesOpen(true)}
       />
 
@@ -170,15 +341,19 @@ export default function RecognitionReview() {
                 issue={iss}
                 active={activeIssue === iss.id}
                 compact
-                onClick={() => { setActiveIssue(iss.id); setMobileIssuesOpen(false); }}
+                onClick={() => { selectIssue(iss.id); setMobileIssuesOpen(false); }}
               />
             ))}
           </div>
           {active && (
-            <div className="mt-3 pt-3">
+            <div className="mt-3 pt-3 space-y-2">
               <Separator className="mb-3" />
-              <Button intent="secondary" size="sm" className="w-full" onClick={handleMarkFixed}>{active.resolved ? 'Mark as unresolved' : 'Mark as fixed'}</Button>
-              <Button intent="secondary" size="sm" className="mt-2 w-full" onClick={() => navigate(`/score/${imp.scoreId}/edit`, { state: { importId, activeIssueId: active?.id } })}><Pencil className="mr-1.5 h-3.5 w-3.5" /> Fix in editor</Button>
+              <Button intent="secondary" size="sm" className="w-full" onClick={handleToggleConfirm}>
+                {activeStatus === 'unreviewed' ? 'Confirm looks right' : 'Mark as unreviewed'}
+              </Button>
+              <Button intent="secondary" size="sm" className="w-full" onClick={openInEditor}>
+                <Pencil className="icon-xs" /> Fix in editor
+              </Button>
             </div>
           )}
         </SheetContent>
@@ -187,29 +362,71 @@ export default function RecognitionReview() {
       {/* Bottom actions — desktop */}
       <Separator className="hidden md:block" />
       <Surface tone="panel" radius="none" border="none" className="hidden items-center justify-between px-4 py-3 md:flex">
-        <span className="type-body-small text-ink-secondary">{reviewed} of {issues.length} reviewed</span>
+        <span className="type-body-small text-ink-secondary">
+          {reviewedCount} of {issues.length} reviewed
+          {unreviewedIssues.length > 0 && ` · ${unreviewedIssues.length} unreviewed`}
+        </span>
         <div className="flex gap-2">
-          <Link to={`/score/${imp.scoreId}/edit`} state={{ importId, activeIssueId: active?.id }}>
-            <Button intent="secondary"><Pencil className="mr-1.5 icon-sm" /> Fix in editor</Button>
-          </Link>
-          <Button intent="primary" onClick={handleLooksGood}><Check className="mr-1.5 icon-sm" /> Looks good</Button>
+          <Button intent="secondary" asChild>
+            <Link to={editorPath} state={{ importId, activeIssueId: active?.id, returnTo: `/review/${importId}${active ? `?issue=${active.id}` : ''}` }}>
+              <Pencil className="icon-sm" /> Fix in editor
+            </Link>
+          </Button>
+          <Button intent="primary" onClick={handleCompleteClick}>
+            <Check className="icon-sm" /> Complete import
+          </Button>
         </div>
       </Surface>
 
       {/* Mobile bottom actions */}
       <Separator className="md:hidden" />
       <Surface tone="panel" radius="none" border="none" className="flex items-center justify-between px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden">
-        <span className="type-body-small text-ink-secondary">{reviewed}/{issues.length}</span>
+        <span className="type-body-small text-ink-secondary">{reviewedCount}/{issues.length} reviewed</span>
         <div className="flex gap-2">
-          <Link to={`/score/${imp.scoreId}/edit`} state={{ importId, activeIssueId: active?.id }}><Button intent="secondary" size="sm"><Pencil className="mr-1 icon-xs" /> Editor</Button></Link>
-          <Button intent="primary" size="sm" onClick={handleLooksGood}><Check className="mr-1 icon-xs" /> Looks good</Button>
+          <Button intent="secondary" size="sm" asChild>
+            <Link to={editorPath} state={{ importId, activeIssueId: active?.id, returnTo: `/review/${importId}${active ? `?issue=${active.id}` : ''}` }}>
+              <Pencil className="icon-xs" /> Editor
+            </Link>
+          </Button>
+          <Button intent="primary" size="sm" onClick={handleCompleteClick}>
+            <Check className="icon-xs" /> Complete
+          </Button>
         </div>
       </Surface>
+
+      {/* Explicit Unreviewed Issues Confirmation */}
+      <Dialog open={confirmSkipOpen} onOpenChange={setConfirmSkipOpen}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>
+              {unreviewedIssues.length} unreviewed {unreviewedIssues.length === 1 ? 'issue' : 'issues'} remaining
+            </DialogTitle>
+          </DialogHeader>
+          <p className="type-body-small text-ink-secondary mt-1">
+            Some flagged spots have not been confirmed or corrected yet. You can review them now or skip remaining unreviewed spots to add this score to your Repertoire.
+          </p>
+          <DialogFooter className="mt-4">
+            <Button
+              intent="secondary"
+              size="sm"
+              onClick={() => {
+                setConfirmSkipOpen(false);
+                if (unreviewedIssues[0]) selectIssue(unreviewedIssues[0].id);
+              }}
+            >
+              Review remaining
+            </Button>
+            <Button intent="primary" size="sm" onClick={handleSkipRemainingAndComplete}>
+              Skip remaining &amp; complete
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
 
-function IssuesPanel({ issues, activeIssue, setActiveIssue, active, onMarkFixed, onFixInEditor }) {
+function IssuesPanel({ issues, activeIssue, setActiveIssue, active, activeStatus, onToggleConfirm, onFixInEditor }) {
   return (
     <>
       <p className="type-caption text-ink-tertiary">Issues to review</p>
@@ -227,8 +444,12 @@ function IssuesPanel({ issues, activeIssue, setActiveIssue, active, onMarkFixed,
       {active && (
         <div className="mt-4 pt-3 space-y-2">
           <Separator className="mb-3" />
-          <Button intent="secondary" size="sm" className="w-full" onClick={onMarkFixed}>{active.resolved ? 'Mark as unresolved' : 'Mark as fixed'}</Button>
-          <Button intent="secondary" size="sm" className="w-full" onClick={onFixInEditor}><Pencil className="mr-1.5 icon-xs" /> Fix in editor</Button>
+          <Button intent="secondary" size="sm" className="w-full" onClick={onToggleConfirm}>
+            {activeStatus === 'unreviewed' ? 'Confirm looks right' : 'Mark as unreviewed'}
+          </Button>
+          <Button intent="secondary" size="sm" className="w-full" onClick={onFixInEditor}>
+            <Pencil className="icon-xs" /> Fix in editor
+          </Button>
         </div>
       )}
     </>

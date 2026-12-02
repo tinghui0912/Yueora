@@ -78,7 +78,7 @@ export default function SharedScore() {
       canDownload,
     });
     setSaved(true);
-    toast({ title: 'Saved to library', description: `${score.title} is now in your library under Saved.` });
+    toast({ title: 'Saved to Repertoire', description: `${score.title} is now in your Repertoire under Saved.` });
   };
 
   const submitReport = () => {
@@ -154,20 +154,20 @@ export default function SharedScore() {
           {isAuthenticated ? (
             score.ownership === 'mine' ? (
               <Button intent="secondary" disabled>
-                <Check className="mr-1.5 icon-sm" aria-hidden="true" /> In your library
+                <Check className="mr-1.5 icon-sm" aria-hidden="true" /> In your Repertoire
               </Button>
             ) : saved || score.ownership === 'saved' ? (
               <Button intent="secondary" disabled>
-                <Check className="mr-1.5 icon-sm" aria-hidden="true" /> Saved to library
+                <Check className="mr-1.5 icon-sm" aria-hidden="true" /> Saved to Repertoire
               </Button>
             ) : (
               <Button intent="secondary" onClick={handleSave}>
-                <Bookmark className="mr-1.5 icon-sm" aria-hidden="true" /> Save to library
+                <Bookmark className="mr-1.5 icon-sm" aria-hidden="true" /> Save to Repertoire
               </Button>
             )
           ) : (
             <p className="self-center type-body-small text-ink-secondary">
-              <Link to={`/login?returnTo=/s/${shareToken}`} className="font-medium text-brand hover:underline">Log in</Link> to save this to your library.
+              <Link to={`/login?returnTo=/s/${shareToken}`} className="font-medium text-brand hover:underline">Log in</Link> to save this to your Repertoire.
             </p>
           )}
           {canEdit && isAuthenticated && (

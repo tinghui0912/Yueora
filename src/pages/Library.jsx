@@ -90,7 +90,7 @@ export default function Library() {
   const scoreQuota = getScoreQuota(subscription?.plan);
   const { effectiveCount } = getEffectiveScoreUsage(scores, imports);
   const isAtScoreLimit = !scoreQuota.isUnlimited && effectiveCount >= scoreQuota.limit;
-  const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review').length;
+  const attentionImports = imports.filter((i) => i.status === 'needs_review' || i.status === 'failed').length;
 
   const folders = usePrototypeStore((s) => s.folders);
   const createFolder = usePrototypeStore((s) => s.createFolder);
@@ -239,7 +239,7 @@ export default function Library() {
             <Link to="/imports" data-qa="repertoire-imports-link">
               <Inbox className="icon-sm" />
               <span>Imports</span>
-              {activeImports > 0 && <CountBadge tone="informational">{activeImports}</CountBadge>}
+              {attentionImports > 0 && <CountBadge tone="attention">{attentionImports}</CountBadge>}
             </Link>
           </Button>
         }

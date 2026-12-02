@@ -94,7 +94,7 @@ export default function PracticeSetup() {
       <AppPage size="form">
         <div className="py-16 text-center">
           <p className="type-section-title text-ink-primary">Score not found.</p>
-          <Button onClick={() => navigate('/library')} className="mt-4">Back to library</Button>
+          <Button onClick={() => navigate('/library')} className="mt-4">Back to Repertoire</Button>
         </div>
       </AppPage>
     );

@@ -173,10 +173,10 @@ export const notifications = [
 
 // ---------- Imports ----------
 export const imports = [
-  { id: 'imp-moonlight', scoreId: 'moonlight', title: 'Moonlight Sonata', status: 'processing', progress: 62, started: '3 minutes ago', pages: 3, source: 'PDF', issues: 0 },
-  { id: 'imp-prelude', scoreId: 'prelude-c', title: 'Prelude in C', status: 'needs_review', progress: 100, started: '12 minutes ago', pages: 2, source: 'PDF', issues: 3 },
-  { id: 'imp-etude', scoreId: 'etude10-4', title: 'Étude Op. 10 No. 4', status: 'failed', progress: 0, started: '1 hour ago', pages: 5, source: 'PDF', issues: 0, failure: 'Could not detect staff lines on page 2. Try a higher-contrast scan or rotate the page.' },
-  { id: 'imp-clair', scoreId: 'clair-de-lune', title: 'Clair de Lune', status: 'completed', progress: 100, started: 'yesterday', pages: 4, source: 'PDF', issues: 0 },
+  { id: 'imp-moonlight', scoreId: 'moonlight', title: 'Moonlight Sonata', status: 'processing', progress: 62, started: '3 minutes ago', pages: 3, source: 'PDF', issues: 0, attempt: 1 },
+  { id: 'imp-prelude', scoreId: 'prelude-c', title: 'Prelude in C', status: 'needs_review', progress: 100, started: '12 minutes ago', pages: 2, source: 'PDF', issues: 3, attempt: 1 },
+  { id: 'imp-etude', scoreId: 'etude10-4', title: 'Étude Op. 10 No. 4', status: 'failed', progress: 0, started: '1 hour ago', pages: 5, source: 'PDF', issues: 0, attempt: 1, failure: 'Could not detect staff lines on page 2. Try a higher-contrast scan or rotate the page.' },
+  { id: 'imp-clair', scoreId: 'clair-de-lune', title: 'Clair de Lune', status: 'completed', progress: 100, started: 'yesterday', pages: 4, source: 'PDF', issues: 0, attempt: 1 },
 ];
 
 export function getImport(id) {
@@ -191,9 +191,9 @@ export function getRecognitionIssues(importId) {
     scoreId: imp.scoreId,
     title: imp.title,
     issues: [
-      { id: 'i1', measure: 7, type: 'Missing accidental', detail: 'A sharp not detected on the second beat.', confidence: 'low', resolved: false },
-      { id: 'i2', measure: 14, type: 'Wrong rhythm', detail: 'Recognized as a quarter note, looks like an eighth.', confidence: 'medium', resolved: false },
-      { id: 'i3', measure: 22, type: 'Extra note', detail: 'An extra note detected between the chord.', confidence: 'low', resolved: false },
+      { id: 'i1', page: 1, measure: 7, type: 'Missing accidental', detail: 'A sharp not detected on the second beat.', confidence: 'low', status: 'unreviewed', resolved: false },
+      { id: 'i2', page: 2, measure: 14, type: 'Wrong rhythm', detail: 'Recognized as a quarter note, looks like an eighth.', confidence: 'medium', status: 'unreviewed', resolved: false },
+      { id: 'i3', page: 2, measure: 22, type: 'Extra note', detail: 'An extra note detected between the chord.', confidence: 'low', status: 'unreviewed', resolved: false },
     ],
   };
 }

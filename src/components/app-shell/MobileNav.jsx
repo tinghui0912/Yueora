@@ -1,10 +1,14 @@
-import { NavLink } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Plus } from 'lucide-react';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
+import { getActiveWorkspace } from '@/lib/navigation';
 
 const navTabBase = 'flex flex-col items-center justify-center gap-1 min-h-12 py-1.5 type-mobile-nav font-medium transition-colors select-none min-w-0';
 
 export default function MobileNav({ embedded = false }) {
+  const { pathname } = useLocation();
+  const activeWorkspace = getActiveWorkspace(pathname);
+
   return (
     <nav
       className={
@@ -16,29 +20,27 @@ export default function MobileNav({ embedded = false }) {
       aria-label="Mobile navigation"
       data-qa={embedded ? 'mobile-navigation-preview' : 'mobile-navigation'}
     >
-      <NavLink
+      <Link
         to="/practice"
         data-qa="mobile-nav-slot"
-        className={({ isActive }) =>
-          `${navTabBase} ${isActive ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`
-        }
+        aria-current={activeWorkspace === 'practice' ? 'page' : undefined}
+        className={`${navTabBase} ${activeWorkspace === 'practice' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         <PracticeGlyph className="h-5 w-5" />
         <span className="truncate">Practice</span>
-      </NavLink>
+      </Link>
 
-      <NavLink
+      <Link
         to="/library"
         data-qa="mobile-nav-slot"
-        className={({ isActive }) =>
-          `${navTabBase} ${isActive ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`
-        }
+        aria-current={activeWorkspace === 'repertoire' ? 'page' : undefined}
+        className={`${navTabBase} ${activeWorkspace === 'repertoire' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         <RepertoireGlyph className="h-5 w-5" />
         <span className="truncate">Repertoire</span>
-      </NavLink>
+      </Link>
 
-      <NavLink
+      <Link
         to="/add-score"
         data-qa="mobile-nav-slot"
         className="flex flex-col items-center justify-center min-h-12 py-1 select-none min-w-0"
@@ -47,18 +49,17 @@ export default function MobileNav({ embedded = false }) {
         <span className="flex h-9 w-9 items-center justify-center rounded-control bg-brand text-brand-foreground shadow hover:bg-brand/90 transition-transform">
           <Plus className="h-4 w-4" />
         </span>
-      </NavLink>
+      </Link>
 
-      <NavLink
+      <Link
         to="/performances"
         data-qa="mobile-nav-slot"
-        className={({ isActive }) =>
-          `${navTabBase} ${isActive ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`
-        }
+        aria-current={activeWorkspace === 'performances' ? 'page' : undefined}
+        className={`${navTabBase} ${activeWorkspace === 'performances' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         <MemoryGlyph className="h-5 w-5" />
         <span className="truncate">Takes</span>
-      </NavLink>
+      </Link>
     </nav>
   );
 }

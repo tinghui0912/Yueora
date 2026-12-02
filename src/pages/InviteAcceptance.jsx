@@ -123,7 +123,7 @@ export default function InviteAcceptance() {
         )}
         {status === 'already_accepted' && (
           <div className="flex flex-col items-center gap-4">
-            <StateMessage tone="success" icon={CheckCircle2} title="You already accepted this" description="This score is in your library under Shared with me." />
+            <StateMessage tone="success" icon={CheckCircle2} title="You already accepted this" description="This score is in your Repertoire under Shared with me." />
             <Button intent="secondary" onClick={() => navigate('/library?view=shared')}>Go to Shared with me</Button>
           </div>
         )}

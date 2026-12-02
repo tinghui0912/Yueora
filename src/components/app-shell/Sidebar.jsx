@@ -1,6 +1,7 @@
-import { NavLink } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router-dom';
 import Logo from '@/components/brand/Logo';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
+import { getActiveWorkspace } from '@/lib/navigation';
 import { SidebarNavItem } from './SidebarNavItem';
 
 /**
@@ -8,6 +9,9 @@ import { SidebarNavItem } from './SidebarNavItem';
  * Scoped strictly to the three core musical workspaces: Practice, Repertoire, and Preserved Takes.
  */
 export default function Sidebar() {
+  const { pathname } = useLocation();
+  const activeWorkspace = getActiveWorkspace(pathname);
+
   return (
     <div className="flex h-full flex-col p-6 select-none" data-qa="desktop-sidebar">
       {/* Brand Header */}
@@ -30,16 +34,19 @@ export default function Sidebar() {
           to="/practice"
           icon={PracticeGlyph}
           label="Practice"
+          isActive={activeWorkspace === 'practice'}
         />
         <SidebarNavItem
           to="/library"
           icon={RepertoireGlyph}
           label="Repertoire"
+          isActive={activeWorkspace === 'repertoire'}
         />
         <SidebarNavItem
           to="/performances"
           icon={MemoryGlyph}
           label="Preserved Takes"
+          isActive={activeWorkspace === 'performances'}
         />
       </nav>
 
