@@ -2956,14 +2956,24 @@ async function verifyPageStructure(client, baseUrl) {
   // Navigate back to /library?demo=true
   await navigateAndWait(`${baseUrl}/library?demo=true`);
 
-  // 1d-i. ScoreCard checkbox independent mouse click test (does not navigate)
+  // 1d-i. ScoreCard checkbox hidden in normal mode, revealed cleanly in Select mode
+  const hiddenInBrowse = await ev(`!document.querySelector('[data-qa="score-card-checkbox"]')`);
+  if (!hiddenInBrowse) throw new Error('ScoreCard selection checkbox must remain hidden in normal browsing mode');
+  const enteredSelect = await ev(`(() => {
+    const toggle = document.querySelector('[data-qa="library-select-toggle"]');
+    if (!toggle) return false;
+    toggle.click();
+    return true;
+  })()`);
+  if (!enteredSelect) throw new Error('Library Select toggle not found');
+  await new Promise((r) => setTimeout(r, 250));
   const checkboxClicked = await ev(`(() => {
     const cb = document.querySelector('[data-qa="score-card-checkbox"]');
     if (!cb) return false;
     cb.click();
     return true;
   })()`);
-  if (!checkboxClicked) throw new Error('Checkbox not found on score card');
+  if (!checkboxClicked) throw new Error('Checkbox not found on score card in selection mode');
   await new Promise((r) => setTimeout(r, 400));
   let stayPath = await ev('window.location.pathname');
   if (stayPath !== '/library') {
@@ -2999,6 +3009,8 @@ async function verifyPageStructure(client, baseUrl) {
     }
     console.log(`  ✓ ScoreCard checkbox keyboard Space toggle verified: stayed on /library`);
   }
+  await ev(`document.querySelector('[data-qa="library-select-toggle"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
   console.log(`  ✓ App Shell & Library Collection Page assertions passed.`);
 
   // 2. PracticeHub Dashboard (1440px)

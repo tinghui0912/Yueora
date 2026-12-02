@@ -247,22 +247,21 @@ assert(inviteCode.includes('in your Repertoire') && !inviteCode.includes('in you
 assert(perfRowCode.includes('no longer in Repertoire') && !perfRowCode.includes('no longer in library'), 'PerformanceRow uses Repertoire terminology');
 
 // -----------------------------------------------------------------------------
-// 8. REPERTOIRE PROGRESSIVE CARD SELECTION & SELECTION MODE CONTRACTS
+// 8. REPERTOIRE EXPLICIT SELECTION MODE & TOP-RIGHT DECLUTTERING CONTRACTS
 // -----------------------------------------------------------------------------
-console.log('--- Repertoire Progressive Card Selection ---');
+console.log('--- Repertoire Explicit Selection Mode ---');
 const scoreCardCode = fs.readFileSync('src/components/library/ScoreCard.jsx', 'utf8');
 assert(
-  scoreCardCode.includes('selectionMode') &&
-  scoreCardCode.includes('score-card-select-surface') &&
-  scoreCardCode.includes('md:opacity-0') &&
-  scoreCardCode.includes('md:group-hover:opacity-100') &&
-  scoreCardCode.includes('md:group-focus-within:opacity-100') &&
-  scoreCardCode.includes('hidden md:flex'),
-  'ScoreCard hides unchecked checkboxes at rest (hidden on mobile, opacity-0 on desktop) and reveals them on hover, keyboard focus, selected, or selectionMode'
+  scoreCardCode.includes('selectionMode && onToggleSelect && (') &&
+  !scoreCardCode.includes('group-hover:opacity-100') &&
+  !scoreCardCode.includes('group-focus-within:opacity-100'),
+  'ScoreCard keeps selection checkboxes completely hidden in normal mode (never revealed by hover or keyboard focus) and renders them only in Select mode'
 );
 assert(
-  scoreCardCode.includes('score-card-favorite') && !scoreCardCode.includes('!selectionMode && score.favorite'),
-  'ScoreCard keeps Favorite indicator visible independently of selection'
+  scoreCardCode.includes('!selectionMode && score.favorite') &&
+  scoreCardCode.includes('selectionMode && score.favorite') &&
+  scoreCardCode.includes('score-card-favorite'),
+  'ScoreCard avoids competing top-right badges (shows circular favorite pill in normal mode and subtle inline title star during selection mode)'
 );
 assert(
   libCode.includes('selectionMode') &&

@@ -22,7 +22,6 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
   const isPlayed = score.lastPlayed && score.lastPlayed !== 'never';
   const sharedText = ownershipLabel[score.ownership]?.(score);
   const perms = getPermissions(score);
-  const showCheckboxAlways = Boolean(selectionMode || selected);
 
   return (
     <div
@@ -71,9 +70,9 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
           )}
         </div>
 
-        {/* Top Right Favorite & Progressive-Disclosure Checkbox */}
-        <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 z-20 pointer-events-none">
-          {score.favorite && (
+        {/* Top Right Primary Control: Favorite pill in browse mode OR Checkbox in Select mode */}
+        <div className="absolute top-1.5 right-1.5 flex items-center z-20 pointer-events-none">
+          {!selectionMode && score.favorite && (
             <span
               data-qa="score-card-favorite"
               className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-panel border border-line-subtle"
@@ -82,17 +81,12 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
               <Star className="icon-xs fill-brand text-brand" />
             </span>
           )}
-          {onToggleSelect && (
+          {selectionMode && onToggleSelect && (
             <div
               onClick={(e) => {
                 e.stopPropagation();
               }}
-              className={cn(
-                'items-center justify-center min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 md:p-1.5 transition-opacity duration-150',
-                showCheckboxAlways
-                  ? 'flex opacity-100 pointer-events-auto'
-                  : 'hidden md:flex md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:group-focus-within:opacity-100 md:group-focus-within:pointer-events-auto'
-              )}
+              className="flex min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 md:p-1.5 items-center justify-center pointer-events-auto"
             >
               <Checkbox
                 checked={selected}
@@ -109,12 +103,21 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
       {/* Card Content & Musical Metadata */}
       <div className="flex flex-1 flex-col justify-between p-4 space-y-3 pointer-events-none">
         <div>
-          <h3
-            data-qa="score-card-title"
-            className="truncate type-panel-title text-ink-primary transition-colors group-hover:text-brand"
-          >
-            {score.title}
-          </h3>
+          <div className="flex items-center gap-1.5">
+            <h3
+              data-qa="score-card-title"
+              className="min-w-0 truncate type-panel-title text-ink-primary transition-colors group-hover:text-brand"
+            >
+              {score.title}
+            </h3>
+            {selectionMode && score.favorite && (
+              <Star
+                data-qa="score-card-favorite"
+                className="icon-xs fill-brand text-brand shrink-0"
+                aria-label="Favorited"
+              />
+            )}
+          </div>
           <p
             data-qa="score-card-composer"
             className="truncate type-body-small text-ink-secondary mt-0.5"
