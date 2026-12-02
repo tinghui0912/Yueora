@@ -18,6 +18,7 @@ import {
  *   account?: { displayName?: string, email?: string } | null,
  *   logout?: () => void,
  *   align?: 'center' | 'start' | 'end',
+ *   touchMobile?: boolean,
  *   testId?: string,
  *   signOutTestId?: string,
  * }} props
@@ -27,6 +28,7 @@ export default function UserAccountMenu({
   account = null,
   logout,
   align = 'end',
+  touchMobile = false,
   testId = 'account-menu-trigger',
   signOutTestId = 'signout-button',
 }) {
@@ -40,7 +42,11 @@ export default function UserAccountMenu({
         <button
           type="button"
           data-qa={testId}
-          className="flex h-9 w-9 min-h-control-md min-w-control-md items-center justify-center rounded-full border border-line-subtle bg-surface-panel hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className={`flex items-center justify-center rounded-full border border-line-subtle bg-surface-panel hover:border-line-strong transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+            touchMobile
+              ? 'h-control-xl w-control-xl md:h-control-md md:w-control-md'
+              : 'h-9 w-9 min-h-control-md min-w-control-md'
+          }`}
           aria-label="Account menu"
         >
           <Avatar className="h-7 w-7">

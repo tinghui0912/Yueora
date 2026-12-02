@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Search, ChevronRight, LifeBuoy, X, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -16,7 +16,7 @@ import {
   HELP_TOPIC_DESCRIPTIONS,
   searchHelpArticles,
 } from '@/lib/help';
-import PublicShell from '@/components/public/PublicShell';
+import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
@@ -24,6 +24,9 @@ import ContactSupportDialog from '@/components/help/ContactSupportDialog';
 
 export default function Help() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+  const searchSectionRef = useRef(null);
+  const searchInputRef = useRef(null);
   const populatedCategories = useMemo(
     () => getPopulatedHelpCategories(helpCategories, helpArticles),
     []
@@ -45,6 +48,13 @@ export default function Help() {
       setSupportOpen(true);
     }
   }, [contactParam]);
+
+  useEffect(() => {
+    if (location.hash === '#help-search') {
+      searchSectionRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      searchInputRef.current?.focus({ preventScroll: true });
+    }
+  }, [location.hash]);
 
   const handleSupportOpenChange = (nextOpen) => {
     setSupportOpen(nextOpen);
@@ -73,8 +83,8 @@ export default function Help() {
   };
 
   return (
-    <PublicShell>
-      <AppPage size="standard" className="pt-28 md:pt-32 pb-16" data-qa="help-center-page">
+    <HelpCenterShell onContactSupport={() => handleSupportOpenChange(true)}>
+      <AppPage size="standard" className="pb-16" data-qa="help-center-page">
         <header>
           <h1 className="type-page-title text-ink-primary">Help &amp; Support</h1>
           <p className="mt-2 max-w-2xl type-body text-ink-secondary">
@@ -83,9 +93,11 @@ export default function Help() {
         </header>
 
         <form
+          id="help-search"
+          ref={searchSectionRef}
           role="search"
           aria-label="Search Help & Support"
-          className="relative mt-6"
+          className="relative mt-6 scroll-mt-24"
           onSubmit={(e) => e.preventDefault()}
         >
           <label htmlFor="help-search-input" className="sr-only">
@@ -96,6 +108,7 @@ export default function Help() {
             className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary"
           />
           <Input
+            ref={searchInputRef}
             id="help-search-input"
             type="search"
             value={query}
@@ -378,6 +391,6 @@ export default function Help() {
       </AppPage>
 
       <ContactSupportDialog open={supportOpen} onOpenChange={handleSupportOpenChange} />
-    </PublicShell>
+    </HelpCenterShell>
   );
 }

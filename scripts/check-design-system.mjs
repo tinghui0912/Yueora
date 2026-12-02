@@ -770,6 +770,7 @@ verifyFoundations(totalViolations);
 function verifyLandmarkStructure(issues = []) {
   const appShellPath = path.resolve('src/components/app-shell/AppShell.jsx');
   const publicShellPath = path.resolve('src/components/public/PublicShell.jsx');
+  const helpShellPath = path.resolve('src/components/help/HelpCenterShell.jsx');
   const appPagePath = path.resolve('src/components/patterns/AppPage.jsx');
 
   if (fs.existsSync(appShellPath)) {
@@ -792,6 +793,18 @@ function verifyLandmarkStructure(issues = []) {
         line: 1,
         matched: 'Missing <main>',
         message: 'PublicShell must own the document <main> landmark for public routes.',
+      });
+    }
+  }
+
+  if (fs.existsSync(helpShellPath)) {
+    const code = fs.readFileSync(helpShellPath, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    if (!/<main\b/.test(code)) {
+      issues.push({
+        file: 'src/components/help/HelpCenterShell.jsx',
+        line: 1,
+        matched: 'Missing <main>',
+        message: 'HelpCenterShell must own the document <main> landmark for Help Center routes.',
       });
     }
   }

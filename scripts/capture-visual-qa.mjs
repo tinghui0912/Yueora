@@ -270,11 +270,14 @@ const TARGETS = [
   { name: 'pricing-390', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'about-1440', category: 'Public', path: '/about', w: 1440, h: 900 },
   { name: 'help-1440', category: 'Public', path: '/help', w: 1440, h: 900 },
+  { name: 'help-1280', category: 'Public', path: '/help', w: 1280, h: 800 },
   { name: 'help-1024', category: 'Public', path: '/help', w: 1024, h: 768 },
+  { name: 'help-768', category: 'Public', path: '/help', w: 768, h: 900 },
   { name: 'help-390', category: 'Public', path: '/help', w: 390, h: 844 },
   { name: 'help-320', category: 'Public', path: '/help', w: 320, h: 568 },
   { name: 'help-article-1440', category: 'Public', path: '/help/change-plan', w: 1440, h: 900 },
   { name: 'help-article-390', category: 'Public', path: '/help/change-plan', w: 390, h: 844 },
+  { name: 'help-article-320', category: 'Public', path: '/help/recognition-failure', w: 320, h: 568 },
   { name: 'login-desktop', category: 'Public', path: '/login', w: 1440, h: 900 },
   { name: 'register-desktop', category: 'Public', path: '/register', w: 1440, h: 900 },
 
@@ -3537,9 +3540,18 @@ async function verifyPageStructure(client, baseUrl) {
   }
   console.log(`  ✓ Settings Page: canonical 16px Surface card verified (radius=${settingsData.radius}px, border=${settingsData.borderWidth}px, padding=${settingsData.paddingLeft}px).`);
 
-  // 3b. Help Center IA, Topic Cards, Responsive Layouts, Global Navigation & Auth States
-  // Test logged-out state cleanly first by clearing dev demo auth
+  // 3b. HelpCenterShell Independence, PublicShell Global Nav, ContactSupportDialog Validation, Auth States & Search Entry
   await ev(`localStorage.removeItem('yueora_demo_auth')`);
+  await navigateAndWait(`${baseUrl}/pricing`);
+  const publicShellHelpState = await ev(`(() => ({
+    hasPublicHelpNav: Boolean(document.querySelector('[data-qa="public-desktop-help-link"]')),
+    footerHelpText: document.querySelector('[data-qa="public-footer-help-link"]')?.textContent?.trim() || null,
+    hasPublicAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
+  }))()`);
+  if (!publicShellHelpState.hasPublicHelpNav || publicShellHelpState.footerHelpText !== 'Help & Support' || publicShellHelpState.hasPublicAccountTrigger) {
+    throw new Error(`PublicShell Help navigation check failed on /pricing: ${JSON.stringify(publicShellHelpState)}`);
+  }
+
   await navigateAndWait(`${baseUrl}/help`);
   const helpHomeLoggedOut = await ev(`(() => {
     const h1 = document.querySelector('h1')?.textContent?.trim();
@@ -3548,8 +3560,21 @@ async function verifyPageStructure(client, baseUrl) {
     const topicCards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
     const cardTop0 = topicCards[0] ? Math.round(topicCards[0].getBoundingClientRect().top) : 0;
     const firstRowCols = topicCards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - cardTop0) < 15).length;
-    const contactBtn = document.querySelector('[data-qa="help-contact-support"]');
+    const headerText = document.querySelector('[data-qa="help-center-header"]')?.innerText || '';
+    const footerText = document.querySelector('[data-qa="help-center-footer"]')?.innerText || '';
     return {
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      hasHelpHeader: Boolean(document.querySelector('[data-qa="help-center-header"]')),
+      hasHelpFooter: Boolean(document.querySelector('[data-qa="help-center-footer"]')),
+      hasHeaderBrand: Boolean(document.querySelector('[data-qa="help-header-brand-link"]')),
+      hasHeaderHome: Boolean(document.querySelector('[data-qa="help-header-home-link"]')),
+      hasHeaderSearchOnHome: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      headerHasMarketingNav: /The Lifecycle|Personal Repertoire|Pricing|About/i.test(headerText),
+      hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"]')),
+      hasHelpAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+      hasHelpLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
+      footerHasManifesto: footerText.includes('Bring the music that already matters'),
+      footerHasLinks: footerText.includes('Contact Support') && footerText.includes('Privacy') && footerText.includes('Terms') && footerText.includes('Back to Yueora'),
       h1,
       containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
       popularCount: popularLinks.length,
@@ -3558,11 +3583,7 @@ async function verifyPageStructure(client, baseUrl) {
         countText: c.querySelector('[data-qa="help-topic-card-count"]')?.textContent?.trim() || '',
       })),
       firstRowCols,
-      hasContactBtn: !!contactBtn,
-      hasPublicHelpNav: Boolean(document.querySelector('[data-qa="public-desktop-help-link"]')),
-      hasPublicAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
-      hasLoginLink: Boolean(document.querySelector('header a[href="/login"]')),
-      footerHelpText: document.querySelector('[data-qa="public-footer-help-link"]')?.textContent?.trim() || null,
+      hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-support"]')),
     };
   })()`);
   const totalCardArticles = helpHomeLoggedOut.topicCards.reduce(
@@ -3570,20 +3591,110 @@ async function verifyPageStructure(client, baseUrl) {
     0
   );
   if (
+    !helpHomeLoggedOut.hasHelpShell ||
+    !helpHomeLoggedOut.hasHelpHeader ||
+    !helpHomeLoggedOut.hasHelpFooter ||
+    !helpHomeLoggedOut.hasHeaderBrand ||
+    !helpHomeLoggedOut.hasHeaderHome ||
+    helpHomeLoggedOut.hasHeaderSearchOnHome ||
+    helpHomeLoggedOut.headerHasMarketingNav ||
+    helpHomeLoggedOut.hasMarketingHamburger ||
+    helpHomeLoggedOut.hasHelpAccountTrigger ||
+    !helpHomeLoggedOut.hasHelpLoginLink ||
+    helpHomeLoggedOut.footerHasManifesto ||
+    !helpHomeLoggedOut.footerHasLinks ||
     helpHomeLoggedOut.h1 !== 'Help & Support' ||
     helpHomeLoggedOut.containerWidth < 900 ||
     helpHomeLoggedOut.popularCount !== 5 ||
     helpHomeLoggedOut.topicCards.length !== 7 ||
     helpHomeLoggedOut.firstRowCols !== 3 ||
     totalCardArticles !== 40 ||
-    !helpHomeLoggedOut.hasContactBtn ||
-    !helpHomeLoggedOut.hasPublicHelpNav ||
-    helpHomeLoggedOut.hasPublicAccountTrigger ||
-    !helpHomeLoggedOut.hasLoginLink ||
-    helpHomeLoggedOut.footerHelpText !== 'Help & Support'
+    !helpHomeLoggedOut.hasContactBtn
   ) {
-    throw new Error(`Help Center logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
+    throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
+
+  // Test ContactSupportDialog native HTML5 form validation from HelpCenterFooter (invalid empty/email inputs vs valid draft)
+  await ev(`document.querySelector('[data-qa="help-footer-contact-support"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const validationMatrix = await ev(`(() => {
+    const form = document.querySelector('[data-qa="contact-support-form"]');
+    const topicEl = document.querySelector('#support-topic');
+    const msgEl = document.querySelector('#support-msg');
+    const emailEl = document.querySelector('#support-email');
+    const submitBtn = document.querySelector('[data-qa="support-submit-button"]');
+    if (!form || !topicEl || !msgEl || !emailEl || !submitBtn) return { missing: true };
+
+    const setVal = (el, val) => {
+      const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    };
+
+    const runCase = (t, m, e) => {
+      setVal(topicEl, t);
+      setVal(msgEl, m);
+      setVal(emailEl, e);
+      submitBtn.click();
+      return {
+        formValid: form.checkValidity(),
+        emailValid: emailEl.validity.valid,
+        sentShown: Boolean(document.querySelector('[data-qa="contact-support-sent"]')),
+      };
+    };
+
+    const submitType = submitBtn.getAttribute('type');
+    const inForm = form.contains(submitBtn);
+    const submitDisabled = submitBtn.disabled;
+    const cEmptyTopic = runCase('', 'Need help', 'alex@example.com');
+    const cEmptyMsg = runCase('Question', '', 'alex@example.com');
+    const cEmptyEmail = runCase('Question', 'Need help', '');
+    const cBadEmailNoAt = runCase('Question', 'Need help', 'abc');
+    const cBadEmailNoHost = runCase('Question', 'Need help', 'abc@');
+    setVal(topicEl, 'Question');
+    setVal(msgEl, 'Need help');
+    setVal(emailEl, 'abc');
+    emailEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
+    const enterInvalidBlocked = !document.querySelector('[data-qa="contact-support-sent"]');
+    // Verify valid state prepares cleanly without firing external mailto handler in headless CDP
+    setVal(topicEl, 'Valid support topic');
+    setVal(msgEl, 'Valid support message');
+    setVal(emailEl, 'alex@example.com');
+    const cValidReady = {
+      formValid: form.checkValidity(),
+      emailValid: emailEl.validity.valid,
+    };
+
+    return {
+      submitType,
+      inForm,
+      submitDisabled,
+      cEmptyTopic,
+      cEmptyMsg,
+      cEmptyEmail,
+      cBadEmailNoAt,
+      cBadEmailNoHost,
+      enterInvalidBlocked,
+      cValidReady,
+    };
+  })()`);
+  if (
+    validationMatrix.missing ||
+    validationMatrix.submitType !== 'submit' ||
+    !validationMatrix.inForm ||
+    validationMatrix.submitDisabled ||
+    validationMatrix.cEmptyTopic.formValid || validationMatrix.cEmptyTopic.sentShown ||
+    validationMatrix.cEmptyMsg.formValid || validationMatrix.cEmptyMsg.sentShown ||
+    validationMatrix.cEmptyEmail.formValid || validationMatrix.cEmptyEmail.sentShown ||
+    validationMatrix.cBadEmailNoAt.emailValid || validationMatrix.cBadEmailNoAt.sentShown ||
+    validationMatrix.cBadEmailNoHost.emailValid || validationMatrix.cBadEmailNoHost.sentShown ||
+    !validationMatrix.enterInvalidBlocked ||
+    !validationMatrix.cValidReady.formValid || !validationMatrix.cValidReady.emailValid
+  ) {
+    throw new Error(`ContactSupportDialog native validation matrix failed: ${JSON.stringify(validationMatrix)}`);
+  }
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await new Promise((r) => setTimeout(r, 150));
 
   // Click Topic Card ("Troubleshooting") -> navigates cleanly via ?topic= and supports All topics return
   await ev(`document.querySelector('[data-qa="help-topic-card"][data-topic="Troubleshooting"] a')?.click()`);
@@ -3638,38 +3749,37 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Help clear search button failed to restore Popular Questions & 7 Topic Cards');
   }
 
-  // Test authenticated UserAccountMenu on PublicShell (/help?demo=true) + Sign out
+  // Test authenticated UserAccountMenu inside HelpCenterHeader (/help?demo=true) + Sign out
   await navigateAndWait(`${baseUrl}/help?demo=true`);
   const helpAuthDesktop = await ev(`(() => ({
-    hasAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
-    hasOpenYueora: Boolean(document.querySelector('[data-qa="public-open-yueora-link"]')),
-    hasLoginLink: Boolean(document.querySelector('header a[href="/login"]')),
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+    hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+    hasOpenYueora: Boolean(document.querySelector('[data-qa="help-header-open-yueora"]')),
+    hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
   }))()`);
-  if (!helpAuthDesktop.hasAccountTrigger || !helpAuthDesktop.hasOpenYueora || helpAuthDesktop.hasLoginLink) {
-    throw new Error(`Authenticated /help PublicHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
+  if (!helpAuthDesktop.hasHelpShell || !helpAuthDesktop.hasAccountTrigger || !helpAuthDesktop.hasOpenYueora || helpAuthDesktop.hasLoginLink) {
+    throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
   }
   const acctTriggerCenter = await ev(`(() => {
-    const r = document.querySelector('[data-qa="public-account-trigger"]')?.getBoundingClientRect();
+    const r = document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   })()`);
-  if (!acctTriggerCenter) throw new Error('public-account-trigger bounding box missing');
+  if (!acctTriggerCenter) throw new Error('help-account-trigger bounding box missing');
   await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 250));
   const acctMenuText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
   if (!acctMenuText.includes('Account') || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
-    throw new Error(`Public UserAccountMenu items check failed: ${acctMenuText}`);
+    throw new Error(`HelpCenter UserAccountMenu items check failed: ${acctMenuText}`);
   }
-  // Verify Sign out transitions cleanly back to logged-out /help state
-  await ev(`document.querySelector('[data-qa="public-signout-button"]')?.click()`);
+  await ev(`document.querySelector('[data-qa="help-signout-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
   const postLogoutState = await ev(`({
-    hasAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
-    hasLoginLink: Boolean(document.querySelector('header a[href="/login"]')),
-    url: window.location.pathname + window.location.search,
+    hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+    hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
   })`);
   if (postLogoutState.hasAccountTrigger || !postLogoutState.hasLoginLink) {
-    throw new Error(`Public UserAccountMenu logout check failed: ${JSON.stringify(postLogoutState)}`);
+    throw new Error(`HelpCenter UserAccountMenu logout check failed: ${JSON.stringify(postLogoutState)}`);
   }
 
   // Test Authenticated AppShell Global Help Menu (Desktop toolbar -> Help & Support + Contact Support)
@@ -3690,7 +3800,6 @@ async function verifyPageStructure(client, baseUrl) {
   if (desktopHelpMenuState.expanded !== 'true' || !desktopHelpMenuState.hasHelpLink || !desktopHelpMenuState.hasContactItem) {
     throw new Error(`AppShell desktop Help dropdown failed: ${JSON.stringify(desktopHelpMenuState)}`);
   }
-  // Open Contact Support dialog directly from AppShell dropdown, then Escape to close
   await ev(`document.querySelector('[data-qa="global-contact-support-item"]')?.click()`);
   await new Promise((r) => setTimeout(r, 200));
   if (!(await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg'))`))) {
@@ -3699,16 +3808,31 @@ async function verifyPageStructure(client, baseUrl) {
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await new Promise((r) => setTimeout(r, 150));
 
-  // Verify Guide (/help/add-first-score) & Troubleshooting (/help/recognition-failure) detail rendering + feedback interaction
+  // Verify Guide (/help/add-first-score) & Troubleshooting (/help/recognition-failure) detail rendering + Search Help entry -> /help#help-search focus
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
-  const tsDetail = await ev(`(() => ({
-    typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
-    hasProblem: Boolean(document.querySelector('[data-qa="help-ts-problem"]')),
-    hasCauses: Boolean(document.querySelector('[data-qa="help-ts-causes"]')),
-    hasFixes: Boolean(document.querySelector('[data-qa="help-ts-fixes"]')),
-    relatedCount: document.querySelectorAll('[data-qa="help-related-link"]').length,
-  }))()`);
-  if (tsDetail.typeBadge !== 'Troubleshooting' || !tsDetail.hasProblem || !tsDetail.hasCauses || !tsDetail.hasFixes || tsDetail.relatedCount === 0) {
+  const tsDetail = await ev(`(() => {
+    const pageEl = document.querySelector('[data-qa="help-article-page"]');
+    return {
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      articleWidth: pageEl ? Math.round(pageEl.getBoundingClientRect().width) : 0,
+      hasHeaderSearchLink: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
+      hasProblem: Boolean(document.querySelector('[data-qa="help-ts-problem"]')),
+      hasCauses: Boolean(document.querySelector('[data-qa="help-ts-causes"]')),
+      hasFixes: Boolean(document.querySelector('[data-qa="help-ts-fixes"]')),
+      relatedCount: document.querySelectorAll('[data-qa="help-related-link"]').length,
+    };
+  })()`);
+  if (
+    !tsDetail.hasHelpShell ||
+    tsDetail.articleWidth > 760 ||
+    !tsDetail.hasHeaderSearchLink ||
+    tsDetail.typeBadge !== 'Troubleshooting' ||
+    !tsDetail.hasProblem ||
+    !tsDetail.hasCauses ||
+    !tsDetail.hasFixes ||
+    tsDetail.relatedCount === 0
+  ) {
     throw new Error(`Troubleshooting HelpArticle detail check failed: ${JSON.stringify(tsDetail)}`);
   }
   await ev(`document.querySelector('[data-qa="help-feedback-yes"]')?.click()`);
@@ -3721,16 +3845,29 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`HelpArticle feedback interaction failed: ${JSON.stringify(feedbackState)}`);
   }
 
+  // Click Search Help header link from article page -> returns to /help#help-search and focuses search input
+  await ev(`document.querySelector('[data-qa="help-header-search-link"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const searchJump = await ev(`({
+    path: window.location.pathname,
+    hash: window.location.hash,
+    activeId: document.activeElement?.id || null,
+  })`);
+  if (searchJump.path !== '/help' || searchJump.hash !== '#help-search' || searchJump.activeId !== 'help-search-input') {
+    throw new Error(`Search Help header entry navigation/focus failed: ${JSON.stringify(searchJump)}`);
+  }
+
   await navigateAndWait(`${baseUrl}/help/add-first-score`);
   const guideDetail = await ev(`(() => ({
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
     hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
     stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
   }))()`);
-  if (guideDetail.typeBadge !== 'Guide' || !guideDetail.hasPrereqs || guideDetail.stepCount < 3) {
+  if (!guideDetail.hasHelpShell || guideDetail.typeBadge !== 'Guide' || !guideDetail.hasPrereqs || guideDetail.stepCount < 3) {
     throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
   }
-  console.log('  ✓ Help Center IA: 7 Topic Cards (3 cols, 40 live articles), Popular Questions, cross-type search, auth UserAccountMenu on PublicShell, logout, and AppShell global Help menu verified.');
+  console.log('  ✓ HelpCenterShell Independence, 7 Topic Cards, ContactSupportDialog Native Validation, Search Entry, Auth UserAccountMenu & AppShell Help menu verified.');
 
   // 4. Mobile Navigation & Header Feature Reachability (390px)
   await S('Emulation.setDeviceMetricsOverride', {
@@ -3897,15 +4034,23 @@ async function verifyPageStructure(client, baseUrl) {
   await new Promise((r) => setTimeout(r, 300));
   const mobHelpNav = await ev(`({
     path: window.location.pathname,
-    menuClosed: document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')?.getAttribute('aria-expanded') === 'false',
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+    hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')),
+    acctTouchHeight: Math.round(document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect()?.height || 0),
     firstRowCols: (() => {
       const cards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
       const t0 = cards[0] ? Math.round(cards[0].getBoundingClientRect().top) : 0;
       return cards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - t0) < 15).length;
     })(),
   })`);
-  if (mobHelpNav.path !== '/help' || !mobHelpNav.menuClosed || mobHelpNav.firstRowCols !== 1) {
-    throw new Error(`PublicMobileMenu Help navigation check failed: ${JSON.stringify(mobHelpNav)}`);
+  if (
+    mobHelpNav.path !== '/help' ||
+    !mobHelpNav.hasHelpShell ||
+    mobHelpNav.hasMarketingHamburger ||
+    mobHelpNav.acctTouchHeight < 44 ||
+    mobHelpNav.firstRowCols !== 1
+  ) {
+    throw new Error(`PublicMobileMenu -> HelpCenterShell navigation check failed: ${JSON.stringify(mobHelpNav)}`);
   }
 
   // 320px Help Center & Troubleshooting overflow guard
@@ -3919,9 +4064,10 @@ async function verifyPageStructure(client, baseUrl) {
   await navigateAndWait(`${baseUrl}/help`);
   const help320 = await ev(`({
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     cardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
   })`);
-  if (help320.overflow || help320.cardCount !== 7) {
+  if (help320.overflow || !help320.hasHelpShell || help320.cardCount !== 7) {
     throw new Error(`320px Help Center check failed: ${JSON.stringify(help320)}`);
   }
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
@@ -3929,7 +4075,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (helpTs320Overflow) {
     throw new Error('320px HelpArticle Troubleshooting page caused horizontal overflow');
   }
-  console.log('  ✓ Public Mobile Help navigation, authenticated mobile PublicHeader non-overlap, and 320px zero-overflow verified.');
+  console.log('  ✓ Public Mobile -> HelpCenterShell navigation (44px mobile touch, zero marketing hamburger) and 320px zero-overflow verified.');
 
   // 6. Responsive Breakpoint md (768px)
   await S('Emulation.setDeviceMetricsOverride', {

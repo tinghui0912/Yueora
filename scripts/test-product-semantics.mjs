@@ -736,7 +736,12 @@ assert(
 );
 
 const helpArticleCode = fs.readFileSync('src/pages/HelpArticle.jsx', 'utf8');
+const helpShellCode = fs.readFileSync('src/components/help/HelpCenterShell.jsx', 'utf8');
+const helpHeaderCode = fs.readFileSync('src/components/help/HelpCenterHeader.jsx', 'utf8');
+const helpFooterCode = fs.readFileSync('src/components/help/HelpCenterFooter.jsx', 'utf8');
+const contactDialogCode = fs.readFileSync('src/components/help/ContactSupportDialog.jsx', 'utf8');
 const publicHeaderCode = fs.readFileSync('src/components/public/PublicHeader.jsx', 'utf8');
+const publicShellCode = fs.readFileSync('src/components/public/PublicShell.jsx', 'utf8');
 const publicMobileMenuCode = fs.readFileSync('src/components/external/PublicMobileMenu.jsx', 'utf8');
 const publicFooterCode = fs.readFileSync('src/components/public/PublicFooter.jsx', 'utf8');
 const userAccountMenuCode = fs.readFileSync('src/components/app-shell/UserAccountMenu.jsx', 'utf8');
@@ -753,7 +758,40 @@ assert(
 );
 
 assert(
+  helpCode.includes('<HelpCenterShell') &&
+  !helpCode.includes('PublicShell') &&
+  helpArticleCode.includes('<HelpCenterShell') &&
+  !helpArticleCode.includes('PublicShell') &&
+  helpShellCode.includes('<HelpCenterHeader') &&
+  helpShellCode.includes('<HelpCenterFooter') &&
+  helpShellCode.includes('<main') &&
+  helpHeaderCode.includes('UserAccountMenu') &&
+  helpHeaderCode.includes('/help#help-search') &&
+  !helpHeaderCode.includes('The Lifecycle') &&
+  !helpHeaderCode.includes('Pricing') &&
+  helpFooterCode.includes('Contact Support') &&
+  helpFooterCode.includes('/legal/privacy') &&
+  helpFooterCode.includes('/legal/terms') &&
+  helpFooterCode.includes('Back to Yueora') &&
+  !helpFooterCode.includes('Bring the music that already matters') &&
+  publicShellCode.includes('<PublicHeader') &&
+  publicShellCode.includes('<PublicFooter'),
+  'Help.jsx and HelpArticle.jsx use independent HelpCenterShell (with dedicated HelpCenterHeader, HelpCenterFooter, Search entry, and shared UserAccountMenu) decoupled from PublicShell'
+);
+
+assert(
+  contactDialogCode.includes('<form onSubmit={handleSubmit}') &&
+  contactDialogCode.includes('type="submit"') &&
+  contactDialogCode.includes('checkValidity') &&
+  !contactDialogCode.includes('disabled={!topic.trim()') &&
+  contactDialogCode.includes('Email draft prepared') &&
+  !contactDialogCode.includes('Message sent'),
+  'ContactSupportDialog routes submission cleanly through native HTML5 form validation without bypassing email/required checks or faking server send confirmation'
+);
+
+assert(
   helpCode.includes('Help &amp; Support') &&
+  helpCode.includes('id="help-search"') &&
   helpCode.includes('Popular Questions') &&
   helpCode.includes('Browse by Topic') &&
   helpCode.includes('No articles found') &&
@@ -768,7 +806,7 @@ assert(
   helpArticleCode.includes('Possible causes') &&
   helpArticleCode.includes('How to fix it') &&
   helpArticleCode.includes('noted for this session'),
-  'Help.jsx and HelpArticle.jsx implement wide Help Center Topic Cards, reading-width article detail, search empty recovery, and truthful session feedback'
+  'Help.jsx and HelpArticle.jsx implement wide Help Center Topic Cards, reading-width article detail, #help-search anchor, search empty recovery, and truthful session feedback'
 );
 
 assert(
@@ -790,7 +828,7 @@ assert(
   appShellCode.includes('desktop-help-menu-trigger') &&
   appShellCode.includes('mobile-help-menu-trigger') &&
   appShellCode.includes('ContactSupportDialog'),
-  'Global Help & Support navigation, Contact Support dropdown menus, Footer naming, and authenticated UserAccountMenu reuse are consistent across PublicShell and AppShell'
+  'Global Help & Support navigation, Contact Support dropdown menus, Footer naming, and authenticated UserAccountMenu reuse remain consistent across PublicShell and AppShell'
 );
 
 // -----------------------------------------------------------------------------

@@ -5,7 +5,7 @@ import { getHelpArticle } from '@/lib/mockData';
 import { getHelpContentType, getHelpContentTypeMeta } from '@/lib/help';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import PublicShell from '@/components/public/PublicShell';
+import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import CountBadge from '@/components/patterns/CountBadge';
 import { Surface } from '@/components/patterns/Surface';
@@ -45,8 +45,8 @@ export default function HelpArticle() {
 
   if (!article) {
     return (
-      <PublicShell>
-        <AppPage size="form" className="pt-28 md:pt-32 pb-16 text-center">
+      <HelpCenterShell onContactSupport={() => openContact()}>
+        <AppPage size="form" className="py-16 text-center">
           <h1 className="type-section-title text-ink-primary">Article not found</h1>
           <p className="mt-1.5 type-body-small text-ink-secondary">
             The help article you opened could not be found.
@@ -55,7 +55,13 @@ export default function HelpArticle() {
             Back to Help &amp; Support
           </Link>
         </AppPage>
-      </PublicShell>
+
+        <ContactSupportDialog
+          open={supportOpen}
+          onOpenChange={setSupportOpen}
+          defaultTopic={supportTopic}
+        />
+      </HelpCenterShell>
     );
   }
 
@@ -68,8 +74,8 @@ export default function HelpArticle() {
   const hasFixes = Array.isArray(article.fixes) && article.fixes.length > 0;
 
   return (
-    <PublicShell>
-      <AppPage size="form" className="pt-28 md:pt-32 pb-12" data-qa="help-article-page">
+    <HelpCenterShell onContactSupport={() => openContact()}>
+      <AppPage size="form" className="pb-14" data-qa="help-article-page">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 type-body-small text-ink-tertiary">
           <Link to="/help" className="hover:text-ink-primary">Help &amp; Support</Link>
           <ChevronRight aria-hidden="true" className="icon-xs shrink-0" />
@@ -292,6 +298,6 @@ export default function HelpArticle() {
         onOpenChange={setSupportOpen}
         defaultTopic={supportTopic}
       />
-    </PublicShell>
+    </HelpCenterShell>
   );
 }
