@@ -75,7 +75,7 @@ assert(notifCode.includes('size="standard"'), 'Notifications uses AppPage size="
 assert(!notifCode.includes('size="compact"'), 'Notifications does NOT use compact width');
 assert(notifCode.includes('unreadCount'), 'Notifications displays dynamic unread count');
 assert(notifCode.includes("key: 'sharing', label: 'Scores'"), 'Notifications preserves Scores filter tab');
-assert(notifCode.includes("key: 'performances', label: 'Performances'"), 'Notifications preserves Performances filter tab');
+assert(notifCode.includes("key: 'performances', label: 'Preserved Takes'"), 'Notifications preserves Preserved Takes filter tab');
 assert(notifCode.includes("key: 'comments', label: 'Comments'"), 'Notifications preserves Comments filter tab');
 assert(notifCode.includes("key: 'imports', label: 'Imports'"), 'Notifications preserves Imports filter tab');
 assert(notifCode.includes("key: 'system', label: 'System'"), 'Notifications preserves System filter tab');
@@ -89,14 +89,21 @@ assert(perfCode.includes('to="/practice"'), 'Performances empty state links to /
 assert(!perfCode.includes('to="/library"'), 'Performances empty state does NOT link to /library');
 
 // -----------------------------------------------------------------------------
-// 3. LIBRARY PRODUCT STRUCTURE & RESUME MODULE
+// 3. PRACTICE & REPERTOIRE PRODUCT STRUCTURE & GLOBAL SEARCH HYGIENE
 // -----------------------------------------------------------------------------
-console.log('--- Library Product Structure & Resume Module ---');
+console.log('--- Practice & Repertoire Product Structure & Global Search ---');
+const practiceHubCode = fs.readFileSync('src/pages/PracticeHub.jsx', 'utf8');
+assert(practiceHubCode.includes('Continue practicing'), 'PracticeHub owns "Continue practicing" resume module');
+assert(practiceHubCode.includes('Practice Sessions'), 'PracticeHub uses unified "Practice Sessions" metric label');
+assert(practiceHubCode.includes('Pieces Practiced'), 'PracticeHub uses unified "Pieces Practiced" metric label');
 const libCode = fs.readFileSync('src/pages/Library.jsx', 'utf8');
-assert(libCode.includes('<LibrarySubRail'), 'Library renders LibrarySubRail for collection navigation');
-assert(libCode.includes('continueScore'), 'Library contains continueScore / Resume module');
-assert(libCode.includes('Pick up where you left off'), 'Library contains "Pick up where you left off" heading');
-assert(libCode.includes('Resume playing'), 'Library contains "Resume playing" action');
+assert(libCode.includes('<FoldersPopover'), 'Library renders collapsible FoldersPopover for folder management');
+assert(!libCode.includes('<LibrarySubRail'), 'Library removes permanent 208px LibrarySubRail column');
+assert(!libCode.includes('Pick up where you left off') && !libCode.includes('Resume playing'), 'Library removes duplicate Resume playing hero card');
+const appShellCode = fs.readFileSync('src/components/app-shell/AppShell.jsx', 'utf8');
+const sidebarCode = fs.readFileSync('src/components/app-shell/Sidebar.jsx', 'utf8');
+assert(appShellCode.includes('<SearchPalette'), 'AppShell mounts single Global SearchPalette instance');
+assert(!sidebarCode.includes('SearchPalette') && !sidebarCode.includes("addEventListener('keydown'"), 'Sidebar does NOT duplicate SearchPalette or Cmd+K listener');
 
 // -----------------------------------------------------------------------------
 // 4. LANDING RESPONSIVE CONTENT ORDER
@@ -136,7 +143,7 @@ assert(perfCode.includes('size="standard"') || perfCode.includes('<AppPage size=
 assert(libCode.includes('size="compact"'), 'Library uses Compact SegmentedControl for local Grid/List toolbar layout toggle');
 assert(libCode.includes('value="grid"') && libCode.includes('value="list"'), 'Library preserves grid/list layout values');
 assert(libCode.includes("params.get('layout') || 'grid'"), 'Library preserves default layout="grid"');
-assert(libCode.includes('<FilterTabs') && libCode.includes('aria-label="Collections and folders"'), 'Library retains mobile FilterTabs for folio categories');
+assert(libCode.includes('<FilterTabs') && libCode.includes('aria-label="Repertoire views"'), 'Library retains FilterTabs for repertoire views');
 assert(!libCode.includes('<SegmentedControl value={active}'), 'Library does NOT compress folio navigation into SegmentedControl');
 
 // 6.3 Pricing preserves Regular SegmentedControl + commercial logic

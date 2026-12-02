@@ -65,7 +65,7 @@ export default function PerformanceSharing({ performance, members = [], onSave }
           )}
           {members.map((m) => (
             <div key={m.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <label className="flex min-w-0 items-center gap-2 type-body-small text-ink-primary">
+              <label className="flex min-w-0 min-h-control-xl md:min-h-0 items-center gap-2.5 type-body-small text-ink-primary cursor-pointer">
                 <Checkbox checked={selected.includes(m.id)} onCheckedChange={() => togglePerson(m.id)} />
                 <span className="truncate">{m.name}</span>
               </label>

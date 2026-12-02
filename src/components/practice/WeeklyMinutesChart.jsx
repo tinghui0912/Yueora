@@ -9,7 +9,7 @@ export default function WeeklyMinutesChart({ days = [], max = 1 }) {
       <div className="flex h-40 items-end justify-between gap-2">
         {days.map((d, i) => (
           <div key={i} className="flex flex-1 flex-col items-center gap-1">
-            <span className="type-metadata tabular-nums text-ink-secondary/70">
+            <span className="type-metadata tabular-nums text-ink-tertiary">
               {d.minutes > 0 ? d.minutes : ''}
             </span>
             <div

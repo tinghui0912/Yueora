@@ -2,19 +2,20 @@ import React from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * RepertoireGrid — Semantic responsive grid for music score collections.
- * 4-column desktop layout (1440px) matching NumisCollection collection page density.
+ * RepertoireGrid — Container-query driven responsive grid for music score collections.
+ * Adapts column count from 1 to 4 based on actual container width (500px / 760px / 1020px)
+ * rather than raw browser viewport breakpoints.
  */
 export function RepertoireGrid({ className = '', children = null, ...props }) {
   return (
-    <div
-      className={cn(
-        'grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4',
-        className
-      )}
-      {...props}
-    >
-      {children}
+    <div className="repertoire-grid-container w-full">
+      <div
+        className={cn('repertoire-grid', className)}
+        data-qa="repertoire-grid"
+        {...props}
+      >
+        {children}
+      </div>
     </div>
   );
 }

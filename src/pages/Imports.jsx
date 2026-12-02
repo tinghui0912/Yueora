@@ -5,7 +5,7 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import EmptyState from '@/components/patterns/EmptyState';
-import StatusIndicator from '@/components/patterns/StatusIndicator';
+import ImportStatusBadge from '@/components/imports/ImportStatusBadge';
 import { Surface } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
@@ -20,18 +20,6 @@ const tabs = [
   { key: 'completed', label: 'Completed' },
 ];
 
-const statusTone = {
-  processing: 'brand',
-  needs_review: 'neutral',
-  failed: 'danger',
-  completed: 'brand',
-};
-const statusLabel = {
-  processing: 'Processing',
-  needs_review: 'Needs review',
-  failed: 'Recognition failed',
-  completed: 'Completed',
-};
 const nextAction = {
   processing: 'Processing your score…',
   needs_review: 'Review recognition',
@@ -97,7 +85,7 @@ export default function Imports() {
                     <p className="type-body-small text-ink-tertiary">Started {imp.started} · {imp.pages} pages · {imp.source}</p>
                   </div>
                   <div className="flex shrink-0 items-center gap-3">
-                    <StatusIndicator tone={statusTone[imp.status]} label={statusLabel[imp.status]} pulse={imp.status === 'processing'} />
+                    <ImportStatusBadge status={imp.status} />
                     <ChevronRight className="h-4 w-4 text-ink-tertiary" />
                   </div>
                 </div>

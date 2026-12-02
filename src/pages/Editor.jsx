@@ -310,13 +310,13 @@ export default function Editor() {
           ) : view === 'split' ? (
             <div className="flex gap-4">
               <div className="flex-1">
-                <p className="mb-2 type-caption text-ink-secondary/70">Original</p>
+                <p className="mb-2 type-caption text-ink-tertiary">Original</p>
                 <Surface padding="sm">
                   <MockScanPage seed={scoreId + '-orig'} className="aspect-[3/4] w-full" />
                 </Surface>
               </div>
               <div className="flex-1">
-                <p className="mb-2 type-caption text-ink-secondary/70">Score</p>
+                <p className="mb-2 type-caption text-ink-tertiary">Score</p>
                 <Surface padding="md" className="mx-auto max-w-3xl p-6">
                   <ScoreCanvas notes={notes} selectedIds={selectedIds} onSelect={handleSelect} onAddNote={addNote} onDelete={deleteNote} tool={tool} zoom={zoom} activeIssueMeasure={activeIssue?.measure} />
                 </Surface>
@@ -337,7 +337,7 @@ export default function Editor() {
           {selectedIds.size > 1 && (
             <div className="mt-4 space-y-2.5 pt-3.5">
               <Separator className="mb-3.5" />
-              <p className="type-caption text-ink-secondary/70">{selectedIds.size} notes selected</p>
+              <p className="type-caption text-ink-tertiary">{selectedIds.size} notes selected</p>
               <Button intent="secondary" size="sm" className="w-full" onClick={deleteSelected}><Trash2 className="mr-1.5" /> Delete selected</Button>
               <Button intent="secondary" size="sm" className="w-full" onClick={copySelected}><Copy className="mr-1.5" /> Copy selected</Button>
               <div className="flex gap-1.5">

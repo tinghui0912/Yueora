@@ -203,7 +203,7 @@ export default function ScoreDetail() {
               )}
               {score.ownership === 'saved' && (
                 <DropdownMenuItem onClick={() => setConfirmRemove(true)}>
-                  <BookmarkMinus className="mr-2 h-3.5 w-3.5 text-ink-secondary" /> Remove from library
+                  <BookmarkMinus className="mr-2 h-3.5 w-3.5 text-ink-secondary" /> Remove from repertoire
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -220,7 +220,7 @@ export default function ScoreDetail() {
           <Surface tone="panel" className="p-4 sm:p-6">
             {/* Score folio viewer */}
             <ScoreZoomViewport zoom={zoom}>
-              <ScorePreview id={score.id} className="h-full w-full object-cover" />
+              <ScorePreview id={score.id} variant="page" className="h-full w-full object-contain" />
             </ScoreZoomViewport>
 
             {/* Pagination & Zoom Controls */}

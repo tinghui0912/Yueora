@@ -8,20 +8,13 @@ import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
-import StatusIndicator from '@/components/patterns/StatusIndicator';
+import ImportStatusBadge from '@/components/imports/ImportStatusBadge';
 import { Progress } from '@/components/ui/progress';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import { useToast } from '@/components/ui/use-toast';
 import FileThumbnail from '@/components/visuals/FileThumbnail';
-
-const statusMeta = {
-  processing: { label: 'Processing your score…', color: 'text-brand' },
-  needs_review: { label: 'Needs review', color: 'text-brand' },
-  failed: { label: 'Recognition failed', color: 'text-danger' },
-  completed: { label: 'Completed', color: 'text-ink-tertiary' },
-};
 
 export default function ImportDetail() {
   const { importId } = useParams();
@@ -48,11 +41,9 @@ export default function ImportDetail() {
     );
   }
 
-  const meta = statusMeta[imp.status];
-
-  const handleRetry = () => { retryImport(imp.id); toast({ title: 'Recognition restarted', description: `${imp.title} is processing again.` }); };
-  const handleReplace = () => { replaceImportSource(imp.id); setReplaceOpen(false); toast({ title: 'Source replaced', description: 'Recognition restarted with the new file.' }); };
-  const handleRemove = () => { removeImport(imp.id); setRemoveOpen(false); navigate('/imports'); toast({ title: 'Import removed', description: 'The score in your library was not affected.' }); };
+  const handleRetry = () => { retryImport(imp.id); toast({ title: 'Import restarted', description: `${imp.title} is processing again.` }); };
+  const handleReplace = () => { replaceImportSource(imp.id); setReplaceOpen(false); toast({ title: 'Source replaced', description: 'Processing restarted with the new file.' }); };
+  const handleRemove = () => { removeImport(imp.id); setRemoveOpen(false); navigate('/imports'); toast({ title: 'Import removed', description: 'The score in your repertoire was not affected.' }); };
 
   return (
     <AppPage size="form">
@@ -65,12 +56,7 @@ export default function ImportDetail() {
           <h1 className="type-page-title text-ink-primary">{imp.title}</h1>
           <p className="mt-1 type-caption text-ink-secondary">Started {imp.started} · {imp.source} · {imp.pages} pages</p>
         </div>
-        <StatusIndicator
-          tone={imp.status === 'processing' || imp.status === 'needs_review' ? 'brand' : imp.status === 'failed' ? 'danger' : 'neutral'}
-          label={meta.label}
-          pulse={imp.status === 'processing'}
-          className="shrink-0"
-        />
+        <ImportStatusBadge status={imp.status} shrink />
       </div>
 
       {/* Progress / status */}
@@ -180,7 +166,7 @@ export default function ImportDetail() {
       <Dialog open={removeOpen} onOpenChange={setRemoveOpen}>
         <DialogContent className="max-w-sm">
           <DialogHeader><DialogTitle>Remove from import history?</DialogTitle></DialogHeader>
-          <p className="type-body-small text-ink-secondary">This removes the import record only. The score in your library will not be deleted.</p>
+          <p className="type-body-small text-ink-secondary">This removes the import record only. The score in your repertoire will not be deleted.</p>
           <DialogFooter>
             <Button intent="secondary" onClick={() => setRemoveOpen(false)}>Cancel</Button>
             <Button intent="danger" onClick={handleRemove}>Remove</Button>

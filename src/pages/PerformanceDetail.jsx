@@ -86,7 +86,7 @@ export default function PerformanceDetail() {
             tone="neutral"
             title="This performance is not here"
             description="It may have been deleted, or the link belongs to something else."
-            primaryAction={<Button asChild><Link to="/performances">Back to Performances</Link></Button>}
+            primaryAction={<Button asChild><Link to="/performances">Back to Preserved Takes</Link></Button>}
           />
         </div>
       </AppPage>
@@ -101,7 +101,7 @@ export default function PerformanceDetail() {
             tone="neutral"
             title="You do not have access to this performance"
             description="The owner has not shared this recording with you, or access was revoked."
-            primaryAction={<Button asChild><Link to="/performances">Back to Performances</Link></Button>}
+            primaryAction={<Button asChild><Link to="/performances">Back to Preserved Takes</Link></Button>}
           />
         </div>
       </AppPage>

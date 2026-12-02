@@ -152,7 +152,7 @@ export default function Performances() {
       {/* Page Title */}
       <div>
         <h1 className="type-workspace-title text-ink-primary">
-          Preserved Moments
+          Preserved Takes
         </h1>
         <p className="mt-1 type-body text-ink-tertiary">
           The musical takes you chose to keep.
@@ -200,7 +200,7 @@ export default function Performances() {
             </FilterTabs>
 
             <div className="relative">
-              <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-tertiary" />
+              <Search className="pointer-events-none absolute left-3 inset-y-0 my-auto icon-sm text-ink-tertiary" />
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}

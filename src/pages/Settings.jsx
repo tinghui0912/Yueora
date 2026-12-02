@@ -1,5 +1,6 @@
 import { NavLink, Outlet } from 'react-router-dom';
 import AppPage from '@/components/patterns/AppPage';
+import PageHeader from '@/components/patterns/PageHeader';
 import Surface from '@/components/patterns/Surface';
 
 const items = [
@@ -14,12 +15,10 @@ const items = [
 export default function Settings() {
   return (
     <AppPage size="standard" className="space-y-6" data-qa="settings-page">
-      <div>
-        <h1 className="type-workspace-title text-ink-primary">Settings</h1>
-        <p className="mt-1 type-body text-ink-tertiary">
-          Manage your personal profile, credentials, musical preferences, and workspace plan.
-        </p>
-      </div>
+      <PageHeader
+        title="Settings"
+        description="Manage your personal profile, credentials, musical preferences, and workspace plan."
+      />
 
       <div className="flex flex-col gap-6 md:flex-row">
         <nav className="shrink-0 md:w-52" aria-label="Settings navigation">
@@ -32,7 +31,7 @@ export default function Settings() {
                     `block whitespace-nowrap rounded-control px-3.5 py-2 type-body-small transition-colors ${
                       isActive
                         ? 'bg-nav-active font-medium text-brand'
-                        : 'text-ink-tertiary hover:text-ink-primary'
+                        : 'text-ink-tertiary hover:bg-neutral-hover hover:text-ink-primary'
                     }`
                   }
                 >

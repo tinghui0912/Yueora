@@ -44,7 +44,7 @@ export default function PerformanceRow({
           </p>
 
           {!scoreExists && (
-            <p className="mt-1 type-detail text-ink-secondary/70">Original score no longer in library</p>
+            <p className="mt-1 type-detail text-ink-tertiary">Original score no longer in library</p>
           )}
         </div>
 

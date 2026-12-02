@@ -76,7 +76,7 @@ export default function Register() {
 
       <div className="mb-6 flex items-center gap-3">
         <Separator className="flex-1" />
-        <span className="type-caption text-ink-secondary/70">or</span>
+        <span className="type-caption text-ink-tertiary">or</span>
         <Separator className="flex-1" />
       </div>
 

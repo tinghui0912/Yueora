@@ -19,7 +19,7 @@ const filters = [
   { key: 'all', label: 'All' },
   { key: 'unread', label: 'Unread' },
   { key: 'sharing', label: 'Scores' },
-  { key: 'performances', label: 'Performances' },
+  { key: 'performances', label: 'Preserved Takes' },
   { key: 'comments', label: 'Comments' },
   { key: 'imports', label: 'Imports' },
   { key: 'system', label: 'System' },

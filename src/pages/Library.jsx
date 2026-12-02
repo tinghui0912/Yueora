@@ -1,35 +1,40 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
   LayoutGrid, List, Plus, SlidersHorizontal, ArrowUpDown, Play, Star,
-  FolderInput, Trash2, Heart, X, Check, LogOut, BookmarkMinus, Settings,
-  Folder, Pencil, Sparkles,
+  FolderInput, Trash2, Heart, X, Check, LogOut, BookmarkMinus, Inbox, Search, Lock,
 } from 'lucide-react';
-import { usePrototypeStore } from '@/stores/prototypeStore';
+import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import { getScoreQuota, getEffectiveScoreUsage } from '@/lib/commercialEntitlements';
+import AppPage from '@/components/patterns/AppPage';
+import PageHeader from '@/components/patterns/PageHeader';
 import ScoreCard from '@/components/library/ScoreCard';
 import ScorePreview from '@/components/library/ScorePreview';
-import LibrarySubRail, { LibraryMobileSubRail } from '@/components/library/LibrarySubRail';
 import RepertoireGrid from '@/components/library/RepertoireGrid';
+import FoldersPopover from '@/components/library/FoldersPopover';
+import { FolderOptionRow } from '@/components/library/FolderOptionRow';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { IconButton } from '@/components/ui/icon-button';
 import { Input } from '@/components/ui/input';
-import Surface from '@/components/patterns/Surface';
+import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
+import { CountBadge } from '@/components/patterns/CountBadge';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { Separator } from '@/components/ui/separator';
 import EmptyState from '@/components/patterns/EmptyState';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
-import { FolderOptionRow } from '@/components/library/FolderOptionRow';
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
 } from '@/components/ui/dialog';
 import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem,
 } from '@/components/ui/dropdown-menu';
+import {
+  Popover, PopoverTrigger, PopoverContent,
+} from '@/components/ui/popover';
 
 const librarySections = [
   { key: 'all', label: 'All music' },
@@ -44,7 +49,7 @@ const ownershipFilter = {
   mine: (s) => s.ownership === 'mine',
   shared: (s) => s.ownership === 'shared',
   saved: (s) => s.ownership === 'saved',
-  favorites: (s) => s.favorite,
+  favorites: (s) => s.ownership !== 'trash' && s.favorite,
   trash: (s) => s.ownership === 'trash',
 };
 
@@ -55,7 +60,17 @@ const sortOptions = [
   { key: 'composer', label: 'Composer' },
 ];
 
-const playedOrder = { yesterday: 0, '2 days ago': 1, '3 days ago': 2, '4 days ago': 3, '5 days ago': 4, 'last week': 5, never: 99, null: 99, today: -1 };
+const playedOrder = {
+  today: -1,
+  yesterday: 0,
+  '2 days ago': 1,
+  '3 days ago': 2,
+  '4 days ago': 3,
+  '5 days ago': 4,
+  'last week': 5,
+  never: 99,
+  null: 99,
+};
 
 export default function Library() {
   const [params, setParams] = useSearchParams();
@@ -65,12 +80,18 @@ export default function Library() {
   const view = params.get('layout') || 'grid';
   const [searchInput, setSearchInput] = useState(search);
 
+  useEffect(() => {
+    setSearchInput(search);
+  }, [search]);
+
   const scores = usePrototypeStore((s) => s.scores);
-  const imports = usePrototypeStore((s) => s.imports);
+  const imports = usePrototypeStore((s) => s.imports) || [];
   const subscription = usePrototypeStore((s) => s.subscription);
   const scoreQuota = getScoreQuota(subscription?.plan);
   const { effectiveCount } = getEffectiveScoreUsage(scores, imports);
   const isAtScoreLimit = !scoreQuota.isUnlimited && effectiveCount >= scoreQuota.limit;
+  const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review').length;
+
   const folders = usePrototypeStore((s) => s.folders);
   const createFolder = usePrototypeStore((s) => s.createFolder);
   const renameFolder = usePrototypeStore((s) => s.renameFolder);
@@ -85,19 +106,12 @@ export default function Library() {
   const emptyTrash = usePrototypeStore((s) => s.emptyTrash);
 
   const [selected, setSelected] = useState([]);
-  const [showFilters, setShowFilters] = useState(false);
-  const [showSort, setShowSort] = useState(false);
   const [filterInstrument, setFilterInstrument] = useState('all');
   const [filterFav, setFilterFav] = useState(false);
   const [filterPlayed, setFilterPlayed] = useState('any');
   const [moveOpen, setMoveOpen] = useState(false);
   const [folderDelete, setFolderDelete] = useState(null);
   const [trashConfirm, setTrashConfirm] = useState(null);
-  const [manageFoldersOpen, setManageFoldersOpen] = useState(false);
-  const [newFolderName, setNewFolderName] = useState('');
-  const [editingFolderId, setEditingFolderId] = useState(null);
-  const [editFolderName, setEditFolderName] = useState('');
-  const [folderToDelete, setFolderToDelete] = useState(null);
 
   const setParam = (key, value) => {
     const next = new URLSearchParams(params);
@@ -106,13 +120,24 @@ export default function Library() {
     setParams(next, { replace: true });
   };
 
+  const handleSearchChange = (value) => {
+    setSearchInput(value);
+    setParam('search', value.trim());
+  };
+
   const activeFolderId = active.startsWith('folder:') ? active.split(':')[1] : null;
+  const activeFolder = folders.find((f) => f.id === activeFolderId);
   const isTrash = active === 'trash';
 
-  const instruments = useMemo(() => ['all', ...Array.from(new Set(scores.map((s) => s.instrument)))], [scores]);
+  const instruments = useMemo(
+    () => ['all', ...Array.from(new Set(scores.map((s) => s.instrument)))],
+    [scores]
+  );
+
+  const hasLocalFilters = filterInstrument !== 'all' || filterFav || filterPlayed !== 'any';
 
   const filtered = useMemo(() => {
-    let list = scores.filter(ownershipFilter[active] || (() => true));
+    let list = scores.filter(ownershipFilter[active] || ((s) => s.ownership !== 'trash'));
     if (activeFolderId) list = list.filter((s) => s.folderIds.includes(activeFolderId));
     if (filterInstrument !== 'all') list = list.filter((s) => s.instrument === filterInstrument);
     if (filterFav) list = list.filter((s) => s.favorite);
@@ -120,7 +145,12 @@ export default function Library() {
     if (filterPlayed === 'notplayed') list = list.filter((s) => !s.lastPlayed || s.lastPlayed === 'never');
     if (search) {
       const q = search.toLowerCase();
-      list = list.filter((s) => s.title.toLowerCase().includes(q) || s.composer.toLowerCase().includes(q) || s.tags.some((t) => t.toLowerCase().includes(q)));
+      list = list.filter(
+        (s) =>
+          s.title.toLowerCase().includes(q) ||
+          s.composer.toLowerCase().includes(q) ||
+          (s.tags || []).some((t) => t.toLowerCase().includes(q))
+      );
     }
     const sorted = [...list];
     if (sort === 'title') sorted.sort((a, b) => a.title.localeCompare(b.title));
@@ -132,19 +162,12 @@ export default function Library() {
 
   const liveCount = scores.filter((s) => s.ownership !== 'trash').length;
 
-  // Derive "continue practicing" from store
-  const playedScores = scores.filter((s) => s.ownership !== 'trash' && s.lastPlayed && s.lastPlayed !== 'never');
-  const continueScore = playedScores.length > 0
-    ? [...playedScores].sort((a, b) => {
-        const order = { today: -1, yesterday: 0, '2 days ago': 1, '3 days ago': 2, '4 days ago': 3, '5 days ago': 4, 'last week': 5 };
-        return (order[a.lastPlayed] ?? 50) - (order[b.lastPlayed] ?? 50);
-      })[0]
-    : null;
-
-  // Selection ops
-  const toggleSelect = (id) => setSelected((s) => s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
+  const toggleSelect = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
   const clearSelect = () => setSelected([]);
-  const favSelected = () => { favoriteScores(selected); clearSelect(); };
+  const favSelected = () => {
+    favoriteScores(selected);
+    clearSelect();
+  };
 
   const selectedScores = scores.filter((s) => selected.includes(s.id));
   const allMine = selectedScores.length > 0 && selectedScores.every((s) => s.ownership === 'mine');
@@ -152,9 +175,9 @@ export default function Library() {
   const allSaved = selectedScores.length > 0 && selectedScores.every((s) => s.ownership === 'saved');
 
   const removeSelected = () => {
-    if (allMine) { bulkTrashOwned(selected); }
-    else if (allShared) { bulkLeaveShared(selected); }
-    else if (allSaved) { bulkRemoveSaved(selected); }
+    if (allMine) bulkTrashOwned(selected);
+    else if (allShared) bulkLeaveShared(selected);
+    else if (allSaved) bulkRemoveSaved(selected);
     else {
       bulkTrashOwned(selected.filter((id) => scores.find((s) => s.id === id)?.ownership === 'mine'));
       bulkLeaveShared(selected.filter((id) => scores.find((s) => s.id === id)?.ownership === 'shared'));
@@ -163,400 +186,420 @@ export default function Library() {
     clearSelect();
   };
 
-  const moveSelected = (folderId) => { moveScoresToFolder(selected, folderId); clearSelect(); setMoveOpen(false); };
+  const moveSelected = (folderId) => {
+    moveScoresToFolder(selected, folderId);
+    clearSelect();
+    setMoveOpen(false);
+  };
 
-  const handleDeleteFolder = (id) => setFolderDelete(id);
   const confirmDeleteFolder = () => {
     deleteFolder(folderDelete);
     if (activeFolderId === folderDelete) setParam('view', 'all');
     setFolderDelete(null);
   };
 
-  const isEmpty = filtered.length === 0;
+  const resetLocalFilters = () => {
+    setFilterInstrument('all');
+    setFilterFav(false);
+    setFilterPlayed('any');
+    handleSearchChange('');
+  };
 
-  const removeLabel = allMine ? 'Move to trash' : allShared ? 'Leave shared score' : allSaved ? 'Remove from library' : 'Remove from library';
+  const isEmpty = filtered.length === 0;
+  const removeLabel = allMine ? 'Move to trash' : allShared ? 'Leave shared score' : allSaved ? 'Remove from repertoire' : 'Remove from repertoire';
   const RemoveIcon = allMine ? Trash2 : allShared ? LogOut : BookmarkMinus;
 
+  const headerTitle = isTrash ? 'Trash' : activeFolder ? activeFolder.name : 'Repertoire';
+  const headerSubtitle = isTrash
+    ? `${filtered.length} ${filtered.length === 1 ? 'score' : 'scores'} in trash`
+    : `${filtered.length} shown · ${liveCount} of ${scoreQuota.isUnlimited ? 'Unlimited' : `${scoreQuota.limit} scores`} in your collection`;
+
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)]" data-qa="library-collection-page">
-      <LibrarySubRail
-        active={active}
-        onSelect={(k) => { setParam('view', k); clearSelect(); }}
-        folders={folders}
-        onCreateFolder={createFolder}
-        onRenameFolder={renameFolder}
-        onDeleteFolder={handleDeleteFolder}
+    <AppPage size="wide" className="space-y-6" data-qa="library-collection-page">
+      {/* 1. Repertoire Header (Title + Score Count + Imports + Add Score) */}
+      <PageHeader
+        title={headerTitle}
+        description={
+          <span>
+            {headerSubtitle}
+            {!isTrash && !scoreQuota.isUnlimited && (
+              <span className="ml-2 text-ink-tertiary">
+                ({effectiveCount}/{scoreQuota.limit} limit)
+              </span>
+            )}
+            {!isTrash && !scoreQuota.isUnlimited && liveCount >= scoreQuota.limit && (
+              <Link to="/pricing" className="ml-2 font-medium text-brand hover:underline">
+                Upgrade to expand
+              </Link>
+            )}
+          </span>
+        }
+        secondaryAction={
+          <Button intent="secondary" size="md" asChild>
+            <Link to="/imports" data-qa="repertoire-imports-link">
+              <Inbox className="icon-sm" />
+              <span>Imports</span>
+              {activeImports > 0 && <CountBadge tone="informational">{activeImports}</CountBadge>}
+            </Link>
+          </Button>
+        }
+        primaryAction={
+          <Button intent="primary" size="md" asChild>
+            <Link to="/add-score" data-qa="repertoire-add-score">
+              <Plus className="icon-sm" />
+              <span>Add score</span>
+            </Link>
+          </Button>
+        }
       />
 
-      <div className="min-w-0 flex-1">
-        {/* Mobile folio filter rail */}
-        <LibraryMobileSubRail>
-          <FilterTabs aria-label="Collections and folders" className="overflow-x-auto no-scrollbar flex-nowrap">
-            {librarySections.map((item) => (
-              <FilterTab
-                key={item.key}
-                active={active === item.key}
-                onClick={() => { setParam('view', item.key); clearSelect(); }}
-              >
-                {item.label}
-              </FilterTab>
-            ))}
-            {folders.map((f) => (
-              <FilterTab
-                key={f.id}
-                active={active === `folder:${f.id}`}
-                onClick={() => { setParam('view', `folder:${f.id}`); clearSelect(); }}
-              >
-                {f.name}
-              </FilterTab>
-            ))}
+      {/* 2. Library Views + Collapsible Folders Popover */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <FilterTabs aria-label="Repertoire views" className="overflow-x-auto no-scrollbar flex-nowrap">
+          {librarySections.map((item) => (
             <FilterTab
-              active={false}
-              icon={Settings}
-              onClick={() => setManageFoldersOpen(true)}
+              key={item.key}
+              active={active === item.key}
+              onClick={() => {
+                setParam('view', item.key);
+                clearSelect();
+              }}
             >
-              Manage
+              {item.label}
             </FilterTab>
-            <FilterTab
-              active={active === 'trash'}
-              icon={Trash2}
-              onClick={() => { setParam('view', 'trash'); clearSelect(); }}
-            >
-              Trash
-            </FilterTab>
-          </FilterTabs>
-        </LibraryMobileSubRail>
+          ))}
+          <FilterTab
+            active={active === 'trash'}
+            icon={Trash2}
+            onClick={() => {
+              setParam('view', 'trash');
+              clearSelect();
+            }}
+          >
+            Trash
+          </FilterTab>
+        </FilterTabs>
 
-        {/* Hero: "Pick up where you left off" - Resume Playing Card */}
-        {!isTrash && !search && active === 'all' && continueScore && (
-          <div className="mx-4 mt-6 md:mx-8">
-            <Surface interactive padding="none" className="p-5 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex items-center gap-4 min-w-0">
-                <Surface radius="control" className="hidden h-14 w-20 shrink-0 overflow-hidden sm:block">
-                  <ScorePreview id={continueScore.id} className="h-full w-full object-cover" />
-                </Surface>
-                <div className="min-w-0">
-                  <span className="inline-flex items-center gap-1.5 type-caption text-brand">
-                    <Sparkles className="icon-xs" />
-                    <span>Pick up where you left off</span>
-                  </span>
-                  <h2 className="truncate type-section-title text-ink-primary mt-0.5">
-                    {continueScore.title}
-                  </h2>
-                  <p className="truncate type-metadata text-ink-secondary mt-0.5">
-                    {continueScore.composer} · Continue from bar {continueScore.lastMeasure} · Played {continueScore.lastPlayed}
-                  </p>
-                </div>
-              </div>
+        <FoldersPopover
+          active={active}
+          folders={folders}
+          onSelect={(k) => {
+            setParam('view', k);
+            clearSelect();
+          }}
+          onCreateFolder={createFolder}
+          onRenameFolder={renameFolder}
+          onDeleteFolder={(id) => setFolderDelete(id)}
+        />
+      </div>
 
-              <div className="flex shrink-0 items-center gap-2">
-                <Button intent="primary" size="md" asChild>
-                  <Link to={`/score/${continueScore.id}/setup`}>
-                    <Play className="icon-sm fill-current" />
-                    <span>Resume playing</span>
-                  </Link>
-                </Button>
-                <Button intent="secondary" size="md" asChild>
-                  <Link to={`/score/${continueScore.id}`}>
-                    Score details
-                  </Link>
-                </Button>
-              </div>
-            </Surface>
-          </div>
-        )}
-
-        {/* Repertoire Header & Toolbars */}
-        <div className="px-4 py-5 md:px-8">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h1 className="type-workspace-title text-ink-primary">
-                {isTrash ? 'Trash' : activeFolderId ? folders.find((f) => f.id === activeFolderId)?.name : 'Repertoire'}
-              </h1>
-              <p className="mt-0.5 type-body-small text-ink-secondary">
-                {isTrash
-                  ? `${filtered.length} in trash`
-                  : `${liveCount} of ${scoreQuota.isUnlimited ? 'Unlimited' : `${scoreQuota.limit} scores`} in your personal collection`}
-                {!isTrash && !scoreQuota.isUnlimited && (
-                  <span className="ml-2 text-ink-tertiary">
-                    ({effectiveCount}/{scoreQuota.limit} limit)
-                  </span>
-                )}
-                {!isTrash && !scoreQuota.isUnlimited && liveCount >= scoreQuota.limit && (
-                  <Link to="/pricing" className="ml-2 font-medium text-brand hover:underline">
-                    Upgrade to expand
-                  </Link>
-                )}
-              </p>
-            </div>
-
-            {/* Filter, sort, view toggles */}
-            <div className="flex w-full items-center gap-2 sm:w-auto">
-              <Input
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && setParam('search', searchInput.trim())}
-                placeholder="Filter by title, composer…"
-                className="min-w-0 flex-1 sm:w-44 sm:flex-none md:w-56"
+      {/* 3. Local Toolbar (Local Search + Filter Popover + Sort + Grid/List Toggle) */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="relative flex-1 sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 icon-sm text-ink-tertiary" />
+          <Input
+            value={searchInput}
+            onChange={(e) => handleSearchChange(e.target.value)}
+            placeholder="Filter repertoire by title, composer, tag…"
+            aria-label="Filter repertoire"
+            className="pl-9 pr-8"
+          />
+          {searchInput && (
+            <div className="absolute right-1 inset-y-0 flex items-center">
+              <IconButton
+                icon={X}
+                size="xs"
+                tone="quiet"
+                label="Clear filter"
+                onClick={() => handleSearchChange('')}
               />
-
-              {/* Filter dropdown */}
-              <div className="relative">
-                <Button
-                  intent={filterFav || filterInstrument !== 'all' || filterPlayed !== 'any' ? 'subtle' : 'secondary'}
-                  size="md"
-                  onClick={() => { setShowFilters((s) => !s); setShowSort(false); }}
-                  aria-label="Filter repertoire"
-                >
-                  <SlidersHorizontal className="icon-sm" />
-                  <span className="hidden sm:inline">Filter</span>
-                  {(filterFav || filterInstrument !== 'all' || filterPlayed !== 'any') && (
-                    <StatusIndicator dot tone="brand" className="h-1.5 w-1.5" />
-                  )}
-                </Button>
-                {showFilters && (
-                  <Surface tone="raised" elevation="overlay" padding="sm" className="absolute right-0 z-20 mt-1 w-56">
-                    <p className="type-caption text-ink-tertiary">Instrument</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {instruments.map((ins) => (
-                        <FilterTab
-                          key={ins}
-                          active={filterInstrument === ins}
-                          onClick={() => setFilterInstrument(ins)}
-                        >
-                          {ins === 'all' ? 'All' : ins}
-                        </FilterTab>
-                      ))}
-                    </div>
-                    <p className="mt-3 type-caption text-ink-tertiary">Practice history</p>
-                    <div className="mt-1.5 flex flex-wrap gap-1">
-                      {[['any', 'Any'], ['recent', 'Played recently'], ['notplayed', 'Not played yet']].map(([k, l]) => (
-                        <FilterTab
-                          key={k}
-                          active={filterPlayed === k}
-                          onClick={() => setFilterPlayed(k)}
-                        >
-                          {l}
-                        </FilterTab>
-                      ))}
-                    </div>
-                    <label className="mt-3 flex items-center gap-2 type-label text-ink-primary cursor-pointer select-none">
-                      <Checkbox
-                        checked={filterFav}
-                        onCheckedChange={(checked) => setFilterFav(Boolean(checked))}
-                        aria-label="Favorites only"
-                      />
-                      <span>Favorites only</span>
-                    </label>
-                  </Surface>
-                )}
-              </div>
-
-              {/* Sort dropdown */}
-              <DropdownMenu open={showSort} onOpenChange={setShowSort}>
-                <DropdownMenuTrigger asChild>
-                  <Button
-                    intent="secondary"
-                    size="md"
-                    aria-label="Sort repertoire"
-                  >
-                    <ArrowUpDown className="icon-sm" />
-                    <span className="hidden sm:inline">Sort</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-44">
-                  {sortOptions.map((o) => (
-                    <DropdownMenuItem
-                      key={o.key}
-                      onClick={() => setParam('sort', o.key)}
-                      className="flex items-center justify-between"
-                    >
-                      <span>{o.label}</span>
-                      {sort === o.key && <Check className="h-3 w-3" />}
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-
-              {/* Grid / List switch (canonical SegmentedControl) */}
-              <SegmentedControl value={view} onValueChange={(v) => setParam('layout', v)} size="compact" className="shrink-0" aria-label="View layout">
-                <SegmentedControlItem value="grid" aria-label="Grid view">
-                  <LayoutGrid className="icon-xs" />
-                </SegmentedControlItem>
-                <SegmentedControlItem value="list" aria-label="List view">
-                  <List className="icon-xs" />
-                </SegmentedControlItem>
-              </SegmentedControl>
             </div>
-          </div>
-
-          {/* Multi-select bar */}
-          {selected.length > 0 && !isTrash && (
-            <Notice tone="neutral" padding="sm" className="mt-3 flex flex-wrap items-center gap-2 px-3 py-2">
-              <span className="type-body-small font-semibold text-ink-primary">
-                <span className="text-brand font-bold mr-1.5">●</span>
-                {selected.length} piece{selected.length > 1 ? 's' : ''} selected
-              </span>
-              <div className="ml-auto flex flex-wrap items-center gap-1.5">
-                <Button
-                  intent="secondary"
-                  size="sm"
-                  onClick={favSelected}
-                >
-                  <Heart className="h-3.5 w-3.5" /> Favorite
-                </Button>
-                <Button
-                  intent="secondary"
-                  size="sm"
-                  onClick={() => setMoveOpen(true)}
-                >
-                  <FolderInput className="h-3.5 w-3.5" /> Move to folder
-                </Button>
-                <Button
-                  intent="danger"
-                  size="sm"
-                  onClick={() => setTrashConfirm({ selected: [...selected] })}
-                >
-                  <RemoveIcon className="h-3.5 w-3.5" /> {removeLabel}
-                </Button>
-                <IconButton
-                  icon={X}
-                  size="xs"
-                  tone="quiet"
-                  label="Clear selection"
-                  onClick={clearSelect}
-                />
-              </div>
-            </Notice>
           )}
         </div>
-        <Separator />
 
-        {/* Repertoire Content Grid / List */}
-        <div
-          className="px-4 py-6 md:px-8"
-          onClick={() => { setShowFilters(false); setShowSort(false); }}
-        >
-          {isEmpty ? (
-            <LibraryEmptyState active={active} isTrash={isTrash} />
-          ) : isTrash ? (
-            <div className="space-y-3">
-              {isAtScoreLimit && (
-                <Surface radius="control" padding="sm" asChild>
-                  <p className="type-metadata text-ink-primary px-4 py-2.5">
-                    Your repertoire is full ({effectiveCount} of {scoreQuota.limit} scores). Delete a score permanently or upgrade to restore music from Trash.
-                  </p>
-                </Surface>
-              )}
-              <div className="flex justify-end">
-                <Button intent="secondary" size="sm" onClick={emptyTrash}>
-                  <Trash2 className="mr-1.5" /> Empty trash
-                </Button>
-              </div>
-              <Surface divided>
-                {filtered.map((s) => (
-                  <div key={s.id} className="flex items-center gap-4 p-3.5">
-                    <Surface radius="control" className="h-12 w-16 shrink-0 overflow-hidden">
-                      <ScorePreview id={s.id} className="h-full w-full object-cover" />
-                    </Surface>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate type-subsection text-ink-primary">{s.title}</p>
-                      <p className="truncate type-metadata text-ink-secondary">{s.composer} · deleted {s.deletedAt}</p>
-                    </div>
-                    <Button
-                      intent="secondary"
-                      size="xs"
-                      disabled={isAtScoreLimit}
-                      title={isAtScoreLimit ? `Repertoire limit reached (${effectiveCount}/${scoreQuota.limit}). Upgrade or delete another score first.` : 'Restore score'}
-                      onClick={() => restoreScore(s.id)}
-                    >
-                      Restore
-                    </Button>
-                    <Button
-                      intent="danger"
-                      size="xs"
-                      onClick={() => deleteScoreForever(s.id)}
-                    >
-                      Delete
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Local Filter Popover */}
+          <Popover>
+            <PopoverTrigger asChild>
+              <Button
+                intent={hasLocalFilters ? 'subtle' : 'secondary'}
+                size="md"
+                aria-label="Filter repertoire options"
+              >
+                <SlidersHorizontal className="icon-sm" />
+                <span>Filter</span>
+                {hasLocalFilters && <StatusIndicator dot tone="brand" className="h-1.5 w-1.5" />}
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-72 max-w-[calc(100vw-2rem)]">
+              <div className="space-y-4">
+                <div>
+                  <p className="type-caption text-ink-tertiary">Instrument</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {instruments.map((ins) => (
+                      <FilterTab
+                        key={ins}
+                        active={filterInstrument === ins}
+                        onClick={() => setFilterInstrument(ins)}
+                      >
+                        {ins === 'all' ? 'All' : ins}
+                      </FilterTab>
+                    ))}
+                  </div>
+                </div>
+
+                <div>
+                  <p className="type-caption text-ink-tertiary">Practice history</p>
+                  <div className="mt-1.5 flex flex-wrap gap-1">
+                    {[
+                      ['any', 'Any'],
+                      ['recent', 'Played recently'],
+                      ['notplayed', 'Not played yet'],
+                    ].map(([k, l]) => (
+                      <FilterTab
+                        key={k}
+                        active={filterPlayed === k}
+                        onClick={() => setFilterPlayed(k)}
+                      >
+                        {l}
+                      </FilterTab>
+                    ))}
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 type-label text-ink-primary cursor-pointer select-none min-h-control-lg md:min-h-0">
+                  <Checkbox
+                    checked={filterFav}
+                    onCheckedChange={(checked) => setFilterFav(Boolean(checked))}
+                    aria-label="Favorites only"
+                  />
+                  <span>Favorites only</span>
+                </label>
+
+                {hasLocalFilters && (
+                  <div className="pt-1">
+                    <Separator className="mb-2" />
+                    <Button intent="quiet" size="xs" onClick={resetLocalFilters} className="w-full">
+                      Reset filters
                     </Button>
                   </div>
-                ))}
-              </Surface>
-            </div>
-          ) : view === 'grid' ? (
-            <RepertoireGrid>
-              {filtered.map((s) => (
-                <ScoreCard
-                  key={s.id}
-                  score={s}
-                  selected={selected.includes(s.id)}
-                  onToggleSelect={toggleSelect}
-                />
-              ))}
-            </RepertoireGrid>
-          ) : (
-            <Surface divided>
-              {filtered.map((s) => (
-                <InteractiveRow
-                  key={s.id}
-                  selected={selected.includes(s.id)}
-                  className="flex items-center gap-4 p-3.5"
+                )}
+              </div>
+            </PopoverContent>
+          </Popover>
+
+          {/* Sort Dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button intent="secondary" size="md" aria-label="Sort repertoire">
+                <ArrowUpDown className="icon-sm" />
+                <span>Sort</span>
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-48">
+              {sortOptions.map((o) => (
+                <DropdownMenuItem
+                  key={o.key}
+                  onClick={() => setParam('sort', o.key)}
+                  className="flex items-center justify-between"
                 >
+                  <span>{o.label}</span>
+                  {sort === o.key && <Check className="h-3.5 w-3.5 text-brand" />}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          {/* Grid / List View SegmentedControl */}
+          <SegmentedControl
+            value={view}
+            onValueChange={(v) => setParam('layout', v)}
+            size="compact"
+            className="shrink-0"
+            aria-label="View layout"
+          >
+            <SegmentedControlItem value="grid" aria-label="Grid view">
+              <LayoutGrid className="icon-xs" />
+            </SegmentedControlItem>
+            <SegmentedControlItem value="list" aria-label="List view">
+              <List className="icon-xs" />
+            </SegmentedControlItem>
+          </SegmentedControl>
+        </div>
+      </div>
+
+      {/* Multi-select Action Bar */}
+      {selected.length > 0 && !isTrash && (
+        <Notice tone="neutral" padding="sm" className="flex flex-wrap items-center gap-2 px-3 py-2">
+          <span className="inline-flex items-center gap-2 type-body-small font-semibold text-ink-primary">
+            <StatusIndicator dot tone="brand" />
+            <span>
+              {selected.length} {selected.length === 1 ? 'piece' : 'pieces'} selected
+            </span>
+          </span>
+          <div className="ml-auto flex flex-wrap items-center gap-1.5">
+            <Button intent="secondary" size="sm" onClick={favSelected}>
+              <Heart className="icon-xs" /> Favorite
+            </Button>
+            <Button intent="secondary" size="sm" onClick={() => setMoveOpen(true)}>
+              <FolderInput className="icon-xs" /> Move to folder
+            </Button>
+            <Button
+              intent="danger"
+              size="sm"
+              onClick={() => setTrashConfirm({ selected: [...selected] })}
+            >
+              <RemoveIcon className="icon-xs" /> {removeLabel}
+            </Button>
+            <IconButton
+              icon={X}
+              size="xs"
+              tone="quiet"
+              label="Clear selection"
+              onClick={clearSelect}
+            />
+          </div>
+        </Notice>
+      )}
+
+      <Separator />
+
+      {/* 4. Repertoire Grid / List Content */}
+      {isEmpty ? (
+        <LibraryEmptyState
+          active={active}
+          isTrash={isTrash}
+          hasSearchOrFilters={Boolean(search) || hasLocalFilters}
+          onClearFilters={resetLocalFilters}
+        />
+      ) : isTrash ? (
+        <div className="space-y-3">
+          {isAtScoreLimit && (
+            <Notice tone="neutral" padding="sm" className="type-metadata">
+              Your repertoire is full ({effectiveCount} of {scoreQuota.limit} scores). Delete a score permanently or upgrade to restore music from Trash.
+            </Notice>
+          )}
+          <div className="flex justify-end">
+            <Button intent="secondary" size="sm" onClick={emptyTrash}>
+              <Trash2 className="icon-xs" /> Empty trash
+            </Button>
+          </div>
+          <Surface divided>
+            {filtered.map((s) => (
+              <div key={s.id} className="flex items-center gap-4 p-3.5">
+                <Surface radius="control" className="h-12 w-16 shrink-0 overflow-hidden">
+                  <ScorePreview id={s.id} className="h-full w-full object-contain" />
+                </Surface>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate type-subsection text-ink-primary">{s.title}</p>
+                  <p className="truncate type-metadata text-ink-secondary">
+                    {s.composer} · deleted {s.deletedAt}
+                  </p>
+                </div>
+                <Button
+                  intent="secondary"
+                  size="xs"
+                  disabled={isAtScoreLimit}
+                  title={
+                    isAtScoreLimit
+                      ? `Repertoire limit reached (${effectiveCount}/${scoreQuota.limit}). Upgrade or delete another score first.`
+                      : 'Restore score'
+                  }
+                  onClick={() => restoreScore(s.id)}
+                >
+                  Restore
+                </Button>
+                <Button intent="danger" size="xs" onClick={() => deleteScoreForever(s.id)}>
+                  Delete
+                </Button>
+              </div>
+            ))}
+          </Surface>
+        </div>
+      ) : view === 'grid' ? (
+        <RepertoireGrid>
+          {filtered.map((s) => (
+            <ScoreCard
+              key={s.id}
+              score={s}
+              selected={selected.includes(s.id)}
+              onToggleSelect={toggleSelect}
+            />
+          ))}
+        </RepertoireGrid>
+      ) : (
+        <Surface divided>
+          {filtered.map((s) => {
+            const perms = getPermissions(s);
+            return (
+              <InteractiveRow
+                key={s.id}
+                selected={selected.includes(s.id)}
+                className="flex items-center gap-3 p-3.5"
+              >
+                <div className="flex min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 items-center justify-center shrink-0">
                   <Checkbox
                     checked={selected.includes(s.id)}
                     onCheckedChange={() => toggleSelect(s.id)}
                     aria-label={`Select ${s.title}`}
-                    className="shrink-0"
                   />
+                </div>
 
-                  <Link to={`/score/${s.id}`} className="flex min-w-0 flex-1 items-center gap-4">
-                    <Surface radius="control" className="h-11 w-14 shrink-0 overflow-hidden">
-                      <ScorePreview id={s.id} className="h-full w-full object-cover" />
-                    </Surface>
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate type-subsection text-ink-primary">{s.title}</p>
-                      <p className="truncate type-metadata text-ink-secondary">{s.composer} · {s.instrument}</p>
-                    </div>
-                    {s.favorite && <Star className="h-3.5 w-3.5 fill-brand text-brand shrink-0" />}
-                    <span className="hidden type-metadata text-ink-tertiary sm:block">
-                      {s.lastPlayed === 'never' || !s.lastPlayed ? 'Awaiting practice' : `Played ${s.lastPlayed}`}
-                    </span>
-                  </Link>
+                <Link to={`/score/${s.id}`} className="flex min-w-0 flex-1 items-center gap-4">
+                  <Surface radius="control" className="h-11 w-14 shrink-0 overflow-hidden">
+                    <ScorePreview id={s.id} className="h-full w-full object-contain" />
+                  </Surface>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate type-subsection text-ink-primary">{s.title}</p>
+                    <p className="truncate type-metadata text-ink-secondary">
+                      {s.composer} · {s.instrument}
+                    </p>
+                  </div>
+                  {s.favorite && <Star className="icon-xs fill-brand text-brand shrink-0" />}
+                  <span className="hidden type-metadata text-ink-tertiary sm:block">
+                    {s.lastPlayed === 'never' || !s.lastPlayed
+                      ? 'Not played yet'
+                      : `Played ${s.lastPlayed}`}
+                  </span>
+                </Link>
 
-                  <Button
-                    intent="subtle"
-                    size="xs"
-                    asChild
-                    className="shrink-0"
-                  >
+                {perms.canPractice ? (
+                  <Button intent="subtle" size="xs" asChild className="shrink-0">
                     <Link to={`/score/${s.id}/setup`}>
                       <Play className="icon-xs fill-current" />
                       <span>Practice</span>
                     </Link>
                   </Button>
-                </InteractiveRow>
-              ))}
-            </Surface>
-          )}
-        </div>
-      </div>
+                ) : (
+                  <span className="inline-flex items-center gap-1 type-metadata text-ink-tertiary shrink-0">
+                    <Lock className="icon-xs" />
+                    <span className="hidden sm:inline">View only</span>
+                  </span>
+                )}
+              </InteractiveRow>
+            );
+          })}
+        </Surface>
+      )}
 
       {/* Move to folder dialog */}
       <Dialog open={moveOpen} onOpenChange={setMoveOpen}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Move to folder</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>Move to folder</DialogTitle>
+          </DialogHeader>
           <div className="space-y-1 mt-2">
             {folders.map((f) => (
-              <FolderOptionRow
-                key={f.id}
-                name={f.name}
-                onClick={() => moveSelected(f.id)}
-              />
+              <FolderOptionRow key={f.id} name={f.name} onClick={() => moveSelected(f.id)} />
             ))}
-            {folders.length === 0 && <p className="py-4 text-center type-metadata text-ink-tertiary">No folders yet.</p>}
+            {folders.length === 0 && (
+              <p className="py-4 text-center type-metadata text-ink-tertiary">No folders yet.</p>
+            )}
           </div>
           <DialogFooter>
-            <Button intent="secondary" size="sm" onClick={() => setMoveOpen(false)}>Cancel</Button>
+            <Button intent="secondary" size="sm" onClick={() => setMoveOpen(false)}>
+              Cancel
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -564,11 +607,19 @@ export default function Library() {
       {/* Folder delete confirmation */}
       <Dialog open={!!folderDelete} onOpenChange={(o) => !o && setFolderDelete(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Delete folder?</DialogTitle></DialogHeader>
-          <p className="type-body-small text-ink-secondary mt-1">Scores in this folder will stay in your library — only the folder is removed.</p>
+          <DialogHeader>
+            <DialogTitle>Delete folder?</DialogTitle>
+          </DialogHeader>
+          <p className="type-body-small text-ink-secondary mt-1">
+            Scores in this folder will stay in your repertoire — only the folder is removed.
+          </p>
           <DialogFooter className="mt-4">
-            <Button intent="secondary" size="sm" onClick={() => setFolderDelete(null)}>Cancel</Button>
-            <Button intent="danger" size="sm" onClick={confirmDeleteFolder}>Delete folder</Button>
+            <Button intent="secondary" size="sm" onClick={() => setFolderDelete(null)}>
+              Cancel
+            </Button>
+            <Button intent="danger" size="sm" onClick={confirmDeleteFolder}>
+              Delete folder
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -576,7 +627,9 @@ export default function Library() {
       {/* Bulk remove confirmation */}
       <Dialog open={!!trashConfirm} onOpenChange={(o) => !o && setTrashConfirm(null)}>
         <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>{removeLabel}?</DialogTitle></DialogHeader>
+          <DialogHeader>
+            <DialogTitle>{removeLabel}?</DialogTitle>
+          </DialogHeader>
           <p className="type-body-small text-ink-secondary mt-1">
             {allMine && 'These pieces will move to Trash for 30 days.'}
             {allShared && 'You will lose access to these shared scores.'}
@@ -584,101 +637,43 @@ export default function Library() {
             {!allMine && !allShared && !allSaved && 'Selected pieces will be removed according to their ownership.'}
           </p>
           <DialogFooter className="mt-4">
-            <Button intent="secondary" size="sm" onClick={() => setTrashConfirm(null)}>Cancel</Button>
-            <Button intent="danger" size="sm" onClick={() => { removeSelected(); setTrashConfirm(null); }}>{removeLabel}</Button>
+            <Button intent="secondary" size="sm" onClick={() => setTrashConfirm(null)}>
+              Cancel
+            </Button>
+            <Button
+              intent="danger"
+              size="sm"
+              onClick={() => {
+                removeSelected();
+                setTrashConfirm(null);
+              }}
+            >
+              {removeLabel}
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* Manage folders dialog (mobile) */}
-      <Dialog open={manageFoldersOpen} onOpenChange={setManageFoldersOpen}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Manage folders</DialogTitle></DialogHeader>
-          <div className="space-y-2 mt-2">
-            {folders.length === 0 && <p className="py-4 text-center type-metadata text-ink-tertiary">No folders created yet.</p>}
-            {folders.map((f) => (
-              <Surface key={f.id} radius="control" className="flex items-center gap-2 px-3 py-2">
-                {editingFolderId === f.id ? (
-                  <>
-                    <Input
-                      autoFocus
-                      value={editFolderName}
-                      onChange={(e) => setEditFolderName(e.target.value)}
-                      onKeyDown={(e) => { if (e.key === 'Enter') { renameFolder(f.id, editFolderName.trim()); setEditingFolderId(null); } }}
-                      className="flex-1"
-                    />
-                    <IconButton
-                      icon={Check}
-                      size="xs"
-                      tone="primary"
-                      label="Confirm"
-                      onClick={() => { renameFolder(f.id, editFolderName.trim()); setEditingFolderId(null); }}
-                    />
-                    <IconButton
-                      icon={X}
-                      size="xs"
-                      tone="quiet"
-                      label="Cancel"
-                      onClick={() => setEditingFolderId(null)}
-                    />
-                  </>
-                ) : (
-                  <>
-                    <Folder className="h-3.5 w-3.5 text-ink-tertiary" />
-                    <span className="flex-1 type-body-small font-medium text-ink-primary">{f.name}</span>
-                    <IconButton
-                      icon={Pencil}
-                      size="xs"
-                      tone="quiet"
-                      label="Rename"
-                      onClick={() => { setEditingFolderId(f.id); setEditFolderName(f.name); }}
-                    />
-                    <IconButton
-                      icon={Trash2}
-                      size="xs"
-                      tone="danger"
-                      label="Delete"
-                      onClick={() => setFolderToDelete(f.id)}
-                    />
-                  </>
-                )}
-              </Surface>
-            ))}
-            <div className="flex items-center gap-2 pt-2">
-              <Input
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onKeyDown={(e) => { if (e.key === 'Enter' && newFolderName.trim()) { createFolder(newFolderName.trim()); setNewFolderName(''); } }}
-                placeholder="New folder name"
-                className="flex-1"
-              />
-              <Button intent="primary" size="sm" onClick={() => { if (newFolderName.trim()) { createFolder(newFolderName.trim()); setNewFolderName(''); } }}>
-                <Plus className="h-3.5 w-3.5" />
-              </Button>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button intent="secondary" size="sm" onClick={() => setManageFoldersOpen(false)}>Done</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Folder delete confirmation (mobile) */}
-      <Dialog open={!!folderToDelete} onOpenChange={(o) => !o && setFolderToDelete(null)}>
-        <DialogContent className="max-w-sm">
-          <DialogHeader><DialogTitle>Delete folder?</DialogTitle></DialogHeader>
-          <p className="type-body-small text-ink-secondary mt-1">Scores in this folder will remain in your library.</p>
-          <DialogFooter className="mt-4">
-            <Button intent="secondary" size="sm" onClick={() => setFolderToDelete(null)}>Cancel</Button>
-            <Button intent="danger" size="sm" onClick={() => { deleteFolder(folderToDelete); if (activeFolderId === folderToDelete) setParam('view', 'all'); setFolderToDelete(null); }}>Delete folder</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+    </AppPage>
   );
 }
 
-function LibraryEmptyState({ active, isTrash }) {
+function LibraryEmptyState({ active, isTrash, hasSearchOrFilters, onClearFilters }) {
+  if (hasSearchOrFilters) {
+    return (
+      <Surface tone="panel" padding="none">
+        <EmptyState
+          icon={Search}
+          title="No matching scores"
+          description="No pieces in this view match your search or filter criteria."
+          action={
+            <Button intent="secondary" size="md" onClick={onClearFilters}>
+              Clear filters
+            </Button>
+          }
+        />
+      </Surface>
+    );
+  }
   if (isTrash) {
     return (
       <Surface tone="panel" padding="none">
@@ -701,14 +696,12 @@ function LibraryEmptyState({ active, isTrash }) {
               <Button intent="primary" size="md" asChild>
                 <Link to="/add-score">
                   <Plus className="icon-sm" />
-                  <span>Add sheet music</span>
+                  <span>Add score</span>
                 </Link>
               </Button>
               <span className="type-caption text-ink-tertiary">or</span>
               <Button intent="secondary" size="md" asChild>
-                <Link to="/score/moonlight">
-                  Explore Moonlight Sonata
-                </Link>
+                <Link to="/score/moonlight">Explore Moonlight Sonata</Link>
               </Button>
             </div>
           }
@@ -716,7 +709,12 @@ function LibraryEmptyState({ active, isTrash }) {
       </Surface>
     );
   }
-  const labels = { mine: 'your own scores', shared: 'scores shared with you', saved: 'saved scores', favorites: 'favorites' };
+  const labels = {
+    mine: 'your own scores',
+    shared: 'scores shared with you',
+    saved: 'saved scores',
+    favorites: 'favorites',
+  };
   return (
     <Surface tone="panel" padding="none">
       <EmptyState
@@ -726,7 +724,7 @@ function LibraryEmptyState({ active, isTrash }) {
           <Button intent="primary" size="md" asChild>
             <Link to="/add-score">
               <Plus className="icon-sm" />
-              <span>Add a score</span>
+              <span>Add score</span>
             </Link>
           </Button>
         }

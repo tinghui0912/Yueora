@@ -1,131 +1,65 @@
 import { useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
-import { Search, Bell, User, Settings as SettingsIcon, HelpCircle, LogOut } from 'lucide-react';
+import { Outlet, NavLink, Link } from 'react-router-dom';
+import { Search, HelpCircle } from 'lucide-react';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
+import SearchTrigger from './SearchTrigger';
 import SearchPalette from './SearchPalette';
+import NotificationsPopover from './NotificationsPopover';
+import UserAccountMenu from './UserAccountMenu';
 import Logo from '@/components/brand/Logo';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { IconButton } from '@/components/ui/icon-button';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuLabel,
-  DropdownMenuSeparator,
-} from '@/components/ui/dropdown-menu';
+import { Button } from '@/components/ui/button';
 
 export default function AppShell() {
   const { user, logout } = useAuth();
   const account = usePrototypeStore((s) => s.account);
-  const notifications = usePrototypeStore((s) => s.notifications) || [];
-  const unreadCount = notifications.filter((n) => n.unread).length;
   const [searchOpen, setSearchOpen] = useState(false);
-
-  const displayName = account?.displayName || user?.full_name || user?.email || 'You';
-  const initials = displayName.slice(0, 1).toUpperCase();
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface-canvas" data-qa="authenticated-shell">
-      {/* Mobile-only header with complete feature parity (md:hidden) */}
+      {/* Mobile-only header with Global Search, Notifications, and Account Menu (md:hidden) */}
       <header
-        className="flex h-14 items-center justify-between border-b border-line-subtle/50 bg-surface-panel px-4 md:hidden"
+        className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line-subtle/50 bg-surface-panel/95 backdrop-blur-sm px-4 md:hidden"
         data-qa="mobile-header"
       >
-        <div className="flex items-center gap-2.5">
-          <NavLink to="/practice" aria-label="Yueora home">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <NavLink to="/practice" aria-label="Yueora home" className="shrink-0">
             <Logo variant="mark" size="sm" />
           </NavLink>
-          <span className="type-detail text-ink-tertiary">
+          <span className="truncate type-detail text-ink-tertiary">
             Yueora Sanctuary
           </span>
         </div>
 
         <div className="flex items-center gap-1.5">
-          {/* Mobile Search Trigger */}
           <IconButton
             icon={Search}
-            size="sm"
+            size="md"
             tone="quiet"
-            label="Search repertoire"
+            label="Search scores and commands"
             data-qa="mobile-search-trigger"
             onClick={() => setSearchOpen(true)}
           />
 
-          {/* Mobile Notifications with unread indicator */}
-          <NavLink
-            to="/notifications"
-            data-qa="mobile-notifications-link"
-            className="relative flex h-8 w-8 items-center justify-center rounded-control text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary transition-colors"
-            aria-label={unreadCount > 0 ? `${unreadCount} unread notifications` : 'Notifications'}
-          >
-            <Bell className="icon-sm" />
-            {unreadCount > 0 && (
-              <span
-                data-qa="mobile-notification-badge"
-                className="absolute top-1.5 right-1.5 flex h-2 w-2 rounded-full bg-brand"
-              />
-            )}
-          </NavLink>
+          <NotificationsPopover
+            testId="mobile-notifications-link"
+            badgeTestId="mobile-notification-badge"
+          />
 
-          {/* Mobile Account Menu */}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <button
-                data-qa="mobile-account-trigger"
-                className="flex h-8 w-8 items-center justify-center rounded-full border border-line-subtle focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                aria-label="Account menu"
-              >
-                <Avatar className="h-7 w-7">
-                  <AvatarFallback className="bg-brand type-body-small font-semibold text-brand-foreground">
-                    {initials}
-                  </AvatarFallback>
-                </Avatar>
-              </button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="font-normal">
-                <p className="type-body-small font-semibold text-ink-primary truncate">{displayName}</p>
-                <p className="type-metadata text-ink-secondary truncate">{account?.email || user?.email}</p>
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator className="bg-line-subtle" />
-              <DropdownMenuItem asChild>
-                <NavLink to="/settings/account" className="flex items-center gap-2 cursor-pointer">
-                  <User className="icon-xs" />
-                  <span>Account</span>
-                </NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <NavLink to="/settings/preferences" className="flex items-center gap-2 cursor-pointer">
-                  <SettingsIcon className="icon-xs" />
-                  <span>Preferences</span>
-                </NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <NavLink to="/help" className="flex items-center gap-2 cursor-pointer">
-                  <HelpCircle className="icon-xs" />
-                  <span>Help &amp; Guides</span>
-                </NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator className="bg-line-subtle" />
-              <DropdownMenuItem
-                onClick={logout}
-                intent="danger"
-                data-qa="mobile-signout-button"
-                className="cursor-pointer"
-              >
-                <LogOut />
-                <span>Sign out</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <UserAccountMenu
+            user={user}
+            account={account}
+            logout={logout}
+            testId="mobile-account-trigger"
+            signOutTestId="mobile-signout-button"
+          />
         </div>
       </header>
 
-      {/* Main layout: 256px (w-64) sidebar + directly adjacent main content */}
+      {/* Main layout: 256px (w-64) sidebar + Global Toolbar & main workspace */}
       <div className="flex min-h-0 flex-1 md:flex-row">
         <aside
           className="hidden w-64 shrink-0 border-r border-line-subtle/50 bg-surface-panel md:sticky md:top-0 md:h-dvh md:block"
@@ -135,12 +69,49 @@ export default function AppShell() {
           <Sidebar />
         </aside>
 
-        <main
-          id="main-content"
-          className="flex-1 min-w-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
-        >
-          <Outlet />
-        </main>
+        <div className="flex min-w-0 flex-1 flex-col">
+          {/* Desktop Global Toolbar */}
+          <header
+            className="hidden sticky top-0 z-20 h-14 shrink-0 items-center justify-between gap-4 border-b border-line-subtle/50 bg-surface-panel/95 backdrop-blur-sm px-6 md:flex md:px-10"
+            data-qa="desktop-toolbar"
+          >
+            <SearchTrigger
+              label="Search scores, takes…"
+              shortcut="⌘K"
+              onClick={() => setSearchOpen(true)}
+              className="w-64 lg:w-72"
+            />
+
+            <div className="flex items-center gap-2">
+              <Button intent="quiet" size="sm" asChild>
+                <Link to="/help" aria-label="Help and Guides" data-qa="desktop-help-link">
+                  <HelpCircle className="icon-sm text-ink-secondary" />
+                  <span className="hidden lg:inline">Help</span>
+                </Link>
+              </Button>
+
+              <NotificationsPopover
+                testId="desktop-notifications-trigger"
+                badgeTestId="desktop-notification-badge"
+              />
+
+              <UserAccountMenu
+                user={user}
+                account={account}
+                logout={logout}
+                testId="desktop-account-trigger"
+                signOutTestId="desktop-signout-button"
+              />
+            </div>
+          </header>
+
+          <main
+            id="main-content"
+            className="flex-1 min-w-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
+          >
+            <Outlet />
+          </main>
+        </div>
       </div>
 
       <MobileNav />

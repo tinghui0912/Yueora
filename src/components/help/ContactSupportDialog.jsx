@@ -72,13 +72,13 @@ export default function ContactSupportDialog({
               <Mail className="h-5 w-5" />
             </div>
             <p className="mt-3 type-body-small font-medium text-ink-primary">
-              Ready to send email
+              Email draft prepared
             </p>
             <p className="mt-1 type-metadata text-ink-secondary max-w-xs mx-auto">
-              Your default email application has been launched to deliver this message directly to {SUPPORT_EMAIL}.
+              Your browser attempted to open your email application with a draft for {SUPPORT_EMAIL}. Opening an email app does not send the message automatically.
             </p>
             <div className="mt-4 rounded-control border border-line-subtle bg-neutral-muted/50 p-2.5 type-detail text-ink-secondary">
-              <span>If your mail app didn't open, write to: </span>
+              <span>If your mail app didn&apos;t open, write directly to: </span>
               <a
                 href={`mailto:${SUPPORT_EMAIL}`}
                 className="font-medium text-brand hover:underline inline-flex items-center gap-0.5 ml-1"
@@ -137,7 +137,7 @@ export default function ContactSupportDialog({
                 onClick={handleSubmit}
                 disabled={!topic.trim() || !message.trim() || !email.trim()}
               >
-                Send
+                Open email app
               </Button>
             </>
           )}

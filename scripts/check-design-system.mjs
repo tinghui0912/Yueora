@@ -1169,24 +1169,24 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     }
   }
 
-  // 2. LibrarySubRail: assert bg-brand-soft or bg-nav-active active and NO shadow
-  const librarySubRailPath = path.resolve('src/components/library/LibrarySubRail.jsx');
-  if (fs.existsSync(librarySubRailPath)) {
-    const code = fs.readFileSync(librarySubRailPath, 'utf8');
-    if (!code.includes('bg-brand-soft') && !code.includes('bg-nav-active')) {
+  // 2. FoldersPopover: assert planar folder items and NO bg-brand-soft on wide folder rows
+  const foldersPopoverPath = path.resolve('src/components/library/FoldersPopover.jsx');
+  if (fs.existsSync(foldersPopoverPath)) {
+    const code = fs.readFileSync(foldersPopoverPath, 'utf8');
+    if (code.includes('bg-brand-soft')) {
       issues.push({
-        file: 'src/components/library/LibrarySubRail.jsx',
+        file: 'src/components/library/FoldersPopover.jsx',
         line: 1,
-        matched: 'missing bg-brand-soft or bg-nav-active in LibrarySubRail',
-        message: 'LibrarySubRail navigation items must use warm gold active styling (bg-nav-active or bg-brand-soft).',
+        matched: 'bg-brand-soft in FoldersPopover folder row',
+        message: 'Wide folder rows in FoldersPopover must use neutral active fill (bg-neutral-hover + text-brand indicator), never bg-brand-soft.',
       });
     }
     if (code.includes('shadow-xs') || code.includes('shadow-sm')) {
       issues.push({
-        file: 'src/components/library/LibrarySubRail.jsx',
+        file: 'src/components/library/FoldersPopover.jsx',
         line: 1,
-        matched: 'shadow in LibrarySubRail navigation item',
-        message: 'LibrarySubRail active items must be planar (no shadow-xs or shadow-sm).',
+        matched: 'shadow in FoldersPopover folder item',
+        message: 'FoldersPopover active items must be planar (no shadow-xs or shadow-sm).',
       });
     }
   }

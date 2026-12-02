@@ -1,7 +1,9 @@
 import { Link } from 'react-router-dom';
-import { Play, Star } from 'lucide-react';
+import { Play, Star, Lock } from 'lucide-react';
 import ScorePreview from './ScorePreview';
+import { getPermissions } from '@/stores/prototypeStore';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 const ownershipLabel = {
@@ -10,11 +12,16 @@ const ownershipLabel = {
   mine: () => null,
 };
 
+/**
+ * ScoreCard — Repertoire grid item with distinct score details navigation and quick Practice action.
+ * Enforces minimum 44x44px touch wrappers for checkboxes on touch devices while preserving planar Design System framing.
+ */
 export default function ScoreCard({ score, selected, onToggleSelect }) {
   if (!score) return null;
 
   const isPlayed = score.lastPlayed && score.lastPlayed !== 'never';
   const sharedText = ownershipLabel[score.ownership]?.(score);
+  const perms = getPermissions(score);
 
   return (
     <div
@@ -25,36 +32,40 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
         selected && 'border-brand ring-2 ring-brand'
       )}
     >
-      {/* Semantic Stretched Navigation Link for accessible mouse & keyboard activation */}
+      {/* Primary Card Navigation Link -> Score Details */}
       <Link
         to={`/score/${score.id}`}
         data-qa="score-card-link"
         className="absolute inset-0 z-0 rounded-container focus:outline-none focus:ring-1 focus:ring-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
-        aria-label={`Open score: ${score.title} by ${score.composer}`}
+        aria-label={`Open score details: ${score.title} by ${score.composer}`}
       />
 
-      {/* Visual Artifact Preview Zone (~50% height, modeled on NumisCollection ItemCard) */}
+      {/* Safe Non-Cropping Notation Preview Zone */}
       <div
         data-qa="score-card-visual"
-        className="relative aspect-[4/3] w-full overflow-hidden border-b border-line-subtle/50 bg-surface-canvas pointer-events-none"
+        className="relative aspect-[4/3] w-full overflow-hidden border-b border-line-subtle/50 bg-surface-canvas p-2 pointer-events-none"
       >
         <ScorePreview
           id={score.id}
-          className="h-full w-full object-cover"
+          className="h-full w-full object-contain rounded-control border border-line-subtle/40"
         />
 
-        {/* Top Overlay Badges */}
-        <div className="absolute top-2.5 left-2.5 flex flex-wrap gap-1.5 z-10 pointer-events-auto">
+        {/* Top Left Ownership Badge */}
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10 pointer-events-auto">
           {sharedText && (
-            <span className="rounded-control bg-surface-panel/90 backdrop-blur-xs px-2 py-0.5 type-metadata text-ink-secondary border border-line-subtle/50">
+            <span className="rounded-control bg-surface-panel px-2 py-0.5 type-metadata text-ink-secondary border border-line-subtle">
               {sharedText}
             </span>
           )}
         </div>
 
-        <div className="absolute top-2.5 right-2.5 flex items-center gap-1.5 z-10 pointer-events-auto">
+        {/* Top Right Favorite & 44px Touch Checkbox Wrapper */}
+        <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 z-10 pointer-events-auto">
           {score.favorite && (
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-panel/90 backdrop-blur-xs border border-line-subtle/50">
+            <span
+              className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-panel border border-line-subtle"
+              aria-label="Favorited"
+            >
               <Star className="icon-xs fill-brand text-brand" />
             </span>
           )}
@@ -63,14 +74,14 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
               onClick={(e) => {
                 e.stopPropagation();
               }}
-              className="flex items-center"
+              className="flex min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 md:p-1.5 items-center justify-center"
             >
               <Checkbox
                 checked={selected}
                 onCheckedChange={() => onToggleSelect(score.id)}
                 aria-label={`Select ${score.title}`}
                 data-qa="score-card-checkbox"
-                className="bg-surface-panel/90 backdrop-blur-xs"
+                className="bg-surface-panel"
               />
             </div>
           )}
@@ -94,26 +105,36 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
           </p>
         </div>
 
-        {/* Divider & Prominent Value / State Row */}
+        {/* Practice Status & Explicit Practice CTA */}
         <div
           data-qa="score-card-status"
-          className="pt-2.5 border-t border-line-subtle/50 flex items-center justify-between"
+          className="pt-2.5 border-t border-line-subtle/50 flex items-center justify-between gap-2"
         >
           <div className="min-w-0 flex-1">
             <p data-qa="score-card-value-label" className="type-detail text-ink-tertiary">
-              {isPlayed ? 'Last session' : 'Status'}
+              {isPlayed ? 'Last practiced' : 'Status'}
             </p>
-            <p data-qa="score-card-value" className="type-panel-title font-bold text-brand truncate mt-0.5">
+            <p data-qa="score-card-value" className="type-body-small font-medium text-ink-primary truncate mt-0.5">
               {isPlayed
                 ? `Played ${score.lastPlayed}${score.lastMeasure > 1 ? ` · Bar ${score.lastMeasure}` : ''}`
-                : 'Ready on stand'}
+                : 'Not played yet'}
             </p>
           </div>
 
-          {/* Quick status cue matching NumisCollection's indicator */}
-          <div className="flex items-center gap-1 type-metadata font-medium text-ink-tertiary group-hover:text-brand transition-colors">
-            <Play className="icon-xs fill-current" />
-            <span>Stand</span>
+          <div className="relative z-10 pointer-events-auto shrink-0">
+            {perms.canPractice ? (
+              <Button intent="subtle" size="xs" asChild data-qa="score-card-play">
+                <Link to={`/score/${score.id}/setup`} aria-label={`Practice ${score.title}`}>
+                  <Play className="icon-xs fill-current" />
+                  <span>Practice</span>
+                </Link>
+              </Button>
+            ) : (
+              <span className="inline-flex items-center gap-1 type-metadata text-ink-tertiary">
+                <Lock className="icon-xs" />
+                <span>View only</span>
+              </span>
+            )}
           </div>
         </div>
       </div>

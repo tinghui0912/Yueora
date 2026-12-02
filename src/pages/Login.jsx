@@ -115,7 +115,7 @@ export default function Login() {
 
       <div className="mb-5 flex items-center gap-3">
         <Separator className="flex-1" />
-        <span className="type-caption text-ink-secondary/70">or email</span>
+        <span className="type-caption text-ink-tertiary">or email</span>
         <Separator className="flex-1" />
       </div>
 

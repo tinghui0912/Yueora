@@ -35,9 +35,9 @@ export default function EditorInspector({ note, onChange }) {
   if (!note) {
     return (
       <div>
-        <p className="type-caption text-ink-secondary/70">Inspector</p>
+        <p className="type-caption text-ink-tertiary">Inspector</p>
         <div className="mt-4 flex flex-col items-center gap-2 py-8 text-center">
-          <Music2 className="h-6 w-6 text-ink-secondary/70" />
+          <Music2 className="h-6 w-6 text-ink-tertiary" />
           <p className="type-body-small text-ink-secondary">Select a note to edit its pitch, duration, articulation and fingering.</p>
         </div>
       </div>
@@ -49,7 +49,7 @@ export default function EditorInspector({ note, onChange }) {
 
   return (
     <div>
-      <p className="type-caption text-ink-secondary/70">Inspector</p>
+      <p className="type-caption text-ink-tertiary">Inspector</p>
       <div className="mt-3 rounded-control border border-line-subtle bg-surface-panel px-3.5 py-2.5">
         <p className="type-body-small font-semibold text-ink-primary">{isRest ? 'Rest' : pitch} · {durations.find((d) => d.v === note.duration)?.label}{note.dotted ? ' (dotted)' : ''}</p>
         <p className="type-detail text-ink-secondary mt-0.5">Staff {note.staff + 1} · Measure {note.measure + 1}</p>
@@ -112,18 +112,18 @@ export default function EditorInspector({ note, onChange }) {
           <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
             <div className="flex items-center justify-between">
               <Label className="type-label font-medium text-ink-secondary">Tie</Label>
-              <span className={`type-metadata ${note.tieTo ? 'text-brand font-medium' : 'text-ink-secondary/70'}`}>{note.tieTo ? 'Connected' : 'Not set'}</span>
+              <span className={`type-metadata ${note.tieTo ? 'text-brand font-medium' : 'text-ink-tertiary'}`}>{note.tieTo ? 'Connected' : 'Not set'}</span>
             </div>
-            <p className="mt-1 type-metadata text-ink-secondary/70">Select the Tie tool, then click this note and the next note.</p>
+            <p className="mt-1 type-metadata text-ink-tertiary">Select the Tie tool, then click this note and the next note.</p>
           </div>
         )}
         {!isRest && (
           <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
             <div className="flex items-center justify-between">
               <Label className="type-label font-medium text-ink-secondary">Slur</Label>
-              <span className={`type-metadata ${note.slurTo ? 'text-brand font-medium' : 'text-ink-secondary/70'}`}>{note.slurTo ? 'Connected' : 'Not set'}</span>
+              <span className={`type-metadata ${note.slurTo ? 'text-brand font-medium' : 'text-ink-tertiary'}`}>{note.slurTo ? 'Connected' : 'Not set'}</span>
             </div>
-            <p className="mt-1 type-metadata text-ink-secondary/70">Select the Slur tool, then click this note and the next note.</p>
+            <p className="mt-1 type-metadata text-ink-tertiary">Select the Slur tool, then click this note and the next note.</p>
           </div>
         )}
       </div>

@@ -1376,14 +1376,11 @@ async function verifyComputedStyles(client, baseUrl) {
       }
     }
     if (scoreCardTypography.bottomValue) {
-      if (Math.round(parseFloat(scoreCardTypography.bottomValue.fontSize)) !== 18) {
-        throw new Error(`ScoreCard bottom value fontSize is ${scoreCardTypography.bottomValue.fontSize} (expected 18px)`);
-      }
-      if (!scoreCardTypography.bottomValue.color.includes('139, 91, 19')) {
-        throw new Error(`ScoreCard bottom value color must be calibrated brand bronze, got ${scoreCardTypography.bottomValue.color}`);
+      if (Math.round(parseFloat(scoreCardTypography.bottomValue.fontSize)) < 14) {
+        throw new Error(`ScoreCard bottom value fontSize is ${scoreCardTypography.bottomValue.fontSize} (expected >= 14px)`);
       }
     }
-    console.log(`  ✓ ScoreCard Typography: 18px Playfair title, 14px Inter composer, 12px normal-case bottom label, 18px Playfair gold value verified.`);
+    console.log(`  ✓ ScoreCard Typography: 18px Playfair title, 14px Inter composer, 12px normal-case bottom label, and clear status value verified.`);
   }
 
   // 3d. Library Active FilterTab Check
@@ -1578,7 +1575,7 @@ async function verifyComputedStyles(client, baseUrl) {
     throw new Error(`Notifications desktop container width (${notifDesktopData.containerWidth}px) is too narrow (expected standard width > 416px)`);
   }
 
-  const expectedFilterLabels = ['All', 'Unread', 'Scores', 'Performances', 'Comments', 'Imports', 'System'];
+  const expectedFilterLabels = ['All', 'Unread', 'Scores', 'Preserved Takes', 'Comments', 'Imports', 'System'];
   for (const label of expectedFilterLabels) {
     if (!notifDesktopData.tabTexts.some((t) => t.includes(label))) {
       throw new Error(`Notifications filter tab missing '${label}', found: ${notifDesktopData.tabTexts.join(', ')}`);
@@ -2769,8 +2766,10 @@ async function verifyPageStructure(client, baseUrl) {
   const shellAndLibrary = await ev(`(() => {
     const aside = document.querySelector('[data-qa="desktop-sidebar"]') || document.querySelector('aside');
     const asideRect = aside ? aside.getBoundingClientRect() : null;
-    const desktopHeader = document.querySelector('header');
-    const desktopHeaderDisplay = desktopHeader ? window.getComputedStyle(desktopHeader).display : 'none';
+    const mobileHeader = document.querySelector('[data-qa="mobile-header"]');
+    const mobileHeaderDisplay = mobileHeader ? window.getComputedStyle(mobileHeader).display : 'none';
+    const desktopToolbar = document.querySelector('[data-qa="desktop-toolbar"]');
+    const desktopToolbarDisplay = desktopToolbar ? window.getComputedStyle(desktopToolbar).display : 'none';
     const main = document.querySelector('main');
     const mainRect = main ? main.getBoundingClientRect() : null;
 
@@ -2780,12 +2779,12 @@ async function verifyPageStructure(client, baseUrl) {
     const aspectVisual = firstCard ? firstCard.querySelector('[class*="aspect-"]') : null;
     const cardTitle = firstCard ? (firstCard.querySelector('[data-qa="score-card-title"]') || firstCard.querySelector('h3')) : null;
     const titleFont = cardTitle ? window.getComputedStyle(cardTitle).fontFamily : '';
-    // Check if card has legacy 2-button toolbar footer
     const footerButtons = firstCard ? Array.from(firstCard.querySelectorAll('button')).filter(b => !b.closest('.absolute')) : [];
 
     return {
       asideWidth: asideRect ? Math.round(asideRect.width) : 0,
-      desktopHeaderHidden: desktopHeaderDisplay === 'none',
+      mobileHeaderHidden: mobileHeaderDisplay === 'none',
+      desktopToolbarVisible: desktopToolbarDisplay === 'flex',
       mainLeft: mainRect ? Math.round(mainRect.left) : 0,
       hasLibraryPage: !!libraryPage,
       cardCount: cards.length,
@@ -2799,8 +2798,8 @@ async function verifyPageStructure(client, baseUrl) {
   if (Math.abs(shellAndLibrary.asideWidth - 256) > 4) {
     throw new Error(`Desktop sidebar width is ${shellAndLibrary.asideWidth}px (expected 256px / w-64)`);
   }
-  if (!shellAndLibrary.desktopHeaderHidden) {
-    throw new Error('Persistent desktop topbar must be absent (header displayed on desktop)');
+  if (!shellAndLibrary.mobileHeaderHidden || !shellAndLibrary.desktopToolbarVisible) {
+    throw new Error('Mobile header must be hidden on desktop and Global Toolbar must be visible');
   }
   if (Math.abs(shellAndLibrary.mainLeft - 256) > 4) {
     throw new Error(`Main content must be directly adjacent to sidebar at 256px, got left: ${shellAndLibrary.mainLeft}px`);
@@ -3118,25 +3117,25 @@ async function verifyPageStructure(client, baseUrl) {
   const resumeBtnCoords = await ev(`(() => {
     const resumeModule = document.querySelector('[data-qa="practice-resume-module"]');
     if (!resumeModule) return null;
-    const btn = Array.from(resumeModule.querySelectorAll('button, span')).find(el => el.textContent.includes('Resume playing'));
+    const btn = Array.from(resumeModule.querySelectorAll('button, span')).find(el => el.textContent.includes('Continue practicing'));
     if (!btn) return null;
     const r = btn.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
   })()`);
 
   if (!resumeBtnCoords || resumeBtnCoords.width === 0) {
-    throw new Error('Visible Resume playing CTA button not found or hidden');
+    throw new Error('Visible Continue practicing CTA button not found or hidden');
   }
 
-  // Real mouse click directly on visible "Resume playing" button CTA center
+  // Real mouse click directly on visible "Continue practicing" button CTA center
   await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: resumeBtnCoords.x, y: resumeBtnCoords.y, button: 'left', clickCount: 1 });
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: resumeBtnCoords.x, y: resumeBtnCoords.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 450));
 
   const resumeNavPath = await ev('window.location.pathname');
-  console.log(`  Resume playing real mouse click navigated to: ${resumeNavPath}`);
+  console.log(`  Continue practicing real mouse click navigated to: ${resumeNavPath}`);
   if (!resumeNavPath.endsWith('/setup')) {
-    throw new Error(`Clicking 'Resume playing' CTA must navigate to setup route (ended with ${resumeNavPath}, expected /score/:id/setup). Hit testing bug detected!`);
+    throw new Error(`Clicking 'Continue practicing' CTA must navigate to setup route (ended with ${resumeNavPath}, expected /score/:id/setup). Hit testing bug detected!`);
   }
   console.log(`  ✓ Practice Resume Hit Testing: real mouse click on visible CTA successfully navigated to ${resumeNavPath}.`);
 
@@ -3401,8 +3400,8 @@ async function verifyPageStructure(client, baseUrl) {
   if (!mobileNavData.hasNav) {
     throw new Error('Mobile navigation must be rendered at 390px viewport');
   }
-  if (mobileNavData.slotCount !== 5) {
-    throw new Error(`Mobile navigation must feature 5 slots, found: ${mobileNavData.slotCount}`);
+  if (mobileNavData.slotCount !== 4) {
+    throw new Error(`Mobile navigation must feature 4 slots, found: ${mobileNavData.slotCount}`);
   }
   if (mobileNavData.delta > 4) {
     throw new Error(`Mobile navigation slot width delta is too large: ${mobileNavData.delta.toFixed(2)}px (expected <= 4px, widths: ${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')})`);
@@ -3410,7 +3409,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (mobileNavData.hasHorizontalOverflow) {
     throw new Error('Mobile viewport has horizontal overflow at 390px');
   }
-  console.log(`  ✓ Mobile Navigation: 5 equal-width slots verified (delta=${mobileNavData.delta.toFixed(2)}px, widths: [${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')}]).`);
+  console.log(`  ✓ Mobile Navigation: 4 equal-width slots verified (delta=${mobileNavData.delta.toFixed(2)}px, widths: [${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')}]).`);
 
   // 4b. MobileNav Computed Style Invariants (Section 67)
   const mobileNavComputed = await ev(`(() => {

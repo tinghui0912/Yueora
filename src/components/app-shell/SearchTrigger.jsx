@@ -30,7 +30,7 @@ export function SearchTrigger({
       </div>
 
       {shortcut && (
-        <kbd className="hidden shrink-0 rounded border border-line-subtle bg-surface-panel px-1.5 py-0.5 type-caption font-mono font-medium text-ink-secondary/70 sm:inline select-none">
+        <kbd className="hidden shrink-0 rounded border border-line-subtle bg-surface-panel px-1.5 py-0.5 type-caption font-mono font-medium text-ink-tertiary sm:inline select-none">
           {shortcut}
         </kbd>
       )}

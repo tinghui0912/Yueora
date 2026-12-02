@@ -13,7 +13,7 @@ import ContactSupportDialog from '@/components/help/ContactSupportDialog';
 
 export default function Help() {
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState('Getting started');
+  const [active, setActive] = useState('Getting Started');
   const [supportOpen, setSupportOpen] = useState(false);
 
   const results = useMemo(() => {
@@ -31,8 +31,8 @@ export default function Help() {
   return (
     <PublicShell>
       <AppPage size="form" className="pt-28 md:pt-32 pb-12">
-        <h1 className="type-page-title text-ink-primary">Help center</h1>
-        <p className="mt-1 type-body text-ink-secondary">Find guides, tips, and answers about Yueora.</p>
+        <h1 className="type-page-title text-ink-primary">Help &amp; Support</h1>
+        <p className="mt-1 type-body text-ink-secondary">Guides, answers, and support for your practice sanctuary.</p>
 
         <div className="relative mt-6">
           <Search className="pointer-events-none absolute left-3 inset-y-0 my-auto h-4 w-4 text-ink-tertiary" />
