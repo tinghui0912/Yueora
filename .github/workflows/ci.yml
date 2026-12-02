@@ -53,13 +53,14 @@ jobs:
         run: npm run verify:ds-visual
 
       - name: Capture Visual QA Screenshots
+        id: capture_shots
         env:
           YUEORA_QA_OFFLINE_ENV: "true"
         run: npm run capture:shots
 
       - name: Upload Visual QA Artifacts
         uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (steps.capture_shots.outcome == 'success' || steps.capture_shots.outcome == 'failure')
         with:
           name: visual-qa-screenshots
           path: .taste-skill/shots/

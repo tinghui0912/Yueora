@@ -53,13 +53,6 @@ export default function PracticeHub() {
             </Link>
           </Button>
         }
-        primaryAction={
-          <Button intent="primary" size="md" asChild>
-            <Link to="/add-score">
-              <span>Add score</span>
-            </Link>
-          </Button>
-        }
       />
 
       {/* Empty State A: 0-Score Onboarding */}

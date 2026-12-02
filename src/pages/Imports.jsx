@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ChevronRight, Inbox, Plus } from 'lucide-react';
+import { ChevronRight, Inbox } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
@@ -72,14 +72,6 @@ export default function Imports() {
       <PageHeader
         title="Imports"
         description="Track score uploads, background recognition progress, and items awaiting your review."
-        primaryAction={
-          <Button intent="primary" size="md" asChild>
-            <Link to="/add-score" data-qa="imports-add-score">
-              <Plus className="icon-sm" />
-              <span>Add score</span>
-            </Link>
-          </Button>
-        }
       />
 
       <FilterTabs className="mt-5" aria-label="Import status filters">

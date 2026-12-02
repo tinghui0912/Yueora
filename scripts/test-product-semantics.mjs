@@ -225,7 +225,7 @@ const importDetailCode = fs.readFileSync('src/pages/ImportDetail.jsx', 'utf8');
 const storeCode = fs.readFileSync('src/stores/prototypeStore.js', 'utf8');
 assert(appCode.includes('startImportLifecycle'), 'AppShell/AuthenticatedApp mounts background startImportLifecycle');
 assert(!importsCode.includes('setInterval'), 'Imports page does NOT rely on page-local setInterval for processing');
-assert(importsCode.includes('Add score') && importsCode.includes('emptyCopyByTab'), 'Imports keeps always-visible Add score CTA and filter-specific empty states');
+assert(importsCode.includes('emptyCopyByTab') && importsCode.includes('View all imports'), 'Imports keeps filter-specific emptyCopyByTab mapping and View all imports action');
 assert(libCode.includes("i.status === 'needs_review' || i.status === 'failed'") && libCode.includes('<CountBadge tone="attention">'), 'Library Imports CountBadge counts only needs_review + failed with attention tone');
 assert(!libCode.includes("const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review')"), 'Library no longer groups processing into Imports attention badge');
 assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('getUserMedia') && addScoreCode.includes('readMusicXmlMetadata'), 'AddScore uses real file picker validation, camera capture, and MusicXML inspection');
@@ -234,7 +234,59 @@ assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemai
 assert(reviewCode.includes('setScanPage') && reviewCode.includes('totalPages'), 'RecognitionReview supports multi-page original scan navigation synced to active issue');
 assert(editorCode.includes('saveScoreNotes') && editorCode.includes('returnTo') && editorCode.includes('Retry'), 'Editor persists score notes locally, preserves review return context, and offers Retry on save failure');
 assert(storeCode.includes('transitionKey') && storeCode.includes('setRecognitionIssueStatus') && storeCode.includes('saveScoreNotes'), 'PrototypeStore deduplicates import notifications and persists review/editor state cleanly');
-assert(appShellCode.includes('desktop-add-score'), 'Desktop global toolbar includes secondary + Add score entry');
+
+// Global Action Architecture (Add Score is a global action, never a workspace or page-header primary CTA)
+const extractPageHeader = (code) => {
+  const m = code.match(/^([ \t]*)<PageHeader\b[\s\S]*?\r?\n\1\/>/m);
+  return m ? m[0] : '';
+};
+const practiceHeader = extractPageHeader(practiceHubCode);
+const libraryHeader = extractPageHeader(libCode);
+const importsHeader = extractPageHeader(importsCode);
+
+assert(appShellCode.includes('desktop-add-score') && appShellCode.includes('to="/add-score"'), 'Desktop global toolbar exposes single Add score action navigating to /add-score');
+assert((mobileNavCode.match(/to="\/add-score"/g) || []).length === 1 && mobileNavCode.includes('aria-label="Add score"'), 'Mobile bottom navigation exposes single central Add score Plus trigger navigating to /add-score');
+assert(
+  sidebarCode.includes('to="/practice"') &&
+  sidebarCode.includes('to="/library"') &&
+  sidebarCode.includes('to="/performances"') &&
+  !sidebarCode.includes('/add-score') &&
+  !sidebarCode.includes('/imports'),
+  'Sidebar contains strictly three primary Workspaces (Practice, Repertoire, Preserved Takes)'
+);
+assert(
+  practiceHeader.includes('title="Practice"') &&
+  !practiceHeader.includes('primaryAction') &&
+  !practiceHeader.includes('/add-score') &&
+  practiceHeader.includes('Browse Repertoire'),
+  'Practice PageHeader removes Add score primaryAction while keeping Browse Repertoire secondaryAction'
+);
+assert(
+  libraryHeader.includes('title={headerTitle}') &&
+  !libraryHeader.includes('primaryAction') &&
+  !libraryHeader.includes('repertoire-add-score') &&
+  !libraryHeader.includes('/add-score') &&
+  libraryHeader.includes('repertoire-imports-link'),
+  'Repertoire PageHeader removes Add score primaryAction while keeping Imports secondaryAction'
+);
+assert(
+  importsHeader.includes('title="Imports"') &&
+  !importsHeader.includes('primaryAction') &&
+  !importsHeader.includes('imports-add-score') &&
+  !importsHeader.includes('/add-score') &&
+  !importsCode.includes('Plus'),
+  'Imports PageHeader removes Add score primaryAction and drops unused Plus icon import'
+);
+assert(practiceHubCode.includes('Add your first score') && practiceHubCode.includes('to="/add-score"'), 'Practice zero-score EmptyState preserves Add your first score onboarding CTA');
+assert(libCode.includes('Start with something you love.') && libCode.includes('Trash is empty') && libCode.includes('LibraryEmptyState'), 'Repertoire genuine empty state preserves contextual Add score CTA and Trash distinction');
+assert(
+  /all:\s*\{[\s\S]*?ctaLabel:\s*'Add score'[\s\S]*?ctaTo:\s*'\/add-score'/.test(importsCode) &&
+  /processing:\s*\{[\s\S]*?ctaLabel:\s*'Add score'[\s\S]*?ctaTo:\s*'\/add-score'/.test(importsCode) &&
+  /needs_review:\s*\{[\s\S]*?ctaLabel:\s*'Browse Repertoire'[\s\S]*?ctaTo:\s*'\/library'/.test(importsCode) &&
+  /failed:\s*\{[\s\S]*?ctaLabel:\s*'Browse Repertoire'[\s\S]*?ctaTo:\s*'\/library'/.test(importsCode) &&
+  /completed:\s*\{[\s\S]*?ctaLabel:\s*'Browse Repertoire'[\s\S]*?ctaTo:\s*'\/library'/.test(importsCode),
+  'Imports emptyCopyByTab preserves contextual CTA mapping across all 5 filters (all/processing -> Add score; needs_review/failed/completed -> Browse Repertoire)'
+);
 assert(perfCode.includes('Clear filters') && perfCode.includes('Delete preserved take?'), 'Performances filtered empty state exposes Clear filters and uses preserved take terminology');
 
 const practiceSetupCode = fs.readFileSync('src/pages/PracticeSetup.jsx', 'utf8');

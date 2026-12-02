@@ -816,29 +816,114 @@ async function main() {
         }
       }
       await pressKey('Escape', 'Escape', 27);
-      await new Promise((r) => setTimeout(r, 150));
+      // Wait for Radix Select portal dismissal and react-remove-scroll pointer lock cleanup
+      for (let i = 0; i < 20; i++) {
+        const unlocked = await ev(`(() => {
+          const openSelect = document.querySelector('[data-qa="qa-radix-select-content"][data-state="open"]');
+          return !openSelect && window.getComputedStyle(document.body).pointerEvents !== 'none';
+        })()`);
+        if (unlocked) break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
 
-      // Verify Switch ::after outer pseudo zone really receives pointer click on mobile
+      // Verify Switch ::after outer pseudo zone + center click + disabled non-interactivity on mobile
       if (vp.mobile) {
+        await ev(`(() => {
+          const sw = document.querySelector('[data-qa="qa-switch-off"]');
+          if (sw) sw.scrollIntoView({ block: 'center', behavior: 'instant' });
+        })()`);
+        await new Promise((r) => setTimeout(r, 120));
+
         const swPt = await ev(`(() => {
           const sw = document.querySelector('[data-qa="qa-switch-off"]');
-          sw.scrollIntoView({ block: 'center' });
           const r = sw.getBoundingClientRect();
-          // Click 8px above the visual 20px switch top edge (outside visual 36x20 box, inside 44x44 ::after)
-          return { x: r.left + r.width / 2, y: r.top - 8, before: sw.getAttribute('aria-checked') };
+          const outerX = r.left + r.width / 2;
+          const outerY = r.top - 8;
+          const centerX = r.left + r.width / 2;
+          const centerY = r.top + r.height / 2;
+          const outerTarget = document.elementFromPoint(outerX, outerY);
+          const centerTarget = document.elementFromPoint(centerX, centerY);
+          return {
+            outerX,
+            outerY,
+            centerX,
+            centerY,
+            outerHitSelf: outerTarget === sw || (outerTarget && sw.contains(outerTarget)),
+            centerHitSelf: centerTarget === sw || (centerTarget && sw.contains(centerTarget)),
+            outerTag: outerTarget?.tagName || null,
+            before: sw.getAttribute('aria-checked'),
+          };
         })()`);
-        await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: swPt.x, y: swPt.y });
-        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: swPt.x, y: swPt.y, button: 'left', clickCount: 1 });
-        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: swPt.x, y: swPt.y, button: 'left', clickCount: 1 });
-        await new Promise((r) => setTimeout(r, 150));
+
+        if (!swPt.outerHitSelf || !swPt.centerHitSelf) {
+          throw new Error(`Mobile Switch hit-test blocked at ${vp.w}px: ${JSON.stringify(swPt)}`);
+        }
+
+        // 1. Center click toggles Switch ON, then back OFF
+        await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: swPt.centerX, y: swPt.centerY });
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: swPt.centerX, y: swPt.centerY, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: swPt.centerX, y: swPt.centerY, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 120));
+        const swAfterCenterTap = await ev('document.querySelector("[data-qa=\\"qa-switch-off\\"]").getAttribute("aria-checked")');
+        if (swAfterCenterTap === swPt.before) {
+          throw new Error(`Mobile Switch center hit zone failed to toggle Switch at ${vp.w}px!`);
+        }
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: swPt.centerX, y: swPt.centerY, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: swPt.centerX, y: swPt.centerY, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 120));
+
+        // 2. Outer ::after zone (y=top-8px, outside 36x20 visual track, inside 44x44 ::after) toggles Switch ON, then back OFF
+        await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: swPt.outerX, y: swPt.outerY });
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: swPt.outerX, y: swPt.outerY, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: swPt.outerX, y: swPt.outerY, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 120));
         const swAfterOuterTap = await ev('document.querySelector("[data-qa=\\"qa-switch-off\\"]").getAttribute("aria-checked")');
         if (swAfterOuterTap === swPt.before) {
           throw new Error(`Mobile Switch ::after outer hit zone (y=top-8px) failed to toggle Switch at ${vp.w}px!`);
         }
-        // Toggle back off
-        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: swPt.x, y: swPt.y, button: 'left', clickCount: 1 });
-        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: swPt.x, y: swPt.y, button: 'left', clickCount: 1 });
-        await new Promise((r) => setTimeout(r, 150));
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: swPt.outerX, y: swPt.outerY, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: swPt.outerX, y: swPt.outerY, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 120));
+
+        // 3. Disabled Switch stays non-interactive under mobile pointer tap
+        const disPt = await ev(`(() => {
+          const sw = document.querySelector('[data-qa="qa-switch-disabled"]');
+          sw.scrollIntoView({ block: 'center', behavior: 'instant' });
+          const r = sw.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2, before: sw.getAttribute('aria-checked'), disabled: sw.disabled };
+        })()`);
+        await new Promise((r) => setTimeout(r, 80));
+        await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: disPt.x, y: disPt.y });
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: disPt.x, y: disPt.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: disPt.x, y: disPt.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 100));
+        const disAfter = await ev('document.querySelector("[data-qa=\\"qa-switch-disabled\\"]").getAttribute("aria-checked")');
+        if (!disPt.disabled || disAfter !== disPt.before) {
+          throw new Error(`Disabled mobile Switch toggled unexpectedly at ${vp.w}px!`);
+        }
+
+        // 4. Keyboard Space toggle + visible focus ring verification at mobile viewport
+        await ev('document.querySelector("[data-qa=\\"qa-switch-off\\"]").focus()');
+        await new Promise((r) => setTimeout(r, 80));
+        const mobileFocus = await ev(`(() => {
+          const sw = document.querySelector('[data-qa="qa-switch-off"]');
+          return {
+            active: document.activeElement?.getAttribute('data-qa'),
+            boxShadow: window.getComputedStyle(sw).boxShadow,
+            before: sw.getAttribute('aria-checked'),
+          };
+        })()`);
+        if (mobileFocus.active !== 'qa-switch-off' || !mobileFocus.boxShadow || mobileFocus.boxShadow === 'none') {
+          throw new Error(`Mobile Switch focus ring missing at ${vp.w}px: ${JSON.stringify(mobileFocus)}`);
+        }
+        await pressKey(' ', 'Space', 32);
+        await new Promise((r) => setTimeout(r, 120));
+        const afterSpace = await ev('document.querySelector("[data-qa=\\"qa-switch-off\\"]").getAttribute("aria-checked")');
+        if (afterSpace === mobileFocus.before) {
+          throw new Error(`Mobile Switch Space key failed to toggle at ${vp.w}px!`);
+        }
+        await pressKey(' ', 'Space', 32);
+        await new Promise((r) => setTimeout(r, 120));
       }
 
       // Frame Section 3 (Form Controls) cleanly before screenshot capture

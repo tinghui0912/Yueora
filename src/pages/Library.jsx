@@ -265,14 +265,6 @@ export default function Library() {
             </Link>
           </Button>
         }
-        primaryAction={
-          <Button intent="primary" size="md" asChild>
-            <Link to="/add-score" data-qa="repertoire-add-score">
-              <Plus className="icon-sm" />
-              <span>Add score</span>
-            </Link>
-          </Button>
-        }
       />
 
       {/* 2. Library Views + Collapsible Folders Popover */}
