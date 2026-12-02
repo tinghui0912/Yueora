@@ -247,9 +247,9 @@ assert(inviteCode.includes('in your Repertoire') && !inviteCode.includes('in you
 assert(perfRowCode.includes('no longer in Repertoire') && !perfRowCode.includes('no longer in library'), 'PerformanceRow uses Repertoire terminology');
 
 // -----------------------------------------------------------------------------
-// 8. REPERTOIRE EXPLICIT SELECTION MODE & TOP-RIGHT DECLUTTERING CONTRACTS
+// 8. REPERTOIRE CARD FAVORITE POSITION, PROVENANCE BADGES & SELECTION REFINEMENT
 // -----------------------------------------------------------------------------
-console.log('--- Repertoire Explicit Selection Mode ---');
+console.log('--- Repertoire Card Favorite, Provenance Badges & Selection ---');
 const scoreCardCode = fs.readFileSync('src/components/library/ScoreCard.jsx', 'utf8');
 assert(
   scoreCardCode.includes('selectionMode && onToggleSelect && (') &&
@@ -258,17 +258,31 @@ assert(
   'ScoreCard keeps selection checkboxes completely hidden in normal mode (never revealed by hover or keyboard focus) and renders them only in Select mode'
 );
 assert(
-  scoreCardCode.includes('!selectionMode && score.favorite') &&
-  scoreCardCode.includes('selectionMode && score.favorite') &&
-  scoreCardCode.includes('score-card-favorite'),
-  'ScoreCard avoids competing top-right badges (shows circular favorite pill in normal mode and subtle inline title star during selection mode)'
+  scoreCardCode.includes('score-card-favorite') &&
+  !scoreCardCode.includes('!selectionMode && score.favorite') &&
+  !scoreCardCode.includes('selectionMode && score.favorite'),
+  'ScoreCard keeps Favorite indicator consistently beside the score title across all modes and never places it in the top-right corner'
+);
+assert(
+  scoreCardCode.includes('ScoreProvenanceBadge') &&
+  scoreCardCode.includes('bg-brand-soft') &&
+  scoreCardCode.includes('text-brand-soft-foreground') &&
+  scoreCardCode.includes('border-brand/20') &&
+  scoreCardCode.includes('showSavedBadge') &&
+  scoreCardCode.includes('Shared by ${score.sharedBy}') &&
+  libCode.includes('ScoreProvenanceBadge') &&
+  libCode.includes("showSavedBadge={active !== 'saved'}") &&
+  scoreCardCode.includes('<Button intent="secondary" size="xs" asChild data-qa="score-card-play">') &&
+  libCode.includes('<Button intent="secondary" size="xs" asChild className="shrink-0">'),
+  'ScoreCard and Library share warm brand-tinted neutral provenance badges, hide redundant Saved badges inside Saved view, and use Secondary Button intent for Practice actions'
 );
 assert(
   libCode.includes('selectionMode') &&
   libCode.includes('library-select-toggle') &&
   libCode.includes('unfavoriteScores') &&
-  libCode.includes('visibleIds.has(id)'),
-  'Library provides explicit Select/Cancel selection mode toggle, bulk Favorite/Remove favorite support, and reconciles selection across collection/filter changes'
+  libCode.includes('visibleIds.has(id)') &&
+  !libCode.includes('label="Clear selection"'),
+  'Library uses unified Cancel exit button (zero redundant trailing X button), supports Favorite/Remove favorite, and reconciles selection across scope changes'
 );
 
 // -----------------------------------------------------------------------------

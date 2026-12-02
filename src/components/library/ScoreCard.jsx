@@ -6,21 +6,49 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
-const ownershipLabel = {
-  shared: (s) => `Shared by ${s.sharedBy}`,
-  saved: () => 'Saved',
-  mine: () => null,
+const getProvenanceLabel = (score, showSavedBadge) => {
+  if (!score) return null;
+  if (score.ownership === 'shared') {
+    return score.sharedBy ? `Shared by ${score.sharedBy}` : 'Shared score';
+  }
+  if (score.ownership === 'saved' && showSavedBadge) {
+    return 'Saved';
+  }
+  return null;
 };
+
+/**
+ * ScoreProvenanceBadge — Low-saturation warm brand-tinted neutral badge for Saved / Shared provenance.
+ * Keeps provenance compact and secondary across both Grid and List Repertoire views.
+ */
+export function ScoreProvenanceBadge({ score, showSaved = true }) {
+  const provenanceText = getProvenanceLabel(score, showSaved);
+  if (!provenanceText) return null;
+
+  return (
+    <span
+      data-qa="score-card-provenance-badge"
+      className="inline-flex max-w-full items-center truncate rounded-control border border-brand/20 bg-brand-soft px-2 py-0.5 type-detail font-medium text-brand-soft-foreground"
+    >
+      {provenanceText}
+    </span>
+  );
+}
 
 /**
  * ScoreCard — Repertoire grid item with distinct score details navigation and quick Practice action.
  * Enforces minimum 44x44px touch wrappers for checkboxes on touch devices while preserving planar Design System framing.
  */
-export default function ScoreCard({ score, selected = false, onToggleSelect, selectionMode = false }) {
+export default function ScoreCard({
+  score,
+  selected = false,
+  onToggleSelect,
+  selectionMode = false,
+  showSavedBadge = true,
+}) {
   if (!score) return null;
 
   const isPlayed = score.lastPlayed && score.lastPlayed !== 'never';
-  const sharedText = ownershipLabel[score.ownership]?.(score);
   const perms = getPermissions(score);
 
   return (
@@ -61,27 +89,14 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
           className="h-full w-full object-contain rounded-control border border-line-subtle/40"
         />
 
-        {/* Top Left Ownership Badge */}
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-20 pointer-events-none">
-          {sharedText && (
-            <span className="rounded-control bg-surface-panel px-2 py-0.5 type-metadata text-ink-secondary border border-line-subtle">
-              {sharedText}
-            </span>
-          )}
+        {/* Top Left Ownership / Provenance Badge */}
+        <div className="absolute top-3 left-3 right-14 flex flex-wrap gap-1.5 z-20 pointer-events-none">
+          <ScoreProvenanceBadge score={score} showSaved={showSavedBadge} />
         </div>
 
-        {/* Top Right Primary Control: Favorite pill in browse mode OR Checkbox in Select mode */}
-        <div className="absolute top-1.5 right-1.5 flex items-center z-20 pointer-events-none">
-          {!selectionMode && score.favorite && (
-            <span
-              data-qa="score-card-favorite"
-              className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-panel border border-line-subtle"
-              aria-label="Favorited"
-            >
-              <Star className="icon-xs fill-brand text-brand" />
-            </span>
-          )}
-          {selectionMode && onToggleSelect && (
+        {/* Top Right Area — reserved exclusively for explicit selection mode Checkbox */}
+        {selectionMode && onToggleSelect && (
+          <div className="absolute top-1.5 right-1.5 flex items-center z-20 pointer-events-none">
             <div
               onClick={(e) => {
                 e.stopPropagation();
@@ -96,24 +111,25 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
                 className="bg-surface-panel"
               />
             </div>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Card Content & Musical Metadata */}
       <div className="flex flex-1 flex-col justify-between p-4 space-y-3 pointer-events-none">
         <div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-1.5 min-w-0">
             <h3
               data-qa="score-card-title"
               className="min-w-0 truncate type-panel-title text-ink-primary transition-colors group-hover:text-brand"
             >
               {score.title}
             </h3>
-            {selectionMode && score.favorite && (
+            {score.favorite && (
               <Star
                 data-qa="score-card-favorite"
                 className="icon-xs fill-brand text-brand shrink-0"
+                role="img"
                 aria-label="Favorited"
               />
             )}
@@ -149,7 +165,7 @@ export default function ScoreCard({ score, selected = false, onToggleSelect, sel
             )}
           >
             {perms.canPractice ? (
-              <Button intent="subtle" size="xs" asChild data-qa="score-card-play">
+              <Button intent="secondary" size="xs" asChild data-qa="score-card-play">
                 <Link
                   to={`/score/${score.id}/setup`}
                   aria-label={`Practice ${score.title}`}

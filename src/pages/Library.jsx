@@ -8,7 +8,7 @@ import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import { getScoreQuota, getEffectiveScoreUsage } from '@/lib/commercialEntitlements';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
-import ScoreCard from '@/components/library/ScoreCard';
+import ScoreCard, { ScoreProvenanceBadge } from '@/components/library/ScoreCard';
 import ScorePreview from '@/components/library/ScorePreview';
 import RepertoireGrid from '@/components/library/RepertoireGrid';
 import FoldersPopover from '@/components/library/FoldersPopover';
@@ -497,13 +497,6 @@ export default function Library() {
             >
               <RemoveIcon className="icon-xs" /> {removeLabel}
             </Button>
-            <IconButton
-              icon={X}
-              size="xs"
-              tone="quiet"
-              label="Clear selection"
-              onClick={clearSelect}
-            />
           </div>
         </Notice>
       )}
@@ -571,6 +564,7 @@ export default function Library() {
               selected={selected.includes(s.id)}
               onToggleSelect={toggleSelect}
               selectionMode={selectionMode}
+              showSavedBadge={active !== 'saved'}
             />
           ))}
         </RepertoireGrid>
@@ -579,7 +573,7 @@ export default function Library() {
           {filtered.map((s) => {
             const perms = getPermissions(s);
             const isSelected = selected.includes(s.id);
-            const showListCheckboxes = selectionMode || selected.length > 0;
+            const showListCheckboxes = selectionMode;
             return (
               <InteractiveRow
                 key={s.id}
@@ -610,12 +604,24 @@ export default function Library() {
                     <ScorePreview id={s.id} className="h-full w-full object-contain" />
                   </Surface>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate type-subsection text-ink-primary">{s.title}</p>
-                    <p className="truncate type-metadata text-ink-secondary">
-                      {s.composer} · {s.instrument}
-                    </p>
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <p className="truncate type-subsection text-ink-primary">{s.title}</p>
+                      {s.favorite && (
+                        <Star
+                          data-qa="score-card-favorite"
+                          className="icon-xs fill-brand text-brand shrink-0"
+                          role="img"
+                          aria-label="Favorited"
+                        />
+                      )}
+                    </div>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="truncate type-metadata text-ink-secondary">
+                        {s.composer} · {s.instrument}
+                      </p>
+                      <ScoreProvenanceBadge score={s} showSaved={active !== 'saved'} />
+                    </div>
                   </div>
-                  {s.favorite && <Star className="icon-xs fill-brand text-brand shrink-0" />}
                   <span className="hidden type-metadata text-ink-tertiary sm:block">
                     {s.lastPlayed === 'never' || !s.lastPlayed
                       ? 'Not played yet'
@@ -624,7 +630,7 @@ export default function Library() {
                 </Link>
 
                 {perms.canPractice ? (
-                  <Button intent="subtle" size="xs" asChild className="shrink-0">
+                  <Button intent="secondary" size="xs" asChild className="shrink-0">
                     <Link to={`/score/${s.id}/setup`}>
                       <Play className="icon-xs fill-current" />
                       <span>Practice</span>
