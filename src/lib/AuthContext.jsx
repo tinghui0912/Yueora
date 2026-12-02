@@ -161,12 +161,29 @@ export const AuthProvider = ({ children }) => {
     checkAppState();
   }, [checkAppState]);
 
+  /**
+   * @param {boolean | string} [shouldRedirect=true]
+   */
   const logout = (shouldRedirect = true) => {
     try {
       localStorage.removeItem('yueora_demo_auth');
     } catch (_) {}
     setUser(null);
     setIsAuthenticated(false);
+
+    if (import.meta.env.DEV && !appParams.token) {
+      if (typeof window !== 'undefined') {
+        if (window.location.search.includes('demo=')) {
+          const url = new URL(window.location.href);
+          url.searchParams.delete('demo');
+          window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+        }
+        if (typeof shouldRedirect === 'string' && shouldRedirect.startsWith('/')) {
+          window.location.assign(shouldRedirect);
+        }
+      }
+      return;
+    }
 
     if (shouldRedirect) {
       try {

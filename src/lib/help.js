@@ -23,6 +23,16 @@ export const HELP_CONTENT_TYPES = {
   },
 };
 
+export const HELP_TOPIC_DESCRIPTIONS = {
+  'Getting Started': 'Add your first score, explore the workflow, and begin practicing.',
+  Repertoire: 'Organize folders, favorites, Trash, sharing, and saved scores.',
+  'Imports & Recognition': 'Supported formats, import status, review, and note editing.',
+  Practice: 'Session setup, Microphone/MIDI readiness, rhythm, and insights.',
+  'Preserved Takes': 'Record, preserve, download, comment on, and share takes.',
+  'Account & Billing': 'Account email, MFA security, sessions, plans, and receipts.',
+  Troubleshooting: 'Diagnose scan failures, file uploads, audio/MIDI, and links.',
+};
+
 export const HELP_POPULAR_QUESTIONS = [
   { slug: 'add-first-score', question: 'How do I add my first score?' },
   { slug: 'supported-formats', question: 'Which file formats are supported?' },
@@ -54,6 +64,21 @@ export function sortHelpArticlesForBrowsing(articles = []) {
 export function getPopulatedHelpCategories(categories = [], articles = []) {
   const populated = new Set((articles || []).map((a) => a?.category).filter(Boolean));
   return (categories || []).filter((c) => populated.has(c));
+}
+
+export function getTopicCardsData(categories = [], articles = []) {
+  const counts = new Map();
+  for (const a of articles || []) {
+    if (!a?.category) continue;
+    counts.set(a.category, (counts.get(a.category) || 0) + 1);
+  }
+  return (categories || [])
+    .filter((topic) => (counts.get(topic) || 0) > 0)
+    .map((topic) => ({
+      topic,
+      description: HELP_TOPIC_DESCRIPTIONS[topic] || '',
+      count: counts.get(topic) || 0,
+    }));
 }
 
 export function getTopicArticles(articles = [], topic) {

@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
-import { Search, ChevronRight, LifeBuoy, X } from 'lucide-react';
+import { Search, ChevronRight, LifeBuoy, X, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -12,13 +12,14 @@ import {
   getPopularQuestions,
   getPopulatedHelpCategories,
   getTopicArticles,
+  getTopicCardsData,
+  HELP_TOPIC_DESCRIPTIONS,
   searchHelpArticles,
 } from '@/lib/help';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
-import { Surface } from '@/components/patterns/Surface';
+import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
-import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
 import ContactSupportDialog from '@/components/help/ContactSupportDialog';
 
 export default function Help() {
@@ -27,36 +28,45 @@ export default function Help() {
     () => getPopulatedHelpCategories(helpCategories, helpArticles),
     []
   );
-  const topicParam = searchParams.get('topic');
-  const [query, setQuery] = useState('');
-  const [selectedTopic, setSelectedTopic] = useState(
-    populatedCategories[0] || 'Getting Started'
+  const topicCards = useMemo(
+    () => getTopicCardsData(helpCategories, helpArticles),
+    []
   );
-  const [supportOpen, setSupportOpen] = useState(false);
 
-  const active = populatedCategories.includes(topicParam)
-    ? topicParam
-    : (populatedCategories.includes(selectedTopic) ? selectedTopic : (populatedCategories[0] || 'Getting Started'));
+  const topicParam = searchParams.get('topic');
+  const contactParam = searchParams.get('contact');
+  const activeTopic = populatedCategories.includes(topicParam) ? topicParam : null;
+
+  const [query, setQuery] = useState('');
+  const [supportOpen, setSupportOpen] = useState(contactParam === 'support');
+
+  useEffect(() => {
+    if (contactParam === 'support') {
+      setSupportOpen(true);
+    }
+  }, [contactParam]);
+
+  const handleSupportOpenChange = (nextOpen) => {
+    setSupportOpen(nextOpen);
+    if (!nextOpen && searchParams.get('contact')) {
+      const next = new URLSearchParams(searchParams);
+      next.delete('contact');
+      setSearchParams(next, { replace: true });
+    }
+  };
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
 
   const popularQuestions = useMemo(() => getPopularQuestions(helpArticles), []);
-  const topicArticles = useMemo(() => getTopicArticles(helpArticles, active), [active]);
+  const topicArticles = useMemo(
+    () => (activeTopic ? getTopicArticles(helpArticles, activeTopic) : []),
+    [activeTopic]
+  );
   const searchResults = useMemo(
     () => (isSearching ? searchHelpArticles(helpArticles, trimmedQuery) : []),
     [isSearching, trimmedQuery]
   );
-
-  const handleSelectTopic = (topic) => {
-    setSelectedTopic(topic);
-    if (isSearching) setQuery('');
-    if (searchParams.get('topic')) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('topic');
-      setSearchParams(next, { replace: true });
-    }
-  };
 
   const handleClearSearch = () => {
     setQuery('');
@@ -64,10 +74,10 @@ export default function Help() {
 
   return (
     <PublicShell>
-      <AppPage size="form" className="pt-28 md:pt-32 pb-12" data-qa="help-center-page">
+      <AppPage size="standard" className="pt-28 md:pt-32 pb-16" data-qa="help-center-page">
         <header>
           <h1 className="type-page-title text-ink-primary">Help &amp; Support</h1>
-          <p className="mt-1.5 type-body text-ink-secondary">
+          <p className="mt-2 max-w-2xl type-body text-ink-secondary">
             Find answers, learn how Yueora works, and get help when you need it.
           </p>
         </header>
@@ -152,17 +162,33 @@ export default function Help() {
 
                 <div data-qa="help-empty-topics-fallback">
                   <h3 className="type-caption text-ink-tertiary">Browse by Topic</h3>
-                  <FilterTabs className="mt-2.5" aria-label="Help topics">
-                    {populatedCategories.map((c) => (
-                      <FilterTab
-                        key={c}
-                        active={false}
-                        onClick={() => handleSelectTopic(c)}
+                  <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    {topicCards.map((topicItem) => (
+                      <Surface
+                        key={topicItem.topic}
+                        interactive
+                        padding="md"
+                        className="relative flex flex-col justify-between gap-4"
+                        data-qa="help-topic-card"
                       >
-                        {c}
-                      </FilterTab>
+                        <StretchedSurfaceLink
+                          to={`/help?topic=${encodeURIComponent(topicItem.topic)}`}
+                          aria-label={`${topicItem.topic} (${topicItem.count} ${topicItem.count === 1 ? 'article' : 'articles'})`}
+                          onClick={handleClearSearch}
+                        />
+                        <div className="space-y-1">
+                          <h4 className="type-subsection text-ink-primary">{topicItem.topic}</h4>
+                          <p className="type-body-small text-ink-secondary">{topicItem.description}</p>
+                        </div>
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="type-metadata text-ink-tertiary">
+                            {topicItem.count} {topicItem.count === 1 ? 'article' : 'articles'}
+                          </span>
+                          <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+                        </div>
+                      </Surface>
                     ))}
-                  </FilterTabs>
+                  </div>
                 </div>
               </div>
             ) : (
@@ -196,8 +222,62 @@ export default function Help() {
               </Surface>
             )}
           </section>
+        ) : activeTopic ? (
+          <section className="mt-8 space-y-6" aria-labelledby="help-selected-topic-heading" data-qa="help-topic-detail">
+            <div>
+              <Button intent="quiet" size="sm" asChild className="-ml-2">
+                <Link to="/help" data-qa="help-back-all-topics">
+                  <ArrowLeft aria-hidden="true" />
+                  <span>All topics</span>
+                </Link>
+              </Button>
+              <div className="mt-2 flex flex-wrap items-baseline justify-between gap-2">
+                <div>
+                  <h2 id="help-selected-topic-heading" className="type-section-title text-ink-primary">
+                    {activeTopic}
+                  </h2>
+                  {HELP_TOPIC_DESCRIPTIONS[activeTopic] && (
+                    <p className="mt-1 type-body-small text-ink-secondary">
+                      {HELP_TOPIC_DESCRIPTIONS[activeTopic]}
+                    </p>
+                  )}
+                </div>
+                <span className="type-metadata text-ink-tertiary" data-qa="help-selected-topic-count">
+                  {topicArticles.length} {topicArticles.length === 1 ? 'article' : 'articles'}
+                </span>
+              </div>
+            </div>
+
+            <Surface asChild divided data-qa="help-topic-articles">
+              <ul>
+                {topicArticles.map((a) => {
+                  const typeMeta = getHelpContentTypeMeta(a);
+                  return (
+                    <li key={a.slug}>
+                      <InteractiveRow asChild>
+                        <Link
+                          to={`/help/${a.slug}`}
+                          className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
+                          data-qa="help-article-link"
+                        >
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-2">
+                              <span className="type-body-small font-medium text-ink-primary">{a.title}</span>
+                              <Badge variant="outline">{typeMeta.label}</Badge>
+                            </span>
+                            <span className="mt-1 block type-body-small text-ink-secondary">{a.excerpt}</span>
+                          </span>
+                          <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+                        </Link>
+                      </InteractiveRow>
+                    </li>
+                  );
+                })}
+              </ul>
+            </Surface>
+          </section>
         ) : (
-          <div className="mt-8 space-y-10">
+          <div className="mt-10 space-y-12">
             {popularQuestions.length > 0 && (
               <section aria-labelledby="help-popular-heading" data-qa="help-popular-questions">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -206,7 +286,7 @@ export default function Help() {
                   </h2>
                   <span className="type-metadata text-ink-tertiary">Curated quick answers</span>
                 </div>
-                <Surface asChild divided className="mt-2.5">
+                <Surface asChild divided className="mt-3">
                   <ul>
                     {popularQuestions.map((item) => {
                       const typeMeta = getHelpContentTypeMeta(item.article);
@@ -218,9 +298,9 @@ export default function Help() {
                               className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
                               data-qa="help-popular-link"
                             >
-                              <span className="min-w-0 flex flex-wrap items-center gap-2">
+                              <span className="min-w-0 flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
                                 <span className="type-body-small font-medium text-ink-primary">{item.question}</span>
-                                <Badge variant="outline">{typeMeta.label}</Badge>
+                                <span className="type-metadata text-ink-tertiary">{typeMeta.label}</span>
                               </span>
                               <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
                             </Link>
@@ -234,72 +314,70 @@ export default function Help() {
             )}
 
             <section aria-labelledby="help-topics-heading" data-qa="help-browse-topics">
-              <h2 id="help-topics-heading" className="type-caption text-ink-tertiary">
-                Browse by Topic
-              </h2>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 id="help-topics-heading" className="type-caption text-ink-tertiary">
+                  Browse by Topic
+                </h2>
+                <span className="type-metadata text-ink-tertiary">
+                  {topicCards.length} topics · {helpArticles.length} articles
+                </span>
+              </div>
 
-              <FilterTabs className="mt-2.5" aria-label="Help topics">
-                {populatedCategories.map((c) => (
-                  <FilterTab
-                    key={c}
-                    active={active === c}
-                    onClick={() => handleSelectTopic(c)}
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4" data-qa="help-topic-grid">
+                {topicCards.map((topicItem) => (
+                  <Surface
+                    key={topicItem.topic}
+                    interactive
+                    padding="md"
+                    className="relative flex flex-col justify-between gap-4"
+                    data-qa="help-topic-card"
+                    data-topic={topicItem.topic}
                   >
-                    {c}
-                  </FilterTab>
+                    <StretchedSurfaceLink
+                      to={`/help?topic=${encodeURIComponent(topicItem.topic)}`}
+                      aria-label={`${topicItem.topic} (${topicItem.count} ${topicItem.count === 1 ? 'article' : 'articles'})`}
+                      data-qa="help-topic-card-link"
+                    />
+                    <div className="space-y-1.5">
+                      <h3 className="type-subsection text-ink-primary">{topicItem.topic}</h3>
+                      <p className="type-body-small text-ink-secondary">{topicItem.description}</p>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="type-metadata text-ink-tertiary" data-qa="help-topic-card-count">
+                        {topicItem.count} {topicItem.count === 1 ? 'article' : 'articles'}
+                      </span>
+                      <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+                    </div>
+                  </Surface>
                 ))}
-              </FilterTabs>
-
-              <Surface asChild divided className="mt-4" data-qa="help-topic-articles">
-                <ul>
-                  {topicArticles.map((a) => {
-                    const typeMeta = getHelpContentTypeMeta(a);
-                    return (
-                      <li key={a.slug}>
-                        <InteractiveRow asChild>
-                          <Link
-                            to={`/help/${a.slug}`}
-                            className="flex w-full items-center gap-3 px-4 py-3.5 text-left"
-                            data-qa="help-article-link"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="flex flex-wrap items-center gap-2">
-                                <span className="type-body-small font-medium text-ink-primary">{a.title}</span>
-                                <Badge variant="outline">{typeMeta.label}</Badge>
-                              </span>
-                              <span className="mt-1 block type-body-small text-ink-secondary">{a.excerpt}</span>
-                            </span>
-                            <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
-                          </Link>
-                        </InteractiveRow>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </Surface>
+              </div>
             </section>
           </div>
         )}
 
-        <Surface className="mt-10" padding="md" data-qa="help-contact-box">
-          <h2 className="type-section-title text-ink-primary">Still need help?</h2>
-          <p className="mt-1 type-body-small text-ink-secondary">
-            Reach out and we’ll get back to you.
-          </p>
-          <Button
-            intent="secondary"
-            size="md"
-            className="mt-4"
-            onClick={() => setSupportOpen(true)}
-            data-qa="help-contact-support"
-          >
-            <LifeBuoy aria-hidden="true" />
-            <span>Contact support</span>
-          </Button>
+        <Surface className="mt-12" padding="md" data-qa="help-contact-box">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <div>
+              <h2 className="type-section-title text-ink-primary">Still need help?</h2>
+              <p className="mt-1 type-body-small text-ink-secondary">
+                Our team is here to help.
+              </p>
+            </div>
+            <Button
+              intent="secondary"
+              size="md"
+              className="shrink-0 self-start sm:self-auto"
+              onClick={() => setSupportOpen(true)}
+              data-qa="help-contact-support"
+            >
+              <LifeBuoy aria-hidden="true" />
+              <span>Contact Support</span>
+            </Button>
+          </div>
         </Surface>
       </AppPage>
 
-      <ContactSupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
+      <ContactSupportDialog open={supportOpen} onOpenChange={handleSupportOpenChange} />
     </PublicShell>
   );
 }

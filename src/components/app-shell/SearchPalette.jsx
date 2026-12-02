@@ -34,7 +34,7 @@ const commands = [
   { label: 'Practice History', path: '/practice/history', icon: Clock },
   { label: 'Open Notifications', path: '/notifications', icon: Bell },
   { label: 'Open Settings', path: '/settings', icon: Settings },
-  { label: 'Help & Guides', path: '/help', icon: HelpCircle },
+  { label: 'Help & Support', path: '/help', icon: HelpCircle },
 ];
 
 /**

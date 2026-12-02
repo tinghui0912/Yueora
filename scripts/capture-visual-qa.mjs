@@ -270,7 +270,9 @@ const TARGETS = [
   { name: 'pricing-390', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'about-1440', category: 'Public', path: '/about', w: 1440, h: 900 },
   { name: 'help-1440', category: 'Public', path: '/help', w: 1440, h: 900 },
+  { name: 'help-1024', category: 'Public', path: '/help', w: 1024, h: 768 },
   { name: 'help-390', category: 'Public', path: '/help', w: 390, h: 844 },
+  { name: 'help-320', category: 'Public', path: '/help', w: 320, h: 568 },
   { name: 'help-article-1440', category: 'Public', path: '/help/change-plan', w: 1440, h: 900 },
   { name: 'help-article-390', category: 'Public', path: '/help/change-plan', w: 390, h: 844 },
   { name: 'login-desktop', category: 'Public', path: '/login', w: 1440, h: 900 },
@@ -3535,44 +3537,75 @@ async function verifyPageStructure(client, baseUrl) {
   }
   console.log(`  ✓ Settings Page: canonical 16px Surface card verified (radius=${settingsData.radius}px, border=${settingsData.borderWidth}px, padding=${settingsData.paddingLeft}px).`);
 
-  // 3b. Help Center Information Architecture, Search, Topics & Article Detail Verification (1440px)
+  // 3b. Help Center IA, Topic Cards, Responsive Layouts, Global Navigation & Auth States
+  // Test logged-out state cleanly first by clearing dev demo auth
+  await ev(`localStorage.removeItem('yueora_demo_auth')`);
   await navigateAndWait(`${baseUrl}/help`);
-  const helpHomeState = await ev(`(() => {
+  const helpHomeLoggedOut = await ev(`(() => {
     const h1 = document.querySelector('h1')?.textContent?.trim();
+    const pageContainer = document.querySelector('[data-qa="help-center-page"]');
     const popularLinks = Array.from(document.querySelectorAll('[data-qa="help-popular-link"]'));
-    const topicTabs = Array.from(document.querySelectorAll('[aria-label="Help topics"] button'));
+    const topicCards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
+    const cardTop0 = topicCards[0] ? Math.round(topicCards[0].getBoundingClientRect().top) : 0;
+    const firstRowCols = topicCards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - cardTop0) < 15).length;
     const contactBtn = document.querySelector('[data-qa="help-contact-support"]');
     return {
       h1,
+      containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
       popularCount: popularLinks.length,
-      popularHrefs: popularLinks.map((a) => a.getAttribute('href')),
-      topicNames: topicTabs.map((b) => b.textContent.trim()),
+      topicCards: topicCards.map((c) => ({
+        topic: c.getAttribute('data-topic'),
+        countText: c.querySelector('[data-qa="help-topic-card-count"]')?.textContent?.trim() || '',
+      })),
+      firstRowCols,
       hasContactBtn: !!contactBtn,
+      hasPublicHelpNav: Boolean(document.querySelector('[data-qa="public-desktop-help-link"]')),
+      hasPublicAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
+      hasLoginLink: Boolean(document.querySelector('header a[href="/login"]')),
+      footerHelpText: document.querySelector('[data-qa="public-footer-help-link"]')?.textContent?.trim() || null,
     };
   })()`);
+  const totalCardArticles = helpHomeLoggedOut.topicCards.reduce(
+    (sum, item) => sum + (parseInt(item.countText, 10) || 0),
+    0
+  );
   if (
-    helpHomeState.h1 !== 'Help & Support' ||
-    helpHomeState.popularCount < 3 ||
-    helpHomeState.popularCount > 5 ||
-    helpHomeState.topicNames.length !== 7 ||
-    !helpHomeState.topicNames.includes('Troubleshooting') ||
-    !helpHomeState.hasContactBtn
+    helpHomeLoggedOut.h1 !== 'Help & Support' ||
+    helpHomeLoggedOut.containerWidth < 900 ||
+    helpHomeLoggedOut.popularCount !== 5 ||
+    helpHomeLoggedOut.topicCards.length !== 7 ||
+    helpHomeLoggedOut.firstRowCols !== 3 ||
+    totalCardArticles !== 40 ||
+    !helpHomeLoggedOut.hasContactBtn ||
+    !helpHomeLoggedOut.hasPublicHelpNav ||
+    helpHomeLoggedOut.hasPublicAccountTrigger ||
+    !helpHomeLoggedOut.hasLoginLink ||
+    helpHomeLoggedOut.footerHelpText !== 'Help & Support'
   ) {
-    throw new Error(`Help Center home IA check failed: ${JSON.stringify(helpHomeState)}`);
+    throw new Error(`Help Center logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
 
-  // Test topic switching -> Troubleshooting
-  await ev(`(() => {
-    const tab = Array.from(document.querySelectorAll('[aria-label="Help topics"] button')).find((b) => b.textContent.trim() === 'Troubleshooting');
-    tab?.click();
-  })()`);
-  await new Promise((r) => setTimeout(r, 150));
-  const tsTabArticles = await ev(`Array.from(document.querySelectorAll('[data-qa="help-topic-articles"] [data-qa="help-article-link"]')).map((a) => a.innerText)`);
-  if (tsTabArticles.length < 4 || !tsTabArticles.some((t) => t.includes('Troubleshooting'))) {
-    throw new Error(`Help Troubleshooting tab check failed: ${JSON.stringify(tsTabArticles)}`);
+  // Click Topic Card ("Troubleshooting") -> navigates cleanly via ?topic= and supports All topics return
+  await ev(`document.querySelector('[data-qa="help-topic-card"][data-topic="Troubleshooting"] a')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const tsTopicState = await ev(`({
+    search: window.location.search,
+    heading: document.querySelector('#help-selected-topic-heading')?.textContent?.trim(),
+    articles: Array.from(document.querySelectorAll('[data-qa="help-topic-articles"] [data-qa="help-article-link"]')).map((a) => a.innerText),
+    hasAllTopicsBack: Boolean(document.querySelector('[data-qa="help-back-all-topics"]')),
+  })`);
+  if (
+    !tsTopicState.search.includes('Troubleshooting') ||
+    tsTopicState.heading !== 'Troubleshooting' ||
+    tsTopicState.articles.length < 4 ||
+    !tsTopicState.hasAllTopicsBack
+  ) {
+    throw new Error(`Help Troubleshooting topic drilldown check failed: ${JSON.stringify(tsTopicState)}`);
   }
+  await ev(`document.querySelector('[data-qa="help-back-all-topics"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
 
-  // Test global search across categories/types using body/file-size keyword ("50 MB") + unmatched recovery
+  // Test global search across categories/types using body/file-size keyword ("50 MB") + empty state recovery
   await ev(`(() => {
     const input = document.querySelector('#help-search-input');
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -3588,7 +3621,6 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`Help global multi-type search check failed: ${JSON.stringify(helpSearchHits)}`);
   }
 
-  // Test empty search state & fallback topic click recovery
   await ev(`(() => {
     const input = document.querySelector('#help-search-input');
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -3602,15 +3634,68 @@ async function verifyPageStructure(client, baseUrl) {
   }
   await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
   await new Promise((r) => setTimeout(r, 150));
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-popular-questions"]'))`))) {
-    throw new Error('Help clear search button failed to restore Popular Questions & Topic browsing');
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-topic-grid"]'))`))) {
+    throw new Error('Help clear search button failed to restore Popular Questions & 7 Topic Cards');
   }
 
-  // Test Contact support dialog opening
-  await ev(`document.querySelector('[data-qa="help-contact-support"]')?.click()`);
+  // Test authenticated UserAccountMenu on PublicShell (/help?demo=true) + Sign out
+  await navigateAndWait(`${baseUrl}/help?demo=true`);
+  const helpAuthDesktop = await ev(`(() => ({
+    hasAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
+    hasOpenYueora: Boolean(document.querySelector('[data-qa="public-open-yueora-link"]')),
+    hasLoginLink: Boolean(document.querySelector('header a[href="/login"]')),
+  }))()`);
+  if (!helpAuthDesktop.hasAccountTrigger || !helpAuthDesktop.hasOpenYueora || helpAuthDesktop.hasLoginLink) {
+    throw new Error(`Authenticated /help PublicHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
+  }
+  const acctTriggerCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="public-account-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!acctTriggerCenter) throw new Error('public-account-trigger bounding box missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 250));
+  const acctMenuText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
+  if (!acctMenuText.includes('Account') || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
+    throw new Error(`Public UserAccountMenu items check failed: ${acctMenuText}`);
+  }
+  // Verify Sign out transitions cleanly back to logged-out /help state
+  await ev(`document.querySelector('[data-qa="public-signout-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const postLogoutState = await ev(`({
+    hasAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
+    hasLoginLink: Boolean(document.querySelector('header a[href="/login"]')),
+    url: window.location.pathname + window.location.search,
+  })`);
+  if (postLogoutState.hasAccountTrigger || !postLogoutState.hasLoginLink) {
+    throw new Error(`Public UserAccountMenu logout check failed: ${JSON.stringify(postLogoutState)}`);
+  }
+
+  // Test Authenticated AppShell Global Help Menu (Desktop toolbar -> Help & Support + Contact Support)
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+  const helpBtnCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="desktop-help-menu-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!helpBtnCenter) throw new Error('AppShell desktop-help-menu-trigger missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpBtnCenter.x, y: helpBtnCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpBtnCenter.x, y: helpBtnCenter.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 200));
-  const dialogHasEmail = await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg') && document.querySelector('#support-email'))`);
-  if (!dialogHasEmail) throw new Error('Help Contact support dialog fields missing');
+  const desktopHelpMenuState = await ev(`({
+    expanded: document.querySelector('[data-qa="desktop-help-menu-trigger"]')?.getAttribute('aria-expanded'),
+    hasHelpLink: Boolean(document.querySelector('[data-qa="global-help-support-link"]')),
+    hasContactItem: Boolean(document.querySelector('[data-qa="global-contact-support-item"]')),
+  })`);
+  if (desktopHelpMenuState.expanded !== 'true' || !desktopHelpMenuState.hasHelpLink || !desktopHelpMenuState.hasContactItem) {
+    throw new Error(`AppShell desktop Help dropdown failed: ${JSON.stringify(desktopHelpMenuState)}`);
+  }
+  // Open Contact Support dialog directly from AppShell dropdown, then Escape to close
+  await ev(`document.querySelector('[data-qa="global-contact-support-item"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg'))`))) {
+    throw new Error('AppShell global Contact Support dialog failed to open');
+  }
   await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
   await new Promise((r) => setTimeout(r, 150));
 
@@ -3645,7 +3730,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (guideDetail.typeBadge !== 'Guide' || !guideDetail.hasPrereqs || guideDetail.stepCount < 3) {
     throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
   }
-  console.log('  ✓ Help Center IA: 7 topics, Popular Questions, cross-type search, empty recovery, Guide steps, Troubleshooting structure & Contact support dialog verified.');
+  console.log('  ✓ Help Center IA: 7 Topic Cards (3 cols, 40 live articles), Popular Questions, cross-type search, auth UserAccountMenu on PublicShell, logout, and AppShell global Help menu verified.');
 
   // 4. Mobile Navigation & Header Feature Reachability (390px)
   await S('Emulation.setDeviceMetricsOverride', {
@@ -3716,11 +3801,13 @@ async function verifyPageStructure(client, baseUrl) {
   // 5. Mobile Header Feature Reachability (390px)
   const mobileHeaderData = await ev(`(() => {
     const searchTrigger = document.querySelector('[data-qa="mobile-search-trigger"]');
+    const helpTrigger = document.querySelector('[data-qa="mobile-help-menu-trigger"]');
     const notifLink = document.querySelector('[data-qa="mobile-notifications-link"]');
     const notifBadge = document.querySelector('[data-qa="mobile-notification-badge"]');
     const accountTrigger = document.querySelector('[data-qa="mobile-account-trigger"]');
     return {
       hasSearch: !!searchTrigger,
+      hasHelp: !!helpTrigger,
       hasNotif: !!notifLink,
       hasBadge: !!notifBadge,
       hasAccount: !!accountTrigger,
@@ -3728,11 +3815,30 @@ async function verifyPageStructure(client, baseUrl) {
   })()`);
 
   if (!mobileHeaderData.hasSearch) throw new Error('Mobile header missing search trigger [data-qa="mobile-search-trigger"]');
+  if (!mobileHeaderData.hasHelp) throw new Error('Mobile header missing help menu trigger [data-qa="mobile-help-menu-trigger"]');
   if (!mobileHeaderData.hasNotif) throw new Error('Mobile header missing notifications link [data-qa="mobile-notifications-link"]');
   if (!mobileHeaderData.hasBadge) throw new Error('Mobile header missing notification badge [data-qa="mobile-notification-badge"]');
   if (!mobileHeaderData.hasAccount) throw new Error('Mobile header missing account trigger [data-qa="mobile-account-trigger"]');
 
-  // Click mobile account menu to verify Account, Help, and Sign out reachability
+  // Open mobile Help menu to verify Help & Support + Contact Support reachability, then Escape
+  const mobileHelpCoords = await ev(`(() => {
+    const btn = document.querySelector('[data-qa="mobile-help-menu-trigger"]');
+    const r = btn?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (mobileHelpCoords) {
+    await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: mobileHelpCoords.x, y: mobileHelpCoords.y, button: 'left', clickCount: 1 });
+    await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mobileHelpCoords.x, y: mobileHelpCoords.y, button: 'left', clickCount: 1 });
+    await new Promise((r) => setTimeout(r, 250));
+    const mHelpText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
+    if (!mHelpText.includes('Help & Support') || !mHelpText.includes('Contact Support')) {
+      throw new Error(`Mobile AppShell Help dropdown missing items: ${mHelpText}`);
+    }
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+  }
+
+  // Click mobile account menu to verify Account, Help & Support, and Sign out reachability
   const accountTriggerCoords = await ev(`(() => {
     const btn = document.querySelector('[data-qa="mobile-account-trigger"]');
     if (!btn) return null;
@@ -3748,7 +3854,7 @@ async function verifyPageStructure(client, baseUrl) {
       const text = document.body.innerText;
       return {
         hasAccountLink: text.includes('Account'),
-        hasHelpLink: text.includes('Help'),
+        hasHelpLink: text.includes('Help & Support'),
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
       };
     })()`);
@@ -3756,13 +3862,74 @@ async function verifyPageStructure(client, baseUrl) {
     if (!menuItems.hasAccountLink || !menuItems.hasHelpLink || !menuItems.hasSignout) {
       throw new Error(`Mobile account menu items missing: Account=${menuItems.hasAccountLink}, Help=${menuItems.hasHelpLink}, Signout=${menuItems.hasSignout}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications with badge, Account menu with Account, Help, and Sign out.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Help menu, Notifications with badge, Account menu with Account, Help & Support, and Sign out.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await new Promise((r) => setTimeout(r, 200));
   }
+
+  // 5b. Public Mobile Header Account + Hamburger Non-Overlap & PublicMobileMenu Help Link (390px & 320px)
+  await navigateAndWait(`${baseUrl}/pricing?demo=true`);
+  const pubMobAuth = await ev(`(() => {
+    const acct = document.querySelector('[data-qa="public-account-trigger"]');
+    const burger = document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]');
+    const rA = acct?.getBoundingClientRect();
+    const rB = burger?.getBoundingClientRect();
+    return {
+      hasAcct: Boolean(acct),
+      hasBurger: Boolean(burger),
+      rA: rA ? { left: Math.round(rA.left), right: Math.round(rA.right) } : null,
+      rB: rB ? { left: Math.round(rB.left), right: Math.round(rB.right) } : null,
+      noOverlap: Boolean(rA && rB && rA.right <= rB.left + 1),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  })()`);
+  if (!pubMobAuth.hasAcct || !pubMobAuth.hasBurger || !pubMobAuth.noOverlap || pubMobAuth.overflow) {
+    throw new Error(`Public mobile authenticated header check failed: ${JSON.stringify(pubMobAuth)}`);
+  }
+  await ev(`document.querySelector('header button[aria-label="Open menu"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const mobHelpLinkVisible = await ev(`Boolean(document.querySelector('[data-qa="public-mobile-help-link"]'))`);
+  if (!mobHelpLinkVisible) throw new Error('PublicMobileMenu missing Help & Support link [data-qa="public-mobile-help-link"]');
+  await ev(`document.querySelector('[data-qa="public-mobile-help-link"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const mobHelpNav = await ev(`({
+    path: window.location.pathname,
+    menuClosed: document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')?.getAttribute('aria-expanded') === 'false',
+    firstRowCols: (() => {
+      const cards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
+      const t0 = cards[0] ? Math.round(cards[0].getBoundingClientRect().top) : 0;
+      return cards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - t0) < 15).length;
+    })(),
+  })`);
+  if (mobHelpNav.path !== '/help' || !mobHelpNav.menuClosed || mobHelpNav.firstRowCols !== 1) {
+    throw new Error(`PublicMobileMenu Help navigation check failed: ${JSON.stringify(mobHelpNav)}`);
+  }
+
+  // 320px Help Center & Troubleshooting overflow guard
+  await S('Emulation.setDeviceMetricsOverride', {
+    width: 320,
+    height: 568,
+    deviceScaleFactor: 1,
+    mobile: true,
+    dontSetVisibleSize: false,
+  });
+  await navigateAndWait(`${baseUrl}/help`);
+  const help320 = await ev(`({
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    cardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
+  })`);
+  if (help320.overflow || help320.cardCount !== 7) {
+    throw new Error(`320px Help Center check failed: ${JSON.stringify(help320)}`);
+  }
+  await navigateAndWait(`${baseUrl}/help/recognition-failure`);
+  const helpTs320Overflow = await ev(`document.documentElement.scrollWidth > document.documentElement.clientWidth`);
+  if (helpTs320Overflow) {
+    throw new Error('320px HelpArticle Troubleshooting page caused horizontal overflow');
+  }
+  console.log('  ✓ Public Mobile Help navigation, authenticated mobile PublicHeader non-overlap, and 320px zero-overflow verified.');
 
   // 6. Responsive Breakpoint md (768px)
   await S('Emulation.setDeviceMetricsOverride', {

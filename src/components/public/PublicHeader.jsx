@@ -3,7 +3,9 @@ import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicMobileMenu from '@/components/external/PublicMobileMenu';
+import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 import Logo from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 
@@ -18,11 +20,14 @@ import { Button } from '@/components/ui/button';
  * - header-owned expanding mobile dropdown panel
  */
 export default function PublicHeader() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
+  const account = usePrototypeStore((s) => s.account);
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
+
+  const isHelp = location.pathname === '/help' || location.pathname.startsWith('/help/');
 
   useEffect(() => {
     const handleScroll = () => {
@@ -63,24 +68,24 @@ export default function PublicHeader() {
 
         {/* Primary Navigation — Focused on understanding the product */}
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-8 lg:gap-9 md:flex">
+          <div className="hidden items-center gap-4 lg:gap-7 xl:gap-8 md:flex">
             {isHome ? (
               <>
                 <a
                   href="#lifecycle"
-                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   The Lifecycle
                 </a>
                 <a
                   href="#practice"
-                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Practice
                 </a>
                 <a
                   href="#repertoire"
-                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Repertoire
                 </a>
@@ -89,19 +94,19 @@ export default function PublicHeader() {
               <>
                 <Link
                   to="/#lifecycle"
-                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   The Lifecycle
                 </Link>
                 <Link
                   to="/#practice"
-                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Practice
                 </Link>
                 <Link
                   to="/#repertoire"
-                  className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Repertoire
                 </Link>
@@ -110,16 +115,27 @@ export default function PublicHeader() {
 
             <Link
               to="/about"
-              className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
             >
               About
             </Link>
 
             <Link
               to="/pricing"
-              className="type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
             >
               Pricing
+            </Link>
+
+            <Link
+              to="/help"
+              aria-current={isHelp ? 'page' : undefined}
+              data-qa="public-desktop-help-link"
+              className={`whitespace-nowrap type-body-small transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full ${
+                isHelp ? 'font-medium text-brand' : 'text-ink-secondary'
+              }`}
+            >
+              Help &amp; Support
             </Link>
           </div>
 
@@ -128,13 +144,22 @@ export default function PublicHeader() {
           {/* Action Area — UGC desktop Nav CTA scale: 40px high, 20px padding */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {isAuthenticated ? (
-              <span className="hidden sm:inline-flex shrink-0">
-                <Button asChild intent="primary" size="lg">
-                  <Link to="/practice">
-                    Open Yueora
-                  </Link>
-                </Button>
-              </span>
+              <>
+                <span className="hidden sm:inline-flex shrink-0">
+                  <Button asChild intent="primary" size="lg">
+                    <Link to="/practice" data-qa="public-open-yueora-link">
+                      Open Yueora
+                    </Link>
+                  </Button>
+                </span>
+                <UserAccountMenu
+                  user={user}
+                  account={account}
+                  logout={logout}
+                  testId="public-account-trigger"
+                  signOutTestId="public-signout-button"
+                />
+              </>
             ) : (
               <>
                 <span className="hidden md:inline-flex shrink-0">

@@ -22,10 +22,12 @@ import {
 import { helpArticles, helpCategories, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
 import {
   HELP_CONTENT_TYPES,
+  HELP_TOPIC_DESCRIPTIONS,
   getHelpContentType,
   getPopularQuestions,
   getPopulatedHelpCategories,
   getTopicArticles,
+  getTopicCardsData,
   searchHelpArticles,
 } from '../src/lib/help.js';
 
@@ -203,7 +205,13 @@ const helpCode = fs.readFileSync('src/pages/Help.jsx', 'utf8');
 const reviewCode = fs.readFileSync('src/pages/RecognitionReview.jsx', 'utf8');
 assert(settingsCode.includes('<NavLink') && !settingsCode.includes('SegmentedControl'), 'Settings keeps route NavLink navigation outside SegmentedControl');
 assert(importsCode.includes('<FilterTabs') && !importsCode.includes('SegmentedControl'), 'Imports retains FilterTabs independently');
-assert(helpCode.includes('<FilterTabs') && !helpCode.includes('SegmentedControl'), 'Help retains FilterTabs independently');
+assert(
+  helpCode.includes('getTopicCardsData') &&
+  helpCode.includes('StretchedSurfaceLink') &&
+  helpCode.includes('size="standard"') &&
+  !helpCode.includes('SegmentedControl'),
+  'Help Center uses standard AppPage width and 7 independent Topic Cards instead of FilterTabs or SegmentedControl'
+);
 assert(notifCode.includes('<FilterTabs') && !notifCode.includes('SegmentedControl'), 'Notifications retains FilterTabs independently');
 assert(reviewCode.includes('<Tabs') && !reviewCode.includes('SegmentedControl'), 'RecognitionReview keeps Radix Tabs mobile view toggle');
 
@@ -728,6 +736,22 @@ assert(
 );
 
 const helpArticleCode = fs.readFileSync('src/pages/HelpArticle.jsx', 'utf8');
+const publicHeaderCode = fs.readFileSync('src/components/public/PublicHeader.jsx', 'utf8');
+const publicMobileMenuCode = fs.readFileSync('src/components/external/PublicMobileMenu.jsx', 'utf8');
+const publicFooterCode = fs.readFileSync('src/components/public/PublicFooter.jsx', 'utf8');
+const userAccountMenuCode = fs.readFileSync('src/components/app-shell/UserAccountMenu.jsx', 'utf8');
+const searchPaletteCode = fs.readFileSync('src/components/app-shell/SearchPalette.jsx', 'utf8');
+
+const topicCards = getTopicCardsData(helpCategories, helpArticles);
+const summedCounts = topicCards.reduce((sum, c) => sum + c.count, 0);
+assert(
+  topicCards.length === 7 &&
+  topicCards.every((c) => Boolean(c.description) && HELP_TOPIC_DESCRIPTIONS[c.topic] === c.description && c.count > 0) &&
+  summedCounts === helpArticles.length &&
+  helpArticles.length === 40,
+  'Topic Cards compute accurate dynamic article counts across all 7 topics totaling all 40 Help articles'
+);
+
 assert(
   helpCode.includes('Help &amp; Support') &&
   helpCode.includes('Popular Questions') &&
@@ -735,12 +759,38 @@ assert(
   helpCode.includes('No articles found') &&
   helpCode.includes('Try different keywords or browse topics below.') &&
   helpCode.includes('Still need help?') &&
+  helpCode.includes('Our team is here to help.') &&
+  helpCode.includes('Contact Support') &&
+  helpCode.includes('All topics') &&
+  helpArticleCode.includes('size="form"') &&
   helpArticleCode.includes('Related articles') &&
   helpArticleCode.includes('Was this helpful?') &&
   helpArticleCode.includes('Possible causes') &&
   helpArticleCode.includes('How to fix it') &&
   helpArticleCode.includes('noted for this session'),
-  'Help.jsx and HelpArticle.jsx implement full Help Center UX, search empty recovery, structured type rendering, and truthful session feedback'
+  'Help.jsx and HelpArticle.jsx implement wide Help Center Topic Cards, reading-width article detail, search empty recovery, and truthful session feedback'
+);
+
+assert(
+  publicHeaderCode.includes('to="/help"') &&
+  publicHeaderCode.includes('Help &amp; Support') &&
+  publicHeaderCode.includes('UserAccountMenu') &&
+  publicHeaderCode.includes('Open Yueora') &&
+  publicMobileMenuCode.includes('to="/help"') &&
+  publicMobileMenuCode.includes('Help &amp; Support') &&
+  publicFooterCode.includes('to="/help"') &&
+  publicFooterCode.includes('Help &amp; Support') &&
+  !publicFooterCode.includes('Help &amp; FAQ') &&
+  userAccountMenuCode.includes('to="/help"') &&
+  userAccountMenuCode.includes('Help &amp; Support') &&
+  !userAccountMenuCode.includes('Help &amp; Guides') &&
+  searchPaletteCode.includes('Help & Support') &&
+  !searchPaletteCode.includes('Help & Guides') &&
+  appShellCode.includes('GlobalHelpMenu') &&
+  appShellCode.includes('desktop-help-menu-trigger') &&
+  appShellCode.includes('mobile-help-menu-trigger') &&
+  appShellCode.includes('ContactSupportDialog'),
+  'Global Help & Support navigation, Contact Support dropdown menus, Footer naming, and authenticated UserAccountMenu reuse are consistent across PublicShell and AppShell'
 );
 
 // -----------------------------------------------------------------------------

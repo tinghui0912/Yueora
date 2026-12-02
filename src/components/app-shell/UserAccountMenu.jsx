@@ -69,9 +69,9 @@ export default function UserAccountMenu({
           </NavLink>
         </DropdownMenuItem>
         <DropdownMenuItem asChild>
-          <NavLink to="/help" className="flex items-center gap-2 cursor-pointer">
+          <NavLink to="/help" data-qa="account-menu-help-link" className="flex items-center gap-2 cursor-pointer">
             <HelpCircle className="icon-xs" />
-            <span>Help &amp; Guides</span>
+            <span>Help &amp; Support</span>
           </NavLink>
         </DropdownMenuItem>
         <DropdownMenuSeparator className="bg-line-subtle" />
