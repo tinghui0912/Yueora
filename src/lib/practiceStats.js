@@ -30,30 +30,10 @@ export function getSortedCompletedPracticeActivities(activities) {
 }
 
 /**
- * Resolves the most recently practiced live score with practice permission for Continue practicing.
- */
-export function getContinuePracticingEntry({ activities = [], scores = [] } = {}) {
-  const scoreMap = new Map((scores || []).filter(Boolean).map((s) => [s.id, s]));
-  const sorted = getSortedCompletedPracticeActivities(activities);
-  for (const act of sorted) {
-    const score = scoreMap.get(act.scoreId);
-    if (!score || score.ownership === 'trash') continue;
-    const perms = getPermissions(score);
-    if (!perms.canPractice) continue;
-    return {
-      score,
-      activity: act,
-      completedAt: act.completedAt,
-    };
-  }
-  return null;
-}
-
-/**
  * Builds deduplicated Recently Practiced items from completed user activities,
  * ordered by latest completedAt descending and annotated with live permission/deletion state.
  */
-export function getRecentlyPracticed({ activities = [], scores = [], excludeScoreId = null, limit = 4 } = {}) {
+export function getRecentlyPracticed({ activities = [], scores = [], limit = 4 } = {}) {
   const scoreMap = new Map((scores || []).filter(Boolean).map((s) => [s.id, s]));
   const sorted = getSortedCompletedPracticeActivities(activities);
   const seenScoreIds = new Set();
@@ -66,7 +46,6 @@ export function getRecentlyPracticed({ activities = [], scores = [], excludeScor
   }
 
   const items = deduped
-    .filter((act) => !excludeScoreId || act.scoreId !== excludeScoreId)
     .slice(0, limit)
     .map((act) => {
       const score = scoreMap.get(act.scoreId) || null;

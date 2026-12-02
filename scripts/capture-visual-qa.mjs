@@ -1519,28 +1519,6 @@ async function verifyComputedStyles(client, baseUrl) {
     }
   }
 
-  // 4b. Practice Resume Module Tab Order Verification (Accessibility Bug Fix)
-  const resumeTabOrder = await ev(`(() => {
-    const resumeModule = document.querySelector('[data-qa="practice-resume-module"]');
-    if (!resumeModule) return null;
-    const focusable = Array.from(resumeModule.querySelectorAll('a[href], button:not([disabled]):not([tabindex="-1"]), [tabindex]:not([tabindex="-1"])'));
-    const buttons = Array.from(resumeModule.querySelectorAll('button:not([tabindex="-1"])'));
-    return {
-      count: focusable.length,
-      tags: focusable.map(el => el.tagName.toLowerCase()),
-      buttonCount: buttons.length,
-    };
-  })()`);
-  if (resumeTabOrder) {
-    if (resumeTabOrder.count !== 2) {
-      throw new Error(`Practice Resume module must have exactly 2 focusable elements in tab order (stretched link and score details link), found: ${resumeTabOrder.count} (${resumeTabOrder.tags.join(', ')})`);
-    }
-    if (resumeTabOrder.buttonCount > 0) {
-      throw new Error(`Practice Resume module must NOT contain tabbable buttons, found: ${resumeTabOrder.buttonCount}`);
-    }
-    console.log(`  ✓ Practice Resume Tab Order: exactly 2 links, 0 tabbable buttons verified.`);
-  }
-
   // 5. Notifications FilterTabs Consistency Check
   await navigateAndWait(`${baseUrl}/notifications?demo=true`);
   for (let i = 0; i < 60; i++) {
@@ -3039,13 +3017,16 @@ async function verifyPageStructure(client, baseUrl) {
     const statCardsContainer = document.querySelector('[data-qa="practice-stat-cards"]');
     const statCards = statCardsContainer ? statCardsContainer.children.length : 0;
     const resumeModule = document.querySelector('[data-qa="practice-resume-module"]');
-    const resumeLink = resumeModule ? resumeModule.querySelector('[data-qa="practice-resume-link"]') : null;
+    const recentHeading = document.querySelector('[data-qa="practice-recent-heading"]')?.textContent?.trim() || '';
+    const firstRow = document.querySelector('[data-qa="practice-recent-row"]');
+    const firstPlayLink = firstRow ? firstRow.querySelector('a[href$="/setup"]') : null;
 
     return {
       hasDashboard: !!dashboard,
       statCardCount: statCards,
       hasResumeModule: !!resumeModule,
-      resumeHref: resumeLink ? resumeLink.getAttribute('href') : '',
+      recentHeading,
+      firstPlayHref: firstPlayLink ? firstPlayLink.getAttribute('href') : '',
     };
   })()`);
 
@@ -3055,10 +3036,13 @@ async function verifyPageStructure(client, baseUrl) {
   if (practiceData.statCardCount !== 4) {
     throw new Error(`PracticeHub must feature 4 StatCards, found: ${practiceData.statCardCount}`);
   }
-  if (!practiceData.hasResumeModule || !practiceData.resumeHref.includes('/setup')) {
-    throw new Error(`PracticeHub resume module must link to setup route, got href: ${practiceData.resumeHref}`);
+  if (practiceData.hasResumeModule) {
+    throw new Error('PracticeHub must NOT render removed Continue practicing resume module');
   }
-  console.log(`  ✓ Practice Dashboard: 4 StatCards & Resume module verified (link: ${practiceData.resumeHref}).`);
+  if (practiceData.recentHeading !== 'Recently Practiced' || !practiceData.firstPlayHref.includes('/setup')) {
+    throw new Error(`PracticeHub Recently Practiced invalid: ${JSON.stringify(practiceData)}`);
+  }
+  console.log(`  ✓ Practice Dashboard: 4 StatCards & Recently Practiced verified (first CTA: ${practiceData.firstPlayHref}).`);
 
   // 2a. PracticeStatCard Hover Feedback Invariants (Numis Parity)
   const statCardRest = await ev(`(() => {
@@ -3144,55 +3128,54 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
   await new Promise((r) => setTimeout(r, 100));
 
-  // 2b. Practice Resume Module Hit Testing Bug Fix & Real Mouse Navigation Test
-  const resumeBtnCoords = await ev(`(() => {
-    const resumeModule = document.querySelector('[data-qa="practice-resume-module"]');
-    if (!resumeModule) return null;
-    const btn = Array.from(resumeModule.querySelectorAll('button, span')).find(el => el.textContent.includes('Continue practicing'));
+  // 2b. PracticeHub Recently Practiced Row Real Mouse Navigation Test
+  const recentBtnCoords = await ev(`(() => {
+    const row = document.querySelector('[data-qa="practice-recent-row"]');
+    if (!row) return null;
+    const btn = row.querySelector('a[href$="/setup"]');
     if (!btn) return null;
     const r = btn.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2, width: r.width, height: r.height };
   })()`);
 
-  if (!resumeBtnCoords || resumeBtnCoords.width === 0) {
-    throw new Error('Visible Continue practicing CTA button not found or hidden');
+  if (!recentBtnCoords || recentBtnCoords.width === 0) {
+    throw new Error('Visible Recently Practiced CTA button not found or hidden');
   }
 
-  // Real mouse click directly on visible "Continue practicing" button CTA center
-  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: resumeBtnCoords.x, y: resumeBtnCoords.y, button: 'left', clickCount: 1 });
-  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: resumeBtnCoords.x, y: resumeBtnCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: recentBtnCoords.x, y: recentBtnCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: recentBtnCoords.x, y: recentBtnCoords.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 450));
 
-  const resumeNavPath = await ev('window.location.pathname');
-  console.log(`  Continue practicing real mouse click navigated to: ${resumeNavPath}`);
-  if (!resumeNavPath.endsWith('/setup')) {
-    throw new Error(`Clicking 'Continue practicing' CTA must navigate to setup route (ended with ${resumeNavPath}, expected /score/:id/setup). Hit testing bug detected!`);
+  const setupNavPath = await ev('window.location.pathname');
+  console.log(`  Recently Practiced Practice CTA click navigated to: ${setupNavPath}`);
+  if (!setupNavPath.endsWith('/setup')) {
+    throw new Error(`Clicking Recently Practiced Practice CTA must navigate to setup route (got ${setupNavPath})`);
   }
-  console.log(`  ✓ Practice Resume Hit Testing: real mouse click on visible CTA successfully navigated to ${resumeNavPath}.`);
+  console.log(`  ✓ Recently Practiced Practice CTA navigation verified: ${setupNavPath}.`);
 
   // Navigate back to /practice?demo=true
   await navigateAndWait(`${baseUrl}/practice?demo=true`);
 
-  // 2c. Practice Score details Real Mouse Click Test
+  // 2c. Recently Practiced Score Title Real Mouse Click Test
   const detailsBtnCoords = await ev(`(() => {
-    const resumeModule = document.querySelector('[data-qa="practice-resume-module"]');
-    if (!resumeModule) return null;
-    const btn = Array.from(resumeModule.querySelectorAll('a, button')).find(el => el.textContent.includes('Score details'));
+    const row = document.querySelector('[data-qa="practice-recent-row"]');
+    if (!row) return null;
+    const btn = row.querySelector('a[href^="/score/"]:not([href$="/setup"])');
     if (!btn) return null;
     const r = btn.getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   })()`);
 
-  if (!detailsBtnCoords) throw new Error('Score details button not found in Resume module');
+  if (!detailsBtnCoords) throw new Error('Score title link not found in Recently Practiced row');
 
   await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: detailsBtnCoords.x, y: detailsBtnCoords.y, button: 'left', clickCount: 1 });
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: detailsBtnCoords.x, y: detailsBtnCoords.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 450));
 
   const detailsNavPath = await ev('window.location.pathname');
-  console.log(`  Score details real mouse click navigated to: ${detailsNavPath}`);
+  console.log(`  Recently Practiced title click navigated to: ${detailsNavPath}`);
   if (detailsNavPath.endsWith('/setup') || !detailsNavPath.startsWith('/score/')) {
-    throw new Error(`Clicking 'Score details' must navigate to score view (/score/:id), got: ${detailsNavPath}`);
+    throw new Error(`Clicking Recently Practiced title must navigate to score detail (/score/:id), got: ${detailsNavPath}`);
   }
   console.log(`  ✓ Score Details Navigation: real mouse click successfully navigated to ${detailsNavPath}.`);
 

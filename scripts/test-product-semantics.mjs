@@ -14,7 +14,6 @@ import {
 } from '../src/lib/scoreFiles.js';
 import {
   getSortedCompletedPracticeActivities,
-  getContinuePracticingEntry,
   getRecentlyPracticed,
   getFromRepertoire,
 } from '../src/lib/practiceStats.js';
@@ -107,7 +106,14 @@ assert(!perfCode.includes('to="/library"'), 'Performances empty state does NOT l
 // -----------------------------------------------------------------------------
 console.log('--- Practice & Repertoire Product Structure & Global Search ---');
 const practiceHubCode = fs.readFileSync('src/pages/PracticeHub.jsx', 'utf8');
-assert(practiceHubCode.includes('Continue practicing'), 'PracticeHub owns "Continue practicing" resume module');
+assert(
+  !practiceHubCode.includes('Continue practicing') &&
+  !practiceHubCode.includes('Ready to continue') &&
+  !practiceHubCode.includes('StretchedSurfaceLink') &&
+  !practiceHubCode.includes('getContinuePracticingEntry') &&
+  !practiceHubCode.includes('lastMeasure'),
+  'PracticeHub completely removes Continue practicing card, Ready to continue, StretchedSurfaceLink, and Bar {lastMeasure}'
+);
 assert(practiceHubCode.includes('Practice Sessions'), 'PracticeHub uses unified "Practice Sessions" metric label');
 assert(practiceHubCode.includes('Pieces Practiced'), 'PracticeHub uses unified "Pieces Practiced" metric label');
 const libCode = fs.readFileSync('src/pages/Library.jsx', 'utf8');
@@ -289,7 +295,7 @@ assert(
   !importsCode.includes('Plus'),
   'Imports PageHeader removes Add score primaryAction and drops unused Plus icon import'
 );
-const practiceEmptyBlock = (practiceHubCode.match(/activeScores\.length === 0 \? \([\s\S]*?<\/Surface>\s*\) :/) || [''])[0];
+const practiceEmptyBlock = (practiceHubCode.match(/activeScores\.length === 0 && !hasPracticeHistory \? \([\s\S]*?<\/Surface>\s*\) :/) || [''])[0];
 assert(
   practiceEmptyBlock.includes('Add your first score') &&
   practiceEmptyBlock.includes('to="/add-score"') &&
@@ -300,16 +306,19 @@ assert(
 assert(
   practiceHubCode.includes('getRecentlyPracticed') &&
   practiceHubCode.includes('getFromRepertoire') &&
-  practiceHubCode.includes('getContinuePracticingEntry') &&
+  !practiceHubCode.includes('excludeScoreId') &&
   !practiceHubCode.includes('activeScores.slice(0, 4)') &&
   !practiceHubCode.includes('Recent Repertoire') &&
+  practiceHubCode.includes('activeScores.length === 0 && !hasPracticeHistory') &&
   practiceHubCode.includes('Recently Practiced') &&
   practiceHubCode.includes('From your Repertoire') &&
   practiceHubCode.includes('to="/practice/history"') &&
   practiceHubCode.includes('to="/library"') &&
   practiceHubCode.includes('Practice history') &&
-  practiceHubCode.includes('View all'),
-  'PracticeHub dynamically renders Recently Practiced (-> /practice/history) vs From your Repertoire (-> /library) from activity/repertoire selectors'
+  practiceHubCode.includes('View all') &&
+  practiceHubCode.includes('No playable scores available yet') &&
+  !practiceHubCode.includes('Practice {starterPieces[0].title}'),
+  'PracticeHub dynamically switches Recently Practiced / From your Repertoire, shows history even with 0 active scores, avoids duplicate first-session CTA, and explains non-playable repertoire cleanly'
 );
 
 // Help copy stays consistent with Practice IA
@@ -319,8 +328,19 @@ assert(
   Boolean(tourArticle) &&
   tourBody.includes('Recently Practiced') &&
   tourBody.includes('Repertoire') &&
+  !tourBody.includes('Continue practicing') &&
   !tourBody.toLowerCase().includes('recent repertoire'),
-  'Help article "A quick tour of Practice" matches Recently Practiced and From your Repertoire semantics'
+  'Help article "A quick tour of Practice" drops Continue practicing and matches Recently Practiced + From your Repertoire semantics'
+);
+
+// Preserve existing Practice History, Practice Progress, and Library routes/contracts
+assert(
+  practiceHubCode.includes('to="/practice/history"') &&
+  practiceHubCode.includes('to="/practice/progress"') &&
+  fs.existsSync('src/pages/PracticeHistory.jsx') &&
+  fs.existsSync('src/pages/PracticeProgress.jsx') &&
+  fs.existsSync('src/pages/Library.jsx'),
+  'Practice History, Practice Progress, and Library routes/components remain intact'
 );
 
 // -----------------------------------------------------------------------------
@@ -363,63 +383,61 @@ assert(
   'getSortedCompletedPracticeActivities filters to ownerId=you + valid completedAt and sorts strictly descending'
 );
 
-const continuePicked = getContinuePracticingEntry({
-  activities: [
-    { id: 'a-vo-top', ownerId: 'you', scoreId: 's-view-only', scoreTitleSnapshot: 'View Only Study', completedAt: '2026-12-01T12:00:00.000Z' },
-    { id: 'a-del-top', ownerId: 'you', scoreId: 's-removed-id', scoreTitleSnapshot: 'Deleted Waltz', completedAt: '2026-12-01T11:00:00.000Z' },
-    ...testActivities,
-  ],
-  scores: testScores,
-});
-assert(
-  continuePicked?.score?.id === 's-1' && continuePicked?.completedAt === '2026-11-30T10:00:00.000Z',
-  'getContinuePracticingEntry skips deleted and view-only scores to pick latest playable score'
-);
-
 const recentRes = getRecentlyPracticed({
   activities: testActivities,
   scores: testScores,
-  excludeScoreId: continuePicked.score.id,
   limit: 4,
 });
 assert(
   recentRes.hasHistory === true &&
   recentRes.items.length === 4 &&
-  !recentRes.items.some((i) => i.scoreId === 's-1') &&
-  recentRes.items[0].scoreId === 's-removed-id' &&
-  recentRes.items[1].scoreId === 's-2' &&
-  recentRes.items[1].activityId === 'a-new-s2' &&
-  recentRes.items[2].scoreId === 's-view-only' &&
-  recentRes.items[3].scoreId === 's-trashed' &&
+  recentRes.items[0].scoreId === 's-1' &&
+  recentRes.items[0].activityId === 'a-s1' &&
+  recentRes.items[1].scoreId === 's-removed-id' &&
+  recentRes.items[2].scoreId === 's-2' &&
+  recentRes.items[2].activityId === 'a-new-s2' &&
+  recentRes.items[3].scoreId === 's-view-only' &&
   new Set(recentRes.items.map((i) => i.scoreId)).size === 4,
-  'getRecentlyPracticed deduplicates scoreId keeping newest session, excludes Continue score, caps at 4, and sorts by completedAt desc'
+  'getRecentlyPracticed keeps latest piece first (no exclusion), deduplicates scoreId keeping newest session, caps at 4, and sorts by completedAt desc'
 );
 assert(
-  recentRes.items[0].title === 'Deleted Waltz' &&
-  recentRes.items[0].scoreExists === false &&
-  recentRes.items[0].canView === false &&
-  recentRes.items[0].canPractice === false &&
-  recentRes.items[3].title === 'Trashed Piece Snapshot' &&
-  recentRes.items[3].scoreExists === false &&
-  recentRes.items[3].canPractice === false,
-  'getRecentlyPracticed preserves scoreTitleSnapshot and disables Practice CTA for deleted/trashed scores'
+  recentRes.items[1].title === 'Deleted Waltz' &&
+  recentRes.items[1].scoreExists === false &&
+  recentRes.items[1].canView === false &&
+  recentRes.items[1].canPractice === false,
+  'getRecentlyPracticed preserves scoreTitleSnapshot and disables Practice CTA for deleted scores'
 );
 assert(
-  recentRes.items[2].scoreExists === true &&
-  recentRes.items[2].canView === true &&
-  recentRes.items[2].canPractice === false &&
-  recentRes.items[1].canPractice === true,
+  recentRes.items[3].scoreExists === true &&
+  recentRes.items[3].canView === true &&
+  recentRes.items[3].canPractice === false &&
+  recentRes.items[0].canPractice === true,
   'getRecentlyPracticed enforces getPermissions(score) and hides Practice CTA for view-only shared scores'
+);
+
+const allDeletedHistory = getRecentlyPracticed({
+  activities: testActivities,
+  scores: [],
+  limit: 4,
+});
+assert(
+  allDeletedHistory.hasHistory === true &&
+  allDeletedHistory.items.length === 4 &&
+  allDeletedHistory.items[0].scoreId === 's-1' &&
+  allDeletedHistory.items[0].title === 'Moonlight Sonata' &&
+  allDeletedHistory.items.every((i) => i.scoreExists === false && i.canPractice === false && Boolean(i.title)),
+  'When all scores are deleted, getRecentlyPracticed preserves historical items with scoreTitleSnapshot and read-only state'
 );
 
 const singlePieceRes = getRecentlyPracticed({
   activities: [{ id: 'a-only', ownerId: 'you', scoreId: 's-1', scoreTitleSnapshot: 'Moonlight Sonata', completedAt: '2026-12-01T10:00:00.000Z' }],
   scores: testScores,
-  excludeScoreId: 's-1',
 });
 assert(
-  singlePieceRes.hasHistory === true && singlePieceRes.totalUniquePracticed === 1 && singlePieceRes.items.length === 0,
-  'When only Continue score has history, getRecentlyPracticed stays in hasHistory=true with empty items (no duplicate & no fallback to Repertoire)'
+  singlePieceRes.hasHistory === true &&
+  singlePieceRes.items.length === 1 &&
+  singlePieceRes.items[0].scoreId === 's-1',
+  'With a single practiced piece, Recently Practiced displays that piece cleanly as item 1'
 );
 
 const noHistoryRes = getRecentlyPracticed({
@@ -439,19 +457,24 @@ assert(
   'getFromRepertoire selects max 4 playable non-trash scores sorted deterministically by created descending'
 );
 
-const seedContinue = getContinuePracticingEntry({ activities: seedActivities, scores: seedScores });
+const nonPlayableStarter = getFromRepertoire({
+  scores: [
+    { id: 's-vo', ownership: 'shared', permissions: { practice: false } },
+    { id: 's-sv', ownership: 'saved', savedPermission: { canPractice: false } },
+  ],
+});
+assert(nonPlayableStarter.length === 0, 'When only view-only shared or restricted saved scores exist, getFromRepertoire returns empty list');
+
 const seedRecent = getRecentlyPracticed({
   activities: seedActivities,
   scores: seedScores,
-  excludeScoreId: seedContinue?.score?.id || null,
   limit: 4,
 });
 assert(
-  seedContinue?.score?.id === 'moonlight' &&
   seedRecent.hasHistory === true &&
   seedRecent.items.length === 4 &&
-  seedRecent.items.map((i) => i.scoreId).join(',') === 'interstellar,prelude-c,etude10-4,clair-de-lune',
-  'Seed data produces Continue=moonlight and Recently Practiced=[interstellar, prelude-c, etude10-4, clair-de-lune]'
+  seedRecent.items.map((i) => i.scoreId).join(',') === 'moonlight,interstellar,prelude-c,etude10-4',
+  'Seed data shows latest practiced piece first: [moonlight, interstellar, prelude-c, etude10-4]'
 );
 const addScoreHeader = extractPageHeader(addScoreCode);
 assert(

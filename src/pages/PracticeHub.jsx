@@ -3,7 +3,6 @@ import { Play, Clock, Sparkles, Music, BarChart2 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   practiceWeek,
-  getContinuePracticingEntry,
   getRecentlyPracticed,
   getFromRepertoire,
 } from '@/lib/practiceStats';
@@ -12,7 +11,7 @@ import ScorePreview from '@/components/library/ScorePreview';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import EmptyState from '@/components/patterns/EmptyState';
-import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
+import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
 import PracticeStatCard from '@/components/practice/PracticeStatCard';
@@ -25,15 +24,10 @@ export default function PracticeHub() {
   const activities = usePrototypeStore((s) => s.practiceActivities) || [];
   const activeScores = scores.filter((s) => s.ownership !== 'trash');
 
-  // Continue practicing — latest completed session on a live, playable score
-  const continueEntry = getContinuePracticingEntry({ activities, scores });
-  const continueScore = continueEntry?.score || null;
-
-  // Dynamic dashboard list: State A (Recently Practiced from activities) vs State B (From your Repertoire)
+  // Dynamic dashboard list: Recently Practiced (from activities) vs From your Repertoire
   const recentlyPracticed = getRecentlyPracticed({
     activities,
     scores,
-    excludeScoreId: continueScore?.id || null,
     limit: 4,
   });
   const starterPieces = getFromRepertoire({ scores, limit: 4 });
@@ -54,8 +48,8 @@ export default function PracticeHub() {
         description="A calm workspace to play, reflect, and care for your repertoire."
       />
 
-      {/* Empty State A: 0-Score Onboarding */}
-      {activeScores.length === 0 ? (
+      {/* Empty State A: 0 Active Scores AND 0 Practice History */}
+      {activeScores.length === 0 && !hasPracticeHistory ? (
         <Surface tone="panel" padding="none">
           <EmptyState
             icon={PracticeGlyph}
@@ -72,112 +66,79 @@ export default function PracticeHub() {
         </Surface>
       ) : (
         <>
-          {/* 2. Continue Practicing (Moved before stats; shown only for real played history) */}
-          {continueScore && (
-            <section className="space-y-3" data-qa="practice-resume-section">
-              <p className="type-body-small text-ink-secondary">Continue practicing</p>
-              <Surface
-                interactive
-                padding="md"
-                className="relative flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4"
-                data-qa="practice-resume-module"
-              >
-                <StretchedSurfaceLink
-                  to={`/score/${continueScore.id}/setup`}
-                  data-qa="practice-resume-link"
-                  aria-label={`Continue practicing ${continueScore.title} by ${continueScore.composer}`}
+          {/* 2. Practice Statistics (when history exists) OR Contextual Guidance */}
+          {hasPracticeHistory ? (
+            <>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-qa="practice-stat-cards">
+                <PracticeStatCard
+                  title="Minutes Played"
+                  value={thisWeekMinutes}
+                  unit="min"
+                  subtitle="Last 7 days"
+                  icon={Clock}
                 />
+                <PracticeStatCard
+                  title="Practice Sessions"
+                  value={thisWeekSessions}
+                  subtitle="Last 7 days"
+                  icon={Play}
+                  iconFilled
+                />
+                <PracticeStatCard
+                  title="Pieces Practiced"
+                  value={thisWeekPieces}
+                  subtitle={`Last 7 days · ${activeScores.length} in repertoire`}
+                  icon={Music}
+                />
+                <PracticeStatCard
+                  title="Days Active"
+                  value={thisWeekMarks.filter(Boolean).length}
+                  unit="/ 7"
+                  subtitle="Last 7 days"
+                  icon={Sparkles}
+                />
+              </div>
 
-                <div className="flex items-center gap-4 min-w-0 pointer-events-none">
-                  <Surface radius="control" className="hidden h-16 w-24 shrink-0 overflow-hidden sm:block">
-                    <ScorePreview id={continueScore.id} className="h-full w-full object-contain" />
-                  </Surface>
-                  <div className="min-w-0">
-                    <span className="inline-flex items-center gap-1.5 type-detail text-brand">
-                      <Sparkles className="icon-xs" />
-                      <span>Ready to continue</span>
-                    </span>
-                    <h2 className="truncate type-panel-title text-ink-primary mt-0.5">
-                      {continueScore.title}
-                    </h2>
-                    <p className="truncate type-body-small text-ink-secondary mt-0.5">
-                      {continueScore.composer} · Bar {continueScore.lastMeasure} · {dayLabel(continueEntry.completedAt)}
+              {activeScores.length === 0 && (
+                <Notice tone="muted" padding="lg" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-qa="practice-no-scores-with-history-notice">
+                  <div>
+                    <h2 className="type-section-title text-ink-primary">Your repertoire is currently empty</h2>
+                    <p className="mt-1 type-body-small text-ink-secondary">
+                      Your past practice history stays visible below. Add a score whenever you are ready to play again.
                     </p>
                   </div>
-                </div>
-
-                <div className="relative z-10 flex shrink-0 items-center gap-2 pointer-events-none">
-                  <div className="pointer-events-none" aria-hidden="true">
-                    <Button intent="primary" size="md" asChild tabIndex={-1}>
-                      <span className="select-none">
-                        <Play className="icon-sm fill-current" />
-                        <span>Continue practicing</span>
-                      </span>
-                    </Button>
-                  </div>
-                  <div className="pointer-events-auto">
-                    <Button intent="secondary" size="md" asChild>
-                      <Link to={`/score/${continueScore.id}`}>
-                        <span>Score details</span>
-                      </Link>
-                    </Button>
-                  </div>
-                </div>
-              </Surface>
-            </section>
-          )}
-
-          {/* 3. Practice Statistics OR First-Session Empty State */}
-          {hasPracticeHistory ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4" data-qa="practice-stat-cards">
-              <PracticeStatCard
-                title="Minutes Played"
-                value={thisWeekMinutes}
-                unit="min"
-                subtitle="Last 7 days"
-                icon={Clock}
-              />
-              <PracticeStatCard
-                title="Practice Sessions"
-                value={thisWeekSessions}
-                subtitle="Last 7 days"
-                icon={Play}
-                iconFilled
-              />
-              <PracticeStatCard
-                title="Pieces Practiced"
-                value={thisWeekPieces}
-                subtitle={`Last 7 days · ${activeScores.length} in repertoire`}
-                icon={Music}
-              />
-              <PracticeStatCard
-                title="Days Active"
-                value={thisWeekMarks.filter(Boolean).length}
-                unit="/ 7"
-                subtitle="Last 7 days"
-                icon={Sparkles}
-              />
-            </div>
+                  <Button intent="primary" size="md" asChild className="shrink-0">
+                    <Link to="/add-score">
+                      <span>Add your first score</span>
+                    </Link>
+                  </Button>
+                </Notice>
+              )}
+            </>
+          ) : starterPieces.length > 0 ? (
+            <Notice tone="muted" padding="lg" data-qa="practice-first-session-notice">
+              <h2 className="type-section-title text-ink-primary">Ready for your first session</h2>
+              <p className="mt-1 type-body-small text-ink-secondary">
+                Choose any score from your Repertoire below to start practicing. Your 7-day rhythm and session log will fill in once you finish a session.
+              </p>
+            </Notice>
           ) : (
-            <Notice tone="muted" padding="lg" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+            <Notice tone="muted" padding="lg" className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4" data-qa="practice-no-playable-notice">
               <div>
-                <h2 className="type-section-title text-ink-primary">Ready for your first session</h2>
+                <h2 className="type-section-title text-ink-primary">No playable scores available yet</h2>
                 <p className="mt-1 type-body-small text-ink-secondary">
-                  Pick any piece from your repertoire below to start practicing. Your 7-day rhythm and session log will appear once you complete a session.
+                  None of the scores currently in your Repertoire include practice permission. Add a score of your own or ask a score owner for practice access to begin.
                 </p>
               </div>
-              {starterPieces[0] && (
-                <Button intent="primary" size="md" asChild className="shrink-0">
-                  <Link to={`/score/${starterPieces[0].id}/setup`}>
-                    <Play className="icon-sm fill-current" />
-                    <span>Practice {starterPieces[0].title}</span>
-                  </Link>
-                </Button>
-              )}
+              <Button intent="primary" size="md" asChild className="shrink-0">
+                <Link to="/add-score">
+                  <span>Add score</span>
+                </Link>
+              </Button>
             </Notice>
           )}
 
-          {/* 4. 2-column Content Grid: Recently Practiced (or From your Repertoire) + Weekly Rhythm */}
+          {/* 3. 2-column Content Grid: Recently Practiced (or From your Repertoire) + Weekly Rhythm */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             <Surface tone="panel" padding="md" className="space-y-4">
               <div className="flex items-center justify-between">
@@ -204,69 +165,61 @@ export default function PracticeHub() {
               </div>
 
               {hasPracticeHistory ? (
-                recentlyPracticed.items.length === 0 ? (
-                  <Notice tone="muted" padding="md">
-                    <p className="type-body-small text-ink-secondary">
-                      Your most recent session is highlighted above in Continue practicing. Other pieces you practice will appear here.
-                    </p>
-                  </Notice>
-                ) : (
-                  <Surface asChild divided border="none">
-                    <div>
-                      {recentlyPracticed.items.map((item) => {
-                        const timeText = dayLabel(item.completedAt);
-                        const metaText = item.scoreExists
-                          ? item.canPractice
-                            ? [item.composer, timeText].filter(Boolean).join(' · ')
-                            : [item.composer, 'View only', timeText].filter(Boolean).join(' · ')
-                          : ['No longer in Repertoire', timeText].filter(Boolean).join(' · ');
+                <Surface asChild divided border="none">
+                  <div>
+                    {recentlyPracticed.items.map((item) => {
+                      const timeText = dayLabel(item.completedAt);
+                      const metaText = item.scoreExists
+                        ? item.canPractice
+                          ? [item.composer, timeText].filter(Boolean).join(' · ')
+                          : [item.composer, 'View only', timeText].filter(Boolean).join(' · ')
+                        : ['No longer in Repertoire', timeText].filter(Boolean).join(' · ');
 
-                        return (
-                          <div key={item.activityId} className="flex items-center justify-between py-3 gap-3" data-qa="practice-recent-row">
-                            <div className="flex items-center gap-3 min-w-0">
-                              {item.scoreExists && item.canView ? (
-                                <Surface radius="control" className="h-10 w-14 shrink-0 overflow-hidden">
-                                  <ScorePreview id={item.scoreId} className="h-full w-full object-contain" />
-                                </Surface>
-                              ) : (
-                                <Surface tone="canvas" radius="control" className="flex h-10 w-14 shrink-0 items-center justify-center">
-                                  <Music className="icon-sm text-ink-tertiary" />
-                                </Surface>
-                              )}
-                              <div className="min-w-0">
-                                {item.scoreExists && item.canView ? (
-                                  <Link to={`/score/${item.scoreId}`} className="block truncate type-subsection text-ink-primary hover:text-brand">
-                                    {item.title}
-                                  </Link>
-                                ) : (
-                                  <p className="truncate type-subsection text-ink-primary">{item.title}</p>
-                                )}
-                                <p className="truncate type-body-small text-ink-secondary">{metaText}</p>
-                              </div>
-                            </div>
-
-                            {item.canPractice ? (
-                              <Button intent="subtle" size="xs" asChild className="shrink-0">
-                                <Link to={`/score/${item.scoreId}/setup`}>
-                                  <Play className="icon-xs fill-current" />
-                                  <span>Practice</span>
-                                </Link>
-                              </Button>
+                      return (
+                        <div key={item.activityId} className="flex items-center justify-between py-3 gap-3" data-qa="practice-recent-row">
+                          <div className="flex items-center gap-3 min-w-0">
+                            {item.scoreExists && item.canView ? (
+                              <Surface radius="control" className="h-10 w-14 shrink-0 overflow-hidden">
+                                <ScorePreview id={item.scoreId} className="h-full w-full object-contain" />
+                              </Surface>
                             ) : (
-                              <span className="shrink-0 type-metadata text-ink-tertiary">
-                                {item.scoreExists ? 'View only' : 'Removed'}
-                              </span>
+                              <Surface tone="canvas" radius="control" className="flex h-10 w-14 shrink-0 items-center justify-center">
+                                <Music className="icon-sm text-ink-tertiary" />
+                              </Surface>
                             )}
+                            <div className="min-w-0">
+                              {item.scoreExists && item.canView ? (
+                                <Link to={`/score/${item.scoreId}`} className="block truncate type-subsection text-ink-primary hover:text-brand">
+                                  {item.title}
+                                </Link>
+                              ) : (
+                                <p className="truncate type-subsection text-ink-primary">{item.title}</p>
+                              )}
+                              <p className="truncate type-body-small text-ink-secondary">{metaText}</p>
+                            </div>
                           </div>
-                        );
-                      })}
-                    </div>
-                  </Surface>
-                )
+
+                          {item.canPractice ? (
+                            <Button intent="subtle" size="xs" asChild className="shrink-0">
+                              <Link to={`/score/${item.scoreId}/setup`}>
+                                <Play className="icon-xs fill-current" />
+                                <span>Practice</span>
+                              </Link>
+                            </Button>
+                          ) : (
+                            <span className="shrink-0 type-metadata text-ink-tertiary">
+                              {item.scoreExists ? 'View only' : 'Removed'}
+                            </span>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </Surface>
               ) : starterPieces.length === 0 ? (
                 <Notice tone="muted" padding="md">
                   <p className="type-body-small text-ink-secondary">
-                    Shared view-only scores in your Repertoire cannot be practiced directly. Add a score you own to start a session.
+                    No playable scores are available in your Repertoire yet. Add a score of your own or request practice access from an owner.
                   </p>
                 </Notice>
               ) : (
