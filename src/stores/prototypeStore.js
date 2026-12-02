@@ -609,6 +609,11 @@ export const usePrototypeStore = create(
           scores: st.scores.map((s) => (scoreIds.includes(s.id) ? { ...s, favorite: true } : s)),
         })),
 
+      unfavoriteScores: (scoreIds) =>
+        set((st) => ({
+          scores: st.scores.map((s) => (scoreIds.includes(s.id) ? { ...s, favorite: false } : s)),
+        })),
+
       bulkTrashOwned: (scoreIds) =>
         set((st) => ({
           scores: st.scores.map((s) =>

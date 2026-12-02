@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
   LayoutGrid, List, Plus, SlidersHorizontal, ArrowUpDown, Play, Star,
-  FolderInput, Trash2, Heart, X, Check, LogOut, BookmarkMinus, Inbox, Search, Lock,
+  FolderInput, Trash2, Heart, X, Check, CheckSquare, LogOut, BookmarkMinus, Inbox, Search, Lock,
 } from 'lucide-react';
 import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import { getScoreQuota, getEffectiveScoreUsage } from '@/lib/commercialEntitlements';
@@ -97,6 +97,7 @@ export default function Library() {
   const renameFolder = usePrototypeStore((s) => s.renameFolder);
   const deleteFolder = usePrototypeStore((s) => s.deleteFolder);
   const favoriteScores = usePrototypeStore((s) => s.favoriteScores);
+  const unfavoriteScores = usePrototypeStore((s) => s.unfavoriteScores);
   const moveScoresToFolder = usePrototypeStore((s) => s.moveScoresToFolder);
   const bulkTrashOwned = usePrototypeStore((s) => s.bulkTrashOwned);
   const bulkLeaveShared = usePrototypeStore((s) => s.bulkLeaveShared);
@@ -106,6 +107,7 @@ export default function Library() {
   const emptyTrash = usePrototypeStore((s) => s.emptyTrash);
 
   const [selected, setSelected] = useState([]);
+  const [selectionMode, setSelectionMode] = useState(false);
   const [filterInstrument, setFilterInstrument] = useState('all');
   const [filterFav, setFilterFav] = useState(false);
   const [filterPlayed, setFilterPlayed] = useState('any');
@@ -162,14 +164,34 @@ export default function Library() {
 
   const liveCount = scores.filter((s) => s.ownership !== 'trash').length;
 
+  useEffect(() => {
+    if (isTrash) {
+      setSelected((prev) => (prev.length > 0 ? [] : prev));
+      setSelectionMode(false);
+      return;
+    }
+    const visibleIds = new Set(filtered.map((s) => s.id));
+    setSelected((prev) => {
+      const next = prev.filter((id) => visibleIds.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [filtered, isTrash]);
+
   const toggleSelect = (id) => setSelected((s) => (s.includes(id) ? s.filter((x) => x !== id) : [...s, id]));
-  const clearSelect = () => setSelected([]);
-  const favSelected = () => {
-    favoriteScores(selected);
+  const clearSelect = () => {
+    setSelected([]);
+    setSelectionMode(false);
+  };
+  const selectedScores = scores.filter((s) => selected.includes(s.id));
+  const allFavorited = selectedScores.length > 0 && selectedScores.every((s) => s.favorite);
+  const toggleFavSelected = () => {
+    if (allFavorited) {
+      unfavoriteScores(selected);
+    } else {
+      favoriteScores(selected);
+    }
     clearSelect();
   };
-
-  const selectedScores = scores.filter((s) => selected.includes(s.id));
   const allMine = selectedScores.length > 0 && selectedScores.every((s) => s.ownership === 'mine');
   const allShared = selectedScores.length > 0 && selectedScores.every((s) => s.ownership === 'shared');
   const allSaved = selectedScores.length > 0 && selectedScores.every((s) => s.ownership === 'saved');
@@ -410,6 +432,30 @@ export default function Library() {
             </DropdownMenuContent>
           </DropdownMenu>
 
+          {/* Explicit Selection Mode Toggle */}
+          {!isTrash && (
+            <Button
+              intent={selectionMode ? 'subtle' : 'secondary'}
+              size="md"
+              disabled={!selectionMode && filtered.length === 0}
+              onClick={() => (selectionMode ? clearSelect() : setSelectionMode(true))}
+              aria-pressed={selectionMode}
+              data-qa="library-select-toggle"
+            >
+              {selectionMode ? (
+                <>
+                  <X className="icon-sm" />
+                  <span>Cancel</span>
+                </>
+              ) : (
+                <>
+                  <CheckSquare className="icon-sm" />
+                  <span>Select</span>
+                </>
+              )}
+            </Button>
+          )}
+
           {/* Grid / List View SegmentedControl */}
           <SegmentedControl
             value={view}
@@ -438,8 +484,8 @@ export default function Library() {
             </span>
           </span>
           <div className="ml-auto flex flex-wrap items-center gap-1.5">
-            <Button intent="secondary" size="sm" onClick={favSelected}>
-              <Heart className="icon-xs" /> Favorite
+            <Button intent="secondary" size="sm" onClick={toggleFavSelected}>
+              <Heart className="icon-xs" /> {allFavorited ? 'Remove favorite' : 'Favorite'}
             </Button>
             <Button intent="secondary" size="sm" onClick={() => setMoveOpen(true)}>
               <FolderInput className="icon-xs" /> Move to folder
@@ -524,6 +570,7 @@ export default function Library() {
               score={s}
               selected={selected.includes(s.id)}
               onToggleSelect={toggleSelect}
+              selectionMode={selectionMode}
             />
           ))}
         </RepertoireGrid>
@@ -531,21 +578,34 @@ export default function Library() {
         <Surface divided>
           {filtered.map((s) => {
             const perms = getPermissions(s);
+            const isSelected = selected.includes(s.id);
+            const showListCheckboxes = selectionMode || selected.length > 0;
             return (
               <InteractiveRow
                 key={s.id}
-                selected={selected.includes(s.id)}
+                selected={isSelected}
                 className="flex items-center gap-3 p-3.5"
               >
-                <div className="flex min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 items-center justify-center shrink-0">
-                  <Checkbox
-                    checked={selected.includes(s.id)}
-                    onCheckedChange={() => toggleSelect(s.id)}
-                    aria-label={`Select ${s.title}`}
-                  />
-                </div>
+                {showListCheckboxes && (
+                  <div className="flex min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 items-center justify-center shrink-0">
+                    <Checkbox
+                      checked={isSelected}
+                      onCheckedChange={() => toggleSelect(s.id)}
+                      aria-label={`Select ${s.title}`}
+                    />
+                  </div>
+                )}
 
-                <Link to={`/score/${s.id}`} className="flex min-w-0 flex-1 items-center gap-4">
+                <Link
+                  to={`/score/${s.id}`}
+                  onClick={(e) => {
+                    if (selectionMode) {
+                      e.preventDefault();
+                      toggleSelect(s.id);
+                    }
+                  }}
+                  className="flex min-w-0 flex-1 items-center gap-4"
+                >
                   <Surface radius="control" className="h-11 w-14 shrink-0 overflow-hidden">
                     <ScorePreview id={s.id} className="h-full w-full object-contain" />
                   </Surface>

@@ -16,12 +16,13 @@ const ownershipLabel = {
  * ScoreCard — Repertoire grid item with distinct score details navigation and quick Practice action.
  * Enforces minimum 44x44px touch wrappers for checkboxes on touch devices while preserving planar Design System framing.
  */
-export default function ScoreCard({ score, selected, onToggleSelect }) {
+export default function ScoreCard({ score, selected = false, onToggleSelect, selectionMode = false }) {
   if (!score) return null;
 
   const isPlayed = score.lastPlayed && score.lastPlayed !== 'never';
   const sharedText = ownershipLabel[score.ownership]?.(score);
   const perms = getPermissions(score);
+  const showCheckboxAlways = Boolean(selectionMode || selected);
 
   return (
     <div
@@ -32,13 +33,24 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
         selected && 'border-brand ring-2 ring-brand'
       )}
     >
-      {/* Primary Card Navigation Link -> Score Details */}
-      <Link
-        to={`/score/${score.id}`}
-        data-qa="score-card-link"
-        className="absolute inset-0 z-0 rounded-container focus:outline-none focus:ring-1 focus:ring-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
-        aria-label={`Open score details: ${score.title} by ${score.composer}`}
-      />
+      {/* Primary Card Navigation Link or Selection Surface */}
+      {selectionMode && onToggleSelect ? (
+        <button
+          type="button"
+          onClick={() => onToggleSelect(score.id)}
+          data-qa="score-card-select-surface"
+          aria-pressed={Boolean(selected)}
+          aria-label={`${selected ? 'Deselect' : 'Select'} ${score.title} by ${score.composer}`}
+          className="absolute inset-0 z-10 rounded-container cursor-pointer focus:outline-none focus:ring-1 focus:ring-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+        />
+      ) : (
+        <Link
+          to={`/score/${score.id}`}
+          data-qa="score-card-link"
+          className="absolute inset-0 z-0 rounded-container focus:outline-none focus:ring-1 focus:ring-brand focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-brand"
+          aria-label={`Open score details: ${score.title} by ${score.composer}`}
+        />
+      )}
 
       {/* Safe Non-Cropping Notation Preview Zone */}
       <div
@@ -51,7 +63,7 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
         />
 
         {/* Top Left Ownership Badge */}
-        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-10 pointer-events-auto">
+        <div className="absolute top-3 left-3 flex flex-wrap gap-1.5 z-20 pointer-events-none">
           {sharedText && (
             <span className="rounded-control bg-surface-panel px-2 py-0.5 type-metadata text-ink-secondary border border-line-subtle">
               {sharedText}
@@ -59,10 +71,11 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
           )}
         </div>
 
-        {/* Top Right Favorite & 44px Touch Checkbox Wrapper */}
-        <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 z-10 pointer-events-auto">
+        {/* Top Right Favorite & Progressive-Disclosure Checkbox */}
+        <div className="absolute top-1.5 right-1.5 flex items-center gap-0.5 z-20 pointer-events-none">
           {score.favorite && (
             <span
+              data-qa="score-card-favorite"
               className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-panel border border-line-subtle"
               aria-label="Favorited"
             >
@@ -74,7 +87,12 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
               onClick={(e) => {
                 e.stopPropagation();
               }}
-              className="flex min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 md:p-1.5 items-center justify-center"
+              className={cn(
+                'items-center justify-center min-h-control-xl min-w-control-xl md:min-h-0 md:min-w-0 md:p-1.5 transition-opacity duration-150',
+                showCheckboxAlways
+                  ? 'flex opacity-100 pointer-events-auto'
+                  : 'hidden md:flex md:opacity-0 md:pointer-events-none md:group-hover:opacity-100 md:group-hover:pointer-events-auto md:group-focus-within:opacity-100 md:group-focus-within:pointer-events-auto'
+              )}
             >
               <Checkbox
                 checked={selected}
@@ -121,10 +139,20 @@ export default function ScoreCard({ score, selected, onToggleSelect }) {
             </p>
           </div>
 
-          <div className="relative z-10 pointer-events-auto shrink-0">
+          <div
+            className={cn(
+              'relative shrink-0',
+              selectionMode ? 'z-0 pointer-events-none' : 'z-10 pointer-events-auto'
+            )}
+          >
             {perms.canPractice ? (
               <Button intent="subtle" size="xs" asChild data-qa="score-card-play">
-                <Link to={`/score/${score.id}/setup`} aria-label={`Practice ${score.title}`}>
+                <Link
+                  to={`/score/${score.id}/setup`}
+                  aria-label={`Practice ${score.title}`}
+                  tabIndex={selectionMode ? -1 : undefined}
+                  aria-hidden={selectionMode ? true : undefined}
+                >
                   <Play className="icon-xs fill-current" />
                   <span>Practice</span>
                 </Link>

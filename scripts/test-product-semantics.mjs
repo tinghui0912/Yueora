@@ -247,6 +247,32 @@ assert(inviteCode.includes('in your Repertoire') && !inviteCode.includes('in you
 assert(perfRowCode.includes('no longer in Repertoire') && !perfRowCode.includes('no longer in library'), 'PerformanceRow uses Repertoire terminology');
 
 // -----------------------------------------------------------------------------
+// 8. REPERTOIRE PROGRESSIVE CARD SELECTION & SELECTION MODE CONTRACTS
+// -----------------------------------------------------------------------------
+console.log('--- Repertoire Progressive Card Selection ---');
+const scoreCardCode = fs.readFileSync('src/components/library/ScoreCard.jsx', 'utf8');
+assert(
+  scoreCardCode.includes('selectionMode') &&
+  scoreCardCode.includes('score-card-select-surface') &&
+  scoreCardCode.includes('md:opacity-0') &&
+  scoreCardCode.includes('md:group-hover:opacity-100') &&
+  scoreCardCode.includes('md:group-focus-within:opacity-100') &&
+  scoreCardCode.includes('hidden md:flex'),
+  'ScoreCard hides unchecked checkboxes at rest (hidden on mobile, opacity-0 on desktop) and reveals them on hover, keyboard focus, selected, or selectionMode'
+);
+assert(
+  scoreCardCode.includes('score-card-favorite') && !scoreCardCode.includes('!selectionMode && score.favorite'),
+  'ScoreCard keeps Favorite indicator visible independently of selection'
+);
+assert(
+  libCode.includes('selectionMode') &&
+  libCode.includes('library-select-toggle') &&
+  libCode.includes('unfavoriteScores') &&
+  libCode.includes('visibleIds.has(id)'),
+  'Library provides explicit Select/Cancel selection mode toggle, bulk Favorite/Remove favorite support, and reconciles selection across collection/filter changes'
+);
+
+// -----------------------------------------------------------------------------
 // SUMMARY
 // -----------------------------------------------------------------------------
 console.log('\n================ PRODUCT SEMANTICS SUMMARY ================');
