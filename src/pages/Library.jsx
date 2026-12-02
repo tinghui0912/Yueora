@@ -238,7 +238,7 @@ export default function Library() {
 
   return (
     <AppPage size="wide" className="space-y-6" data-qa="library-collection-page">
-      {/* 1. Repertoire Header (Title + Score Count + Imports + Add Score) */}
+      {/* 1. Repertoire Header (Title + Score Count + Imports) */}
       <PageHeader
         title={headerTitle}
         description={

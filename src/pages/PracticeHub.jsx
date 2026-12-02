@@ -46,13 +46,6 @@ export default function PracticeHub() {
       <PageHeader
         title="Practice"
         description="A calm workspace to play, reflect, and care for your repertoire."
-        secondaryAction={
-          <Button intent="secondary" size="md" asChild>
-            <Link to="/library">
-              <span>Browse Repertoire</span>
-            </Link>
-          </Button>
-        }
       />
 
       {/* Empty State A: 0-Score Onboarding */}
@@ -63,18 +56,11 @@ export default function PracticeHub() {
             title="Welcome to Practice"
             description="Bring the sheet music you already love. Add your first score to begin playing at your own pace."
             action={
-              <div className="flex flex-wrap items-center justify-center gap-3">
-                <Button intent="primary" size="md" asChild>
-                  <Link to="/add-score">
-                    <span>Add your first score</span>
-                  </Link>
-                </Button>
-                <Button intent="secondary" size="md" asChild>
-                  <Link to="/library">
-                    <span>Browse Repertoire</span>
-                  </Link>
-                </Button>
-              </div>
+              <Button intent="primary" size="md" asChild>
+                <Link to="/add-score">
+                  <span>Add your first score</span>
+                </Link>
+              </Button>
             }
           />
         </Surface>

@@ -256,18 +256,23 @@ assert(
 );
 assert(
   practiceHeader.includes('title="Practice"') &&
+  practiceHeader.includes('description=') &&
   !practiceHeader.includes('primaryAction') &&
+  !practiceHeader.includes('secondaryAction') &&
   !practiceHeader.includes('/add-score') &&
-  practiceHeader.includes('Browse Repertoire'),
-  'Practice PageHeader removes Add score primaryAction while keeping Browse Repertoire secondaryAction'
+  !practiceHeader.includes('/library') &&
+  !practiceHeader.includes('Browse Repertoire'),
+  'Practice PageHeader preserves title + description and removes both Add score and redundant Browse Repertoire links'
 );
 assert(
   libraryHeader.includes('title={headerTitle}') &&
   !libraryHeader.includes('primaryAction') &&
   !libraryHeader.includes('repertoire-add-score') &&
   !libraryHeader.includes('/add-score') &&
-  libraryHeader.includes('repertoire-imports-link'),
-  'Repertoire PageHeader removes Add score primaryAction while keeping Imports secondaryAction'
+  libraryHeader.includes('repertoire-imports-link') &&
+  libraryHeader.includes('to="/imports"') &&
+  libraryHeader.includes('{attentionImports > 0 && <CountBadge tone="attention">{attentionImports}</CountBadge>}'),
+  'Repertoire PageHeader removes Add score primaryAction while keeping Imports link and attentionImports CountBadge'
 );
 assert(
   importsHeader.includes('title="Imports"') &&
@@ -277,7 +282,29 @@ assert(
   !importsCode.includes('Plus'),
   'Imports PageHeader removes Add score primaryAction and drops unused Plus icon import'
 );
-assert(practiceHubCode.includes('Add your first score') && practiceHubCode.includes('to="/add-score"'), 'Practice zero-score EmptyState preserves Add your first score onboarding CTA');
+const practiceEmptyBlock = (practiceHubCode.match(/activeScores\.length === 0 \? \([\s\S]*?<\/Surface>\s*\) :/) || [''])[0];
+assert(
+  practiceEmptyBlock.includes('Add your first score') &&
+  practiceEmptyBlock.includes('to="/add-score"') &&
+  !practiceEmptyBlock.includes('Browse Repertoire') &&
+  !practiceEmptyBlock.includes('to="/library"'),
+  'Practice zero-score EmptyState retains Add your first score CTA and removes redundant Browse Repertoire CTA'
+);
+assert(
+  practiceHubCode.includes('Recent Repertoire') &&
+  practiceHubCode.includes('to="/library"') &&
+  practiceHubCode.includes('View all ({activeScores.length})'),
+  'Practice Recent Repertoire retains contextual View all link to /library'
+);
+const addScoreHeader = extractPageHeader(addScoreCode);
+assert(
+  addScoreHeader &&
+  !addScoreHeader.includes('/imports') &&
+  !addScoreHeader.includes('Imports') &&
+  /navigate\(createdImportId \? `\/imports\/\$\{createdImportId\}` : '\/imports'\)/.test(addScoreCode) &&
+  addScoreCode.includes('View import'),
+  'AddScore keeps clean PageHeader without generic Imports link and routes View import directly to createdImportId'
+);
 assert(libCode.includes('Start with something you love.') && libCode.includes('Trash is empty') && libCode.includes('LibraryEmptyState'), 'Repertoire genuine empty state preserves contextual Add score CTA and Trash distinction');
 assert(
   /all:\s*\{[\s\S]*?ctaLabel:\s*'Add score'[\s\S]*?ctaTo:\s*'\/add-score'/.test(importsCode) &&
