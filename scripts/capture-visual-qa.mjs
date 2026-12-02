@@ -3535,6 +3535,118 @@ async function verifyPageStructure(client, baseUrl) {
   }
   console.log(`  ✓ Settings Page: canonical 16px Surface card verified (radius=${settingsData.radius}px, border=${settingsData.borderWidth}px, padding=${settingsData.paddingLeft}px).`);
 
+  // 3b. Help Center Information Architecture, Search, Topics & Article Detail Verification (1440px)
+  await navigateAndWait(`${baseUrl}/help`);
+  const helpHomeState = await ev(`(() => {
+    const h1 = document.querySelector('h1')?.textContent?.trim();
+    const popularLinks = Array.from(document.querySelectorAll('[data-qa="help-popular-link"]'));
+    const topicTabs = Array.from(document.querySelectorAll('[aria-label="Help topics"] button'));
+    const contactBtn = document.querySelector('[data-qa="help-contact-support"]');
+    return {
+      h1,
+      popularCount: popularLinks.length,
+      popularHrefs: popularLinks.map((a) => a.getAttribute('href')),
+      topicNames: topicTabs.map((b) => b.textContent.trim()),
+      hasContactBtn: !!contactBtn,
+    };
+  })()`);
+  if (
+    helpHomeState.h1 !== 'Help & Support' ||
+    helpHomeState.popularCount < 3 ||
+    helpHomeState.popularCount > 5 ||
+    helpHomeState.topicNames.length !== 7 ||
+    !helpHomeState.topicNames.includes('Troubleshooting') ||
+    !helpHomeState.hasContactBtn
+  ) {
+    throw new Error(`Help Center home IA check failed: ${JSON.stringify(helpHomeState)}`);
+  }
+
+  // Test topic switching -> Troubleshooting
+  await ev(`(() => {
+    const tab = Array.from(document.querySelectorAll('[aria-label="Help topics"] button')).find((b) => b.textContent.trim() === 'Troubleshooting');
+    tab?.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const tsTabArticles = await ev(`Array.from(document.querySelectorAll('[data-qa="help-topic-articles"] [data-qa="help-article-link"]')).map((a) => a.innerText)`);
+  if (tsTabArticles.length < 4 || !tsTabArticles.some((t) => t.includes('Troubleshooting'))) {
+    throw new Error(`Help Troubleshooting tab check failed: ${JSON.stringify(tsTabArticles)}`);
+  }
+
+  // Test global search across categories/types using body/file-size keyword ("50 MB") + unmatched recovery
+  await ev(`(() => {
+    const input = document.querySelector('#help-search-input');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, '50 MB');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const helpSearchHits = await ev(`(() => ({
+    summary: document.querySelector('[data-qa="help-search-summary"]')?.textContent?.trim(),
+    hrefs: Array.from(document.querySelectorAll('[data-qa="help-search-results"] [data-qa="help-article-link"]')).map((a) => a.getAttribute('href')),
+  }))()`);
+  if (!helpSearchHits.hrefs.includes('/help/supported-formats') || !helpSearchHits.hrefs.includes('/help/import-upload-issues')) {
+    throw new Error(`Help global multi-type search check failed: ${JSON.stringify(helpSearchHits)}`);
+  }
+
+  // Test empty search state & fallback topic click recovery
+  await ev(`(() => {
+    const input = document.querySelector('#help-search-input');
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'zzznonexistentquery');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const helpEmptyText = await ev(`document.querySelector('[data-qa="help-search-empty"]')?.innerText || ''`);
+  if (!helpEmptyText.includes('No articles found') || !helpEmptyText.includes('Try different keywords or browse topics below.')) {
+    throw new Error(`Help search empty state check failed: ${helpEmptyText}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 150));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-popular-questions"]'))`))) {
+    throw new Error('Help clear search button failed to restore Popular Questions & Topic browsing');
+  }
+
+  // Test Contact support dialog opening
+  await ev(`document.querySelector('[data-qa="help-contact-support"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const dialogHasEmail = await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg') && document.querySelector('#support-email'))`);
+  if (!dialogHasEmail) throw new Error('Help Contact support dialog fields missing');
+  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await new Promise((r) => setTimeout(r, 150));
+
+  // Verify Guide (/help/add-first-score) & Troubleshooting (/help/recognition-failure) detail rendering + feedback interaction
+  await navigateAndWait(`${baseUrl}/help/recognition-failure`);
+  const tsDetail = await ev(`(() => ({
+    typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
+    hasProblem: Boolean(document.querySelector('[data-qa="help-ts-problem"]')),
+    hasCauses: Boolean(document.querySelector('[data-qa="help-ts-causes"]')),
+    hasFixes: Boolean(document.querySelector('[data-qa="help-ts-fixes"]')),
+    relatedCount: document.querySelectorAll('[data-qa="help-related-link"]').length,
+  }))()`);
+  if (tsDetail.typeBadge !== 'Troubleshooting' || !tsDetail.hasProblem || !tsDetail.hasCauses || !tsDetail.hasFixes || tsDetail.relatedCount === 0) {
+    throw new Error(`Troubleshooting HelpArticle detail check failed: ${JSON.stringify(tsDetail)}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-feedback-yes"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 100));
+  const feedbackState = await ev(`({
+    pressed: document.querySelector('[data-qa="help-feedback-yes"]')?.getAttribute('aria-pressed'),
+    status: document.querySelector('[data-qa="help-feedback-status"]')?.textContent?.trim(),
+  })`);
+  if (feedbackState.pressed !== 'true' || !feedbackState.status?.includes('noted for this session')) {
+    throw new Error(`HelpArticle feedback interaction failed: ${JSON.stringify(feedbackState)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/help/add-first-score`);
+  const guideDetail = await ev(`(() => ({
+    typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
+    hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
+    stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
+  }))()`);
+  if (guideDetail.typeBadge !== 'Guide' || !guideDetail.hasPrereqs || guideDetail.stepCount < 3) {
+    throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
+  }
+  console.log('  ✓ Help Center IA: 7 topics, Popular Questions, cross-type search, empty recovery, Guide steps, Troubleshooting structure & Contact support dialog verified.');
+
   // 4. Mobile Navigation & Header Feature Reachability (390px)
   await S('Emulation.setDeviceMetricsOverride', {
     width: 390,

@@ -19,7 +19,15 @@ import {
   getRecentlyPracticed,
   getFromRepertoire,
 } from '../src/lib/practiceStats.js';
-import { helpArticles, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
+import { helpArticles, helpCategories, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
+import {
+  HELP_CONTENT_TYPES,
+  getHelpContentType,
+  getPopularQuestions,
+  getPopulatedHelpCategories,
+  getTopicArticles,
+  searchHelpArticles,
+} from '../src/lib/help.js';
 
 console.log('🧪 Running Yueora Product Semantics Regression Tests...\n');
 
@@ -643,6 +651,96 @@ assert(
   libCode.includes('visibleIds.has(id)') &&
   !libCode.includes('label="Clear selection"'),
   'Library uses unified Cancel exit button (zero redundant trailing X button), supports Favorite/Remove favorite, and reconciles selection across scope changes'
+);
+
+// -----------------------------------------------------------------------------
+// 9. HELP CENTER INFORMATION ARCHITECTURE, TAXONOMY & MULTI-FIELD SEARCH
+// -----------------------------------------------------------------------------
+console.log('--- Help Center Information Architecture & Search Semantics ---');
+const expectedTopics = [
+  'Getting Started',
+  'Repertoire',
+  'Imports & Recognition',
+  'Practice',
+  'Preserved Takes',
+  'Account & Billing',
+  'Troubleshooting',
+];
+assert(
+  helpCategories.length === 7 &&
+  expectedTopics.every((topic, idx) => helpCategories[idx] === topic),
+  'Help Center defines exact 7 task-oriented product topics including Troubleshooting'
+);
+
+const populatedTopics = getPopulatedHelpCategories(helpCategories, helpArticles);
+assert(
+  populatedTopics.length === 7 &&
+  getPopulatedHelpCategories([...helpCategories, 'Empty Future Topic'], helpArticles).length === 7,
+  'getPopulatedHelpCategories keeps all 7 populated topics and automatically hides any empty category'
+);
+
+const slugSet = new Set(helpArticles.map((a) => a.slug));
+const allTypesValid = helpArticles.every((a) => Boolean(HELP_CONTENT_TYPES[a.type]));
+const allRelatedExist = helpArticles.every((a) => (a.related || []).every((rel) => slugSet.has(rel)));
+const troubleshootingArticles = helpArticles.filter((a) => a.type === 'troubleshooting');
+const allTroubleshootingStructured =
+  troubleshootingArticles.length >= 4 &&
+  troubleshootingArticles.every(
+    (a) => a.category === 'Troubleshooting' && Boolean(a.problem) && Array.isArray(a.causes) && a.causes.length > 0 && Array.isArray(a.fixes) && a.fixes.length > 0
+  );
+assert(
+  allTypesValid && allRelatedExist && allTroubleshootingStructured,
+  'All Help articles define explicit Guide/FAQ/Troubleshooting types, valid related slugs, and structured Problem/Causes/Fixes troubleshooting blocks'
+);
+
+const guideArticles = helpArticles.filter((a) => a.type === 'guide');
+const faqArticles = helpArticles.filter((a) => a.type === 'faq');
+assert(
+  guideArticles.length > faqArticles.length && faqArticles.length > 0,
+  'Help Center follows Guides-first proportion with focused FAQs as supporting content'
+);
+
+const popular = getPopularQuestions(helpArticles);
+assert(
+  popular.length >= 3 &&
+  popular.length <= 5 &&
+  popular.every((q) => Boolean(q.article) && slugSet.has(q.slug)),
+  'Curated Popular Questions exposes 3-5 real, non-fabricated article links across key user journeys'
+);
+
+const importsSorted = getTopicArticles(helpArticles, 'Imports & Recognition');
+const importTypeOrders = importsSorted.map((a) => HELP_CONTENT_TYPES[getHelpContentType(a)].order);
+assert(
+  importsSorted.length >= 3 &&
+  importTypeOrders.every((order, idx) => idx === 0 || order >= importTypeOrders[idx - 1]),
+  'Topic listings order Guides first, followed by FAQs and Troubleshooting'
+);
+
+const bodyKeywordHits = searchHelpArticles(helpArticles, 'MediaRecorder');
+const sizeLimitHits = searchHelpArticles(helpArticles, '50 MB');
+const emptySearchHits = searchHelpArticles(helpArticles, 'zzznonexistentterm');
+assert(
+  bodyKeywordHits.some((a) => a.category === 'Practice' || a.category === 'Troubleshooting') &&
+  sizeLimitHits.some((a) => a.slug === 'supported-formats') &&
+  sizeLimitHits.some((a) => a.slug === 'import-upload-issues') &&
+  emptySearchHits.length === 0,
+  'Global Help search matches across categories & content types by body, excerpt, keywords, and troubleshooting details, and returns empty array when unmatched'
+);
+
+const helpArticleCode = fs.readFileSync('src/pages/HelpArticle.jsx', 'utf8');
+assert(
+  helpCode.includes('Help &amp; Support') &&
+  helpCode.includes('Popular Questions') &&
+  helpCode.includes('Browse by Topic') &&
+  helpCode.includes('No articles found') &&
+  helpCode.includes('Try different keywords or browse topics below.') &&
+  helpCode.includes('Still need help?') &&
+  helpArticleCode.includes('Related articles') &&
+  helpArticleCode.includes('Was this helpful?') &&
+  helpArticleCode.includes('Possible causes') &&
+  helpArticleCode.includes('How to fix it') &&
+  helpArticleCode.includes('noted for this session'),
+  'Help.jsx and HelpArticle.jsx implement full Help Center UX, search empty recovery, structured type rendering, and truthful session feedback'
 );
 
 // -----------------------------------------------------------------------------
