@@ -13,6 +13,7 @@ import {
   stripFileExtension,
 } from '../src/lib/scoreFiles.js';
 import {
+  practiceWeek,
   getSortedCompletedPracticeActivities,
   getRecentlyPracticed,
   getFromRepertoire,
@@ -295,7 +296,7 @@ assert(
   !importsCode.includes('Plus'),
   'Imports PageHeader removes Add score primaryAction and drops unused Plus icon import'
 );
-const practiceEmptyBlock = (practiceHubCode.match(/activeScores\.length === 0 && !hasPracticeHistory \? \([\s\S]*?<\/Surface>\s*\) :/) || [''])[0];
+const practiceEmptyBlock = (practiceHubCode.match(/!hasPracticeHistory && activeScores\.length === 0 \? \([\s\S]*?<\/Surface>\s*\) :/) || [''])[0];
 assert(
   practiceEmptyBlock.includes('Add your first score') &&
   practiceEmptyBlock.includes('to="/add-score"') &&
@@ -309,7 +310,8 @@ assert(
   !practiceHubCode.includes('excludeScoreId') &&
   !practiceHubCode.includes('activeScores.slice(0, 4)') &&
   !practiceHubCode.includes('Recent Repertoire') &&
-  practiceHubCode.includes('activeScores.length === 0 && !hasPracticeHistory') &&
+  practiceHubCode.includes('!hasPracticeHistory && activeScores.length === 0') &&
+  practiceHubCode.includes(') : !hasPracticeHistory ? (') &&
   practiceHubCode.includes('Recently Practiced') &&
   practiceHubCode.includes('From your Repertoire') &&
   practiceHubCode.includes('to="/practice/history"') &&
@@ -317,8 +319,12 @@ assert(
   practiceHubCode.includes('Practice history') &&
   practiceHubCode.includes('View all') &&
   practiceHubCode.includes('No playable scores available yet') &&
-  !practiceHubCode.includes('Practice {starterPieces[0].title}'),
-  'PracticeHub dynamically switches Recently Practiced / From your Repertoire, shows history even with 0 active scores, avoids duplicate first-session CTA, and explains non-playable repertoire cleanly'
+  !practiceHubCode.includes('Practice {starterPieces[0].title}') &&
+  (practiceHubCode.match(/to="\/practice\/history"/g) || []).length === 1 &&
+  (practiceHubCode.match(/to="\/practice\/progress"/g) || []).length === 1 &&
+  (practiceHubCode.match(/practice permission/g) || []).length === 1 &&
+  !practiceHubCode.includes('PracticeQuickLink\n              to="/practice/history"'),
+  'PracticeHub enforces 3 lifecycle states (hiding stats/Weekly Rhythm/Progress before first session), removes duplicate bottom Practice history card, and has single non-playable explanation'
 );
 
 // Help copy stays consistent with Practice IA
@@ -475,6 +481,23 @@ assert(
   seedRecent.items.length === 4 &&
   seedRecent.items.map((i) => i.scoreId).join(',') === 'moonlight,interstellar,prelude-c,etude10-4',
   'Seed data shows latest practiced piece first: [moonlight, interstellar, prelude-c, etude10-4]'
+);
+
+// Case G: User returning after a long gap (valid completed session 30 days ago)
+const oldDate = new Date();
+oldDate.setDate(oldDate.getDate() - 30);
+const returningActivities = [
+  { id: 'a-old-return', ownerId: 'you', scoreId: 's-1', scoreTitleSnapshot: 'Moonlight Sonata', completedAt: oldDate.toISOString(), durationSeconds: 900 },
+];
+const returningRecent = getRecentlyPracticed({ activities: returningActivities, scores: testScores, limit: 4 });
+const returningWeek = practiceWeek(returningActivities);
+assert(
+  returningRecent.hasHistory === true &&
+  returningRecent.items.length === 1 &&
+  returningRecent.items[0].scoreId === 's-1' &&
+  returningWeek.totalMinutes === 0 &&
+  returningWeek.sessions === 0,
+  'Returning user after >7 days without practice retains hasHistory=true + Recently Practiced while 7-day metrics calmly read 0'
 );
 const addScoreHeader = extractPageHeader(addScoreCode);
 assert(

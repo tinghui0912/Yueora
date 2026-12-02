@@ -3206,16 +3206,16 @@ async function verifyPageStructure(client, baseUrl) {
   if (!practiceIa.hasQuickLinksSection) {
     throw new Error('PracticeHub must contain dedicated [data-qa="practice-quick-links"] section');
   }
-  if (practiceIa.quickLinkCount !== 2) {
-    throw new Error(`PracticeHub quick links section must have exactly 2 links, found: ${practiceIa.quickLinkCount}`);
+  if (practiceIa.quickLinkCount !== 1) {
+    throw new Error(`PracticeHub quick links section must have 1 link (Progress & insights; Practice history lives beside Recently Practiced), found: ${practiceIa.quickLinkCount}`);
   }
   for (const tag of practiceIa.linkTags) {
     if (tag !== 'A') throw new Error(`Each quick link must be a semantic <Link> (tag 'A'), found: ${tag}`);
   }
-  if (practiceIa.linkHrefs[0] !== '/practice/history' || practiceIa.linkHrefs[1] !== '/practice/progress') {
-    throw new Error(`Quick links href mismatch: [${practiceIa.linkHrefs.join(', ')}] (expected /practice/history and /practice/progress)`);
+  if (practiceIa.linkHrefs[0] !== '/practice/progress') {
+    throw new Error(`Quick links href mismatch: [${practiceIa.linkHrefs.join(', ')}] (expected [/practice/progress])`);
   }
-  console.log(`  ✓ Practice Information Architecture: Weekly Rhythm is rhythm-only (0 internal buttons), dedicated 2-column quick links verified.`);
+  console.log(`  ✓ Practice Information Architecture: Weekly Rhythm is rhythm-only (0 internal buttons), single Progress & insights quick link verified.`);
 
   // 2e. PracticeQuickLink Computed Visual & Hover Parity (Numis Dashboard Parity)
   // Scroll quick links into view so coordinates and crop are cleanly inside viewport
@@ -3352,6 +3352,81 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`QuickLink arrow must translate rightward by ~4px (translate-x-1), got matrixTx=${quickLinkHover.matrixTx}px, rectDeltaX=${quickLinkHover.rectDeltaX}px`);
   }
   console.log(`  ✓ PracticeQuickLink: 16px radius, 24px padding, 32px direct icon, 16px title, 14px description, 20px arrow, hover border & arrow +${quickLinkHover.matrixTx.toFixed(1)}px X-translation verified.`);
+
+  // 2f. Real Component Rendering Verification Across Practice Lifecycle States A-G
+  const setPracticeStoreAndReload = async (patch) => {
+    await ev(`(() => {
+      const raw = JSON.parse(localStorage.getItem('yueora-prototype') || '{}');
+      const st = raw.state || {};
+      localStorage.setItem('yueora-prototype', JSON.stringify({ ...raw, version: 9, state: { ...st, ...(${JSON.stringify(patch)}) } }));
+    })()`);
+    await navigateAndWait(`${baseUrl}/practice?demo=true`);
+    for (let i = 0; i < 40; i++) {
+      if (await ev('Boolean(document.querySelector("[data-qa=\'practice-dashboard\']"))')) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  };
+  const readLifecycleDom = async () => ev(`(() => ({
+    hasStats: Boolean(document.querySelector('[data-qa="practice-stat-cards"]')),
+    hasWeeklyRhythm: Array.from(document.querySelectorAll('h2')).some((h) => h.textContent.includes('Weekly Rhythm')),
+    heading: document.querySelector('[data-qa="practice-recent-heading"]')?.textContent?.trim() || null,
+    contextHref: document.querySelector('[data-qa="practice-recent-context-link"]')?.getAttribute('href') || null,
+    historyLinks: document.querySelectorAll('a[href="/practice/history"]').length,
+    progressLinks: document.querySelectorAll('a[href="/practice/progress"]').length,
+    quickLinkCount: document.querySelectorAll('[data-qa="practice-quick-link"]').length,
+    rows: document.querySelectorAll('[data-qa="practice-recent-row"]').length,
+    firstRowTitle: document.querySelector('[data-qa="practice-recent-row"]')?.innerText?.split('\\n')[0]?.trim() || null,
+    firstNoticeBtns: document.querySelectorAll('[data-qa="practice-first-session-notice"] a').length,
+    hasNoPlayable: Boolean(document.querySelector('[data-qa="practice-no-playable-notice"]')),
+    bodyText: document.body.innerText,
+  }))()`);
+
+  // Case A: 0 scores + 0 history
+  await setPracticeStoreAndReload({ scores: [], practiceActivities: [] });
+  const domA = await readLifecycleDom();
+  if (domA.hasStats || domA.hasWeeklyRhythm || domA.heading !== null || domA.historyLinks > 0 || domA.progressLinks > 0 || !domA.bodyText.includes('Welcome to Practice') || !domA.bodyText.includes('Add your first score')) {
+    throw new Error(`Lifecycle Case A failed: ${JSON.stringify(domA)}`);
+  }
+
+  // Case B: playable scores + 0 history
+  await setPracticeStoreAndReload({
+    practiceActivities: [],
+    scores: [{ id: 's-b1', title: 'Debussy Arabesque', composer: 'Debussy', ownership: 'mine', created: '2026-09-01' }],
+  });
+  const domB = await readLifecycleDom();
+  if (domB.hasStats || domB.hasWeeklyRhythm || domB.heading !== 'From your Repertoire' || domB.contextHref !== '/library' || domB.historyLinks > 0 || domB.progressLinks > 0 || domB.firstNoticeBtns !== 0 || domB.rows !== 1) {
+    throw new Error(`Lifecycle Case B failed: ${JSON.stringify(domB)}`);
+  }
+
+  // Case E (from spec §7): non-playable only + 0 history
+  await setPracticeStoreAndReload({
+    practiceActivities: [],
+    scores: [
+      { id: 's-e1', title: 'Shared View Only', composer: 'Bach', ownership: 'shared', permissions: { practice: false } },
+      { id: 's-e2', title: 'Saved Restricted', composer: 'Satie', ownership: 'saved', savedPermission: { canPractice: false } },
+    ],
+  });
+  const domE = await readLifecycleDom();
+  if (!domE.hasNoPlayable || domE.hasStats || domE.hasWeeklyRhythm || domE.historyLinks > 0 || domE.progressLinks > 0 || domE.bodyText.includes('Ready for your first session')) {
+    throw new Error(`Lifecycle Non-playable Repertoire failed: ${JSON.stringify(domE)}`);
+  }
+
+  // Case D/F/G check on live DOM: returning after 30 days with all scores deleted
+  await setPracticeStoreAndReload({
+    scores: [],
+    practiceActivities: [
+      { id: 'act-30d', ownerId: 'you', scoreId: 'old-id', scoreTitleSnapshot: 'Historical Etude Snapshot', completedAt: new Date(Date.now() - 30 * 86400_000).toISOString(), durationSeconds: 900 },
+    ],
+  });
+  const domDG = await readLifecycleDom();
+  if (!domDG.hasStats || !domDG.hasWeeklyRhythm || domDG.heading !== 'Recently Practiced' || domDG.historyLinks !== 1 || domDG.progressLinks !== 1 || domDG.quickLinkCount !== 1 || domDG.firstRowTitle !== 'Historical Etude Snapshot' || !domDG.bodyText.includes('Add your first score')) {
+    throw new Error(`Lifecycle Deleted/Returning History failed: ${JSON.stringify(domDG)}`);
+  }
+
+  // Restore clean seed state before continuing remaining checks
+  await ev(`localStorage.removeItem('yueora-prototype')`);
+  await navigateAndWait(`${baseUrl}/practice?demo=true`);
+  console.log('  ✓ Live Practice Lifecycle DOM Verification (States A, B, Non-Playable, Deleted + Returning History) passed.');
 
   // Reset mouse position & scroll back to top
   await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: 0, y: 0 });
