@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { Play, Clock, Sparkles, Music, BarChart2 } from 'lucide-react';
+import { Play, Clock, Sparkles, Music } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   practiceWeek,
@@ -15,7 +15,6 @@ import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
 import PracticeStatCard from '@/components/practice/PracticeStatCard';
-import PracticeQuickLink from '@/components/practice/PracticeQuickLink';
 import { Button } from '@/components/ui/button';
 import { PracticeGlyph } from '@/components/brand/MusicalGlyphs';
 
@@ -198,15 +197,15 @@ export default function PracticeHub() {
           )}
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <Surface tone="panel" padding="md" className="space-y-4">
-              <div className="flex items-center justify-between">
+            <Surface tone="panel" padding="md" className="space-y-4" data-qa="practice-recent-panel">
+              <div className="flex flex-wrap items-center justify-between gap-2" data-qa="practice-recent-header">
                 <h2 className="type-panel-title text-ink-primary" data-qa="practice-recent-heading">
                   Recently Practiced
                 </h2>
                 <Link
                   to="/practice/history"
-                  data-qa="practice-recent-context-link"
-                  className="type-body-small text-brand font-medium hover:underline"
+                  data-qa="practice-history-link"
+                  className="shrink-0 type-body-small text-brand font-medium hover:underline"
                 >
                   Practice history
                 </Link>
@@ -265,10 +264,21 @@ export default function PracticeHub() {
               </Surface>
             </Surface>
 
-            <Surface tone="panel" padding="md" className="space-y-5">
-              <div className="flex items-center justify-between">
-                <h2 className="type-panel-title text-ink-primary">Weekly Rhythm</h2>
-                <span className="type-body-small text-ink-secondary">Last 7 days</span>
+            <Surface tone="panel" padding="md" className="space-y-5" data-qa="practice-weekly-rhythm-panel">
+              <div className="flex flex-wrap items-baseline justify-between gap-2" data-qa="practice-weekly-rhythm-header">
+                <div className="min-w-0">
+                  <h2 className="type-panel-title text-ink-primary" data-qa="practice-weekly-rhythm-heading">
+                    Weekly Rhythm
+                  </h2>
+                  <p className="type-caption text-ink-tertiary">Last 7 days</p>
+                </div>
+                <Link
+                  to="/practice/progress"
+                  data-qa="practice-progress-link"
+                  className="shrink-0 type-body-small text-brand font-medium hover:underline"
+                >
+                  Progress &amp; insights
+                </Link>
               </div>
 
               <Notice tone="muted" padding="md" className="flex justify-between items-center p-4">
@@ -295,15 +305,6 @@ export default function PracticeHub() {
                 )}
               </p>
             </Surface>
-          </div>
-
-          <div data-qa="practice-quick-links">
-            <PracticeQuickLink
-              to="/practice/progress"
-              icon={BarChart2}
-              title="Progress & insights"
-              description="See trends across your playing over time."
-            />
           </div>
         </>
       )}

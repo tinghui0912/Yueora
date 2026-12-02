@@ -14,6 +14,7 @@ import {
 } from '../src/lib/scoreFiles.js';
 import {
   practiceWeek,
+  practiceFourWeeks,
   getSortedCompletedPracticeActivities,
   getRecentlyPracticed,
   getFromRepertoire,
@@ -304,27 +305,47 @@ assert(
   !practiceEmptyBlock.includes('to="/library"'),
   'Practice zero-score EmptyState retains Add your first score CTA and removes redundant Browse Repertoire CTA'
 );
+const recentHeaderBlock = (practiceHubCode.match(/data-qa="practice-recent-header"[\s\S]*?<Surface/) || [''])[0];
+const rhythmHeaderBlock = (practiceHubCode.match(/data-qa="practice-weekly-rhythm-header"[\s\S]*?<Notice/) || [''])[0];
 assert(
   practiceHubCode.includes('getRecentlyPracticed') &&
   practiceHubCode.includes('getFromRepertoire') &&
   !practiceHubCode.includes('excludeScoreId') &&
   !practiceHubCode.includes('activeScores.slice(0, 4)') &&
   !practiceHubCode.includes('Recent Repertoire') &&
+  !practiceHubCode.includes('PracticeQuickLink') &&
+  !practiceHubCode.includes('practice-quick-links') &&
+  !practiceHubCode.includes('BarChart2') &&
   practiceHubCode.includes('!hasPracticeHistory && activeScores.length === 0') &&
   practiceHubCode.includes(') : !hasPracticeHistory ? (') &&
   practiceHubCode.includes('Recently Practiced') &&
   practiceHubCode.includes('From your Repertoire') &&
-  practiceHubCode.includes('to="/practice/history"') &&
+  recentHeaderBlock.includes('to="/practice/history"') &&
+  recentHeaderBlock.includes('Practice history') &&
+  rhythmHeaderBlock.includes('Weekly Rhythm') &&
+  rhythmHeaderBlock.includes('Last 7 days') &&
+  rhythmHeaderBlock.includes('to="/practice/progress"') &&
+  rhythmHeaderBlock.includes('Progress &amp; insights') &&
   practiceHubCode.includes('to="/library"') &&
-  practiceHubCode.includes('Practice history') &&
   practiceHubCode.includes('View all') &&
   practiceHubCode.includes('No playable scores available yet') &&
   !practiceHubCode.includes('Practice {starterPieces[0].title}') &&
   (practiceHubCode.match(/to="\/practice\/history"/g) || []).length === 1 &&
   (practiceHubCode.match(/to="\/practice\/progress"/g) || []).length === 1 &&
-  (practiceHubCode.match(/practice permission/g) || []).length === 1 &&
-  !practiceHubCode.includes('PracticeQuickLink\n              to="/practice/history"'),
-  'PracticeHub enforces 3 lifecycle states (hiding stats/Weekly Rhythm/Progress before first session), removes duplicate bottom Practice history card, and has single non-playable explanation'
+  (practiceHubCode.match(/practice permission/g) || []).length === 1,
+  'PracticeHub enforces 3 lifecycle states, places Practice history and Progress & insights cleanly in module headers, and removes bottom QuickLink card'
+);
+
+const progressCode = fs.readFileSync('src/pages/PracticeProgress.jsx', 'utf8');
+assert(
+  progressCode.includes('title="Progress & insights"') &&
+  !progressCode.includes('title="Progress"') &&
+  progressCode.includes('practiceFourWeeks') &&
+  progressCode.includes('Last four weeks') &&
+  !progressCode.includes('Last seven days') &&
+  progressCode.includes('getPermissions(score).canView') &&
+  progressCode.includes('p.canView ? ('),
+  'PracticeProgress unifies title to Progress & insights, uses 4-week stats instead of 7-day duplication, and guards Open links for deleted/non-viewable scores'
 );
 
 // Help copy stays consistent with Practice IA
@@ -498,6 +519,63 @@ assert(
   returningWeek.totalMinutes === 0 &&
   returningWeek.sessions === 0,
   'Returning user after >7 days without practice retains hasHistory=true + Recently Practiced while 7-day metrics calmly read 0'
+);
+
+// practiceFourWeeks (28 days, 4 consecutive 7-day buckets, cross-month & cross-year, invalid/other-owner filtering)
+const decRef = new Date(2026, 11, 2, 12, 0, 0); // Dec 2, 2026 -> Nov 5..Dec 2
+const fourWeekActivities = [
+  { id: 'fw-w1-a', ownerId: 'you', scoreId: 's-1', completedAt: new Date(2026, 10, 5, 9, 0, 0).toISOString(), durationSeconds: 600 }, // 10m (Nov 5 = W1 start)
+  { id: 'fw-w1-b', ownerId: 'you', scoreId: 's-2', completedAt: new Date(2026, 10, 11, 18, 0, 0).toISOString(), durationSeconds: 300 }, // 5m (Nov 11 = W1 end)
+  { id: 'fw-w3', ownerId: 'you', scoreId: 's-1', completedAt: new Date(2026, 10, 22, 14, 0, 0).toISOString(), durationSeconds: 1200 }, // 20m (W3)
+  { id: 'fw-out-old', ownerId: 'you', scoreId: 's-1', completedAt: new Date(2026, 10, 4, 23, 0, 0).toISOString(), durationSeconds: 900 }, // 29d ago -> outside window
+  { id: 'fw-other', ownerId: 'other', scoreId: 's-1', completedAt: new Date(2026, 11, 1, 10, 0, 0).toISOString(), durationSeconds: 900 }, // wrong owner
+  { id: 'fw-invalid', ownerId: 'you', scoreId: 's-1', completedAt: 'bad-date', durationSeconds: 900 }, // invalid ts
+];
+const fwDec = practiceFourWeeks(fourWeekActivities, 4, decRef);
+assert(
+  fwDec.buckets.length === 4 &&
+  fwDec.buckets[0].label === 'Nov 5–11' &&
+  fwDec.buckets[0].minutes === 15 &&
+  fwDec.buckets[0].sessions === 2 &&
+  fwDec.buckets[1].label === 'Nov 12–18' &&
+  fwDec.buckets[1].minutes === 0 &&
+  fwDec.buckets[2].label === 'Nov 19–25' &&
+  fwDec.buckets[2].minutes === 20 &&
+  fwDec.buckets[3].label === 'Nov 26–Dec 2' &&
+  fwDec.buckets[3].minutes === 0 &&
+  fwDec.buckets[3].isCurrent === true &&
+  fwDec.totalMinutes === 35 &&
+  fwDec.sessions === 3 &&
+  fwDec.activeWeeks === 2,
+  'practiceFourWeeks builds 4 consecutive non-overlapping 7-day buckets, sums multi-session weeks, keeps empty weeks at 0, and filters invalid/out-of-window entries'
+);
+
+const janRef = new Date(2027, 0, 3, 12, 0, 0); // Jan 3, 2027 -> Dec 7, 2026..Jan 3, 2027
+const fwCrossYear = practiceFourWeeks([
+  { id: 'fw-ny', ownerId: 'you', scoreId: 's-1', completedAt: new Date(2026, 11, 31, 20, 0, 0).toISOString(), durationSeconds: 480 },
+], 4, janRef);
+assert(
+  fwCrossYear.buckets[3].label === 'Dec 28–Jan 3' &&
+  fwCrossYear.buckets[3].rangeLabel === 'Dec 28, 2026 – Jan 3, 2027' &&
+  fwCrossYear.buckets[3].minutes === 8,
+  'practiceFourWeeks handles cross-year 7-day boundaries and formats clear labels cleanly'
+);
+
+// Case: Active within 28 days while last 7 days are 0 (aligned with practiceWeek)
+const day20Ago = new Date();
+day20Ago.setDate(day20Ago.getDate() - 20);
+const fwLiveCheck = practiceFourWeeks([
+  { id: 'fw-20d', ownerId: 'you', scoreId: 's-1', completedAt: day20Ago.toISOString(), durationSeconds: 720 },
+]);
+const wkLiveCheck = practiceWeek([
+  { id: 'fw-20d', ownerId: 'you', scoreId: 's-1', completedAt: day20Ago.toISOString(), durationSeconds: 720 },
+]);
+assert(
+  wkLiveCheck.totalMinutes === 0 &&
+  fwLiveCheck.buckets[3].minutes === 0 &&
+  fwLiveCheck.totalMinutes === 12 &&
+  fwLiveCheck.buckets.some((b, idx) => idx < 3 && b.minutes === 12),
+  'practiceFourWeeks aligns current 7-day bucket with practiceWeek while surfacing earlier 28-day activity'
 );
 const addScoreHeader = extractPageHeader(addScoreCode);
 assert(

@@ -3,7 +3,8 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import { canUsePracticeInsights } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
 import { dayLabel, minutesLabel } from '@/lib/practiceUtils';
-import { practiceWeek } from '@/lib/practiceStats';
+import { practiceFourWeeks, getSortedCompletedPracticeActivities } from '@/lib/practiceStats';
+import { getPermissions } from '@/lib/permissions';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import SectionHeader from '@/components/patterns/SectionHeader';
@@ -17,15 +18,14 @@ import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { Sparkles, BarChart2, Calendar, Music } from 'lucide-react';
 
-const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-
 /**
  * Progress is read from lightweight activity only — time, pieces and how often.
  * Enforces commercial entitlement matrix: Free gets upgrade preview ("Available with Plus").
  */
 export default function PracticeProgress() {
   const subscription = usePrototypeStore((s) => s.subscription);
-  const activities = (usePrototypeStore((s) => s.practiceActivities) || []).filter((a) => a.ownerId === 'you');
+  const scores = usePrototypeStore((s) => s.scores) || [];
+  const activities = getSortedCompletedPracticeActivities(usePrototypeStore((s) => s.practiceActivities) || []);
 
   const searchParams = new URLSearchParams(window.location.search);
   const planOverride = import.meta.env.DEV ? searchParams.get('plan') : null;
@@ -74,8 +74,8 @@ export default function PracticeProgress() {
               <div className="flex items-start gap-2.5">
                 <Calendar className="icon-sm text-ink-secondary shrink-0 mt-0.5" />
                 <div>
-                  <p className="type-body-small font-medium text-ink-primary">Weekly rhythm</p>
-                  <p className="type-caption text-ink-tertiary">7-day visual summary</p>
+                  <p className="type-body-small font-medium text-ink-primary">Four-week trends</p>
+                  <p className="type-caption text-ink-tertiary">28-day visual summary</p>
                 </div>
               </div>
             </div>
@@ -101,23 +101,27 @@ export default function PracticeProgress() {
 
   const totalSeconds = activities.reduce((sum, a) => sum + (a.durationSeconds || 0), 0);
   const totalMinutes = Math.round(totalSeconds / 60);
-  const pieceIds = [...new Set(activities.map((a) => a.scoreId))];
+  const pieceIds = [...new Set(activities.map((a) => a.scoreId).filter(Boolean))];
+  const scoreMap = new Map(scores.filter(Boolean).map((s) => [s.id, s]));
 
-  // The seven dates ending today — the same calculation Practice shows.
-  const today = startOfDay(new Date());
-  const week = practiceWeek(activities);
-  const days = week.days.map((d) => ({ ...d, isToday: d.key === today }));
-  const max = Math.max(1, ...days.map((d) => d.minutes));
+  // Four consecutive 7-day intervals ending today (28 days total), distinct from Practice's 7-day rhythm.
+  const fourWeeks = practiceFourWeeks(activities);
+  const max = Math.max(1, ...fourWeeks.buckets.map((w) => w.minutes));
 
   const pieces = pieceIds.map((id) => {
     const items = activities.filter((a) => a.scoreId === id);
-    const latest = items.reduce((acc, a) => (!acc || new Date(a.completedAt) > new Date(acc.completedAt) ? a : acc), null);
+    const latest = items[0] || null;
+    const score = scoreMap.get(id) || null;
+    const scoreExists = Boolean(score && score.ownership !== 'trash');
+    const canView = Boolean(scoreExists && getPermissions(score).canView);
     return {
       id,
-      title: latest?.scoreTitleSnapshot || 'Score',
+      title: (scoreExists && score.title) || latest?.scoreTitleSnapshot || 'Untitled score',
       sessions: items.length,
       minutes: Math.round(items.reduce((sum, a) => sum + (a.durationSeconds || 0), 0) / 60),
       lastLabel: dayLabel(latest?.completedAt),
+      scoreExists,
+      canView,
     };
   }).sort((a, b) => b.minutes - a.minutes);
 
@@ -126,7 +130,7 @@ export default function PracticeProgress() {
       <Link to="/practice" className="type-body-small text-ink-secondary hover:text-ink-primary">← Practice</Link>
       <div className="mt-3">
         <PageHeader
-          title="Progress"
+          title="Progress & insights"
           description="Time spent and pieces played — nothing graded."
         />
       </div>
@@ -152,21 +156,35 @@ export default function PracticeProgress() {
             <div className="sm:px-5"><Metric label="Sessions" value={`${activities.length}`} /></div>
           </dl>
 
-          <section className="mt-8">
-            <SectionHeader title="Last seven days" />
-            <WeeklyMinutesChart days={days} max={max} />
+          <section className="mt-8" data-qa="practice-progress-four-weeks">
+            <SectionHeader
+              title="Last four weeks"
+              description={`${fourWeeks.rangeSummary} · Four 7-day intervals`}
+            />
+            <WeeklyMinutesChart items={fourWeeks.buckets} max={max} />
+            <p className="mt-2 type-caption text-ink-tertiary sm:hidden" data-qa="practice-progress-week-legend">
+              {fourWeeks.buckets.map((w) => `${w.shortLabel}: ${w.label}`).join(' · ')}
+            </p>
           </section>
 
           <section className="mt-8">
             <SectionHeader title="Pieces you return to" />
             <Surface divided className="mt-3">
               {pieces.map((p) => (
-                <InteractiveRow key={p.id} className="flex items-center justify-between gap-3 p-4">
+                <InteractiveRow key={p.id} className="flex items-center justify-between gap-3 p-4" data-qa="practice-progress-piece-row">
                   <div className="min-w-0">
-                    <p className="font-medium text-ink-primary">{p.title}</p>
+                    <p className="font-medium text-ink-primary truncate">{p.title}</p>
                     <p className="type-metadata text-ink-tertiary">{p.sessions} {p.sessions === 1 ? 'session' : 'sessions'} · {minutesLabel(p.minutes * 60)} total · last {p.lastLabel}</p>
                   </div>
-                  <Link to={`/score/${p.id}`} className="shrink-0 type-body-small font-medium text-brand hover:underline">Open</Link>
+                  {p.canView ? (
+                    <Link to={`/score/${p.id}`} className="shrink-0 type-body-small font-medium text-brand hover:underline" data-qa="practice-progress-piece-open">
+                      Open
+                    </Link>
+                  ) : (
+                    <span className="shrink-0 type-metadata text-ink-tertiary" data-qa="practice-progress-piece-unavailable">
+                      {p.scoreExists ? 'Unavailable' : 'Removed'}
+                    </span>
+                  )}
                 </InteractiveRow>
               ))}
             </Surface>
