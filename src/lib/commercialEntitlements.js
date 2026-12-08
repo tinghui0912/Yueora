@@ -186,3 +186,143 @@ export function canDuplicateScore(scores = [], imports = [], planOrId, customPla
 export function canRestoreScore(scores = [], imports = [], planOrId, customPlans = canonicalPlans) {
   return canCreateOrImportScore(scores, imports, planOrId, customPlans);
 }
+
+/**
+ * Derives calm, factual Sidebar and Account Menu subscription display metadata.
+ * Handles all lifecycle states without inventing or assuming a plan tier on missing data.
+ *
+ * @param {Record<string, any> | null | undefined} subscription
+ * @param {Record<string, any>} [customPlans]
+ * @param {{ isLoading?: boolean }} [options]
+ * @returns {{
+ *   state: 'loading' | 'unavailable' | 'expired' | 'cancelling' | 'trial' | 'paid' | 'free',
+ *   planId: string | null,
+ *   planLabel: string,
+ *   badgeLabel: string | null,
+ *   description: string,
+ *   actionLabel: string | null,
+ *   actionTo: string,
+ *   showUpgradePitch: boolean,
+ * }}
+ */
+export function getSidebarSubscriptionSummary(
+  subscription,
+  customPlans = canonicalPlans,
+  options = {}
+) {
+  if (options?.isLoading || subscription?.status === 'loading') {
+    return {
+      state: 'loading',
+      planId: null,
+      planLabel: 'Checking plan',
+      badgeLabel: null,
+      description: 'Loading subscription status…',
+      actionLabel: null,
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  if (!subscription || typeof subscription !== 'object' || typeof subscription.plan !== 'string' || !subscription.plan.trim()) {
+    return {
+      state: 'unavailable',
+      planId: null,
+      planLabel: 'Plan unavailable',
+      badgeLabel: null,
+      description: 'Subscription details are currently unavailable.',
+      actionLabel: 'Manage plan',
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  const normalizedId = normalizePlanId(subscription.plan);
+  const resolved = customPlans?.[normalizedId] || canonicalPlans?.[normalizedId] || null;
+  if (!resolved) {
+    return {
+      state: 'unavailable',
+      planId: null,
+      planLabel: 'Plan unavailable',
+      badgeLabel: null,
+      description: 'Subscription details are currently unavailable.',
+      actionLabel: 'Manage plan',
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  const status = typeof subscription.status === 'string' ? subscription.status.toLowerCase() : 'active';
+  const planName = resolved.name || 'Free';
+  const planLabel = `${planName} plan`;
+
+  if (status === 'expired') {
+    return {
+      state: 'expired',
+      planId: normalizedId,
+      planLabel,
+      badgeLabel: 'Expired',
+      description: 'Paid period ended. Review your plan.',
+      actionLabel: 'Manage plan',
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  if (
+    status === 'cancelling' ||
+    subscription.cancelAtPeriodEnd === true ||
+    (Boolean(subscription.cancelAt) && normalizedId !== 'free')
+  ) {
+    return {
+      state: 'cancelling',
+      planId: normalizedId,
+      planLabel,
+      badgeLabel: 'Ending',
+      description: subscription.cancelAt
+        ? `Active until ${subscription.cancelAt}`
+        : 'Cancels at period end',
+      actionLabel: 'Manage plan',
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  if (status === 'trialing' || status === 'trial') {
+    const endDate = subscription.trialEndsAt || subscription.renewal;
+    return {
+      state: 'trial',
+      planId: normalizedId,
+      planLabel,
+      badgeLabel: 'Trial',
+      description: endDate ? `Trial until ${endDate}` : 'Trial active',
+      actionLabel: 'Manage plan',
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  if (normalizedId !== 'free') {
+    const intervalText = subscription.billingInterval === 'yearly' ? 'Annual billing' : 'Monthly billing';
+    return {
+      state: 'paid',
+      planId: normalizedId,
+      planLabel,
+      badgeLabel: null,
+      description: intervalText,
+      actionLabel: 'Manage plan',
+      actionTo: '/settings/plan',
+      showUpgradePitch: false,
+    };
+  }
+
+  return {
+    state: 'free',
+    planId: 'free',
+    planLabel,
+    badgeLabel: null,
+    description: 'Unlock more scores and practice insights.',
+    actionLabel: 'Explore plans',
+    actionTo: '/settings/plan',
+    showUpgradePitch: true,
+  };
+}

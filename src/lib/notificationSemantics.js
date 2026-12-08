@@ -50,3 +50,19 @@ export function filterNotificationsByTab(items, tab) {
   if (tab === 'unread') return items.filter((n) => n.unread || n.read === false);
   return items.filter((n) => n.category === tab);
 }
+
+/**
+ * Formats an unread notification count badge according to shell rules:
+ * - 0 or invalid -> null (no badge rendered)
+ * - 1..9 -> exact count string
+ * - >9 -> '9+'
+ *
+ * @param {number} count
+ * @returns {string | null}
+ */
+export function formatNotificationBadge(count) {
+  if (typeof count !== 'number' || !Number.isFinite(count) || count <= 0) return null;
+  const whole = Math.floor(count);
+  if (whole <= 0) return null;
+  return whole > 9 ? '9+' : String(whole);
+}

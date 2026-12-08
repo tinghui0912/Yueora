@@ -1,6 +1,11 @@
 import React from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import { cn } from '@/lib/utils';
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from '@/components/ui/tooltip';
 
 export function SidebarNavItem({
   to,
@@ -8,6 +13,7 @@ export function SidebarNavItem({
   label,
   badge = null,
   end = false,
+  collapsed = false,
   isActive: isActiveOverride = undefined,
   className = '',
   onClick = undefined,
@@ -15,7 +21,7 @@ export function SidebarNavItem({
 }) {
   const renderInner = (active) => (
     <>
-      <div className="flex items-center gap-3 min-w-0">
+      <div className={cn('flex items-center min-w-0', collapsed ? 'justify-center' : 'gap-3')}>
         {Icon && (
           <Icon
             className={cn(
@@ -25,53 +31,61 @@ export function SidebarNavItem({
             aria-hidden="true"
           />
         )}
-        <span className="truncate">{label}</span>
+        <span className={collapsed ? 'sr-only' : 'truncate'}>{label}</span>
       </div>
-      {badge && <div>{badge}</div>}
+      {!collapsed && badge && <div>{badge}</div>}
     </>
   );
 
   // When explicit workspace active state is supplied, render Link so React Router NavLink
   // does not strip aria-current="page" on nested cross-prefix routes like /score/:id/setup.
-  if (typeof isActiveOverride === 'boolean') {
-    return (
+  const linkNode =
+    typeof isActiveOverride === 'boolean' ? (
       <Link
         to={to}
         onClick={onClick}
+        aria-label={collapsed ? label : undefined}
         aria-current={isActiveOverride ? 'page' : undefined}
         className={cn(
-          'group relative flex items-center justify-between rounded-nav px-4 py-3 type-body-small font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-          isActiveOverride
-            ? 'bg-nav-active font-medium text-brand'
-            : 'text-ink-tertiary hover:text-ink-primary',
+          'group relative flex items-center rounded-nav type-body-small font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+          collapsed ? 'mx-auto h-11 w-11 justify-center p-0' : 'justify-between px-4 py-3',
+          isActiveOverride ? 'bg-nav-active font-medium text-brand' : 'text-ink-tertiary hover:text-ink-primary',
           className
         )}
         {...props}
       >
         {renderInner(isActiveOverride)}
       </Link>
+    ) : (
+      <NavLink
+        to={to}
+        end={end}
+        onClick={onClick}
+        aria-label={collapsed ? label : undefined}
+        className={({ isActive }) =>
+          cn(
+            'group relative flex items-center rounded-nav type-body-small font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+            collapsed ? 'mx-auto h-11 w-11 justify-center p-0' : 'justify-between px-4 py-3',
+            isActive ? 'bg-nav-active font-medium text-brand' : 'text-ink-tertiary hover:text-ink-primary',
+            className
+          )
+        }
+        {...props}
+      >
+        {({ isActive }) => renderInner(isActive)}
+      </NavLink>
+    );
+
+  if (collapsed) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>{linkNode}</TooltipTrigger>
+        <TooltipContent side="right">{label}</TooltipContent>
+      </Tooltip>
     );
   }
 
-  return (
-    <NavLink
-      to={to}
-      end={end}
-      onClick={onClick}
-      className={({ isActive }) =>
-        cn(
-          'group relative flex items-center justify-between rounded-nav px-4 py-3 type-body-small font-medium transition-colors select-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
-          isActive
-            ? 'bg-nav-active font-medium text-brand'
-            : 'text-ink-tertiary hover:text-ink-primary',
-          className
-        )
-      }
-      {...props}
-    >
-      {({ isActive }) => renderInner(isActive)}
-    </NavLink>
-  );
+  return linkNode;
 }
 
 export default SidebarNavItem;

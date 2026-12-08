@@ -283,13 +283,20 @@ const TARGETS = [
 
   // Authenticated Application & Prototype Journeys (Dev Demo Boundary: local dev preview only)
   { name: 'library-desktop', category: 'DEV Demo', path: '/library?demo=true', w: 1440, h: 900 },
+  { name: 'library-1280', category: 'DEV Demo', path: '/library?demo=true', w: 1280, h: 800 },
+  { name: 'library-320', category: 'DEV Demo', path: '/library?demo=true', w: 320, h: 568 },
   { name: 'practice-hub-desktop', category: 'DEV Demo', path: '/practice?demo=true', w: 1440, h: 900 },
+  { name: 'practice-1280', category: 'DEV Demo', path: '/practice?demo=true', w: 1280, h: 800 },
+  { name: 'practice-1024', category: 'DEV Demo', path: '/practice?demo=true', w: 1024, h: 768 },
+  { name: 'practice-768', category: 'DEV Demo', path: '/practice?demo=true', w: 768, h: 900 },
+  { name: 'practice-320', category: 'DEV Demo', path: '/practice?demo=true', w: 320, h: 568 },
   { name: 'practice-progress-free', category: 'DEV Demo', path: '/practice/progress?plan=free&demo=true', w: 1440, h: 900 },
   { name: 'practice-progress-pro', category: 'DEV Demo', path: '/practice/progress?plan=pro&demo=true', w: 1440, h: 900 },
   { name: 'imports-desktop', category: 'DEV Demo', path: '/imports?demo=true', w: 1440, h: 900 },
   { name: 'setup-desktop', category: 'DEV Demo', path: '/score/clair-de-lune/setup?demo=true', w: 1440, h: 900 },
   { name: 'setup-mobile', category: 'DEV Demo', path: '/score/clair-de-lune/setup?demo=true', w: 390, h: 844 },
   { name: 'add-score-camera', category: 'DEV Demo', path: '/add-score?source=camera&demo=true', w: 1440, h: 900 },
+  { name: 'add-score-mobile', category: 'DEV Demo', path: '/add-score?source=camera&demo=true', w: 390, h: 844 },
   { name: 'add-score-musicxml', category: 'DEV Demo', path: '/add-score?source=musicxml&demo=true', w: 1440, h: 900 },
   { name: 'settings-desktop', category: 'DEV Demo', path: '/settings/account?demo=true', w: 1440, h: 900 },
   { name: 'settings-security', category: 'DEV Demo', path: '/settings/security?demo=true', w: 1440, h: 900 },
@@ -324,6 +331,12 @@ const TARGETS = [
   { name: 'mobile-shell-practice', category: 'DEV Demo', path: '/practice?demo=true', w: 390, h: 844 },
   { name: 'mobile-account-menu-open', category: 'Interaction', path: '/practice?demo=true', w: 390, h: 844, isInteraction: 'mobile-account-menu-open' },
   { name: 'mobile-search-open', category: 'Interaction', path: '/practice?demo=true', w: 390, h: 844, isInteraction: 'mobile-search-open' },
+  { name: 'sidebar-collapsed', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'sidebar-collapsed' },
+  { name: 'desktop-search-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'desktop-search-open' },
+  { name: 'desktop-account-menu-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'desktop-account-menu-open' },
+  { name: 'help-submenu-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'help-submenu-open' },
+  { name: 'notifications-popover-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'notifications-popover-open' },
+  { name: 'sidebar-free-plan', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'sidebar-free-plan' },
 ];
 
 function findChrome() {
@@ -2771,9 +2784,14 @@ async function verifyPageStructure(client, baseUrl) {
     const mobileHeader = document.querySelector('[data-qa="mobile-header"]');
     const mobileHeaderDisplay = mobileHeader ? window.getComputedStyle(mobileHeader).display : 'none';
     const desktopToolbar = document.querySelector('[data-qa="desktop-toolbar"]');
-    const desktopToolbarDisplay = desktopToolbar ? window.getComputedStyle(desktopToolbar).display : 'none';
     const main = document.querySelector('main');
     const mainRect = main ? main.getBoundingClientRect() : null;
+    const sidebarSearch = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-search-trigger"]');
+    const sidebarAddScore = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-add-score"]');
+    const sidebarSub = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="sidebar-subscription-area"]');
+    const sidebarAcct = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]');
+    const sidebarBell = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]');
+    const sidebarBellBadge = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notification-badge"]');
 
     const libraryPage = document.querySelector('[data-qa="library-collection-page"]');
     const cards = Array.from(document.querySelectorAll('[data-qa="score-card"]'));
@@ -2786,8 +2804,11 @@ async function verifyPageStructure(client, baseUrl) {
     return {
       asideWidth: asideRect ? Math.round(asideRect.width) : 0,
       mobileHeaderHidden: mobileHeaderDisplay === 'none',
-      desktopToolbarVisible: desktopToolbarDisplay === 'flex',
+      hasDesktopToolbar: Boolean(desktopToolbar),
       mainLeft: mainRect ? Math.round(mainRect.left) : 0,
+      mainTop: mainRect ? Math.round(mainRect.top) : -1,
+      hasSidebarGlobals: Boolean(sidebarSearch && sidebarAddScore && sidebarSub && sidebarAcct && sidebarBell),
+      sidebarBadgeText: sidebarBellBadge ? sidebarBellBadge.textContent.trim() : null,
       hasLibraryPage: !!libraryPage,
       cardCount: cards.length,
       hasAspectVisual: !!aspectVisual,
@@ -2800,11 +2821,14 @@ async function verifyPageStructure(client, baseUrl) {
   if (Math.abs(shellAndLibrary.asideWidth - 256) > 4) {
     throw new Error(`Desktop sidebar width is ${shellAndLibrary.asideWidth}px (expected 256px / w-64)`);
   }
-  if (!shellAndLibrary.mobileHeaderHidden || !shellAndLibrary.desktopToolbarVisible) {
-    throw new Error('Mobile header must be hidden on desktop and Global Toolbar must be visible');
+  if (!shellAndLibrary.mobileHeaderHidden || shellAndLibrary.hasDesktopToolbar) {
+    throw new Error('Mobile header must be hidden on desktop and standalone Global Top Toolbar must be removed');
   }
-  if (Math.abs(shellAndLibrary.mainLeft - 256) > 4) {
-    throw new Error(`Main content must be directly adjacent to sidebar at 256px, got left: ${shellAndLibrary.mainLeft}px`);
+  if (Math.abs(shellAndLibrary.mainLeft - 256) > 4 || Math.abs(shellAndLibrary.mainTop) > 2) {
+    throw new Error(`Main content must start at top=0 directly beside 256px sidebar, got left=${shellAndLibrary.mainLeft} top=${shellAndLibrary.mainTop}`);
+  }
+  if (!shellAndLibrary.hasSidebarGlobals || !shellAndLibrary.sidebarBadgeText) {
+    throw new Error(`Desktop Sidebar missing unified Phase 4 globals or numeric badge: ${JSON.stringify(shellAndLibrary)}`);
   }
   if (!shellAndLibrary.hasLibraryPage) {
     throw new Error('Library collection page must have data-qa="library-collection-page"');
@@ -3782,31 +3806,147 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`HelpCenter UserAccountMenu logout check failed: ${JSON.stringify(postLogoutState)}`);
   }
 
-  // Test Authenticated AppShell Global Help Menu (Desktop toolbar -> Help & Support + Contact Support)
+  // Test Authenticated Phase 4 Sidebar-first AppShell (Search, Account + Help Submenu + Contact Support, Notifications, Collapse/Expand)
   await navigateAndWait(`${baseUrl}/library?demo=true`);
-  const helpBtnCenter = await ev(`(() => {
-    const r = document.querySelector('[data-qa="desktop-help-menu-trigger"]')?.getBoundingClientRect();
+
+  // 1) Sidebar Global Search trigger + Cmd/Ctrl+K
+  const desktopSearchBtn = await ev(`(() => {
+    const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-search-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   })()`);
-  if (!helpBtnCenter) throw new Error('AppShell desktop-help-menu-trigger missing');
-  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpBtnCenter.x, y: helpBtnCenter.y, button: 'left', clickCount: 1 });
-  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpBtnCenter.x, y: helpBtnCenter.y, button: 'left', clickCount: 1 });
+  if (!desktopSearchBtn) throw new Error('AppShell Sidebar desktop-search-trigger missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: desktopSearchBtn.x, y: desktopSearchBtn.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: desktopSearchBtn.x, y: desktopSearchBtn.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 200));
-  const desktopHelpMenuState = await ev(`({
-    expanded: document.querySelector('[data-qa="desktop-help-menu-trigger"]')?.getAttribute('aria-expanded'),
-    hasHelpLink: Boolean(document.querySelector('[data-qa="global-help-support-link"]')),
-    hasContactItem: Boolean(document.querySelector('[data-qa="global-contact-support-item"]')),
-  })`);
-  if (desktopHelpMenuState.expanded !== 'true' || !desktopHelpMenuState.hasHelpLink || !desktopHelpMenuState.hasContactItem) {
-    throw new Error(`AppShell desktop Help dropdown failed: ${JSON.stringify(desktopHelpMenuState)}`);
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="global-search-dialog"]'))`))) {
+    throw new Error('Clicking Sidebar SearchTrigger failed to open Global Search Dialog');
   }
-  await ev(`document.querySelector('[data-qa="global-contact-support-item"]')?.click()`);
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await new Promise((r) => setTimeout(r, 300));
+
+  // 2) Sidebar Account Menu -> Plan & Billing + Help & Support submenu -> Contact Support dialog
+  const desktopAcctCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!desktopAcctCenter) throw new Error('AppShell Sidebar desktop-account-trigger missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: desktopAcctCenter.x, y: desktopAcctCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: desktopAcctCenter.x, y: desktopAcctCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 250));
+  const desktopAcctMenuState = await ev(`({
+    text: document.querySelector('[data-qa="account-menu-content"]')?.innerText || '',
+    hasPlanLink: Boolean(document.querySelector('[data-qa="account-menu-plan-link"]')),
+    hasHelpTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
+  })`);
+  if (
+    !desktopAcctMenuState.text.includes('Account') ||
+    !desktopAcctMenuState.text.includes('Settings') ||
+    !desktopAcctMenuState.hasPlanLink ||
+    !desktopAcctMenuState.hasHelpTrigger
+  ) {
+    throw new Error(`AppShell Sidebar Account dropdown missing items: ${JSON.stringify(desktopAcctMenuState)}`);
+  }
+  const helpSubCoords = await ev(`(() => {
+    const r = document.querySelector('[data-qa="account-menu-help-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: helpSubCoords.x, y: helpSubCoords.y });
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 250));
+  const subMenuState = await ev(`({
+    hasHelpCenter: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
+    hasContactSupport: Boolean(document.querySelector('[data-qa="account-menu-contact-support"]')),
+  })`);
+  if (!subMenuState.hasHelpCenter || !subMenuState.hasContactSupport) {
+    throw new Error(`Account Menu Help & Support submenu failed: ${JSON.stringify(subMenuState)}`);
+  }
+  await ev(`document.querySelector('[data-qa="account-menu-contact-support"]')?.click()`);
   await new Promise((r) => setTimeout(r, 200));
   if (!(await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg'))`))) {
-    throw new Error('AppShell global Contact Support dialog failed to open');
+    throw new Error('Account Menu -> Help & Support -> Contact Support dialog failed to open');
   }
-  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await new Promise((r) => setTimeout(r, 300));
+
+  // 3) Sidebar Notifications Popover + Mark all read + restore seed
+  const bellCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!bellCenter) throw new Error('AppShell Sidebar desktop-notifications-trigger missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: bellCenter.x, y: bellCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: bellCenter.x, y: bellCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 250));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="notifications-popover-content"]'))`))) {
+    throw new Error('Sidebar NotificationsPopover failed to open');
+  }
+  await ev(`document.querySelector('[data-qa="notifications-mark-all-read"]')?.click()`);
   await new Promise((r) => setTimeout(r, 150));
+  if (await ev(`Boolean(document.querySelector('[data-qa="desktop-notification-badge"]'))`)) {
+    throw new Error('Notification badge must clear to hidden when unread count is 0');
+  }
+  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+  await ev(`window.localStorage.removeItem('yueora-prototype')`);
+  {
+    const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+    await S('Page.reload', { ignoreCache: true });
+    await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
+    await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+    for (let i = 0; i < 40; i++) {
+      if (await ev(`Boolean(document.querySelector('[data-qa="sidebar-collapse-toggle"]'))`)) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
+
+  // 4) Sidebar Collapse / Expand roundtrip
+  const toggleCoords = await ev(`(() => {
+    const r = document.querySelector('[data-qa="sidebar-collapse-toggle"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!toggleCoords) throw new Error('Sidebar collapse toggle missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: toggleCoords.x, y: toggleCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: toggleCoords.x, y: toggleCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 300));
+  const collapsedCheck = await ev(`(() => {
+    const aside = document.querySelector('[data-qa="desktop-sidebar"]');
+    const rect = aside?.getBoundingClientRect();
+    return {
+      width: rect ? Math.round(rect.width) : 0,
+      collapsedAttr: aside?.getAttribute('data-collapsed'),
+      hasSubCard: Boolean(document.querySelector('[data-qa="sidebar-subscription-area"]')),
+      hasSearch: Boolean(document.querySelector('[data-qa="desktop-search-trigger"]')),
+      hasAddScore: Boolean(document.querySelector('[data-qa="desktop-add-score"]')),
+      navCount: document.querySelectorAll('[data-qa="desktop-sidebar"] nav a').length,
+      hasBell: Boolean(document.querySelector('[data-qa="desktop-notifications-trigger"]')),
+      hasAcct: Boolean(document.querySelector('[data-qa="desktop-account-trigger"]')),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  })()`);
+  if (
+    collapsedCheck.collapsedAttr !== 'true' ||
+    collapsedCheck.width > 88 ||
+    collapsedCheck.hasSubCard ||
+    !collapsedCheck.hasSearch ||
+    !collapsedCheck.hasAddScore ||
+    collapsedCheck.navCount !== 3 ||
+    !collapsedCheck.hasBell ||
+    !collapsedCheck.hasAcct ||
+    collapsedCheck.overflow
+  ) {
+    throw new Error(`Collapsed Sidebar check failed: ${JSON.stringify(collapsedCheck)}`);
+  }
+  const expandCoords = await ev(`(() => {
+    const r = document.querySelector('[data-qa="sidebar-collapse-toggle"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: expandCoords.x, y: expandCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: expandCoords.x, y: expandCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 300));
+  await ev(`window.localStorage.removeItem('yueora_sidebar_collapsed')`);
 
   // Verify Guide (/help/add-first-score) & Troubleshooting (/help/recognition-failure) detail rendering + Search Help entry -> /help#help-search focus
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
@@ -3947,35 +4087,18 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelp: !!helpTrigger,
       hasNotif: !!notifLink,
       hasBadge: !!notifBadge,
+      badgeText: notifBadge ? notifBadge.textContent.trim() : null,
       hasAccount: !!accountTrigger,
     };
   })()`);
 
   if (!mobileHeaderData.hasSearch) throw new Error('Mobile header missing search trigger [data-qa="mobile-search-trigger"]');
-  if (!mobileHeaderData.hasHelp) throw new Error('Mobile header missing help menu trigger [data-qa="mobile-help-menu-trigger"]');
+  if (mobileHeaderData.hasHelp) throw new Error('Mobile header must NOT keep standalone Help menu trigger [data-qa="mobile-help-menu-trigger"]');
   if (!mobileHeaderData.hasNotif) throw new Error('Mobile header missing notifications link [data-qa="mobile-notifications-link"]');
-  if (!mobileHeaderData.hasBadge) throw new Error('Mobile header missing notification badge [data-qa="mobile-notification-badge"]');
+  if (!mobileHeaderData.hasBadge || !/^(?:[1-9]|9\+)$/.test(mobileHeaderData.badgeText || '')) throw new Error(`Mobile header missing numeric notification badge (1-9 or 9+): ${JSON.stringify(mobileHeaderData)}`);
   if (!mobileHeaderData.hasAccount) throw new Error('Mobile header missing account trigger [data-qa="mobile-account-trigger"]');
 
-  // Open mobile Help menu to verify Help & Support + Contact Support reachability, then Escape
-  const mobileHelpCoords = await ev(`(() => {
-    const btn = document.querySelector('[data-qa="mobile-help-menu-trigger"]');
-    const r = btn?.getBoundingClientRect();
-    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-  })()`);
-  if (mobileHelpCoords) {
-    await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: mobileHelpCoords.x, y: mobileHelpCoords.y, button: 'left', clickCount: 1 });
-    await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: mobileHelpCoords.x, y: mobileHelpCoords.y, button: 'left', clickCount: 1 });
-    await new Promise((r) => setTimeout(r, 250));
-    const mHelpText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
-    if (!mHelpText.includes('Help & Support') || !mHelpText.includes('Contact Support')) {
-      throw new Error(`Mobile AppShell Help dropdown missing items: ${mHelpText}`);
-    }
-    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-    await new Promise((r) => setTimeout(r, 150));
-  }
-
-  // Click mobile account menu to verify Account, Help & Support, and Sign out reachability
+  // Click mobile account menu to verify Account, Settings, Plan & Billing, Help & Support submenu, and Sign out reachability
   const accountTriggerCoords = await ev(`(() => {
     const btn = document.querySelector('[data-qa="mobile-account-trigger"]');
     if (!btn) return null;
@@ -3991,15 +4114,18 @@ async function verifyPageStructure(client, baseUrl) {
       const text = document.body.innerText;
       return {
         hasAccountLink: text.includes('Account'),
-        hasHelpLink: text.includes('Help & Support'),
+        hasSettingsLink: text.includes('Settings'),
+        hasPlanLink: !!document.querySelector('[data-qa="account-menu-plan-link"]') || text.includes('Plan & Billing'),
+        hasHelpTrigger: !!document.querySelector('[data-qa="account-menu-help-trigger"]'),
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
+        overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`);
 
-    if (!menuItems.hasAccountLink || !menuItems.hasHelpLink || !menuItems.hasSignout) {
-      throw new Error(`Mobile account menu items missing: Account=${menuItems.hasAccountLink}, Help=${menuItems.hasHelpLink}, Signout=${menuItems.hasSignout}`);
+    if (!menuItems.hasAccountLink || !menuItems.hasSettingsLink || !menuItems.hasPlanLink || !menuItems.hasHelpTrigger || !menuItems.hasSignout || menuItems.overflow) {
+      throw new Error(`Mobile account menu check failed: ${JSON.stringify(menuItems)}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Help menu, Notifications with badge, Account menu with Account, Help & Support, and Sign out.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Account/Settings/Plan & Billing/Help submenu/Sign out), zero standalone Help button.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -4386,6 +4512,125 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await new Promise((r) => setTimeout(r, 400));
       }
       assertionDescription = 'Mobile search palette modal opened';
+    } else if (target.isInteraction === 'sidebar-collapsed') {
+      const coords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="sidebar-collapse-toggle"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (coords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      const collapsedWidth = await ev(`Math.round(document.querySelector('[data-qa="desktop-sidebar"]')?.getBoundingClientRect().width || 0)`);
+      if (collapsedWidth > 88 || collapsedWidth < 60) {
+        throw new Error(`sidebar-collapsed width expected ~80px, got ${collapsedWidth}px`);
+      }
+      assertionDescription = `Collapsed desktop sidebar (${collapsedWidth}px) with compact icons and badge captured`;
+    } else if (target.isInteraction === 'desktop-search-open') {
+      const coords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="desktop-search-trigger"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (coords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="global-search-dialog"]'))`))) {
+        throw new Error('desktop-search-open dialog failed to open');
+      }
+      assertionDescription = 'Desktop Sidebar Global Search dialog opened';
+    } else if (target.isInteraction === 'desktop-account-menu-open') {
+      const coords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (coords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-content"]'))`))) {
+        throw new Error('desktop-account-menu-open dropdown failed to open');
+      }
+      assertionDescription = 'Desktop Sidebar Account Menu opened with Plan & Billing and Help & Support submenu';
+    } else if (target.isInteraction === 'help-submenu-open') {
+      const acctCoords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (acctCoords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: acctCoords.x, y: acctCoords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: acctCoords.x, y: acctCoords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const helpSubCoords = await ev(`(() => {
+        const sub = document.querySelector('[data-qa="account-menu-help-trigger"]');
+        if (!sub) return null;
+        const r = sub.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (helpSubCoords) {
+        await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: helpSubCoords.x, y: helpSubCoords.y });
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-help-link"]') && document.querySelector('[data-qa="account-menu-contact-support"]'))`))) {
+        throw new Error('help-submenu-open submenu failed to open');
+      }
+      assertionDescription = 'Help & Support submenu opened with Help Center and Contact Support';
+    } else if (target.isInteraction === 'notifications-popover-open') {
+      const coords = await ev(`(() => {
+        const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]');
+        if (!btn) return null;
+        const r = btn.getBoundingClientRect();
+        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+      })()`);
+      if (coords) {
+        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
+        await new Promise((r) => setTimeout(r, 400));
+      }
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="notifications-popover-content"]'))`))) {
+        throw new Error('notifications-popover-open failed to open');
+      }
+      assertionDescription = 'Sidebar NotificationsPopover opened cleanly beside rail';
+    } else if (target.isInteraction === 'sidebar-free-plan') {
+      await ev(`(() => {
+        const raw = window.localStorage.getItem('yueora-prototype');
+        const parsed = raw ? JSON.parse(raw) : { state: {}, version: 9 };
+        parsed.state = parsed.state || {};
+        parsed.state.subscription = {
+          ...(parsed.state.subscription || {}),
+          plan: 'free',
+          status: 'active',
+        };
+        window.localStorage.setItem('yueora-prototype', JSON.stringify(parsed));
+      })()`);
+      const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+      await S('Page.reload', { ignoreCache: true });
+      await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
+      await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+      await new Promise((r) => setTimeout(r, 500));
+      const freeCheck = await ev(`({
+        plan: document.querySelector('[data-qa="sidebar-subscription-plan"]')?.textContent?.trim(),
+        action: document.querySelector('[data-qa="sidebar-subscription-action"]')?.textContent?.trim(),
+        state: document.querySelector('[data-qa="sidebar-subscription-area"]')?.getAttribute('data-subscription-state'),
+      })`);
+      if (freeCheck.state !== 'free' || freeCheck.plan !== 'Free plan' || freeCheck.action !== 'Explore plans') {
+        throw new Error(`sidebar-free-plan state mismatch: ${JSON.stringify(freeCheck)}`);
+      }
+      assertionDescription = 'Free Plan Sidebar subscription area ("Free plan" + "Explore plans") captured';
     }
   }
 
@@ -4560,6 +4805,24 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('mobile-search-open missing search dialog input');
     assertionDescription = 'Search palette dialog rendered with active search input';
+  } else if (
+    target.name === 'practice-1280' ||
+    target.name === 'practice-1024' ||
+    target.name === 'practice-768' ||
+    target.name === 'library-1280' ||
+    target.name === 'practice-320' ||
+    target.name === 'library-320' ||
+    target.name === 'add-score-mobile'
+  ) {
+    const check = await ev(`(() => ({
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+      hasMain: Boolean(document.querySelector('main')),
+      hasTitle: Boolean(document.querySelector('main h1')),
+    }))()`);
+    if (!check.noOverflow || !check.hasMain || !check.hasTitle) {
+      throw new Error(`${target.name} responsive shell check failed: ${JSON.stringify(check)}`);
+    }
+    assertionDescription = `${target.w}x${target.h} responsive shell, page header, and zero horizontal overflow verified`;
   }
 
   // 3. Capture Viewport Screenshot via CDP (viewport remains strictly target.w × target.h)
@@ -4575,6 +4838,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   // Primary human-review viewport screenshot: EXACT declared viewport dimensions
   const { data: viewportData } = await S('Page.captureScreenshot', { format: 'png' });
   fs.writeFileSync(outFile, Buffer.from(viewportData, 'base64'));
+
+  if (target.isInteraction === 'sidebar-collapsed') {
+    await ev(`window.localStorage.removeItem('yueora_sidebar_collapsed')`);
+  } else if (target.isInteraction === 'sidebar-free-plan') {
+    await ev(`window.localStorage.removeItem('yueora-prototype')`);
+  }
 
   // Assert actual PNG dimensions equal declared viewport dimensions
   const pngDim = getPngDimensions(outFile);
@@ -4720,12 +4989,17 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
 
   const probeQuickLink = async (hoverSelector, cardSelector, arrowSelector) => {
     await resetMouse();
+    await ev(`(() => {
+      const target = document.querySelector(${JSON.stringify(hoverSelector)});
+      if (target) target.scrollIntoView({ behavior: 'instant', block: 'center' });
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+
     const rest = await ev(`(() => {
       const target = document.querySelector(${JSON.stringify(hoverSelector)});
       const card = document.querySelector(${JSON.stringify(cardSelector)});
       const arrow = document.querySelector(${JSON.stringify(arrowSelector)});
       if (!target || !card || !arrow) return null;
-      target.scrollIntoView({ behavior: 'instant', block: 'center' });
       const r = target.getBoundingClientRect();
       const cardCs = window.getComputedStyle(card);
       const arrowRect = arrow.getBoundingClientRect();
@@ -4745,16 +5019,21 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
     })()`);
     if (!rest) throw new Error(`QuickLink missing for dual parity probe: ${cardSelector}`);
 
+    await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: Math.max(1, rest.cx - 4), y: Math.max(1, rest.cy - 4) });
+    await new Promise((r) => setTimeout(r, 50));
     await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: rest.cx, y: rest.cy });
-    await new Promise((r) => setTimeout(r, 380));
+    await new Promise((r) => setTimeout(r, 500));
 
     const hover = await ev(`(() => {
+      const target = document.querySelector(${JSON.stringify(hoverSelector)});
       const card = document.querySelector(${JSON.stringify(cardSelector)});
       const arrow = document.querySelector(${JSON.stringify(arrowSelector)});
-      if (!card || !arrow) return null;
+      if (!target || !card || !arrow) return null;
       const cardCs = window.getComputedStyle(card);
       const arrowCs = window.getComputedStyle(arrow);
       const arrowRect = arrow.getBoundingClientRect();
+      const cardRect = card.getBoundingClientRect();
+      const hitEl = document.elementFromPoint(${rest.cx}, ${rest.cy});
       const matrixTx = arrowCs.transform && arrowCs.transform !== 'none'
         ? new DOMMatrix(arrowCs.transform).m41
         : 0;
@@ -4763,6 +5042,15 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
         arrowTransform: arrowCs.transform,
         arrowTranslateX: Math.round(matrixTx * 100) / 100,
         rectDeltaX: Math.round((arrowRect.left - ${rest.arrowLeft}) * 100) / 100,
+        debug: {
+          cx: Math.round(${rest.cx}),
+          cy: Math.round(${rest.cy}),
+          scrollY: Math.round(window.scrollY),
+          cardTop: Math.round(cardRect.top),
+          cardBottom: Math.round(cardRect.bottom),
+          hitTag: hitEl ? hitEl.tagName : null,
+          insideTarget: hitEl ? target.contains(hitEl) : false,
+        },
       };
     })()`);
     await resetMouse();
@@ -4900,7 +5188,7 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
       throw new Error(`[${label}] PracticeQuickLink arrow size ${yueora.quickLink.rest.arrowWidth}x${yueora.quickLink.rest.arrowHeight} !== Frozen ${frozen.quickLink.rest.arrowWidth}x${frozen.quickLink.rest.arrowHeight}`);
     }
     if (Math.abs(yueora.quickLink.hover.arrowTranslateX - frozen.quickLink.hover.arrowTranslateX) > 0.5 || yueora.quickLink.hover.arrowTranslateX < 3) {
-      throw new Error(`[${label}] PracticeQuickLink arrow translateX (${yueora.quickLink.hover.arrowTranslateX}px) does not match Frozen QuickLink (${frozen.quickLink.hover.arrowTranslateX}px)`);
+      throw new Error(`[${label}] PracticeQuickLink arrow translateX (${yueora.quickLink.hover.arrowTranslateX}px) does not match Frozen QuickLink (${frozen.quickLink.hover.arrowTranslateX}px) debug=${JSON.stringify(yueora.quickLink.hover.debug)} restBorder=${yueora.quickLink.rest.borderColor} hoverBorder=${yueora.quickLink.hover.borderColor}`);
     }
     if (yueora.quickLink.hover.borderColor === yueora.quickLink.rest.borderColor || frozen.quickLink.hover.borderColor === frozen.quickLink.rest.borderColor) {
       throw new Error(`[${label}] QuickLink hover border must change from resting border in both Yueora and Frozen harness`);

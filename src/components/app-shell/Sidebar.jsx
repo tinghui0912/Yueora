@@ -1,62 +1,290 @@
-import { NavLink, useLocation } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
 import Logo from '@/components/brand/Logo';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
 import { getActiveWorkspace } from '@/lib/navigation';
+import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
+import { useAuth } from '@/lib/AuthContext';
+import { usePrototypeStore } from '@/stores/prototypeStore';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { Surface } from '@/components/patterns/Surface';
+import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+  TooltipContent,
+} from '@/components/ui/tooltip';
 import { SidebarNavItem } from './SidebarNavItem';
+import SearchTrigger from './SearchTrigger';
+import UserAccountMenu from './UserAccountMenu';
+import NotificationsPopover from './NotificationsPopover';
 
 /**
- * Sidebar — Desktop primary workspace navigation rail.
- * Scoped strictly to the three core musical workspaces: Practice, Repertoire, and Preserved Takes.
+ * Sidebar — Desktop Sidebar-first Application Shell rail.
+ * Organized into 4 areas:
+ * A. Brand & Collapse Toggle
+ * B. Global Actions (Global Search + Add score)
+ * C. Primary Workspaces (Practice, Repertoire, Preserved Takes)
+ * D. Account & Global Utilities (Subscription state + Account Menu + Notifications)
  */
-export default function Sidebar() {
+export default function Sidebar({
+  collapsed = false,
+  onToggleCollapse = undefined,
+  onOpenSearch = undefined,
+  onContactSupport = undefined,
+  subscriptionLoading = false,
+}) {
   const { pathname } = useLocation();
   const activeWorkspace = getActiveWorkspace(pathname);
+  const { user, isAuthenticated, logout } = useAuth();
+  const account = usePrototypeStore((s) => s.account);
+  const subscription = usePrototypeStore((s) => s.subscription);
+  const plans = usePrototypeStore((s) => s.plans);
+
+  const subSummary = getSidebarSubscriptionSummary(subscription, plans, {
+    isLoading: subscriptionLoading,
+  });
 
   return (
-    <div className="flex h-full flex-col p-6 select-none" data-qa="desktop-sidebar">
-      {/* Brand Header */}
-      <div>
-        <NavLink
-          to="/practice"
-          aria-label="Yueora Practice"
-          className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+    <TooltipProvider delayDuration={150}>
+      <div
+        className={`flex h-full flex-col select-none ${collapsed ? 'px-2.5 py-5' : 'p-5'}`}
+        data-qa="desktop-sidebar-content"
+        data-collapsed={collapsed ? 'true' : 'false'}
+      >
+        {/* A. Brand Area */}
+        <div className="shrink-0">
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <NavLink
+                    to="/practice"
+                    aria-label="Yueora Practice"
+                    className="inline-flex h-control-md w-control-md items-center justify-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    <Logo variant="mark" size="sm" />
+                  </NavLink>
+                </TooltipTrigger>
+                <TooltipContent side="right">Yueora</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    icon={PanelLeftOpen}
+                    size="sm"
+                    tone="quiet"
+                    label="Expand sidebar"
+                    data-qa="sidebar-collapse-toggle"
+                    onClick={onToggleCollapse}
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Expand sidebar</TooltipContent>
+              </Tooltip>
+            </div>
+          ) : (
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <NavLink
+                  to="/practice"
+                  aria-label="Yueora Practice"
+                  className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+                >
+                  <Logo variant="full" size="sidebar" />
+                </NavLink>
+                <p data-qa="sidebar-descriptor" className="mt-1 type-detail text-ink-tertiary">
+                  Musical sanctuary
+                </p>
+              </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    icon={PanelLeftClose}
+                    size="sm"
+                    tone="quiet"
+                    label="Collapse sidebar"
+                    data-qa="sidebar-collapse-toggle"
+                    onClick={onToggleCollapse}
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Collapse sidebar</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+        </div>
+
+        {/* B. Global Actions */}
+        <div className={`shrink-0 mt-5 ${collapsed ? 'flex flex-col items-center gap-2' : 'space-y-2.5'}`}>
+          {collapsed ? (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    icon={Search}
+                    size="md"
+                    tone="outline"
+                    label="Search scores, composers (⌘K)"
+                    data-qa="desktop-search-trigger"
+                    onClick={onOpenSearch}
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Search scores, composers (⌘K)</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton tone="primary" size="md" label="Add score" asChild>
+                    <Link to="/add-score" data-qa="desktop-add-score">
+                      <Plus aria-hidden="true" />
+                    </Link>
+                  </IconButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">Add score</TooltipContent>
+              </Tooltip>
+            </>
+          ) : (
+            <>
+              <SearchTrigger
+                label="Search scores…"
+                shortcut="⌘K"
+                onClick={onOpenSearch}
+                data-qa="desktop-search-trigger"
+                className="w-full sm:w-full xl:w-full 2xl:w-full"
+              />
+
+              <Button intent="primary" size="md" asChild className="w-full">
+                <Link to="/add-score" data-qa="desktop-add-score">
+                  <Plus className="icon-sm" aria-hidden="true" />
+                  <span>Add score</span>
+                </Link>
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* C. Primary Navigation */}
+        <nav
+          className="mt-6 min-h-0 flex-1 overflow-y-auto space-y-1"
+          aria-label="Primary workspaces"
         >
-          <Logo variant="full" size="sidebar" />
-        </NavLink>
-        <p data-qa="sidebar-descriptor" className="mt-1 type-detail text-ink-tertiary">
-          Musical sanctuary
-        </p>
+          <SidebarNavItem
+            to="/practice"
+            icon={PracticeGlyph}
+            label="Practice"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'practice'}
+          />
+          <SidebarNavItem
+            to="/library"
+            icon={RepertoireGlyph}
+            label="Repertoire"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'repertoire'}
+          />
+          <SidebarNavItem
+            to="/performances"
+            icon={MemoryGlyph}
+            label="Preserved Takes"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'performances'}
+          />
+        </nav>
+
+        {/* D. Account & Global Utilities */}
+        <div className="shrink-0 border-t border-line-subtle/50 pt-4">
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <NotificationsPopover
+                side="right"
+                align="end"
+                tooltipLabel="Notifications"
+                testId="desktop-notifications-trigger"
+                badgeTestId="desktop-notification-badge"
+              />
+              <UserAccountMenu
+                collapsed
+                side="right"
+                align="end"
+                tooltipLabel="Account menu"
+                user={user}
+                account={account}
+                subscription={subscription}
+                plans={plans}
+                subscriptionLoading={subscriptionLoading}
+                isAuthenticated={isAuthenticated}
+                logout={logout}
+                onContactSupport={onContactSupport}
+                testId="desktop-account-trigger"
+                signOutTestId="desktop-signout-button"
+              />
+            </div>
+          ) : (
+            <>
+              <Surface
+                tone="canvas"
+                padding="sm"
+                radius="control"
+                border="subtle"
+                data-qa="sidebar-subscription-area"
+                data-subscription-state={subSummary.state}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="type-label font-medium text-ink-primary truncate"
+                    data-qa="sidebar-subscription-plan"
+                  >
+                    {subSummary.planLabel}
+                  </span>
+                  {subSummary.badgeLabel && (
+                    <Badge variant="outline" shape="pill">
+                      {subSummary.badgeLabel}
+                    </Badge>
+                  )}
+                </div>
+                <p className="mt-1 type-metadata text-ink-secondary">
+                  {subSummary.description}
+                </p>
+                {subSummary.actionLabel && (
+                  <Link
+                    to={subSummary.actionTo}
+                    data-qa="sidebar-subscription-action"
+                    className="mt-2 inline-flex items-center type-metadata font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+                  >
+                    {subSummary.actionLabel}
+                  </Link>
+                )}
+              </Surface>
+
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <UserAccountMenu
+                  variant="sidebar"
+                  side="top"
+                  align="start"
+                  user={user}
+                  account={account}
+                  subscription={subscription}
+                  plans={plans}
+                  subscriptionLoading={subscriptionLoading}
+                  isAuthenticated={isAuthenticated}
+                  logout={logout}
+                  onContactSupport={onContactSupport}
+                  testId="desktop-account-trigger"
+                  signOutTestId="desktop-signout-button"
+                />
+                <NotificationsPopover
+                  side="right"
+                  align="end"
+                  testId="desktop-notifications-trigger"
+                  badgeTestId="desktop-notification-badge"
+                />
+              </div>
+            </>
+          )}
+        </div>
       </div>
-
-      {/* Primary Workspaces */}
-      <nav className="mt-8 space-y-1" aria-label="Primary workspaces">
-        <SidebarNavItem
-          to="/practice"
-          icon={PracticeGlyph}
-          label="Practice"
-          isActive={activeWorkspace === 'practice'}
-        />
-        <SidebarNavItem
-          to="/library"
-          icon={RepertoireGlyph}
-          label="Repertoire"
-          isActive={activeWorkspace === 'repertoire'}
-        />
-        <SidebarNavItem
-          to="/performances"
-          icon={MemoryGlyph}
-          label="Preserved Takes"
-          isActive={activeWorkspace === 'performances'}
-        />
-      </nav>
-
-      <div className="flex-1 min-h-6" />
-
-      <div className="border-t border-line-subtle/50 pt-4">
-        <p className="type-metadata text-ink-tertiary">
-          Quick search anytime with <span className="font-medium text-ink-secondary">⌘K</span>
-        </p>
-      </div>
-    </div>
+    </TooltipProvider>
   );
 }

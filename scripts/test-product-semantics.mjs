@@ -4,7 +4,9 @@ import {
   isRecentNotificationTime,
   filterNotificationsForRecipient,
   filterNotificationsByTab,
+  formatNotificationBadge,
 } from '../src/lib/notificationSemantics.js';
+import { getSidebarSubscriptionSummary } from '../src/lib/commercialEntitlements.js';
 import { getActiveWorkspace } from '../src/lib/navigation.js';
 import {
   MAX_SCORE_FILE_BYTES,
@@ -275,15 +277,18 @@ const practiceHeader = extractPageHeader(practiceHubCode);
 const libraryHeader = extractPageHeader(libCode);
 const importsHeader = extractPageHeader(importsCode);
 
-assert(appShellCode.includes('desktop-add-score') && appShellCode.includes('to="/add-score"'), 'Desktop global toolbar exposes single Add score action navigating to /add-score');
+assert(sidebarCode.includes('desktop-add-score') && sidebarCode.includes('to="/add-score"'), 'Desktop Sidebar Global Actions exposes single Add score action navigating to /add-score');
 assert((mobileNavCode.match(/to="\/add-score"/g) || []).length === 1 && mobileNavCode.includes('aria-label="Add score"'), 'Mobile bottom navigation exposes single central Add score Plus trigger navigating to /add-score');
+const primaryNavBlock = sidebarCode.match(/<nav[\s\S]*?<\/nav>/)?.[0] || '';
 assert(
-  sidebarCode.includes('to="/practice"') &&
-  sidebarCode.includes('to="/library"') &&
-  sidebarCode.includes('to="/performances"') &&
-  !sidebarCode.includes('/add-score') &&
-  !sidebarCode.includes('/imports'),
-  'Sidebar contains strictly three primary Workspaces (Practice, Repertoire, Preserved Takes)'
+  primaryNavBlock.includes('to="/practice"') &&
+  primaryNavBlock.includes('to="/library"') &&
+  primaryNavBlock.includes('to="/performances"') &&
+  !primaryNavBlock.includes('/add-score') &&
+  !primaryNavBlock.includes('/imports') &&
+  !primaryNavBlock.includes('/settings') &&
+  !primaryNavBlock.includes('/help'),
+  'Sidebar Primary Navigation (<nav>) contains strictly three primary Workspaces (Practice, Repertoire, Preserved Takes)'
 );
 assert(
   practiceHeader.includes('title="Practice"') &&
@@ -809,6 +814,9 @@ assert(
   'Help.jsx and HelpArticle.jsx implement wide Help Center Topic Cards, reading-width article detail, #help-search anchor, search empty recovery, and truthful session feedback'
 );
 
+const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
+const prototypeStoreCode = fs.readFileSync('src/stores/prototypeStore.js', 'utf8');
+
 assert(
   publicHeaderCode.includes('to="/help"') &&
   publicHeaderCode.includes('Help &amp; Support') &&
@@ -821,14 +829,100 @@ assert(
   !publicFooterCode.includes('Help &amp; FAQ') &&
   userAccountMenuCode.includes('to="/help"') &&
   userAccountMenuCode.includes('Help &amp; Support') &&
+  userAccountMenuCode.includes('DropdownMenuSub') &&
+  userAccountMenuCode.includes('Contact Support') &&
+  userAccountMenuCode.includes('/settings/plan') &&
   !userAccountMenuCode.includes('Help &amp; Guides') &&
   searchPaletteCode.includes('Help & Support') &&
   !searchPaletteCode.includes('Help & Guides') &&
-  appShellCode.includes('GlobalHelpMenu') &&
-  appShellCode.includes('desktop-help-menu-trigger') &&
-  appShellCode.includes('mobile-help-menu-trigger') &&
+  !appShellCode.includes('desktop-toolbar') &&
+  !appShellCode.includes('GlobalHelpMenu') &&
+  !appShellCode.includes('mobile-help-menu-trigger') &&
   appShellCode.includes('ContactSupportDialog'),
-  'Global Help & Support navigation, Contact Support dropdown menus, Footer naming, and authenticated UserAccountMenu reuse remain consistent across PublicShell and AppShell'
+  'Global Help & Support navigation, Contact Support submenu inside UserAccountMenu, and Sidebar-first AppShell removal of Global Top Toolbar remain consistent'
+);
+
+// -----------------------------------------------------------------------------
+// 11. PHASE 4 SIDEBAR-FIRST SHELL, SUBSCRIPTION SUMMARY & NOTIFICATION BADGES
+// -----------------------------------------------------------------------------
+console.log('--- Sidebar-First Shell, Subscription States & Notification Badges ---');
+
+assert(
+  !appShellCode.includes('desktop-toolbar') &&
+  sidebarCode.includes('SearchTrigger') &&
+  sidebarCode.includes('desktop-add-score') &&
+  sidebarCode.includes('sidebar-collapse-toggle') &&
+  sidebarCode.includes('sidebar-subscription-area') &&
+  sidebarCode.includes('UserAccountMenu') &&
+  sidebarCode.includes('NotificationsPopover') &&
+  sidebarCode.includes('TooltipProvider') &&
+  sidebarNavItemCode.includes('Tooltip') &&
+  !sidebarCode.includes('/imports') &&
+  !sidebarCode.includes('/settings') &&
+  !sidebarCode.includes('/help'),
+  'Desktop Sidebar organizes Brand, Global Search, Add score, 3 Workspaces, Subscription Area, and side-by-side Account/Notifications with collapse tooltips'
+);
+
+assert(
+  appShellCode.includes('mobile-header') &&
+  appShellCode.includes('mobile-search-trigger') &&
+  appShellCode.includes('mobile-notifications-link') &&
+  appShellCode.includes('mobile-account-trigger') &&
+  !appShellCode.includes('mobile-help-menu-trigger'),
+  'Mobile Header preserves independent Brand, Search, Notifications, and Account Menu without standalone Help button'
+);
+
+// Badge formatting contract (0 -> null, 1..9 -> N, >9 -> 9+)
+assert(
+  formatNotificationBadge(0) === null &&
+  formatNotificationBadge(-2) === null &&
+  formatNotificationBadge(NaN) === null &&
+  formatNotificationBadge(1) === '1' &&
+  formatNotificationBadge(9) === '9' &&
+  formatNotificationBadge(10) === '9+' &&
+  formatNotificationBadge(42) === '9+' &&
+  notifPopoverCode.includes('formatNotificationBadge') &&
+  notifPopoverCode.includes('<CountBadge'),
+  'Notification Bell badge shows null for 0 unread, exact digit for 1-9, and 9+ above 9 via CountBadge'
+);
+
+// Processing imports never mint unread notifications in store createImport
+const createImportStart = prototypeStoreCode.indexOf('createImport:');
+const createImportEnd = prototypeStoreCode.indexOf('addInteractiveScore:');
+const createImportSection = createImportStart !== -1 && createImportEnd > createImportStart
+  ? prototypeStoreCode.slice(createImportStart, createImportEnd)
+  : '';
+assert(
+  Boolean(createImportSection) &&
+  !createImportSection.includes('notifications:') &&
+  prototypeStoreCode.includes("title: 'Import failed'") &&
+  prototypeStoreCode.includes("title: 'Score needs review'") &&
+  prototypeStoreCode.includes("title: 'Import complete'"),
+  'Import processing creates zero unread notifications while completed/failed/needs_review transitions emit notifications'
+);
+
+// Subscription summary covers all 7 lifecycle states without fake tier guessing or paid upgrade spam
+const freeSub = getSidebarSubscriptionSummary({ plan: 'free', status: 'active' });
+const plusSub = getSidebarSubscriptionSummary({ plan: 'plus', status: 'active', billingInterval: 'monthly' });
+const proSub = getSidebarSubscriptionSummary({ plan: 'pro', status: 'active', billingInterval: 'yearly' });
+const trialSub = getSidebarSubscriptionSummary({ plan: 'plus', status: 'trialing', renewal: 'Dec 20, 2026' });
+const cancellingSub = getSidebarSubscriptionSummary({ plan: 'pro', status: 'cancelling', cancelAt: 'Nov 15, 2026' });
+const expiredSub = getSidebarSubscriptionSummary({ plan: 'pro', status: 'expired' });
+const loadingSub = getSidebarSubscriptionSummary(null, undefined, { isLoading: true });
+const unavailableSub = getSidebarSubscriptionSummary(null);
+const unknownPlanSub = getSidebarSubscriptionSummary({ plan: 'enterprise-ghost', status: 'active' });
+
+assert(
+  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.showUpgradePitch === true &&
+  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.actionLabel === 'Manage plan' && plusSub.showUpgradePitch === false &&
+  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === 'Annual billing' && proSub.actionLabel === 'Manage plan' && proSub.showUpgradePitch === false &&
+  trialSub.state === 'trial' && trialSub.badgeLabel === 'Trial' && trialSub.description.includes('Dec 20, 2026') &&
+  cancellingSub.state === 'cancelling' && cancellingSub.description.includes('Nov 15, 2026') &&
+  expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' &&
+  loadingSub.state === 'loading' && loadingSub.planLabel === 'Checking plan' && loadingSub.actionLabel === null &&
+  unavailableSub.state === 'unavailable' && unavailableSub.planLabel === 'Plan unavailable' &&
+  unknownPlanSub.state === 'unavailable',
+  'Subscription Area derives real plan metadata across all 7 states (free, paid, trial, cancelling, expired, loading, unavailable) with zero fake tier guessing'
 );
 
 // -----------------------------------------------------------------------------

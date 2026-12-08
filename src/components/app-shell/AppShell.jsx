@@ -1,9 +1,8 @@
 import { useState } from 'react';
-import { Outlet, NavLink, Link } from 'react-router-dom';
-import { Search, HelpCircle, Plus, LifeBuoy, ChevronDown } from 'lucide-react';
+import { Outlet, NavLink } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
-import SearchTrigger from './SearchTrigger';
 import SearchPalette from './SearchPalette';
 import NotificationsPopover from './NotificationsPopover';
 import UserAccountMenu from './UserAccountMenu';
@@ -12,72 +11,42 @@ import Logo from '@/components/brand/Logo';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { IconButton } from '@/components/ui/icon-button';
-import { Button } from '@/components/ui/button';
-import {
-  DropdownMenu,
-  DropdownMenuTrigger,
-  DropdownMenuContent,
-  DropdownMenuItem,
-} from '@/components/ui/dropdown-menu';
 
-function GlobalHelpMenu({ compact = false, triggerTestId, onContactSupport }) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        {compact ? (
-          <IconButton
-            icon={HelpCircle}
-            size="md"
-            tone="quiet"
-            label="Help & Support"
-            data-qa={triggerTestId}
-          />
-        ) : (
-          <Button
-            intent="quiet"
-            size="sm"
-            aria-label="Help & Support"
-            data-qa={triggerTestId}
-          >
-            <HelpCircle className="icon-sm text-ink-secondary" />
-            <span className="hidden lg:inline">Help &amp; Support</span>
-            <ChevronDown className="icon-xs text-ink-tertiary hidden lg:inline" />
-          </Button>
-        )}
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuItem asChild>
-          <Link
-            to="/help"
-            data-qa="global-help-support-link"
-            className="flex items-center gap-2 cursor-pointer"
-          >
-            <HelpCircle className="icon-xs" />
-            <span>Help &amp; Support</span>
-          </Link>
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          onSelect={onContactSupport}
-          data-qa="global-contact-support-item"
-          className="flex items-center gap-2 cursor-pointer"
-        >
-          <LifeBuoy className="icon-xs" />
-          <span>Contact Support</span>
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'yueora_sidebar_collapsed';
+
+function readInitialSidebarCollapsed() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
 }
 
 export default function AppShell() {
-  const { user, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const account = usePrototypeStore((s) => s.account);
+  const subscription = usePrototypeStore((s) => s.subscription);
+  const plans = usePrototypeStore((s) => s.plans);
   const [searchOpen, setSearchOpen] = useState(false);
   const [supportOpen, setSupportOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialSidebarCollapsed);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? 'true' : 'false');
+      } catch {
+        // storage unavailable
+      }
+      return next;
+    });
+  };
 
   return (
     <div className="flex min-h-dvh flex-col bg-surface-canvas" data-qa="authenticated-shell">
-      {/* Mobile-only header with Global Search, Help, Notifications, and Account Menu (md:hidden) */}
+      {/* Mobile-only header with Brand, Global Search, Notifications, and Account Menu (md:hidden) */}
       <header
         className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line-subtle/50 bg-surface-panel/95 backdrop-blur-sm px-4 md:hidden"
         data-qa="mobile-header"
@@ -91,7 +60,7 @@ export default function AppShell() {
           </span>
         </div>
 
-        <div className="flex items-center gap-1 shrink-0">
+        <div className="flex items-center gap-1.5 shrink-0">
           <IconButton
             icon={Search}
             size="md"
@@ -101,78 +70,48 @@ export default function AppShell() {
             onClick={() => setSearchOpen(true)}
           />
 
-          <GlobalHelpMenu
-            compact
-            triggerTestId="mobile-help-menu-trigger"
-            onContactSupport={() => setSupportOpen(true)}
-          />
-
           <NotificationsPopover
+            side="bottom"
+            align="end"
             testId="mobile-notifications-link"
             badgeTestId="mobile-notification-badge"
           />
 
           <UserAccountMenu
+            side="bottom"
+            align="end"
             user={user}
             account={account}
+            subscription={subscription}
+            plans={plans}
+            isAuthenticated={isAuthenticated}
             logout={logout}
+            onContactSupport={() => setSupportOpen(true)}
             testId="mobile-account-trigger"
             signOutTestId="mobile-signout-button"
           />
         </div>
       </header>
 
-      {/* Main layout: 256px (w-64) sidebar + Global Toolbar & main workspace */}
+      {/* Sidebar-first Desktop layout: collapsible sticky rail (256px expanded / 80px collapsed) + workspace */}
       <div className="flex min-h-0 flex-1 md:flex-row">
         <aside
-          className="hidden w-64 shrink-0 border-r border-line-subtle/50 bg-surface-panel md:sticky md:top-0 md:h-dvh md:block"
+          className={`hidden shrink-0 border-r border-line-subtle/50 bg-surface-panel transition-[width] duration-base md:sticky md:top-0 md:h-dvh md:block ${
+            sidebarCollapsed ? 'w-20' : 'w-64'
+          }`}
           aria-label="Application sidebar"
           data-qa="desktop-sidebar"
+          data-collapsed={sidebarCollapsed ? 'true' : 'false'}
         >
-          <Sidebar />
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapsed}
+            onOpenSearch={() => setSearchOpen(true)}
+            onContactSupport={() => setSupportOpen(true)}
+          />
         </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {/* Desktop Global Toolbar */}
-          <header
-            className="hidden sticky top-0 z-20 h-14 shrink-0 items-center justify-between gap-4 border-b border-line-subtle/50 bg-surface-panel/95 backdrop-blur-sm px-6 md:flex md:px-10"
-            data-qa="desktop-toolbar"
-          >
-            <SearchTrigger
-              label="Search scores, takes…"
-              shortcut="⌘K"
-              onClick={() => setSearchOpen(true)}
-              className="w-64 lg:w-72"
-            />
-
-            <div className="flex items-center gap-2 shrink-0">
-              <Button intent="secondary" size="sm" asChild>
-                <Link to="/add-score" data-qa="desktop-add-score">
-                  <Plus className="icon-xs text-brand" />
-                  <span>Add score</span>
-                </Link>
-              </Button>
-
-              <GlobalHelpMenu
-                triggerTestId="desktop-help-menu-trigger"
-                onContactSupport={() => setSupportOpen(true)}
-              />
-
-              <NotificationsPopover
-                testId="desktop-notifications-trigger"
-                badgeTestId="desktop-notification-badge"
-              />
-
-              <UserAccountMenu
-                user={user}
-                account={account}
-                logout={logout}
-                testId="desktop-account-trigger"
-                signOutTestId="desktop-signout-button"
-              />
-            </div>
-          </header>
-
           <main
             id="main-content"
             className="flex-1 min-w-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
