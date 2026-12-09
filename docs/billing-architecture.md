@@ -1,7 +1,7 @@
 # Yueora Billing & Subscription Architecture
 
 > **Status Summary:**
-> - **UI Architecture:** Implemented (`/plans`, `/pricing`, `/checkout`, `/checkout/success`, `/checkout/cancelled`, `/settings/billing`, unified Shell navigation & `UserAccountMenu`)
+> - **UI Architecture:** Implemented (`/plans`, `/pricing`, `/checkout`, `/checkout/success`, `/checkout/cancelled`, `/settings/subscription`, `/settings/billing`, unified Shell navigation & `UserAccountMenu`)
 > - **Frontend Service Contract:** Implemented (`src/lib/billingService.js`, `src/lib/commercial.js` shared Plan Catalog, `src/lib/commercialEntitlements.js`)
 > - **Backend Billing API Integration:** Pending (requires server `/api/billing/*` endpoints & webhook consumer)
 > - **Stripe Live Payment & Portal Integration:** Pending (requires Stripe Secret Key, Webhook Secret, `VITE_STRIPE_PUBLISHABLE_KEY`, and `VITE_BILLING_API_BASE`)
@@ -10,7 +10,7 @@
 
 ## 1. Domain & Module Separation
 
-Yueora strictly separates commercial responsibilities so Settings no longer hosts subscription plan picking:
+Yueora strictly separates commercial responsibilities across dedicated surfaces:
 
 | Surface | Route | Shell | Responsibility | Out of Scope |
 |---|---|---|---|---|
@@ -18,9 +18,10 @@ Yueora strictly separates commercial responsibilities so Settings no longer host
 | **In-app Plans** | `/plans` | `AppShell` | Authenticated Current Plan Summary, usage limits, dynamic Upgrade / Switch / Downgrade selection, Plan Change Confirmation & quote review | Card PAN/CVC entry, invoice PDFs |
 | **Checkout** | `/checkout` | `CheckoutShell` | Validate selected plan/interval, guard against duplicate active paid subscriptions, explain Stripe Hosted Checkout handoff, initiate Checkout Session | Collecting cards client-side, simulating card declines, client entitlements |
 | **Checkout Confirmation** | `/checkout/success` | `CheckoutShell` | Display confirmation after Stripe redirect (`?session_id=...`), or honest webhook-pending status (`Payment received. We're confirming your subscription. This usually takes a moment.`) | Marking subscriptions active client-side without server confirmation |
+| **Subscription Settings** | `/settings/subscription` | `AppShell` (`Settings`) | Current plan summary, normalized lifecycle state (12 states), entitlements & usage quotas, Customer Portal link, and direct CTA entries (`Explore plans` / `Change plan` / `Choose a plan`) routing into `/plans` | Full 3-column plan comparison matrix, card inputs, invoice tables |
 | **Billing Settings** | `/settings/billing` | `AppShell` (`Settings`) | Independent billing email, country/currency overview, read-only Stripe payment method summary, invoice history (`Paid`, `Open`, `Failed`, `Void`, `Uncollectible`), Customer Portal `[Manage billing]` | Plan comparison grids, plan upgrade/downgrade picking, fabricated Visa/invoices |
 
-Settings navigation keeps 6 sections: `Account`, `Security`, `Preferences`, `Notifications`, `Billing`, `Data & privacy`. Legacy `/settings/plan` and `/settings/subscription` redirect (`Navigate replace`) directly to `/plans` with zero redirect loops.
+Settings navigation includes 7 sections: `Account`, `Security`, `Preferences`, `Notifications`, `Subscription`, `Billing`, `Data & privacy`. Legacy `/settings/plan` redirects (`Navigate replace`) directly to `/plans`.
 
 ---
 

@@ -774,6 +774,7 @@ const plansPageCode = fs.readFileSync('src/pages/Plans.jsx', 'utf8');
 const landingPageCode = fs.readFileSync('src/pages/Landing.jsx', 'utf8');
 const pricingPageCode = fs.readFileSync('src/pages/Pricing.jsx', 'utf8');
 const settingsPageCode = fs.readFileSync('src/pages/Settings.jsx', 'utf8');
+const subscriptionSettingsCode = fs.readFileSync('src/pages/settings/SubscriptionSettings.jsx', 'utf8');
 const publicHeaderCode = fs.readFileSync('src/components/public/PublicHeader.jsx', 'utf8');
 const publicShellCode = fs.readFileSync('src/components/public/PublicShell.jsx', 'utf8');
 const publicMobileMenuCode = fs.readFileSync('src/components/external/PublicMobileMenu.jsx', 'utf8');
@@ -878,17 +879,20 @@ assert(
   checkoutShellCode.includes('to="/help"') &&
   checkoutShellCode.includes('to="/support/new"') &&
   !appCode.includes('SupportDialogProvider') &&
-  !appCode.includes('SubscriptionSettings') &&
+  appCode.includes('SubscriptionSettings') &&
   appCode.includes('path="/plans"') &&
   appCode.includes('path="/feedback"') &&
   appCode.includes('path="/support/new"') &&
   appCode.includes('path="/support/access"') &&
   appCode.includes('path="/support/requests"') &&
-  appCode.includes('path="subscription" element={<Navigate to="/plans"') &&
+  appCode.includes('path="subscription" element={<SubscriptionSettings') &&
   appCode.includes('path="plan" element={<Navigate to="/plans"') &&
-  !settingsPageCode.includes('/settings/subscription') &&
+  settingsPageCode.includes('/settings/subscription') &&
   !settingsPageCode.includes('/settings/plan') &&
+  subscriptionSettingsCode.includes('to="/plans"') &&
+  !subscriptionSettingsCode.includes('to="/pricing"') &&
   searchPaletteCode.includes('/plans') &&
+  searchPaletteCode.includes('/settings/subscription') &&
   searchPaletteCode.includes('/support/new') &&
   searchPaletteCode.includes('/feedback') &&
   !appShellCode.includes('desktop-toolbar') &&

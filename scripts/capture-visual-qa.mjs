@@ -301,6 +301,8 @@ const TARGETS = [
   { name: 'settings-desktop', category: 'DEV Demo', path: '/settings/account?demo=true', w: 1440, h: 900 },
   { name: 'settings-security', category: 'DEV Demo', path: '/settings/security?demo=true', w: 1440, h: 900 },
   { name: 'settings-notifications', category: 'DEV Demo', path: '/settings/notifications?demo=true', w: 1440, h: 900 },
+  { name: 'settings-subscription', category: 'DEV Demo', path: '/settings/subscription?demo=true', w: 1440, h: 900 },
+  { name: 'settings-subscription-cancelling', category: 'DEV Demo', path: '/settings/subscription?state=cancel_at_period_end&demo=true', w: 1440, h: 900 },
   { name: 'plans-free', category: 'DEV Demo', path: '/plans?state=free&demo=true', w: 1440, h: 900 },
   { name: 'plans-plus', category: 'DEV Demo', path: '/plans?state=active&demo=true', w: 1440, h: 900 },
   { name: 'plans-pro', category: 'DEV Demo', path: '/plans?state=pro&demo=true', w: 1440, h: 900 },
@@ -3861,8 +3863,18 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('/settings/plan must redirect directly to /plans');
   }
   await navigateAndWait(`${baseUrl}/settings/subscription?demo=true`);
+  const subLinkCheck = await ev(`(() => ({
+    path: window.location.pathname,
+    hasPage: Boolean(document.querySelector('[data-qa="subscription-settings-page"]')),
+    plansHref: document.querySelector('[data-qa="subscription-compare-plans"]')?.getAttribute('href') || null,
+  }))()`);
+  if (subLinkCheck.path !== '/settings/subscription' || !subLinkCheck.hasPage || subLinkCheck.plansHref !== '/plans') {
+    throw new Error(`/settings/subscription must render SubscriptionSettings with a link to /plans: ${JSON.stringify(subLinkCheck)}`);
+  }
+  await ev(`document.querySelector('[data-qa="subscription-compare-plans"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
   if ((await ev(`window.location.pathname`)) !== '/plans') {
-    throw new Error('/settings/subscription must redirect directly to /plans');
+    throw new Error('/settings/subscription Plans entry CTA must navigate to /plans');
   }
   await navigateAndWait(`${baseUrl}/support/requests/SUP-999?fixture=unauthorized&demo=true`);
   if (!(await ev(`Boolean(document.querySelector('[data-qa="support-detail-forbidden"]'))`))) {
@@ -4818,6 +4830,16 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('checkout-success missing confirmation or webhook pending state');
     assertionDescription = 'Displays Stripe Checkout confirmation or webhook pending notice';
+  } else if (target.name === 'settings-subscription' || target.name === 'settings-subscription-cancelling') {
+    const check = await ev(`(() => {
+      const card = document.querySelector('[data-qa="subscription-plan-card"]');
+      const bars = document.querySelector('[data-qa="subscription-usage-bars"]');
+      const hasPlansEntry = Boolean(document.querySelector('[data-qa="subscription-compare-plans"][href="/plans"], [data-qa="subscription-choose-plan"][href="/plans"]'));
+      if (!card || !bars || !hasPlansEntry) return false;
+      return !/^\\s*\\//m.test(bars.innerText || '');
+    })()`);
+    if (!check) throw new Error(`${target.name} missing plan card, usage bars, or /plans entry link`);
+    assertionDescription = 'Displays Subscription settings with plan card, usage limits, and direct entry to /plans';
   } else if (target.name === 'plans-free' || target.name === 'plans-plus' || target.name === 'plans-pro' || target.name === 'plans-cancelling' || target.name === 'plans-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;

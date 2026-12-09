@@ -38,6 +38,7 @@ const commands = [
   { label: 'Choose your plan', path: '/plans', icon: CreditCard },
   { label: 'Open Notifications', path: '/notifications', icon: Bell },
   { label: 'Open Settings', path: '/settings/account', icon: Settings },
+  { label: 'Subscription Settings', path: '/settings/subscription', icon: Settings },
   { label: 'Help Center', path: '/help', icon: HelpCircle },
   { label: 'Contact Support', path: '/support/new', icon: LifeBuoy },
   { label: 'My Support Requests', path: '/support/requests', icon: Inbox },

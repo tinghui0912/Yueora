@@ -63,6 +63,7 @@ const AccountSettings = lazy(() => import('@/pages/settings/AccountSettings'));
 const SecuritySettings = lazy(() => import('@/pages/settings/SecuritySettings'));
 const PreferencesSettings = lazy(() => import('@/pages/settings/PreferencesSettings'));
 const NotificationSettings = lazy(() => import('@/pages/settings/NotificationSettings'));
+const SubscriptionSettings = lazy(() => import('@/pages/settings/SubscriptionSettings'));
 const BillingSettings = lazy(() => import('@/pages/settings/BillingSettings'));
 const PrivacySettings = lazy(() => import('@/pages/settings/PrivacySettings'));
 
@@ -150,7 +151,7 @@ const AuthenticatedApp = () => {
               <Route path="security" element={<SecuritySettings />} />
               <Route path="preferences" element={<PreferencesSettings />} />
               <Route path="notifications" element={<NotificationSettings />} />
-              <Route path="subscription" element={<Navigate to="/plans" replace />} />
+              <Route path="subscription" element={<SubscriptionSettings />} />
               <Route path="billing" element={<BillingSettings />} />
               <Route path="plan" element={<Navigate to="/plans" replace />} />
               <Route path="privacy" element={<PrivacySettings />} />

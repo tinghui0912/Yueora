@@ -439,6 +439,7 @@ const filesToCheck = [
   'src/pages/AddScore.jsx',
   'src/pages/settings/AccountSettings.jsx',
   'src/pages/settings/SecuritySettings.jsx',
+  'src/pages/settings/SubscriptionSettings.jsx',
   'src/pages/settings/BillingSettings.jsx',
   'src/pages/settings/NotificationSettings.jsx',
 ];
