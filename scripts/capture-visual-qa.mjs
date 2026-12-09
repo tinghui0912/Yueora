@@ -3779,7 +3779,7 @@ async function verifyPageStructure(client, baseUrl) {
     hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
     hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
   })`);
-  if (!helpMenuSubCheck.hasSettingsLink || !helpMenuSubCheck.hasSubLink || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
+  if (!helpMenuSubCheck.hasSettingsLink || helpMenuSubCheck.hasSubLink || acctMenuText.includes('Your plan') || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
     throw new Error(`HelpCenter UserAccountMenu items check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
   }
   await ev(`document.querySelector('[data-qa="help-signout-button"]')?.click()`);
@@ -3825,14 +3825,19 @@ async function verifyPageStructure(client, baseUrl) {
     hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
     hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
     hasHelpTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
+    triggerEmail: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="account-trigger-email"]')?.innerText?.trim() || '',
+    sidebarPlanText: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="sidebar-subscription-area"]')?.innerText || '',
   })`);
   if (
     !desktopAcctMenuState.hasSettingsLink ||
     !desktopAcctMenuState.text.includes('Settings') ||
-    !desktopAcctMenuState.hasSubLink ||
+    desktopAcctMenuState.hasSubLink ||
+    desktopAcctMenuState.text.includes('Your plan') ||
+    !desktopAcctMenuState.triggerEmail.includes('@') ||
+    desktopAcctMenuState.sidebarPlanText.includes('Monthly billing') ||
     !desktopAcctMenuState.hasHelpTrigger
   ) {
-    throw new Error(`AppShell Sidebar Account dropdown missing items: ${JSON.stringify(desktopAcctMenuState)}`);
+    throw new Error(`AppShell Sidebar Account dropdown or footer summary check failed: ${JSON.stringify(desktopAcctMenuState)}`);
   }
   const helpSubCoords = await ev(`(() => {
     const r = document.querySelector('[data-qa="account-menu-help-trigger"]')?.getBoundingClientRect();
@@ -4142,16 +4147,17 @@ async function verifyPageStructure(client, baseUrl) {
       return {
         hasSettingsLink: !!document.querySelector('[data-qa="account-menu-settings-link"]') && text.includes('Settings'),
         hasSubLink: !!document.querySelector('[data-qa="account-menu-subscription-link"]'),
+        hasYourPlan: text.includes('Your plan'),
         hasHelpTrigger: !!document.querySelector('[data-qa="account-menu-help-trigger"]'),
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`);
 
-    if (!menuItems.hasSettingsLink || !menuItems.hasSubLink || !menuItems.hasHelpTrigger || !menuItems.hasSignout || menuItems.overflow) {
+    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || !menuItems.hasHelpTrigger || !menuItems.hasSignout || menuItems.overflow) {
       throw new Error(`Mobile account menu check failed: ${JSON.stringify(menuItems)}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Subscription CTA/Help submenu/Sign out), zero standalone Help button.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Help submenu/Sign out, zero Your plan), zero standalone Help button.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -4601,10 +4607,18 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: coords.x, y: coords.y, button: 'left', clickCount: 1 });
         await new Promise((r) => setTimeout(r, 400));
       }
-      if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-content"]'))`))) {
-        throw new Error('desktop-account-menu-open dropdown failed to open');
+      if (!(await ev(`(() => {
+        const menu = document.querySelector('[data-qa="account-menu-content"]');
+        if (!menu) return false;
+        const text = menu.innerText || '';
+        const seps = menu.querySelectorAll('[role="separator"]').length;
+        const signout = menu.querySelector('[data-qa="desktop-signout-button"]');
+        const isNeutralSignout = Boolean(signout) && !signout.className.includes('text-danger');
+        return !text.includes('Your plan') && seps === 1 && isNeutralSignout;
+      })()`))) {
+        throw new Error('desktop-account-menu-open dropdown failed or unexpectedly rendered Your plan / extra separators / red signout');
       }
-      assertionDescription = 'Desktop Sidebar Account Menu opened with Settings, Subscription CTA, and Help & Support submenu';
+      assertionDescription = 'Desktop Sidebar Account Menu opened with Settings, Help & Support submenu, and Sign out (no Your plan)';
     } else if (target.isInteraction === 'help-submenu-open') {
       const acctCoords = await ev(`(() => {
         const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]');
@@ -4843,12 +4857,17 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   } else if (target.name === 'plans-free' || target.name === 'plans-plus' || target.name === 'plans-pro' || target.name === 'plans-cancelling' || target.name === 'plans-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
-      const summary = document.querySelector('[data-qa="plans-current-summary"]');
+      const noCurrentSummary = !document.querySelector('[data-qa="plans-current-summary"]');
+      const noBillingButton = !document.querySelector('[data-qa="plans-to-billing-link"]');
+      const bodyText = document.body?.innerText || '';
+      const noCompareCopy = !bodyText.includes('Compare plans') && !bodyText.includes('Select a tier to review changes before continuing.');
       const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
-      return noOverflow && Boolean(summary) && Boolean(grid);
+      const page = document.querySelector('[data-qa="plans-page"]');
+      const wideMatch = Boolean(page && page.className.includes('max-w-page-wide'));
+      return noOverflow && noCurrentSummary && noBillingButton && noCompareCopy && wideMatch && Boolean(grid);
     })()`);
-    if (!check) throw new Error(`${target.name} missing Plans summary/grid or had horizontal overflow`);
-    assertionDescription = `Displays ${target.name} with current summary, shared catalog, and zero horizontal overflow`;
+    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, removed summary/billing/copy assertions, or had horizontal overflow`);
+    assertionDescription = `Displays wide-layout ${target.name} cleanly without Compare plans copy or Current plan card`;
   } else if (target.name === 'pricing-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
@@ -4930,10 +4949,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   } else if (target.name === 'mobile-account-menu-open') {
     const check = await ev(`(() => {
       const text = document.body.innerText;
-      return text.includes('Settings') && !!document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
+      return text.includes('Settings') && !text.includes('Your plan') && !document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
     })()`);
-    if (!check) throw new Error('mobile-account-menu-open missing menu contents');
-    assertionDescription = 'Mobile account menu rendered with Settings, Subscription CTA, Help submenu, and Sign out';
+    if (!check) throw new Error('mobile-account-menu-open missing menu contents or unexpectedly showed Your plan');
+    assertionDescription = 'Mobile account menu rendered with Settings, Help submenu, and Sign out (zero Your plan)';
   } else if (target.name === 'mobile-search-open') {
     const check = await ev(`(() => {
       const dlg = document.querySelector('[role="dialog"]');

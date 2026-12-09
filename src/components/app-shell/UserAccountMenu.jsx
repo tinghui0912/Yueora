@@ -118,8 +118,8 @@ export default function UserAccountMenu({
             <span className="block truncate type-body-small font-medium text-ink-primary">
               {displayName}
             </span>
-            <span className="block truncate type-caption text-ink-tertiary" data-qa="account-trigger-plan">
-              {authed ? subSummary.planLabel : 'Guest session'}
+            <span className="block truncate type-detail text-ink-tertiary" data-qa="account-trigger-email">
+              {authed ? email : 'Guest session'}
             </span>
           </span>
         </button>
@@ -224,8 +224,6 @@ export default function UserAccountMenu({
             </DropdownMenuItem>
           )}
 
-          <DropdownMenuSeparator className="bg-line-subtle" />
-
           <DropdownMenuSub>
             <DropdownMenuSubTrigger
               data-qa="account-menu-help-trigger"
@@ -283,18 +281,14 @@ export default function UserAccountMenu({
           </DropdownMenuSub>
 
           {authed && (
-            <>
-              <DropdownMenuSeparator className="bg-line-subtle" />
-              <DropdownMenuItem
-                onClick={logout}
-                intent="danger"
-                data-qa={signOutTestId}
-                className="cursor-pointer"
-              >
-                <LogOut />
-                <span>Sign out</span>
-              </DropdownMenuItem>
-            </>
+            <DropdownMenuItem
+              onClick={logout}
+              data-qa={signOutTestId}
+              className="cursor-pointer"
+            >
+              <LogOut className="icon-xs" />
+              <span>Sign out</span>
+            </DropdownMenuItem>
           )}
         </DropdownMenuContent>
       </DropdownMenu>

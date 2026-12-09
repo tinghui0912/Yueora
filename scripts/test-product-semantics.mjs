@@ -974,8 +974,8 @@ const unknownPlanSub = getSidebarSubscriptionSummary({ plan: 'enterprise-ghost',
 
 assert(
   freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.actionTo === '/plans' && freeSub.showUpgradePitch === true &&
-  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.actionLabel === 'View plan' && plusSub.actionTo === '/plans' && plusSub.showUpgradePitch === false &&
-  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === 'Annual billing' && proSub.actionLabel === 'View plan' && proSub.actionTo === '/plans' && proSub.showUpgradePitch === false &&
+  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.description === null && plusSub.actionLabel === 'View plan' && plusSub.actionTo === '/plans' && plusSub.showUpgradePitch === false &&
+  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === null && proSub.actionLabel === 'View plan' && proSub.actionTo === '/plans' && proSub.showUpgradePitch === false &&
   trialSub.state === 'trial' && trialSub.badgeLabel === 'Trial' && trialSub.description.includes('Dec 20, 2026') &&
   cancellingSub.state === 'cancelling' && cancellingSub.description.includes('Nov 15, 2026') &&
   expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' && expiredSub.actionLabel === 'Choose a plan' && expiredSub.actionTo === '/plans' &&
@@ -1002,9 +1002,14 @@ assert(
   pricingPageCode.includes('PlanComparisonTable') &&
   pricingPageCode.includes('/plans') &&
   !pricingPageCode.includes('checkoutPath(') &&
+  plansPageCode.includes('size="wide"') &&
   plansPageCode.includes('Choose your plan') &&
   plansPageCode.includes('Continue to checkout') &&
-  plansPageCode.includes('getPlanChangeQuote'),
+  plansPageCode.includes('getPlanChangeQuote') &&
+  !plansPageCode.includes('Compare plans') &&
+  !plansPageCode.includes('Select a tier to review changes before continuing.') &&
+  !plansPageCode.includes('plans-current-summary') &&
+  !plansPageCode.includes('plans-to-billing-link'),
   'Landing (preview + product FAQs), Public Pricing (comparison + Pricing FAQs -> /plans), and In-app Plans (confirmation + Checkout handoff) maintain strict separation'
 );
 

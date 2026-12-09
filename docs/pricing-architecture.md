@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | `/` (`#pricing`) | `Landing.jsx` | `PublicShell` | High-level tier preview (`Free`, `Plus`, `Pro`) + `Explore all plans` CTA -> `/pricing` (or `/plans` when signed in) + product-intro FAQs | First-time visitors |
 | `/pricing` | `Pricing.jsx` | `PublicShell` | Full plan comparison, Monthly/Yearly switcher, shared Plan Catalog cards, `PlanComparisonTable`, Pricing/Billing FAQ | Guests & signed-in visitors |
-| `/plans` | `Plans.jsx` | `AppShell` | Current plan summary, resource usage, dynamic Upgrade/Switch/Downgrade options, pre-checkout change confirmation + billing quote preview | Authenticated users |
+| `/plans` | `Plans.jsx` | `AppShell` | Wide-width plan comparison, dynamic Upgrade/Switch/Downgrade options, pre-checkout change confirmation + billing quote preview | Authenticated users |
 | `/checkout` | `Checkout.jsx` | `CheckoutShell` | Verified plan validation, single-flight Stripe Hosted Checkout session initiation | Authenticated users upgrading to paid |
 
 ---
@@ -28,8 +28,8 @@ All tier names, prices, intervals, features, and quotas originate from `mockData
 - Authenticated Plus / Pro -> `View your plan` / `View plans` -> `/plans`.
 
 ### `/plans` Upgrade / Downgrade Confirmation Flow (`AppShell`)
-1. Inspect **Current Plan Summary** (plan tier, normalized status badge, billing cadence, authentic renewal/trial/end date if available, real usage quotas).
-2. Select target tier in the catalog grid (`Upgrade to Plus`, `Upgrade to Pro`, `Switch to Plus`, `Downgrade to Free`, `Current plan`).
+1. Toggle Monthly / Yearly interval and compare plans in the catalog grid (active tier is marked `Current plan`; `/settings/subscription` owns detailed current plan status and quota usage).
+2. Select target tier (`Upgrade to Plus`, `Upgrade to Pro`, `Switch to Plus`, `Downgrade to Free`).
 3. Review **Plan Change Summary** (`Current Plan -> Target Plan`, rate, interval, price difference, live server quote via `getPlanChangeQuote` or honest `not_configured` notice regarding proration/taxes/effective timing).
 4. Continue via **Continue to checkout** (`/checkout?plan=...&interval=...`) for new paid subscriptions, or `requestSubscriptionChange` when connected to server Stripe billing.
 

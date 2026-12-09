@@ -1,13 +1,12 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight, ArrowUpRight, Check, CreditCard, Loader2 } from 'lucide-react';
+import { ArrowRight, ArrowUpRight, Check, Loader2 } from 'lucide-react';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import { usePrototypeStore } from '@/stores/prototypeStore';
@@ -26,15 +25,7 @@ import {
   getPlanChangeQuote,
   requestSubscriptionChange,
 } from '@/lib/billingService';
-import {
-  getEffectiveScoreUsage,
-  getImportQuota,
-  getScoreQuota,
-  getStorageQuota,
-  getStorageUsageState,
-  normalizeSubscription,
-  parseStorageToBytes,
-} from '@/lib/commercialEntitlements';
+import { normalizeSubscription } from '@/lib/commercialEntitlements';
 
 function resolveDevPreviewSubscription(rawSubscription) {
   if (!import.meta.env.DEV || typeof window === 'undefined') {
@@ -169,38 +160,9 @@ function resolveDevPreviewSubscription(rawSubscription) {
   return preset || { subscription: rawSubscription, isLoading: false };
 }
 
-/** @returns {{ label: string, variant: 'default' | 'secondary' | 'destructive' | 'outline' }} */
-function statusBadgeProps(status) {
-  switch (status) {
-    case 'active':
-      return { label: 'Currently active', variant: 'secondary' };
-    case 'trialing':
-      return { label: 'Trial active', variant: 'default' };
-    case 'cancel_at_period_end':
-      return { label: 'Ending soon', variant: 'outline' };
-    case 'past_due':
-      return { label: 'Past due', variant: 'destructive' };
-    case 'unpaid':
-      return { label: 'Unpaid', variant: 'destructive' };
-    case 'canceled':
-      return { label: 'Canceled', variant: 'outline' };
-    case 'incomplete':
-      return { label: 'Pending', variant: 'outline' };
-    case 'incomplete_expired':
-      return { label: 'Expired', variant: 'outline' };
-    case 'paused':
-      return { label: 'Paused', variant: 'outline' };
-    case 'free':
-    default:
-      return { label: 'Current tier', variant: 'secondary' };
-  }
-}
-
 export default function Plans() {
   const storeSubscription = usePrototypeStore((s) => s.subscription);
   const plans = usePrototypeStore((s) => s.plans);
-  const scores = usePrototypeStore((s) => s.scores);
-  const imports = usePrototypeStore((s) => s.imports);
 
   const { subscription: effectiveSubscription, isLoading } =
     resolveDevPreviewSubscription(storeSubscription);
@@ -219,23 +181,6 @@ export default function Plans() {
   const currentCatalogItem = norm.planId
     ? catalog.find((item) => item.planId === norm.planId) || null
     : null;
-  const badge = statusBadgeProps(norm.status);
-
-  const effectiveUsage = getEffectiveScoreUsage(scores, imports);
-  const storageState = norm.planId
-    ? getStorageUsageState(norm.usage?.storage || '0 MB', norm.planId, plans)
-    : null;
-  const scoreQuota = norm.planId ? getScoreQuota(norm.planId, plans) : null;
-  const importQuota = norm.planId ? getImportQuota(norm.planId, plans) : null;
-  const storageQuota = norm.planId ? getStorageQuota(norm.planId, plans) : null;
-
-  const isPaidTier = Boolean(norm.planId && norm.planId !== 'free');
-  const currentPrice =
-    currentCatalogItem && currentCatalogItem.availability === 'available'
-      ? isPaidTier && norm.billingInterval
-        ? currentCatalogItem.price[norm.billingInterval]
-        : 0
-      : null;
 
   const selectedTarget = selectedPlanId
     ? catalog.find((item) => item.planId === selectedPlanId) || null
@@ -323,123 +268,33 @@ export default function Plans() {
       : null;
 
   return (
-    <AppPage size="standard" className="space-y-8" data-qa="plans-page">
+    <AppPage size="wide" className="space-y-8" data-qa="plans-page">
       <PageHeader
         title="Choose your plan"
         description="Find the right plan for your musical journey."
-        primaryAction={
-          <Button intent="secondary" size="sm" asChild>
-            <Link to="/settings/billing" data-qa="plans-to-billing-link">
-              <CreditCard className="icon-xs" />
-              <span>Billing &amp; invoices</span>
-            </Link>
-          </Button>
-        }
       />
 
-      {/* A. Current Plan Summary */}
-      <section aria-label="Current plan summary" data-qa="plans-current-summary" data-subscription-status={norm.status}>
-        {norm.status === 'loading' && (
-          <Surface padding="md" tone="panel" data-qa="plans-loading-state">
-            <div className="flex items-center gap-2.5 type-body-small text-ink-secondary">
-              <Loader2 className="icon-xs animate-spin text-ink-tertiary" />
-              <span>Checking your current plan…</span>
-            </div>
-          </Surface>
-        )}
+      {norm.status === 'loading' && (
+        <Surface padding="md" tone="panel" data-qa="plans-loading-state">
+          <div className="flex items-center gap-2.5 type-body-small text-ink-secondary">
+            <Loader2 className="icon-xs animate-spin text-ink-tertiary" />
+            <span>Checking your current plan…</span>
+          </div>
+        </Surface>
+      )}
 
-        {norm.status === 'unavailable' && (
-          <Notice tone="neutral" padding="md" data-qa="plans-unavailable-state">
-            <p className="type-body-small font-medium text-ink-primary">
-              Plan details are currently unavailable
-            </p>
-            <p className="mt-1 type-metadata text-ink-secondary">
-              We couldn&apos;t load your subscription status right now. Please refresh or check back shortly before changing plans.
-            </p>
-          </Notice>
-        )}
+      {norm.status === 'unavailable' && (
+        <Notice tone="neutral" padding="md" data-qa="plans-unavailable-state">
+          <p className="type-body-small font-medium text-ink-primary">
+            Plan details are currently unavailable
+          </p>
+          <p className="mt-1 type-metadata text-ink-secondary">
+            We couldn&apos;t load your subscription status right now. Please refresh or check back shortly before changing plans.
+          </p>
+        </Notice>
+      )}
 
-        {norm.isAvailable && currentCatalogItem && (
-          <Surface padding="md" tone="panel">
-            <div className="flex flex-wrap items-start justify-between gap-4">
-              <div className="space-y-1">
-                <p className="type-caption text-ink-tertiary">Current plan</p>
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="type-section-title text-ink-primary" data-qa="plans-current-name">
-                    Yueora {currentCatalogItem.name}
-                  </h2>
-                  <Badge variant={badge.variant} shape="pill" data-qa="plans-current-badge">
-                    {badge.label}
-                  </Badge>
-                </div>
-                <p className="type-body-small text-ink-secondary" data-qa="plans-current-billing">
-                  {!isPaidTier && '$0 · Free plan'}
-                  {isPaidTier && currentPrice !== null && norm.billingInterval && (
-                    <>
-                      {intervalLabel(norm.billingInterval)} billing · {formatPrice(currentPrice)} /{' '}
-                      {intervalNoun(norm.billingInterval)}
-                    </>
-                  )}
-                  {isPaidTier && (currentPrice === null || !norm.billingInterval) && (
-                    'Billing interval pending confirmation'
-                  )}
-                </p>
-                {norm.status === 'active' && norm.renewal && (
-                  <p className="type-metadata text-ink-tertiary" data-qa="plans-renewal-date">
-                    Renews on {norm.renewal}
-                  </p>
-                )}
-                {norm.status === 'trialing' && norm.trialEndsAt && (
-                  <p className="type-metadata text-ink-tertiary" data-qa="plans-trial-date">
-                    Trial ends {norm.trialEndsAt}
-                  </p>
-                )}
-                {norm.status === 'cancel_at_period_end' && norm.cancelAt && (
-                  <p className="type-metadata text-ink-tertiary" data-qa="plans-cancel-date">
-                    Active until {norm.cancelAt}
-                  </p>
-                )}
-              </div>
-
-              {scoreQuota && importQuota && storageQuota && (
-                <div className="w-full space-y-2.5 sm:max-w-xs" data-qa="plans-usage-summary">
-                  <UsageBar label="Scores" value={effectiveUsage.effectiveCount} limit={scoreQuota.label} />
-                  <UsageBar label="Imports this month" value={norm.usage?.imports ?? 0} limit={importQuota.label} />
-                  <UsageBar label="Storage" value={norm.usage?.storage || '0 MB'} limit={storageQuota.limit} />
-                </div>
-              )}
-            </div>
-
-            {storageState?.isAtLimit ? (
-              <Notice tone="neutral" padding="sm" className="mt-4">
-                <p className="type-metadata">Storage limit reached. Free up space or upgrade your plan.</p>
-              </Notice>
-            ) : storageState?.isNearLimit ? (
-              <Notice tone="neutral" padding="sm" className="mt-4">
-                <p className="type-metadata">Storage is nearly full. New recordings may need additional space.</p>
-              </Notice>
-            ) : null}
-
-            {(norm.status === 'past_due' || norm.status === 'unpaid') && (
-              <Notice tone="danger" padding="sm" className="mt-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-start gap-2">
-                    <AlertCircle className="mt-0.5 icon-xs shrink-0" />
-                    <p className="type-body-small">
-                      Payment failed. Update your payment method before starting a plan change.
-                    </p>
-                  </div>
-                  <Button intent="secondary" size="sm" asChild>
-                    <Link to="/settings/billing">Update payment method</Link>
-                  </Button>
-                </div>
-              </Notice>
-            )}
-          </Surface>
-        )}
-      </section>
-
-      {/* B. Plan Change Summary & Confirmation */}
+      {/* A. Plan Change Summary & Confirmation */}
       {selectedTarget && selectedTransition?.canTransition && (
         <Surface padding="md" border="brand" tone="panel" data-qa="plans-change-summary">
           <div className="space-y-4">
@@ -574,15 +429,9 @@ export default function Plans() {
         </Surface>
       )}
 
-      {/* C. Plan Selection Catalog */}
+      {/* B. Plan Selection Catalog */}
       <section className="space-y-5" aria-label="Available plans">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h2 className="type-section-title text-ink-primary">Compare plans</h2>
-            <p className="type-body-small text-ink-secondary">
-              Select a tier to review changes before continuing.
-            </p>
-          </div>
+        <div className="flex flex-wrap items-center justify-end gap-4">
           <SegmentedControl
             value={targetInterval}
             onValueChange={(val) => setYearly(val === 'yearly')}
@@ -698,37 +547,5 @@ export default function Plans() {
         </div>
       </section>
     </AppPage>
-  );
-}
-
-function UsageBar({ label, value, limit }) {
-  const isStorage = typeof label === 'string' && label.toLowerCase().includes('storage');
-  const numValue = isStorage
-    ? parseStorageToBytes(value)
-    : typeof value === 'number'
-      ? value
-      : parseFloat(value);
-  const numLimit = isStorage
-    ? parseStorageToBytes(limit)
-    : typeof limit === 'number'
-      ? limit
-      : parseFloat(limit);
-  const isUnlimited = typeof limit === 'string' && limit.toLowerCase().includes('unlimited');
-  const hasNumericLimit =
-    !isUnlimited && !Number.isNaN(numValue) && !Number.isNaN(numLimit) && numLimit > 0;
-  const pct = hasNumericLimit
-    ? Math.min(100, Math.max(0, Math.round((numValue / numLimit) * 100)))
-    : null;
-
-  return (
-    <div>
-      <div className="flex justify-between type-body-small">
-        <span className="text-ink-secondary">{label}</span>
-        <span className="text-ink-primary">
-          {value} / {limit}
-        </span>
-      </div>
-      {pct !== null && <Progress value={pct} className="mt-1 h-1.5" />}
-    </div>
   );
 }

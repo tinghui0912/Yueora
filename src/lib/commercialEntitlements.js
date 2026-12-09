@@ -456,8 +456,8 @@ export function getSubscriptionAction(normalized, surface = 'menu') {
     };
   }
   return {
-    label: normalized.planId === 'pro' ? 'Your plan' : 'Upgrade plan',
-    to: '/plans',
+    label: normalized.planId === 'pro' ? null : 'Upgrade plan',
+    to: normalized.planId === 'pro' ? null : '/plans',
   };
 }
 
@@ -474,7 +474,7 @@ export function getSubscriptionAction(normalized, surface = 'menu') {
  *   planId: string | null,
  *   planLabel: string,
  *   badgeLabel: string | null,
- *   description: string,
+ *   description: string | null,
  *   actionLabel: string | null,
  *   actionTo: string | null,
  *   showUpgradePitch: boolean,
@@ -586,7 +586,6 @@ export function getSidebarSubscriptionSummary(
     };
   }
 
-  const intervalText = norm.billingInterval === 'yearly' ? 'Annual billing' : 'Monthly billing';
   return {
     state: 'paid',
     normalizedStatus: norm.status,
@@ -597,7 +596,7 @@ export function getSidebarSubscriptionSummary(
       ? 'Subscription paused'
       : norm.status === 'incomplete'
         ? 'Awaiting confirmation'
-        : intervalText,
+        : null,
     actionLabel: action.label,
     actionTo: action.to,
     showUpgradePitch: false,

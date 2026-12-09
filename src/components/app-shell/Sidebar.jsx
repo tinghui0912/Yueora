@@ -243,9 +243,11 @@ export default function Sidebar({
                     </Badge>
                   )}
                 </div>
-                <p className="mt-1 type-metadata text-ink-secondary">
-                  {subSummary.description}
-                </p>
+                {subSummary.description && (
+                  <p className="mt-1 type-metadata text-ink-secondary">
+                    {subSummary.description}
+                  </p>
+                )}
                 {subSummary.actionLabel && (
                   <Link
                     to={subSummary.actionTo}

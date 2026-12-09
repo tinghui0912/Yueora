@@ -192,7 +192,7 @@ assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'menu'), { label: 'Upgr
 assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'sidebar'), { label: 'View plan', to: '/plans' });
 
 const proNorm = normalizeSubscription({ plan: 'pro', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026' }, plans);
-assert.deepStrictEqual(getSubscriptionAction(proNorm, 'menu'), { label: 'Your plan', to: '/plans' });
+assert.deepStrictEqual(getSubscriptionAction(proNorm, 'menu'), { label: null, to: null });
 
 const trialNorm = normalizeSubscription({ plan: 'plus', status: 'trialing', renewal: 'May 8, 2026' }, plans);
 assert.strictEqual(trialNorm.status, 'trialing');

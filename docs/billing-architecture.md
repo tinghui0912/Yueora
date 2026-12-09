@@ -29,7 +29,7 @@ Settings navigation includes 7 sections: `Account`, `Security`, `Preferences`, `
 
 | Shell / Component | Commercial Entry Points | Support & Help Entry Points |
 |---|---|---|
-| `UserAccountMenu` (`app` / `public` / `help`) | Single `Upgrade plan` / `Your plan` / `Choose a plan` action routing to `/plans` + `Settings` (`/settings/account`) — zero duplicate `Manage subscription` or `Manage billing` items | Submenu `Help & Support`: `Help Center` (`/help`, omitted when `context="help"`), `Contact Support` (`/support/new`), `My support requests` (`/support/requests`), `Send Feedback` (`/feedback`) |
+| `UserAccountMenu` (`app` / `public` / `help`) | Optional `Upgrade plan` (Free/Plus) / `Choose a plan` (expired/canceled) routing to `/plans` (omitted on Pro) + `Settings` (`/settings/account`); sidebar footer trigger shows email under display name | Submenu `Help & Support`: `Help Center` (`/help`, omitted when `context="help"`), `Contact Support` (`/support/new`), `My support requests` (`/support/requests`), `Send Feedback` (`/feedback`) |
 | `AppShell` / `Sidebar` | Sidebar Subscription Area routes to `/plans` (`Explore plans`, `View plan`, `Choose a plan`) | Via `UserAccountMenu` |
 | `PublicHeader` / `PublicMobileMenu` | Guests: `Get started` / `Log in`; Signed-in: `Open Yueora` + `UserAccountMenu` | Guests: `Help Center` (`/help`); Signed-in: via `UserAccountMenu` |
 | `HelpCenterShell` | Authenticated `UserAccountMenu` (`context="help"`); Guests: `Sign in` + `Contact Support` | `HelpCenterHeader` (`Search Help` on articles, `Back to Yueora`), `HelpCenterFooter` (`Send Feedback`, `Privacy`, `Terms`) |
