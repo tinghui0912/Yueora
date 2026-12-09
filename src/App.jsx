@@ -40,6 +40,9 @@ import PracticeProgress from '@/pages/PracticeProgress';
 import Notifications from '@/pages/Notifications';
 import Help from '@/pages/Help';
 import HelpArticle from '@/pages/HelpArticle';
+import Feedback from '@/pages/Feedback';
+import SupportNew from '@/pages/SupportNew';
+import SupportAccessHelp from '@/pages/SupportAccessHelp';
 
 // Code-split heavy workspaces & secondary flows
 const DesignSystemPreview = lazy(() => import('@/pages/DesignSystemPreview'));
@@ -51,16 +54,17 @@ const PracticeSession = lazy(() => import('@/pages/PracticeSession'));
 const PracticeSummary = lazy(() => import('@/pages/PracticeSummary'));
 const RecognitionReview = lazy(() => import('@/pages/RecognitionReview'));
 
-// Settings code-split
+// Settings & Commercial code-split
+const Plans = lazy(() => import('@/pages/Plans'));
+const SupportRequests = lazy(() => import('@/pages/SupportRequests'));
+const SupportRequestDetail = lazy(() => import('@/pages/SupportRequestDetail'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const AccountSettings = lazy(() => import('@/pages/settings/AccountSettings'));
 const SecuritySettings = lazy(() => import('@/pages/settings/SecuritySettings'));
 const PreferencesSettings = lazy(() => import('@/pages/settings/PreferencesSettings'));
 const NotificationSettings = lazy(() => import('@/pages/settings/NotificationSettings'));
-const SubscriptionSettings = lazy(() => import('@/pages/settings/SubscriptionSettings'));
 const BillingSettings = lazy(() => import('@/pages/settings/BillingSettings'));
 const PrivacySettings = lazy(() => import('@/pages/settings/PrivacySettings'));
-import { SupportDialogProvider } from '@/components/help/SupportDialogContext';
 
 // Commercial code-split
 import CheckoutShell from '@/components/commercial/CheckoutShell';
@@ -103,6 +107,9 @@ const AuthenticatedApp = () => {
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/help" element={<Help />} />
         <Route path="/help/:slug" element={<HelpArticle />} />
+        <Route path="/feedback" element={<Feedback />} />
+        <Route path="/support/new" element={<SupportNew />} />
+        <Route path="/support/access" element={<SupportAccessHelp />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -130,6 +137,9 @@ const AuthenticatedApp = () => {
             <Route path="/practice/progress" element={<PracticeProgress />} />
             <Route path="/performances" element={<Performances />} />
             <Route path="/performances/:performanceId" element={<PerformanceDetail />} />
+            <Route path="/plans" element={<Plans />} />
+            <Route path="/support/requests" element={<SupportRequests />} />
+            <Route path="/support/requests/:id" element={<SupportRequestDetail />} />
             <Route path="/notifications" element={<Notifications />} />
             {import.meta.env.DEV && (
               <Route path="/design-system" element={<DesignSystemPreview />} />
@@ -140,9 +150,9 @@ const AuthenticatedApp = () => {
               <Route path="security" element={<SecuritySettings />} />
               <Route path="preferences" element={<PreferencesSettings />} />
               <Route path="notifications" element={<NotificationSettings />} />
-              <Route path="subscription" element={<SubscriptionSettings />} />
+              <Route path="subscription" element={<Navigate to="/plans" replace />} />
               <Route path="billing" element={<BillingSettings />} />
-              <Route path="plan" element={<Navigate to="/settings/subscription" replace />} />
+              <Route path="plan" element={<Navigate to="/plans" replace />} />
               <Route path="privacy" element={<PrivacySettings />} />
             </Route>
           </Route>
@@ -175,10 +185,8 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
-          <SupportDialogProvider>
-            <ScrollToTop />
-            <AuthenticatedApp />
-          </SupportDialogProvider>
+          <ScrollToTop />
+          <AuthenticatedApp />
         </Router>
         <Toaster />
       </QueryClientProvider>

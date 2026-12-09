@@ -36,7 +36,7 @@ export default function Checkout() {
         description={reason}
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/pricing">Back to pricing</Link>
+            <Link to="/plans">Back to plans</Link>
           </Button>
         }
       />
@@ -50,15 +50,15 @@ export default function Checkout() {
         icon={Check}
         tone="brand"
         title={`You're already on ${plan.name}`}
-        description={`Your ${plan.name} subscription is already active${normSub.renewal ? ` and renews ${normSub.renewal}` : ''}. Manage or update your plan anytime from Subscription settings.`}
+        description={`Your ${plan.name} subscription is already active${normSub.renewal ? ` and renews ${normSub.renewal}` : ''}. Review or change your plan anytime in Plans.`}
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
-            <Link to="/pricing">View pricing</Link>
+            <Link to="/pricing">Public pricing</Link>
           </Button>
         }
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/settings/subscription">Manage subscription</Link>
+            <Link to="/plans">View plans</Link>
           </Button>
         }
       />
@@ -71,15 +71,15 @@ export default function Checkout() {
         icon={Check}
         tone="brand"
         title={`Manage your ${normSub.planName} subscription`}
-        description="You already have an active paid subscription. Change or upgrade your existing plan in Subscription settings instead of starting a separate checkout."
+        description="You already have an active paid subscription. Change or switch your existing plan from Plans instead of starting a separate checkout."
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
-            <Link to="/pricing">Back to pricing</Link>
+            <Link to="/pricing">Public pricing</Link>
           </Button>
         }
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/settings/subscription">Manage subscription</Link>
+            <Link to="/plans">View plans</Link>
           </Button>
         }
       />
@@ -184,7 +184,7 @@ export default function Checkout() {
                 <li className="flex items-start gap-2">
                   <Check className="mt-0.5 icon-xs shrink-0 text-brand" />
                   <span>
-                    Renews every {intervalNoun(interval)} at {formatPrice(price)}. Manage or cancel anytime from Subscription settings.
+                    Renews every {intervalNoun(interval)} at {formatPrice(price)}. Manage or cancel anytime from Plans.
                   </span>
                 </li>
               </ul>

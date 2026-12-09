@@ -3,18 +3,22 @@ import Logo from '@/components/brand/Logo';
 
 /**
  * CheckoutShell — a focused, distraction-free shell for the commercial flow.
- * Brand header, a way back to pricing, and minimal legal links. No app sidebar.
+ * Brand header, a way back to Plans, and minimal legal/support links. No app sidebar.
  */
 export default function CheckoutShell() {
   return (
-    <div className="flex min-h-dvh flex-col bg-surface-canvas">
+    <div className="flex min-h-dvh flex-col bg-surface-canvas" data-qa="checkout-shell">
       <header className="border-b border-line-subtle">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5 md:px-8">
           <Link to="/" aria-label="Yueora home">
             <Logo variant="full" size="md" />
           </Link>
-          <Link to="/pricing" className="type-body-small text-ink-secondary hover:text-ink-primary">
-            Back to pricing
+          <Link
+            to="/plans"
+            data-qa="checkout-back-to-plans"
+            className="type-body-small text-ink-secondary hover:text-ink-primary"
+          >
+            Back to plans
           </Link>
         </div>
       </header>
@@ -31,8 +35,9 @@ export default function CheckoutShell() {
             <Logo variant="mark" size="sm" className="text-ink-tertiary" label="Yueora" />
             Secure checkout. Your payment details are protected.
           </span>
-          <nav className="flex gap-4">
+          <nav className="flex flex-wrap gap-4">
             <Link to="/help" data-qa="checkout-help-link" className="hover:text-ink-primary">Help Center</Link>
+            <Link to="/support/new" data-qa="checkout-support-link" className="hover:text-ink-primary">Contact Support</Link>
             <Link to="/legal/terms" className="hover:text-ink-primary">Terms</Link>
             <Link to="/legal/privacy" className="hover:text-ink-primary">Privacy</Link>
           </nav>

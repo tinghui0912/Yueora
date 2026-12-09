@@ -266,3 +266,36 @@ export async function requestSubscriptionChange(planId, interval) {
     body: JSON.stringify({ planId, interval }),
   });
 }
+
+/**
+ * Fetches an authoritative proration, tax, and effective-timing quote for a target plan change.
+ * Fails closed (`not_configured`) when server-side Stripe billing is not connected so the UI
+ * never fabricates tax amounts, proration credits, or charge timing.
+ *
+ * @param {string} planId
+ * @param {'monthly' | 'yearly'} interval
+ */
+export async function getPlanChangeQuote(planId, interval) {
+  if (!planId || !INTERVALS.includes(interval)) {
+    return {
+      ok: false,
+      configured: getBillingCapabilities().configured,
+      status: 'invalid_request',
+      error: 'A valid target plan and billing interval are required.',
+      data: null,
+    };
+  }
+  if (customBillingAdapter && typeof customBillingAdapter.getPlanChangeQuote === 'function') {
+    return customBillingAdapter.getPlanChangeQuote(planId, interval);
+  }
+  const caps = getBillingCapabilities();
+  if (!caps.configured) {
+    return notConfiguredResult(
+      'Exact proration, taxes, and charge timing are confirmed once server-side Stripe billing is connected.'
+    );
+  }
+  return callBillingApi('/plan-change-quote', {
+    method: 'POST',
+    body: JSON.stringify({ planId, interval }),
+  });
+}

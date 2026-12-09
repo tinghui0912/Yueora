@@ -16,7 +16,7 @@ export default function CheckoutCancelled() {
         description="No payment was made and your subscription has not changed."
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
-            <Link to="/settings/subscription">Subscription</Link>
+            <Link to="/plans">Choose your plan</Link>
           </Button>
         }
         primaryAction={
@@ -26,7 +26,7 @@ export default function CheckoutCancelled() {
         }
       />
       <p className="mx-auto max-w-md text-center type-metadata text-ink-tertiary">
-        Cancelling a checkout does not cancel an existing subscription — manage your active plan anytime from Subscription settings.
+        Cancelling a checkout does not cancel an existing subscription — manage your active plan anytime from Plans.
       </p>
     </div>
   );

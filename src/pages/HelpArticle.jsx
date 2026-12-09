@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, ThumbsUp, ThumbsDown, LifeBuoy } from 'lucide-react';
+import { ChevronRight, ThumbsUp, ThumbsDown, LifeBuoy, MessageSquare } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
 import { getHelpContentType, getHelpContentTypeMeta } from '@/lib/help';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,6 @@ import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { Separator } from '@/components/ui/separator';
-import { useSupportDialog } from '@/components/help/SupportDialogContext';
 
 function renderStepContent(item) {
   if (typeof item === 'string') {
@@ -30,7 +29,6 @@ export default function HelpArticle() {
   const { slug } = useParams();
   const article = getHelpArticle(slug);
   const [feedbackBySlug, setFeedbackBySlug] = useState({});
-  const { openContactSupport } = useSupportDialog();
 
   const feedback = feedbackBySlug[slug] || null;
   const setFeedback = (val) => {
@@ -255,20 +253,44 @@ export default function HelpArticle() {
 
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
               <div>
+                <p className="type-body-small font-medium text-ink-primary">Found an error in this article?</p>
+                <p className="mt-0.5 type-metadata text-ink-secondary">
+                  Suggest a correction or wording improvement without signing in.
+                </p>
+              </div>
+              <Button intent="quiet" size="sm" asChild className="shrink-0 self-start sm:self-auto">
+                <Link
+                  to={`/feedback?type=doc_correction&sourceUrl=${encodeURIComponent(`/help/${article.slug}`)}&pageTitle=${encodeURIComponent(article.title)}`}
+                  data-qa="help-article-send-feedback"
+                >
+                  <MessageSquare aria-hidden="true" />
+                  <span>Send feedback</span>
+                </Link>
+              </Button>
+            </div>
+
+            <Separator />
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
                 <p className="type-subsection text-ink-primary">Still need help?</p>
                 <p className="mt-0.5 type-body-small text-ink-secondary">
-                  Our team is here to help.
+                  Contact our support team.
                 </p>
               </div>
               <Button
                 intent="secondary"
                 size="sm"
                 className="shrink-0 self-start sm:self-auto"
-                onClick={() => openContactSupport(article.title)}
-                data-qa="help-article-contact"
+                asChild
               >
-                <LifeBuoy aria-hidden="true" />
-                <span>Contact Support</span>
+                <Link
+                  to={`/support/new?subject=${encodeURIComponent(article.title)}`}
+                  data-qa="help-article-contact"
+                >
+                  <LifeBuoy aria-hidden="true" />
+                  <span>Contact Support</span>
+                </Link>
               </Button>
             </div>
           </div>

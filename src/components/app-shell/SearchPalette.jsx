@@ -13,6 +13,9 @@ import {
   Disc3,
   BookOpen,
   HelpCircle,
+  CreditCard,
+  LifeBuoy,
+  MessageSquare,
   User,
 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
@@ -32,9 +35,13 @@ const commands = [
   { label: 'Open Preserved Takes', path: '/performances', icon: Disc3 },
   { label: 'View Imports', path: '/imports', icon: Inbox },
   { label: 'Practice History', path: '/practice/history', icon: Clock },
+  { label: 'Choose your plan', path: '/plans', icon: CreditCard },
   { label: 'Open Notifications', path: '/notifications', icon: Bell },
-  { label: 'Open Settings', path: '/settings', icon: Settings },
-  { label: 'Help & Support', path: '/help', icon: HelpCircle },
+  { label: 'Open Settings', path: '/settings/account', icon: Settings },
+  { label: 'Help Center', path: '/help', icon: HelpCircle },
+  { label: 'Contact Support', path: '/support/new', icon: LifeBuoy },
+  { label: 'My Support Requests', path: '/support/requests', icon: Inbox },
+  { label: 'Send Feedback', path: '/feedback', icon: MessageSquare },
 ];
 
 /**

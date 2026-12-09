@@ -17,6 +17,241 @@ const clone = (v) => (typeof structuredClone === 'function' ? structuredClone(v)
 export const INTERVALS = ['monthly', 'yearly'];
 export const PLAN_ORDER = ['free', 'plus', 'pro'];
 
+export const PLAN_CATALOG_META = {
+  free: {
+    displayOrder: 0,
+    eyebrow: 'Starter',
+    badge: null,
+    description: 'A personal starter library to begin your musical journey calmly.',
+  },
+  plus: {
+    displayOrder: 1,
+    eyebrow: 'Regular Musician',
+    badge: 'Most Popular',
+    description: 'For active players who build a solid repertoire and value practice insights.',
+  },
+  pro: {
+    displayOrder: 2,
+    eyebrow: 'Devoted Repertoire',
+    badge: 'Unlimited',
+    description: 'For devoted musicians who play regularly, preserve takes, and archive recordings.',
+  },
+};
+
+/**
+ * Builds the canonical shared Plan Catalog from the unified `plans` source of truth.
+ * Guarantees `/pricing`, `/plans`, Landing Preview, and `/checkout` never duplicate pricing.
+ *
+ * @param {Record<string, any>} [customPlans=canonicalPlans]
+ */
+export function buildPlanCatalog(customPlans = canonicalPlans) {
+  const source = customPlans && typeof customPlans === 'object' ? customPlans : canonicalPlans;
+  return PLAN_ORDER.map((planId, idx) => {
+    const raw = source?.[planId] || canonicalPlans?.[planId] || null;
+    const meta = PLAN_CATALOG_META[planId] || { displayOrder: idx, eyebrow: 'Plan', badge: null, description: '' };
+    const hasValidPricing =
+      raw &&
+      typeof raw.priceMonthly === 'number' &&
+      Number.isFinite(raw.priceMonthly) &&
+      typeof raw.priceYearly === 'number' &&
+      Number.isFinite(raw.priceYearly);
+
+    if (!raw || !hasValidPricing) {
+      return {
+        planId,
+        id: planId,
+        name: raw?.name || planId,
+        description: meta.description,
+        eyebrow: meta.eyebrow,
+        badge: meta.badge,
+        price: { monthly: null, yearly: null },
+        currency: 'USD',
+        billingIntervals: INTERVALS,
+        features: [],
+        entitlements: {},
+        usageLimits: { scores: null, imports: null, storage: null },
+        displayOrder: meta.displayOrder,
+        availability: 'unavailable',
+        raw: null,
+      };
+    }
+
+    const features = [
+      `${raw.scores} in your library`,
+      raw.imports,
+      `${raw.storage} storage`,
+      `${raw.sharing} sharing`,
+      raw.practice ? 'Acoustic score listener & practice stand' : null,
+      raw.analytics ? 'Practice insights & progress journal' : null,
+      raw.export ? 'Full recording downloads' : null,
+    ].filter(Boolean);
+
+    return {
+      planId,
+      id: raw.id || planId,
+      name: raw.name,
+      description: meta.description,
+      eyebrow: meta.eyebrow,
+      badge: meta.badge,
+      price: {
+        monthly: raw.priceMonthly,
+        yearly: raw.priceYearly,
+      },
+      currency: 'USD',
+      billingIntervals: INTERVALS,
+      features,
+      entitlements: {
+        scores: raw.scores,
+        imports: raw.imports,
+        storage: raw.storage,
+        sharing: raw.sharing,
+        analytics: Boolean(raw.analytics),
+        export: Boolean(raw.export),
+        practice: Boolean(raw.practice),
+      },
+      usageLimits: {
+        scores: raw.scores,
+        imports: raw.imports,
+        storage: raw.storage,
+      },
+      displayOrder: meta.displayOrder,
+      availability: 'available',
+      raw,
+    };
+  });
+}
+
+/**
+ * Determines purchase eligibility and Upgrade / Switch / Downgrade action from catalog displayOrder
+ * and normalized subscription state (never from alphabetical sorting).
+ *
+ * @param {string} targetPlanId
+ * @param {'monthly' | 'yearly'} targetInterval
+ * @param {{ status: string, planId: string | null, billingInterval: 'monthly' | 'yearly' | null }} normalizedSub
+ * @param {ReturnType<typeof buildPlanCatalog>} [catalog]
+ */
+export function determinePlanTransition(
+  targetPlanId,
+  targetInterval,
+  normalizedSub,
+  catalog = buildPlanCatalog()
+) {
+  const targetEntry = catalog.find((item) => item.planId === targetPlanId);
+  if (!targetEntry || targetEntry.availability !== 'available') {
+    return {
+      actionType: 'unavailable',
+      ctaLabel: 'Unavailable',
+      isCurrent: false,
+      canTransition: false,
+      requiresCheckout: false,
+    };
+  }
+
+  if (!normalizedSub || normalizedSub.status === 'loading' || normalizedSub.status === 'unavailable') {
+    return {
+      actionType: 'unavailable',
+      ctaLabel: 'Plan unavailable',
+      isCurrent: false,
+      canTransition: false,
+      requiresCheckout: false,
+    };
+  }
+
+  const normalizedTargetInterval = targetInterval === 'yearly' ? 'yearly' : 'monthly';
+  const currentEntry = normalizedSub.planId
+    ? catalog.find((item) => item.planId === normalizedSub.planId)
+    : null;
+
+  if (normalizedSub.status === 'canceled' || normalizedSub.status === 'incomplete_expired') {
+    if (targetPlanId === 'free') {
+      return {
+        actionType: 'choose',
+        ctaLabel: 'Continue with Free',
+        isCurrent: false,
+        canTransition: true,
+        requiresCheckout: false,
+      };
+    }
+    return {
+      actionType: 'choose',
+      ctaLabel: `Choose ${targetEntry.name}`,
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: true,
+    };
+  }
+
+  if (normalizedSub.status === 'free' || normalizedSub.planId === 'free') {
+    if (targetPlanId === 'free') {
+      return {
+        actionType: 'current',
+        ctaLabel: 'Current plan',
+        isCurrent: true,
+        canTransition: false,
+        requiresCheckout: false,
+      };
+    }
+    return {
+      actionType: 'upgrade',
+      ctaLabel: `Upgrade to ${targetEntry.name}`,
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: true,
+    };
+  }
+
+  const currentOrder = currentEntry?.displayOrder ?? -1;
+  const targetOrder = targetEntry.displayOrder;
+
+  if (targetPlanId === normalizedSub.planId) {
+    const activeInterval = normalizedSub.billingInterval || 'monthly';
+    if (targetPlanId !== 'free' && normalizedTargetInterval !== activeInterval) {
+      return {
+        actionType: 'switch',
+        ctaLabel: `Switch to ${intervalLabel(normalizedTargetInterval)}`,
+        isCurrent: false,
+        canTransition: true,
+        requiresCheckout: false,
+      };
+    }
+    return {
+      actionType: 'current',
+      ctaLabel: 'Current plan',
+      isCurrent: true,
+      canTransition: false,
+      requiresCheckout: false,
+    };
+  }
+
+  if (targetOrder > currentOrder) {
+    return {
+      actionType: 'upgrade',
+      ctaLabel: `Upgrade to ${targetEntry.name}`,
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: false,
+    };
+  }
+
+  if (targetPlanId === 'free') {
+    return {
+      actionType: 'downgrade',
+      ctaLabel: 'Downgrade to Free',
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: false,
+    };
+  }
+
+  return {
+    actionType: 'switch',
+    ctaLabel: `Switch to ${targetEntry.name}`,
+    isCurrent: false,
+    canTransition: true,
+    requiresCheckout: false,
+  };
+}
+
 export function intervalLabel(interval) {
   return interval === 'yearly' ? 'Yearly' : 'Monthly';
 }

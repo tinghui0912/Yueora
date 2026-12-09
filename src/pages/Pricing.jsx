@@ -1,16 +1,23 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Check, ArrowRight } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
+import MarketingSection, { MarketingFaqList } from '@/components/public/MarketingSection';
 import Reveal from '@/components/public/Reveal';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { checkoutPath, formatPrice, intervalNoun, monthlyEquivalent, yearlySavingPercent } from '@/lib/commercial';
+import {
+  buildPlanCatalog,
+  formatPrice,
+  intervalNoun,
+  monthlyEquivalent,
+  yearlySavingPercent,
+} from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
@@ -25,45 +32,118 @@ const features = [
   { label: 'Recording downloads', key: 'export' },
 ];
 
+const pricingFaqs = [
+  {
+    q: 'What is included in Free?',
+    a: 'Free includes up to 5 scores in your library, 10 score imports per month, 500 MB of storage, view-only sharing, and full access to the acoustic practice stand and practice history.',
+  },
+  {
+    q: 'What is the difference between Plus and Pro?',
+    a: 'Plus expands capacity to 30 scores, 50 imports per month, 3 GB storage, view & edit sharing, and Practice insights. Pro offers unlimited scores and monthly imports, 10 GB storage, and full recording downloads.',
+  },
+  {
+    q: 'Can I switch between monthly and yearly plans?',
+    a: 'Yes. Signed-in users can review monthly and yearly rates anytime from the in-app Plans workspace (/plans). Live billing interval switches sync once Stripe billing is connected on the server.',
+  },
+  {
+    q: 'Can I upgrade or downgrade?',
+    a: 'Yes. Choose any plan from /plans to review the change summary before confirming. Whether upgrades prorate immediately or downgrades take effect at renewal is confirmed through Stripe Billing.',
+  },
+  {
+    q: 'What happens when I cancel?',
+    a: 'When a paid subscription is set to cancel at period end, paid entitlements remain active until the current billing period finishes. Exact cancellation effective dates are tracked from Stripe subscription webhooks.',
+  },
+  {
+    q: 'What happens to my saved scores after downgrading?',
+    a: 'Your existing scores remain in your library and are never deleted automatically. Adding or restoring scores past the Free tier limit requires freeing space or returning to a higher-capacity plan.',
+  },
+  {
+    q: 'What happens if I exceed my plan limits?',
+    a: 'New score imports or additions are paused when your live repertoire plus pending imports reach your plan quota, or when storage reaches capacity, until you remove items or upgrade.',
+  },
+  {
+    q: 'What happens when a payment fails?',
+    a: 'If a renewal charge fails (past due or unpaid), Yueora prompts you in Billing settings (/settings/billing) and Stripe retries or updates status based on configured billing rules.',
+  },
+  {
+    q: 'How do I get an invoice?',
+    a: 'Once Stripe billing is active, official invoices and downloadable PDFs appear directly in Settings → Billing under Billing history.',
+  },
+  {
+    q: 'Are refunds available?',
+    a: 'Refund eligibility depends on final commercial policy and billing region. When server billing is active, you can submit a Refund request with your invoice details via Support (/support/new).',
+  },
+];
+
+/**
+ * @returns {{
+ *   label: string,
+ *   to: string,
+ *   secondaryNote: string,
+ *   intent: 'primary' | 'secondary',
+ *   qa: string,
+ * }}
+ */
+function getPublicCardCta(item, { isAuthenticated, normSub }) {
+  if (!isAuthenticated) {
+    return {
+      label: 'Get started',
+      to: `/register?returnTo=${encodeURIComponent('/plans')}`,
+      secondaryNote: 'Or sign in to manage your existing plan.',
+      intent: item.planId === 'plus' ? 'primary' : 'secondary',
+      qa: `pricing-guest-cta-${item.planId}`,
+    };
+  }
+
+  const isCurrentTier =
+    normSub.isAvailable &&
+    normSub.planId === item.planId &&
+    (normSub.status === 'free' || normSub.hasPaidAccess);
+
+  if (isCurrentTier && normSub.planId !== 'free') {
+    return {
+      label: 'View your plan',
+      to: '/plans',
+      secondaryNote: 'Current plan',
+      intent: 'secondary',
+      qa: `pricing-view-your-plan-${item.planId}`,
+    };
+  }
+
+  if (normSub.status === 'free') {
+    return {
+      label: item.planId === 'free' ? 'View your plan' : 'View plans / Upgrade',
+      to: '/plans',
+      secondaryNote: item.planId === 'free' ? 'Current plan' : 'Review details before checkout.',
+      intent: item.planId === 'plus' ? 'primary' : 'secondary',
+      qa: `pricing-auth-cta-${item.planId}`,
+    };
+  }
+
+  return {
+    label: 'View plans',
+    to: '/plans',
+    secondaryNote: 'Compare or change plan in Plans.',
+    intent: 'secondary',
+    qa: `pricing-auth-cta-${item.planId}`,
+  };
+}
+
 export default function Pricing() {
   const [yearly, setYearly] = useState(false);
   const { isAuthenticated } = useAuth();
   const plans = usePrototypeStore((s) => s.plans);
   const subscription = usePrototypeStore((s) => s.subscription);
-  const scores = usePrototypeStore((s) => s.scores);
-  const activeScoresCount = (scores || []).filter((s) => s.ownership !== 'trash').length;
 
   const interval = yearly ? 'yearly' : 'monthly';
   const saving = yearlySavingPercent(plans.plus || plans.pro);
   const normSub = normalizeSubscription(subscription, plans);
-  const hasPaidSub = normSub.hasPaidAccess;
-  const onPlus = hasPaidSub && normSub.planId === 'plus';
-  const onPro = hasPaidSub && normSub.planId === 'pro';
-
-  const freeDestination = isAuthenticated
-    ? hasPaidSub
-      ? '/settings/subscription'
-      : activeScoresCount > 0
-        ? '/practice'
-        : '/add-score'
-    : '/register';
-
-  const plusDestination = isAuthenticated
-    ? hasPaidSub
-      ? '/settings/subscription'
-      : checkoutPath('plus', interval)
-    : `/register?returnTo=${encodeURIComponent(checkoutPath('plus', interval))}`;
-
-  const proDestination = isAuthenticated
-    ? hasPaidSub
-      ? '/settings/subscription'
-      : checkoutPath('pro', interval)
-    : `/register?returnTo=${encodeURIComponent(checkoutPath('pro', interval))}`;
+  const catalog = buildPlanCatalog(plans);
 
   return (
     <PublicShell>
-      <AppPage size="full" padding="none">
-        {/* 1. Header Section */}
+      <AppPage size="full" padding="none" data-qa="pricing-page">
+        {/* 1. Pricing Hero & Interval Toggle */}
         <section className="pt-24 md:pt-36 pb-12">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 text-center">
             <Reveal>
@@ -77,7 +157,6 @@ export default function Pricing() {
                 Start free. Upgrade when your repertoire grows. Cancel or change your plan whenever you like.
               </p>
 
-              {/* Billing Cycle Pill Switch */}
               <div className="mt-8">
                 <SegmentedControl
                   value={yearly ? 'yearly' : 'monthly'}
@@ -85,9 +164,7 @@ export default function Pricing() {
                   size="regular"
                   aria-label="Billing cycle"
                 >
-                  <SegmentedControlItem value="monthly">
-                    Monthly
-                  </SegmentedControlItem>
+                  <SegmentedControlItem value="monthly">Monthly</SegmentedControlItem>
                   <SegmentedControlItem value="yearly">
                     Yearly <span className="ml-1.5 type-metadata text-brand font-semibold">save {saving}%</span>
                   </SegmentedControlItem>
@@ -97,310 +174,97 @@ export default function Pricing() {
           </div>
         </section>
 
-        {/* 2. 3-Column Plan Cards Section — UGC Services Parity (Free | Plus | Pro) */}
-        <section className="pb-24 md:pb-36">
+        {/* 2. 3-Column Shared Plan Catalog Cards */}
+        <section className="pb-20 md:pb-24">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
-            {/* Free Plan (White Panel) */}
-            <Reveal delay={0.05} y={32}>
-              <Surface padding="lg" interactive className="h-full sm:p-8 md:p-9 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="type-eyebrow text-ink-tertiary">
-                      Starter
-                    </span>
-                    <span className="type-caption text-ink-tertiary">
-                      Free Tier
-                    </span>
-                  </div>
+            {catalog.map((item, idx) => {
+              const cta = getPublicCardCta(item, { isAuthenticated, normSub });
+              const displayPrice =
+                item.availability === 'available'
+                  ? yearly
+                    ? item.price.yearly
+                    : item.price.monthly
+                  : null;
 
-                  <h3 className="type-display font-medium text-ink-primary">
-                    {plans.free.name}
-                  </h3>
-                  <p className="mt-2.5 type-body-small text-ink-secondary">
-                    A personal starter library to begin your musical journey calmly.
-                  </p>
+              return (
+                <Reveal key={item.planId} delay={0.05 * (idx + 1)} y={32}>
+                  <Surface
+                    padding="lg"
+                    border={item.planId === 'plus' ? 'brand' : 'subtle'}
+                    interactive
+                    className="h-full sm:p-8 md:p-9 flex flex-col justify-between"
+                    data-qa={`pricing-card-${item.planId}`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between mb-6">
+                        <span className={item.planId === 'plus' ? 'type-eyebrow text-brand' : 'type-eyebrow text-ink-tertiary'}>
+                          {item.eyebrow}
+                        </span>
+                        {item.badge ? (
+                          <Badge variant={item.planId === 'plus' ? 'default' : 'outline'}>
+                            {item.badge}
+                          </Badge>
+                        ) : (
+                          <span className="type-caption text-ink-tertiary">Free Tier</span>
+                        )}
+                      </div>
 
-                  <div className="mt-6 flex items-baseline gap-1">
-                    <span className="type-display font-medium text-ink-primary">$0</span>
-                    <span className="type-metadata text-ink-tertiary">/month</span>
-                  </div>
-                  <p className="mt-1 type-metadata text-ink-tertiary">
-                    Free forever. No credit card required.
-                  </p>
+                      <h3 className="type-display font-medium text-ink-primary">{item.name}</h3>
+                      <p className="mt-2.5 type-body-small text-ink-secondary">{item.description}</p>
 
-                  <Separator className="mt-7" />
-                  <div className="pt-5">
-                    <ul className="space-y-3 type-body-small text-ink-secondary">
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>{plans.free.scores} in your library</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>{plans.free.imports}</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>{plans.free.storage} storage</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>{plans.free.sharing} sharing</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>Acoustic score listener &amp; practice stand</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
+                      {item.availability === 'available' && displayPrice !== null ? (
+                        <>
+                          <div className="mt-6 flex items-baseline gap-1.5">
+                            <span className="type-display font-medium text-ink-primary">
+                              {formatPrice(displayPrice)}
+                            </span>
+                            <span className="type-metadata text-ink-tertiary">
+                              /{item.planId === 'free' ? 'month' : intervalNoun(interval)}
+                            </span>
+                          </div>
+                          <p className="mt-1 type-metadata text-ink-tertiary">
+                            {item.planId === 'free'
+                              ? 'Free forever. No credit card required.'
+                              : yearly
+                                ? `${formatPrice(monthlyEquivalent(item.raw, 'yearly'))} a month, billed annually`
+                                : 'Billed monthly. Change or cancel anytime.'}
+                          </p>
+                        </>
+                      ) : (
+                        <p className="mt-6 type-body-small text-ink-tertiary">Pricing unavailable</p>
+                      )}
 
-                <div className="mt-8">
-                  <Button asChild intent="secondary" size="xl" className="w-full">
-                    <Link to={freeDestination}>
-                      {hasPaidSub ? 'Manage subscription' : 'Start free'}
-                    </Link>
-                  </Button>
-                </div>
-              </Surface>
-            </Reveal>
+                      <Separator className="mt-7" />
+                      <div className="pt-5">
+                        <ul className="space-y-3 type-body-small text-ink-secondary">
+                          {item.features.map((feat) => (
+                            <li key={feat} className="flex items-start gap-2.5">
+                              <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
+                              <span>{feat}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    </div>
 
-            {/* Plus Plan — Featured Middle Panel (Most Popular) */}
-            <Reveal delay={0.1} y={32}>
-              <Surface padding="lg" border="brand" interactive className="relative h-full sm:p-8 md:p-9 flex flex-col justify-between">
-                <div className="relative z-10">
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="type-eyebrow text-brand">
-                      Regular Musician
-                    </span>
-                    <Badge variant="default">Most Popular</Badge>
-                  </div>
-
-                  <h3 className="type-display font-medium text-ink-primary">
-                    {plans.plus.name}
-                  </h3>
-                  <p className="mt-2.5 type-body-small text-ink-secondary">
-                    For active players who build a solid repertoire and value practice insights.
-                  </p>
-
-                  <div className="mt-6 flex items-baseline gap-1.5">
-                    <span className="type-display font-medium text-ink-primary">
-                      {formatPrice(yearly ? plans.plus.priceYearly : plans.plus.priceMonthly)}
-                    </span>
-                    <span className="type-metadata text-ink-tertiary">
-                      /{intervalNoun(interval)}
-                    </span>
-                  </div>
-                  <p className="mt-1 type-metadata text-ink-tertiary">
-                    {yearly
-                      ? `${formatPrice(monthlyEquivalent(plans.plus, 'yearly'))} a month, billed annually`
-                      : 'Billed monthly. Change or cancel anytime.'}
-                  </p>
-
-                  <Separator className="mt-7" />
-                  <div className="pt-5">
-                    <ul className="space-y-3 type-body-small text-ink-primary">
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-                        <span><strong>{plans.plus.scores}</strong> in your library</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-                        <span><strong>{plans.plus.imports}</strong></span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-                        <span><strong>{plans.plus.storage}</strong> storage</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-                        <span>{plans.plus.sharing} sharing</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-                        <span>Practice insights &amp; progress journal</span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="relative z-10 mt-8">
-                  {onPlus ? (
-                    <>
-                      <Button
-                        asChild
-                        intent="secondary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to="/settings/subscription" data-qa="pricing-plus-manage">
-                          Manage subscription
-                        </Link>
-                      </Button>
-                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        Current plan
-                      </p>
-                    </>
-                  ) : hasPaidSub ? (
-                    <>
-                      <Button
-                        asChild
-                        intent="secondary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to="/settings/subscription" data-qa="pricing-plus-manage">
-                          Manage subscription
-                        </Link>
-                      </Button>
-                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        Switch plans in Subscription settings.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        asChild
-                        intent="primary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to={plusDestination}>
-                          <span>Start Plus</span>
+                    <div className="mt-8">
+                      <Button asChild intent={cta.intent} size="xl" className="w-full">
+                        <Link to={cta.to} data-qa={cta.qa}>
+                          <span>{cta.label}</span>
                           <ArrowRight className="w-4 h-4" />
                         </Link>
                       </Button>
                       <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        {isAuthenticated ? 'Continue to checkout.' : 'Create an account, then continue.'}
+                        {cta.secondaryNote}
                       </p>
-                    </>
-                  )}
-                </div>
-              </Surface>
-            </Reveal>
-
-            {/* Pro Plan — Highest Capability Tier (White Panel) */}
-            <Reveal delay={0.15} y={32}>
-              <Surface padding="lg" interactive className="h-full sm:p-8 md:p-9 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between mb-6">
-                    <span className="type-eyebrow text-ink-tertiary">
-                      Devoted Repertoire
-                    </span>
-                    <span className="type-caption text-ink-tertiary">
-                      Unlimited
-                    </span>
-                  </div>
-
-                  <h3 className="type-display font-medium text-ink-primary">
-                    {plans.pro.name}
-                  </h3>
-                  <p className="mt-2.5 type-body-small text-ink-secondary">
-                    For devoted musicians who play regularly, preserve takes, and archive recordings.
-                  </p>
-
-                  <div className="mt-6 flex items-baseline gap-1.5">
-                    <span className="type-display font-medium text-ink-primary">
-                      {formatPrice(yearly ? plans.pro.priceYearly : plans.pro.priceMonthly)}
-                    </span>
-                    <span className="type-metadata text-ink-tertiary">
-                      /{intervalNoun(interval)}
-                    </span>
-                  </div>
-                  <p className="mt-1 type-metadata text-ink-tertiary">
-                    {yearly
-                      ? `${formatPrice(monthlyEquivalent(plans.pro, 'yearly'))} a month, billed annually`
-                      : 'Billed monthly. Change or cancel anytime.'}
-                  </p>
-
-                  <Separator className="mt-7" />
-                  <div className="pt-5">
-                    <ul className="space-y-3 type-body-small text-ink-secondary">
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span><strong>{plans.pro.scores}</strong> in your library</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span><strong>{plans.pro.imports}</strong></span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span><strong>{plans.pro.storage}</strong> storage</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>{plans.pro.sharing} sharing</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span>Practice insights &amp; progress journal</span>
-                      </li>
-                      <li className="flex items-start gap-2.5">
-                        <Check className="w-4 h-4 mt-0.5 text-ink-primary shrink-0" />
-                        <span><strong>Full recording downloads</strong></span>
-                      </li>
-                    </ul>
-                  </div>
-                </div>
-
-                <div className="mt-8">
-                  {onPro ? (
-                    <>
-                      <Button
-                        asChild
-                        intent="secondary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to="/settings/subscription" data-qa="pricing-pro-manage">
-                          Manage subscription
-                        </Link>
-                      </Button>
-                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        Current plan
-                      </p>
-                    </>
-                  ) : hasPaidSub ? (
-                    <>
-                      <Button
-                        asChild
-                        intent="secondary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to="/settings/subscription" data-qa="pricing-pro-manage">
-                          Manage subscription
-                        </Link>
-                      </Button>
-                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        Upgrade or switch plans in Subscription settings.
-                      </p>
-                    </>
-                  ) : (
-                    <>
-                      <Button
-                        asChild
-                        intent="primary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to={proDestination}>
-                          <span>Start Pro</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </Link>
-                      </Button>
-                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        {isAuthenticated ? 'Continue to checkout.' : 'Create an account, then continue.'}
-                      </p>
-                    </>
-                  )}
-                </div>
-              </Surface>
-            </Reveal>
+                    </div>
+                  </Surface>
+                </Reveal>
+              );
+            })}
           </div>
 
-          {/* 3. Detailed Side-by-Side Comparison (Feature | Free | Plus | Pro) */}
+          {/* 3. Detailed Feature Comparison */}
           <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-10 mt-24">
             <Reveal>
               <div className="text-center mb-8">
@@ -412,25 +276,58 @@ export default function Pricing() {
 
               <PlanComparisonTable features={features} plans={plans} />
             </Reveal>
+          </div>
+        </section>
 
-            {/* Billing and Legal Footnote */}
-            <Reveal delay={0.1}>
-              <div className="mt-12 text-center space-y-4">
-                <p className="mx-auto max-w-xl type-metadata text-ink-tertiary">
-                  Paid subscriptions process securely through Stripe Hosted Checkout when billing is enabled. Prices are shown
-                  in US dollars. By continuing you agree to our{' '}
-                  <Link to="/legal/terms" className="underline hover:text-ink-primary">Terms</Link> and{' '}
-                  <Link to="/legal/privacy" className="underline hover:text-ink-primary">Privacy Policy</Link>.
-                </p>
-
-                <p className="type-body-small text-ink-secondary">
-                  Already have an account?{' '}
-                  <Link to="/login?returnTo=/pricing" className="font-medium text-brand hover:underline">
-                    Log in
-                  </Link>
-                </p>
+        {/* 4. Pricing FAQ — Dedicated commercial, upgrade, cancellation, and invoice questions */}
+        <MarketingSection id="pricing-faq" tone="panel" border="t" className="py-20 md:py-28">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10" data-qa="pricing-faq-section">
+            <Reveal>
+              <div className="text-center">
+                <p className="type-eyebrow text-ink-tertiary mb-4">Billing &amp; Plan Questions</p>
+                <h2 className="type-marketing-title text-ink-primary">
+                  Pricing FAQ
+                </h2>
               </div>
             </Reveal>
+
+            <MarketingFaqList faqs={pricingFaqs} />
+          </div>
+        </MarketingSection>
+
+        {/* 5. Final CTA & Truthful Legal Footnote */}
+        <section className="py-16 md:py-20">
+          <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10 text-center space-y-5">
+            <h2 className="type-section-title text-ink-primary">
+              {isAuthenticated ? 'Ready to review your options?' : 'Start your repertoire calmly'}
+            </h2>
+            <div className="flex flex-wrap items-center justify-center gap-3">
+              {isAuthenticated ? (
+                <Button asChild intent="primary" size="lg">
+                  <Link to="/plans" data-qa="pricing-final-plans-cta">View plans</Link>
+                </Button>
+              ) : (
+                <>
+                  <Button asChild intent="primary" size="lg">
+                    <Link to="/register?returnTo=%2Fplans" data-qa="pricing-final-get-started">
+                      Get started
+                    </Link>
+                  </Button>
+                  <Button asChild intent="secondary" size="lg">
+                    <Link to="/login?returnTo=%2Fplans" data-qa="pricing-final-signin">
+                      Sign in
+                    </Link>
+                  </Button>
+                </>
+              )}
+            </div>
+
+            <p className="mx-auto max-w-xl type-metadata text-ink-tertiary pt-2">
+              Paid subscriptions process securely through Stripe Hosted Checkout when billing is enabled. Prices are shown
+              in US dollars. By continuing you agree to our{' '}
+              <Link to="/legal/terms" className="underline hover:text-ink-primary">Terms</Link> and{' '}
+              <Link to="/legal/privacy" className="underline hover:text-ink-primary">Privacy Policy</Link>.
+            </p>
           </div>
         </section>
       </AppPage>

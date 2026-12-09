@@ -22,7 +22,7 @@ function readInitialSidebarCollapsed() {
   }
 }
 
-export default function AppShell() {
+export default function AppShell({ children = null }) {
   const { user, isAuthenticated, logout } = useAuth();
   const account = usePrototypeStore((s) => s.account);
   const subscription = usePrototypeStore((s) => s.subscription);
@@ -113,7 +113,7 @@ export default function AppShell() {
             id="main-content"
             className="flex-1 min-w-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
           >
-            <Outlet />
+            {children || <Outlet />}
           </main>
         </div>
       </div>

@@ -26,6 +26,13 @@ export default function HelpCenterFooter() {
             className="flex flex-wrap items-center gap-x-5 gap-y-2 type-body-small text-ink-secondary"
           >
             <Link
+              to="/feedback"
+              data-qa="help-footer-feedback-link"
+              className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            >
+              Send Feedback
+            </Link>
+            <Link
               to="/legal/privacy"
               data-qa="help-footer-privacy-link"
               className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"

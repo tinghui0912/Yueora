@@ -301,10 +301,23 @@ const TARGETS = [
   { name: 'settings-desktop', category: 'DEV Demo', path: '/settings/account?demo=true', w: 1440, h: 900 },
   { name: 'settings-security', category: 'DEV Demo', path: '/settings/security?demo=true', w: 1440, h: 900 },
   { name: 'settings-notifications', category: 'DEV Demo', path: '/settings/notifications?demo=true', w: 1440, h: 900 },
-  { name: 'settings-subscription', category: 'DEV Demo', path: '/settings/subscription?demo=true', w: 1440, h: 900 },
-  { name: 'settings-subscription-cancelling', category: 'DEV Demo', path: '/settings/subscription?state=cancel_at_period_end&demo=true', w: 1440, h: 900 },
+  { name: 'plans-free', category: 'DEV Demo', path: '/plans?state=free&demo=true', w: 1440, h: 900 },
+  { name: 'plans-plus', category: 'DEV Demo', path: '/plans?state=active&demo=true', w: 1440, h: 900 },
+  { name: 'plans-pro', category: 'DEV Demo', path: '/plans?state=pro&demo=true', w: 1440, h: 900 },
+  { name: 'plans-cancelling', category: 'DEV Demo', path: '/plans?state=cancel_at_period_end&demo=true', w: 1440, h: 900 },
+  { name: 'plans-change-confirm', category: 'Interaction', path: '/plans?state=free&demo=true', w: 1440, h: 900, isInteraction: 'plans-change-confirm' },
+  { name: 'plans-mobile', category: 'DEV Demo', path: '/plans?state=free&demo=true', w: 390, h: 844 },
+  { name: 'pricing-mobile', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'settings-billing', category: 'DEV Demo', path: '/settings/billing?demo=true', w: 1440, h: 900 },
   { name: 'settings-billing-sample', category: 'DEV Demo', path: '/settings/billing?fixture=sample&demo=true', w: 1440, h: 900 },
+  { name: 'feedback-guest', category: 'Public', path: '/feedback', w: 1440, h: 900 },
+  { name: 'feedback-auth', category: 'DEV Demo', path: '/feedback?demo=true&sourceUrl=%2Fhelp%2Fadd-first-score&pageTitle=Add%20your%20first%20score', w: 1440, h: 900 },
+  { name: 'support-gate-guest', category: 'Public', path: '/support/new', w: 1440, h: 900 },
+  { name: 'support-access-guest', category: 'Public', path: '/support/access', w: 1440, h: 900 },
+  { name: 'support-new', category: 'DEV Demo', path: '/support/new?demo=true', w: 1440, h: 900 },
+  { name: 'support-requests', category: 'DEV Demo', path: '/support/requests?fixture=sample&demo=true', w: 1440, h: 900 },
+  { name: 'support-request-detail', category: 'DEV Demo', path: '/support/requests/SUP-1041?fixture=sample&demo=true', w: 1440, h: 900 },
+  { name: 'support-mobile', category: 'DEV Demo', path: '/support/new?demo=true', w: 390, h: 844 },
   { name: 'settings-preferences', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 1440, h: 900 },
   { name: 'settings-privacy', category: 'DEV Demo', path: '/settings/privacy?demo=true', w: 1440, h: 900 },
   { name: 'mfa-manage', category: 'DEV Demo', path: '/mfa?demo=true&manage=true', w: 1440, h: 900 },
@@ -3640,87 +3653,52 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
 
-  // Test ContactSupportDialog native HTML5 form validation via primary Support CTA (invalid empty/email inputs vs valid draft)
+  // Verify Contact Support CTA navigates cleanly to /support/new (showing sign-in gate + guest recovery link when unauthenticated)
   await ev(`document.querySelector('[data-qa="help-contact-support"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 200));
-  const validationMatrix = await ev(`(() => {
-    const form = document.querySelector('[data-qa="contact-support-form"]');
-    const topicEl = document.querySelector('#support-topic');
-    const msgEl = document.querySelector('#support-msg');
-    const emailEl = document.querySelector('#support-email');
-    const submitBtn = document.querySelector('[data-qa="support-submit-button"]');
-    if (!form || !topicEl || !msgEl || !emailEl || !submitBtn) return { missing: true };
+  await new Promise((r) => setTimeout(r, 300));
+  const guestSupportGate = await ev(`({
+    path: window.location.pathname,
+    hasGate: Boolean(document.querySelector('[data-qa="support-gate-page"]')),
+    hasLoginCta: Boolean(document.querySelector('[data-qa="support-gate-login"]')),
+    hasRecoveryCta: Boolean(document.querySelector('[data-qa="support-gate-access-help"]')),
+  })`);
+  if (guestSupportGate.path !== '/support/new' || !guestSupportGate.hasGate || !guestSupportGate.hasLoginCta || !guestSupportGate.hasRecoveryCta) {
+    throw new Error(`Guest Help -> /support/new triage gate check failed: ${JSON.stringify(guestSupportGate)}`);
+  }
 
+  // Test anonymous Feedback form validation & truthful submission under ?fixture=ready
+  await navigateAndWait(`${baseUrl}/feedback?fixture=ready`);
+  const feedbackValidation = await ev(`(() => {
+    const form = document.querySelector('[data-qa="feedback-form"]');
+    const descEl = document.querySelector('#feedback-description');
+    const emailEl = document.querySelector('#feedback-email');
+    const submitBtn = document.querySelector('[data-qa="feedback-submit-button"]');
+    if (!form || !descEl || !emailEl || !submitBtn) return { missing: true };
     const setVal = (el, val) => {
       const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
       Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
       el.dispatchEvent(new Event('input', { bubbles: true }));
     };
-
-    const runCase = (t, m, e) => {
-      setVal(topicEl, t);
-      setVal(msgEl, m);
-      setVal(emailEl, e);
-      submitBtn.click();
-      return {
-        formValid: form.checkValidity(),
-        emailValid: emailEl.validity.valid,
-        sentShown: Boolean(document.querySelector('[data-qa="contact-support-sent"]')),
-      };
-    };
-
-    const submitType = submitBtn.getAttribute('type');
-    const inForm = form.contains(submitBtn);
-    const submitDisabled = submitBtn.disabled;
-    const cEmptyTopic = runCase('', 'Need help', 'alex@example.com');
-    const cEmptyMsg = runCase('Question', '', 'alex@example.com');
-    const cEmptyEmail = runCase('Question', 'Need help', '');
-    const cBadEmailNoAt = runCase('Question', 'Need help', 'abc');
-    const cBadEmailNoHost = runCase('Question', 'Need help', 'abc@');
-    setVal(topicEl, 'Question');
-    setVal(msgEl, 'Need help');
-    setVal(emailEl, 'abc');
-    emailEl.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', bubbles: true, cancelable: true }));
-    const enterInvalidBlocked = !document.querySelector('[data-qa="contact-support-sent"]');
-    // Verify valid state prepares cleanly without firing external mailto handler in headless CDP
-    setVal(topicEl, 'Valid support topic');
-    setVal(msgEl, 'Valid support message');
-    setVal(emailEl, 'alex@example.com');
-    const cValidReady = {
-      formValid: form.checkValidity(),
-      emailValid: emailEl.validity.valid,
-    };
-
-    return {
-      submitType,
-      inForm,
-      submitDisabled,
-      cEmptyTopic,
-      cEmptyMsg,
-      cEmptyEmail,
-      cBadEmailNoAt,
-      cBadEmailNoHost,
-      enterInvalidBlocked,
-      cValidReady,
-    };
+    setVal(descEl, '');
+    setVal(emailEl, '');
+    const emptyInvalid = !form.checkValidity();
+    setVal(descEl, 'Good feedback note');
+    setVal(emailEl, 'bad-email');
+    const badEmailInvalid = !emailEl.validity.valid;
+    setVal(emailEl, '');
+    const blankEmailValid = form.checkValidity();
+    return { missing: false, emptyInvalid, badEmailInvalid, blankEmailValid };
   })()`);
-  if (
-    validationMatrix.missing ||
-    validationMatrix.submitType !== 'submit' ||
-    !validationMatrix.inForm ||
-    validationMatrix.submitDisabled ||
-    validationMatrix.cEmptyTopic.formValid || validationMatrix.cEmptyTopic.sentShown ||
-    validationMatrix.cEmptyMsg.formValid || validationMatrix.cEmptyMsg.sentShown ||
-    validationMatrix.cEmptyEmail.formValid || validationMatrix.cEmptyEmail.sentShown ||
-    validationMatrix.cBadEmailNoAt.emailValid || validationMatrix.cBadEmailNoAt.sentShown ||
-    validationMatrix.cBadEmailNoHost.emailValid || validationMatrix.cBadEmailNoHost.sentShown ||
-    !validationMatrix.enterInvalidBlocked ||
-    !validationMatrix.cValidReady.formValid || !validationMatrix.cValidReady.emailValid
-  ) {
-    throw new Error(`ContactSupportDialog native validation matrix failed: ${JSON.stringify(validationMatrix)}`);
+  if (feedbackValidation.missing || !feedbackValidation.emptyInvalid || !feedbackValidation.badEmailInvalid || !feedbackValidation.blankEmailValid) {
+    throw new Error(`Feedback form HTML5 validation check failed: ${JSON.stringify(feedbackValidation)}`);
   }
-  await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-  await new Promise((r) => setTimeout(r, 150));
+  await ev(`document.querySelector('[data-qa="feedback-submit-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="feedback-success-card"]'))`))) {
+    throw new Error('Anonymous Feedback ?fixture=ready submission did not render confirmation card');
+  }
+
+  await navigateAndWait(`${baseUrl}/help`);
 
   // Click Topic Card ("Troubleshooting") -> navigates cleanly via ?topic= and supports All topics return
   await ev(`document.querySelector('[data-qa="help-topic-card"][data-topic="Troubleshooting"] a')?.click()`);
@@ -3865,18 +3843,32 @@ async function verifyPageStructure(client, baseUrl) {
   const subMenuState = await ev(`({
     hasHelpCenter: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
     hasContactSupport: Boolean(document.querySelector('[data-qa="account-menu-contact-support"]')),
+    hasSupportRequests: Boolean(document.querySelector('[data-qa="account-menu-support-requests"]')),
+    hasSendFeedback: Boolean(document.querySelector('[data-qa="account-menu-send-feedback"]')),
   })`);
-  if (!subMenuState.hasHelpCenter || !subMenuState.hasContactSupport) {
+  if (!subMenuState.hasHelpCenter || !subMenuState.hasContactSupport || !subMenuState.hasSupportRequests || !subMenuState.hasSendFeedback) {
     throw new Error(`Account Menu Help & Support submenu failed: ${JSON.stringify(subMenuState)}`);
   }
   await ev(`document.querySelector('[data-qa="account-menu-contact-support"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 200));
-  if (!(await ev(`Boolean(document.querySelector('#support-topic') && document.querySelector('#support-msg'))`))) {
-    throw new Error('Account Menu -> Help & Support -> Contact Support dialog failed to open');
-  }
-  await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
-  await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await new Promise((r) => setTimeout(r, 300));
+  if (!(await ev(`window.location.pathname === '/support/new' && Boolean(document.querySelector('[data-qa="support-new-form"]'))`))) {
+    throw new Error('Account Menu -> Help & Support -> Contact Support failed to navigate to /support/new');
+  }
+
+  // Test legacy Settings redirects & SupportRequestDetail unauthorized boundary
+  await navigateAndWait(`${baseUrl}/settings/plan?demo=true`);
+  if ((await ev(`window.location.pathname`)) !== '/plans') {
+    throw new Error('/settings/plan must redirect directly to /plans');
+  }
+  await navigateAndWait(`${baseUrl}/settings/subscription?demo=true`);
+  if ((await ev(`window.location.pathname`)) !== '/plans') {
+    throw new Error('/settings/subscription must redirect directly to /plans');
+  }
+  await navigateAndWait(`${baseUrl}/support/requests/SUP-999?fixture=unauthorized&demo=true`);
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="support-detail-forbidden"]'))`))) {
+    throw new Error('Unauthorized support request detail check did not render access restricted message');
+  }
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
 
   // 3) Sidebar Notifications Popover + Mark all read + restore seed
   const bellCenter = await ev(`(() => {
@@ -4010,9 +4002,25 @@ async function verifyPageStructure(client, baseUrl) {
     typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
     hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
     stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
+    contactBtnCount: document.querySelectorAll('[data-qa="help-article-contact"]').length,
+    feedbackHref: document.querySelector('[data-qa="help-article-send-feedback"]')?.getAttribute('href') || '',
   }))()`);
-  if (!guideDetail.hasHelpShell || guideDetail.typeBadge !== 'Guide' || !guideDetail.hasPrereqs || guideDetail.stepCount < 3) {
+  if (
+    !guideDetail.hasHelpShell ||
+    guideDetail.typeBadge !== 'Guide' ||
+    !guideDetail.hasPrereqs ||
+    guideDetail.stepCount < 3 ||
+    guideDetail.contactBtnCount !== 1 ||
+    !guideDetail.feedbackHref.includes('/feedback?') ||
+    !guideDetail.feedbackHref.includes('sourceUrl=') ||
+    !guideDetail.feedbackHref.includes('pageTitle=')
+  ) {
     throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-article-send-feedback"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  if (!(await ev(`window.location.pathname === '/feedback' && Boolean(document.querySelector('[data-qa="feedback-source-context"]'))`))) {
+    throw new Error('HelpArticle -> Send feedback did not auto-attach sourceUrl & pageTitle onto /feedback');
   }
   console.log('  ✓ HelpCenterShell Independence, 7 Topic Cards, ContactSupportDialog Native Validation, Search Entry, Auth UserAccountMenu & AppShell Help menu verified.');
 
@@ -4341,6 +4349,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   const fullUrl = `${baseUrl}${target.path}`;
   const outFile = path.join(OUT_DIR, `${target.name}.png`);
 
+  if (target.category === 'Public') {
+    await ev(`window.localStorage.removeItem('yueora_demo_auth')`);
+  }
+
   await S('Emulation.setDeviceMetricsOverride', {
     width: target.w,
     height: target.h,
@@ -4605,10 +4617,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
         await new Promise((r) => setTimeout(r, 350));
       }
-      if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-help-link"]') && document.querySelector('[data-qa="account-menu-contact-support"]'))`))) {
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-help-link"]') && document.querySelector('[data-qa="account-menu-contact-support"]') && document.querySelector('[data-qa="account-menu-support-requests"]') && document.querySelector('[data-qa="account-menu-send-feedback"]'))`))) {
         throw new Error('help-submenu-open submenu failed to open');
       }
-      assertionDescription = 'Help & Support submenu opened with Help Center and Contact Support';
+      assertionDescription = 'Help & Support submenu opened with Help Center, Contact Support, My support requests, and Send Feedback';
     } else if (target.isInteraction === 'notifications-popover-open') {
       const coords = await ev(`(() => {
         const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]');
@@ -4651,6 +4663,16 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         throw new Error(`sidebar-free-plan state mismatch: ${JSON.stringify(freeCheck)}`);
       }
       assertionDescription = 'Free Plan Sidebar subscription area ("Free plan" + "Explore plans") captured';
+    } else if (target.isInteraction === 'plans-change-confirm') {
+      await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
+      for (let i = 0; i < 20; i++) {
+        if (await ev(`Boolean(document.querySelector('[data-qa="plans-quote-unconfigured"]') || document.querySelector('[data-qa="plans-quote-live"]'))`)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="plans-change-summary"]') && document.querySelector('[data-qa="plans-continue-checkout"]') && (document.querySelector('[data-qa="plans-quote-unconfigured"]') || document.querySelector('[data-qa="plans-quote-live"]')) && !document.body.innerText.includes('Checking server billing quote'))`))) {
+        throw new Error('plans-change-confirm failed to resolve quote or open confirmation summary cleanly');
+      }
+      assertionDescription = 'In-app Plans plan-change confirmation summary rendered prior to Checkout';
     } else if (target.isInteraction === 'checkout-free-unconfigured') {
       await ev(`(() => {
         const raw = window.localStorage.getItem('yueora-prototype');
@@ -4796,15 +4818,54 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('checkout-success missing confirmation or webhook pending state');
     assertionDescription = 'Displays Stripe Checkout confirmation or webhook pending notice';
-  } else if (target.name === 'settings-subscription') {
+  } else if (target.name === 'plans-free' || target.name === 'plans-plus' || target.name === 'plans-pro' || target.name === 'plans-cancelling' || target.name === 'plans-mobile') {
     const check = await ev(`(() => {
-      const card = document.querySelector('[data-qa="subscription-plan-card"]');
-      const bars = document.querySelector('[data-qa="subscription-usage-bars"]');
-      if (!card || !bars) return false;
-      return !/^\\s*\\//m.test(bars.innerText || '');
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const summary = document.querySelector('[data-qa="plans-current-summary"]');
+      const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
+      return noOverflow && Boolean(summary) && Boolean(grid);
     })()`);
-    if (!check) throw new Error('settings-subscription missing plan card, usage bars, or numeric score count');
-    assertionDescription = 'Displays Subscription settings with plan card, status badge, and numeric usage limits';
+    if (!check) throw new Error(`${target.name} missing Plans summary/grid or had horizontal overflow`);
+    assertionDescription = `Displays ${target.name} with current summary, shared catalog, and zero horizontal overflow`;
+  } else if (target.name === 'pricing-mobile') {
+    const check = await ev(`(() => {
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const hasFaq = Boolean(document.querySelector('[data-qa="pricing-faq-section"]'));
+      return noOverflow && hasFaq;
+    })()`);
+    if (!check) throw new Error('pricing-mobile missing Pricing FAQ section or had horizontal overflow');
+    assertionDescription = 'Mobile Public Pricing renders catalog, comparison, Pricing FAQ, and zero horizontal overflow';
+  } else if (target.name === 'feedback-guest' || target.name === 'feedback-auth') {
+    const check = await ev(`(() => {
+      const hasForm = Boolean(document.querySelector('[data-qa="feedback-page"]') && document.querySelector('[data-qa="feedback-form"]'));
+      const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
+      return hasForm && (${target.name === 'feedback-guest'} ? isGuest : true);
+    })()`);
+    if (!check) throw new Error(`${target.name} missing Feedback form or guest/auth state mismatch`);
+    assertionDescription = `${target.name} renders anonymous-capable Feedback form inside HelpCenterShell`;
+  } else if (target.name === 'support-gate-guest') {
+    const check = await ev(`Boolean(document.querySelector('[data-qa="support-gate-page"]') && document.querySelector('[data-qa="support-gate-login"]') && document.querySelector('[data-qa="support-gate-access-help"]'))`);
+    if (!check) throw new Error('support-gate-guest did not render Guest Sign-in Triage Gate and Access Help link');
+    assertionDescription = 'support-gate-guest renders guest Sign-in gate and /support/access recovery fallback';
+  } else if (target.name === 'support-access-guest') {
+    const check = await ev(`Boolean(document.querySelector('[data-qa="support-access-page"]') && document.querySelector('[data-qa="support-access-form"]'))`);
+    if (!check) throw new Error('support-access-guest missing recovery form');
+    assertionDescription = 'support-access-guest renders account access recovery form without exposing private data';
+  } else if (target.name === 'support-new' || target.name === 'support-mobile') {
+    const check = await ev(`(() => {
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return noOverflow && Boolean(document.querySelector('[data-qa="support-new-form"]') && document.querySelector('[data-qa="support-context-preview"]'));
+    })()`);
+    if (!check) throw new Error(`${target.name} missing Support form/context or had horizontal overflow`);
+    assertionDescription = `${target.name} renders Support request intake and context preview`;
+  } else if (target.name === 'support-requests') {
+    const check = await ev(`document.querySelectorAll('[data-qa^="support-ticket-row-"]').length >= 3`);
+    if (!check) throw new Error('support-requests sample fixture rows missing');
+    assertionDescription = 'My Support Requests renders ticket list with status filter tabs';
+  } else if (target.name === 'support-request-detail') {
+    const check = await ev(`Boolean(document.querySelector('[data-qa="support-detail-header"]') && document.querySelector('[data-qa="support-detail-messages"]') && document.querySelector('[data-qa="support-reply-form"]'))`);
+    if (!check) throw new Error('support-request-detail missing ticket header, messages, or reply form');
+    assertionDescription = 'Support Request Detail renders server status, conversation history, and reply composer';
   } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
     const check = await ev(`Boolean(document.querySelector('[data-qa="billing-overview-section"]') && document.querySelector('[data-qa="billing-portal-button"]'))`);
     if (!check) throw new Error(`${target.name} missing billing overview or Stripe Customer Portal trigger`);

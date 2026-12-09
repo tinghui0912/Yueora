@@ -30,27 +30,21 @@ import MockScanPage from '@/components/visuals/MockScanPage';
 import { ScoreSheetGlyph } from '@/components/brand/MusicalGlyphs';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Button } from '@/components/ui/button';
-import { formatPrice, checkoutPath } from '@/lib/commercial';
+import { formatPrice, buildPlanCatalog } from '@/lib/commercial';
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
   const plans = usePrototypeStore((s) => s.plans);
   const scores = usePrototypeStore((s) => s.scores);
   const activeScores = scores.filter((s) => s.ownership !== 'trash');
+  const catalog = buildPlanCatalog(plans);
 
   const primaryPlayDestination = isAuthenticated
     ? activeScores.length === 0
       ? '/add-score'
       : '/practice'
     : `/register?returnTo=${encodeURIComponent('/add-score')}`;
-  const freeDestination = primaryPlayDestination;
-
-  const plusDestination = isAuthenticated
-    ? checkoutPath('plus', 'monthly')
-    : `/register?returnTo=${encodeURIComponent(checkoutPath('plus', 'monthly'))}`;
-  const proDestination = isAuthenticated
-    ? checkoutPath('pro', 'monthly')
-    : `/register?returnTo=${encodeURIComponent(checkoutPath('pro', 'monthly'))}`;
+  const previewDestination = isAuthenticated ? '/plans' : '/pricing';
 
   // Active step in the continuous "Life of a Piece" journey
   const [activeStep, setActiveStep] = useState(0);
@@ -114,20 +108,28 @@ export default function Landing() {
 
   const faqs = [
     {
-      q: 'Do I have to practice every day?',
-      a: 'Never. Yueora has no daily streaks, no guilt reminders, and no badges for logging in consecutive days. Music is a lifelong practice of affection, not a gamified habit tracker.',
+      q: 'What is Yueora?',
+      a: 'Yueora is a personal sheet music library and acoustic practice stand. Bring your own scores, organize your repertoire privately, play along with live score tracking, and archive meaningful takes.',
     },
     {
-      q: 'How does Yueora listen to my piano?',
-      a: 'Yueora uses your laptop, tablet, or phone microphone to listen to the acoustic sound of your instrument. It recognizes pitches and timing against your score, keeping your place calmly without judging mistakes.',
+      q: 'What file formats are supported?',
+      a: 'You can import PDFs, phone camera photos, scanned sheet music images, and digital MusicXML / MXL files. Yueora’s recognition pipeline turns scans into structured, editable notation.',
     },
     {
-      q: 'Can I bring my own existing sheet music?',
-      a: 'Yes. You can upload PDFs, phone photos, flatbed scans, or MusicXML files. Yueora’s optical music recognition translates static images into interactive, editable notation.',
+      q: 'Is my music private?',
+      a: 'Strictly private by default. Nothing in your library, practice history, or saved recordings is public or searchable unless you intentionally invite someone or create a share link.',
     },
     {
-      q: 'Is my playing and library private?',
-      a: 'Strictly private. Nothing in your repertoire is public or searchable. Recordings and session journals remain on your account unless you explicitly create an intimate private share link.',
+      q: 'Do I need to install software?',
+      a: 'No installation is required. Yueora runs directly in your browser using your device’s microphone or Web MIDI input when you practice.',
+    },
+    {
+      q: 'Can I use Yueora across devices?',
+      a: 'Yes. Sign in on desktop, tablet, or phone to inspect your scores, review recognition results, or check your practice sessions with a responsive workspace.',
+    },
+    {
+      q: 'How do I get started?',
+      a: 'Create a free account to add up to five scores right away, import your first piece from camera, PDF, or MusicXML, and open Practice.',
     },
   ];
 
@@ -559,169 +561,90 @@ export default function Landing() {
         </div>
       </MarketingSection>
 
-      {/* 7. TRANSPARENT PRICING — UGC Services Parity */}
-      <section id="pricing" className="py-24 md:py-36">
+      {/* 7. TRANSPARENT PRICING PREVIEW — Distinct from full /pricing comparison */}
+      <section id="pricing" className="py-24 md:py-36" data-qa="landing-pricing-preview">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
-            <div className="mb-16 max-w-2xl">
-              <p className="type-eyebrow text-ink-tertiary mb-4">
-                05 · Simple &amp; Durable
-              </p>
-              <h2 className="type-marketing-title text-balance text-ink-primary">
-                Simple, transparent <span className="italic">pricing.</span>
-              </h2>
-              <p className="mt-4 type-marketing-body text-ink-secondary">
-                Start free. Upgrade when your repertoire grows.
-              </p>
+            <div className="mb-14 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
+              <div className="max-w-2xl">
+                <p className="type-eyebrow text-ink-tertiary mb-4">
+                  05 · Simple &amp; Durable
+                </p>
+                <h2 className="type-marketing-title text-balance text-ink-primary">
+                  Plans for every musician
+                </h2>
+                <p className="mt-4 type-marketing-body text-ink-secondary">
+                  Start free. Upgrade when you need more.
+                </p>
+              </div>
+              <Button asChild intent="secondary" size="lg">
+                <Link to="/pricing" data-qa="landing-explore-plans">
+                  <span>Explore all plans</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
             </div>
           </Reveal>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-7xl">
-            {/* Free Plan (White Panel) */}
-            <Reveal delay={0.05}>
-              <Surface padding="lg" interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
-                <div>
-                  <span className="type-eyebrow text-ink-tertiary">
-                    Starter
-                  </span>
-                  <h3 className="type-display text-ink-primary mt-4">
-                    {plans.free.name}
-                  </h3>
-                  <p className="mt-3 type-body-small text-ink-secondary">
-                    A personal starter library to begin your musical journey calmly.
-                  </p>
-                  <div className="mt-6 type-display text-ink-primary">
-                    {formatPrice(plans.free.priceMonthly)}
-                    <span className="type-metadata font-normal text-ink-tertiary ml-2">free forever</span>
+            {catalog.map((item, idx) => (
+              <Reveal key={item.planId} delay={0.05 * (idx + 1)}>
+                <Surface
+                  padding="lg"
+                  border={item.planId === 'plus' ? 'brand' : 'subtle'}
+                  interactive
+                  className="h-full p-8 md:p-9 flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="flex items-center justify-between">
+                      <span className={item.planId === 'plus' ? 'type-eyebrow text-brand' : 'type-eyebrow text-ink-tertiary'}>
+                        {item.eyebrow}
+                      </span>
+                      {item.badge && (
+                        <Badge variant={item.planId === 'plus' ? 'default' : 'outline'}>
+                          {item.badge}
+                        </Badge>
+                      )}
+                    </div>
+                    <h3 className="type-display text-ink-primary mt-4">
+                      {item.name}
+                    </h3>
+                    <p className="mt-3 type-body-small text-ink-secondary">
+                      {item.description}
+                    </p>
+                    <div className="mt-6 type-display text-ink-primary">
+                      {item.availability === 'available' ? formatPrice(item.price.monthly) : '—'}
+                      <span className="type-metadata font-normal text-ink-tertiary ml-2">
+                        {item.planId === 'free' ? 'free forever' : '/ month'}
+                      </span>
+                    </div>
+
+                    <Separator className="mt-8" />
+                    <ul className="space-y-3 pt-6 type-body-small text-ink-secondary">
+                      {item.features.slice(0, 4).map((feat) => (
+                        <li key={feat} className="flex items-center gap-3">
+                          <Check className="h-4 w-4 text-brand shrink-0" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </div>
 
-                  <Separator className="mt-8" />
-                  <ul className="space-y-3.5 pt-6 type-body-small text-ink-secondary">
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> {plans.free.scores} in your library
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> {plans.free.imports}
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> {plans.free.storage} storage
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> {plans.free.sharing} sharing
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> Acoustic phrase following
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-10">
-                  <Button asChild intent="secondary" size="xl" className="w-full">
-                    <Link to={freeDestination}>Get Started Free</Link>
-                  </Button>
-                </div>
-              </Surface>
-            </Reveal>
-
-            {/* Plus Plan — Featured Middle Panel (Most Popular) */}
-            <Reveal delay={0.1}>
-              <Surface padding="lg" border="brand" interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="type-eyebrow text-brand">
-                      Regular Musician
-                    </span>
-                    <Badge variant="default">Most Popular</Badge>
+                  <div className="mt-10">
+                    <Button
+                      asChild
+                      intent={item.planId === 'plus' ? 'primary' : 'secondary'}
+                      size="xl"
+                      className="w-full"
+                    >
+                      <Link to={previewDestination}>
+                        {isAuthenticated ? `View ${item.name} in Plans` : 'Explore all plans'}
+                      </Link>
+                    </Button>
                   </div>
-                  <h3 className="type-display text-ink-primary mt-4">
-                    {plans.plus.name}
-                  </h3>
-                  <p className="mt-3 type-body-small text-ink-secondary">
-                    For active players building their repertoire with practice insights.
-                  </p>
-                  <div className="mt-6 type-display text-ink-primary">
-                    {formatPrice(plans.plus.priceMonthly)}
-                    <span className="type-metadata font-normal text-ink-tertiary ml-2">/ month</span>
-                  </div>
-
-                  <Separator className="mt-8" />
-                  <ul className="space-y-3.5 pt-6 type-body-small text-ink-primary">
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.plus.scores}</strong> in your library
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.plus.imports}</strong>
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.plus.storage}</strong> storage
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> {plans.plus.sharing} sharing
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> Practice insights &amp; journal
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-10">
-                  <Button asChild intent="primary" size="xl" className="w-full">
-                    <Link to={plusDestination}>Start Plus</Link>
-                  </Button>
-                </div>
-              </Surface>
-            </Reveal>
-
-            {/* Pro Plan — Highest Capability Tier (White Panel) */}
-            <Reveal delay={0.15}>
-              <Surface padding="lg" interactive className="h-full p-8 md:p-9 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="type-eyebrow text-ink-tertiary">
-                      Devoted Repertoire
-                    </span>
-                    <span className="type-caption text-ink-tertiary">
-                      Unlimited
-                    </span>
-                  </div>
-                  <h3 className="type-display text-ink-primary mt-4">
-                    {plans.pro.name}
-                  </h3>
-                  <p className="mt-3 type-body-small text-ink-secondary">
-                    Unlimited scores, phrase looping, and deep performance archives.
-                  </p>
-                  <div className="mt-6 type-display text-ink-primary">
-                    {formatPrice(plans.pro.priceMonthly)}
-                    <span className="type-metadata font-normal text-ink-tertiary ml-2">/ month</span>
-                  </div>
-
-                  <Separator className="mt-8" />
-                  <ul className="space-y-3.5 pt-6 type-body-small text-ink-secondary">
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.pro.scores}</strong> in your library
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.pro.imports}</strong>
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>{plans.pro.storage}</strong> storage
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> {plans.pro.sharing} sharing
-                    </li>
-                    <li className="flex items-center gap-3">
-                      <Check className="h-4 w-4 text-brand shrink-0" /> <strong>Full recording downloads</strong>
-                    </li>
-                  </ul>
-                </div>
-
-                <div className="mt-10">
-                  <Button asChild intent="primary" size="xl" className="w-full">
-                    <Link to={proDestination}>Start Pro</Link>
-                  </Button>
-                </div>
-              </Surface>
-            </Reveal>
+                </Surface>
+              </Reveal>
+            ))}
           </div>
         </div>
       </section>

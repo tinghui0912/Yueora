@@ -440,18 +440,24 @@ export function getSubscriptionAction(normalized, surface = 'menu') {
   if (normalized.status === 'free') {
     return {
       label: surface === 'sidebar' ? 'Explore plans' : 'Upgrade plan',
-      to: '/pricing',
+      to: '/plans',
     };
   }
   if (normalized.status === 'canceled' || normalized.status === 'incomplete_expired') {
     return {
       label: 'Choose a plan',
-      to: '/pricing',
+      to: '/plans',
+    };
+  }
+  if (surface === 'sidebar') {
+    return {
+      label: 'View plan',
+      to: '/plans',
     };
   }
   return {
-    label: 'Manage subscription',
-    to: '/settings/subscription',
+    label: normalized.planId === 'pro' ? 'Your plan' : 'Upgrade plan',
+    to: '/plans',
   };
 }
 

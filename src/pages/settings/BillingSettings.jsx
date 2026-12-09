@@ -411,7 +411,7 @@ export default function BillingSettings() {
                     </div>
                   </div>
                   <Button intent="secondary" size="sm" asChild>
-                    <Link to="/pricing" data-qa="billing-explore-plans">
+                    <Link to="/plans" data-qa="billing-explore-plans">
                       Explore plans
                     </Link>
                   </Button>

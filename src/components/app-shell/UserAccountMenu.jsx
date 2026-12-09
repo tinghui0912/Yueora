@@ -5,6 +5,8 @@ import {
   HelpCircle,
   LifeBuoy,
   BookOpen,
+  Inbox,
+  MessageSquare,
   LogOut,
   LogIn,
 } from 'lucide-react';
@@ -26,7 +28,6 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from '@/components/ui/tooltip';
-import { useSupportDialog } from '@/components/help/SupportDialogContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   normalizeSubscription,
@@ -37,8 +38,8 @@ import {
 /**
  * UserAccountMenu — Unified Avatar dropdown shared across Desktop Sidebar,
  * Mobile Header, PublicHeader, and HelpCenterHeader.
- * Hosts account identity & real plan status, unified Settings & Subscription routes,
- * context-aware Help & Support submenu (Help Center + Contact Support), and auth action.
+ * Hosts account identity & real plan status, unified Plan & Settings routes,
+ * context-aware Help & Support submenu (Help Center, Contact Support, Requests, Feedback), and auth action.
  *
  * @param {{
  *   user?: { full_name?: string, email?: string } | null,
@@ -49,7 +50,6 @@ import {
  *   isAuthenticated?: boolean,
  *   context?: 'app' | 'public' | 'help',
  *   logout?: () => void,
- *   onContactSupport?: () => void,
  *   variant?: 'avatar' | 'sidebar',
  *   collapsed?: boolean,
  *   side?: 'top' | 'right' | 'bottom' | 'left',
@@ -69,7 +69,6 @@ export default function UserAccountMenu({
   isAuthenticated: isAuthenticatedProp = undefined,
   context = 'app',
   logout,
-  onContactSupport = undefined,
   variant = 'avatar',
   collapsed = false,
   side = 'bottom',
@@ -81,7 +80,6 @@ export default function UserAccountMenu({
 }) {
   const storeSubscription = usePrototypeStore((s) => s.subscription);
   const storePlans = usePrototypeStore((s) => s.plans);
-  const { openContactSupport } = useSupportDialog();
 
   const authed = typeof isAuthenticatedProp === 'boolean' ? isAuthenticatedProp : Boolean(user);
   const subscription = subscriptionProp !== undefined ? subscriptionProp : storeSubscription;
@@ -101,14 +99,6 @@ export default function UserAccountMenu({
     ? account?.email || user?.email || 'Account'
     : 'Not signed in';
   const initials = displayName.slice(0, 1).toUpperCase();
-
-  const handleOpenSupport = () => {
-    if (typeof onContactSupport === 'function') {
-      onContactSupport();
-      return;
-    }
-    openContactSupport();
-  };
 
   const triggerEl =
     variant === 'sidebar' && !collapsed ? (
@@ -202,16 +192,6 @@ export default function UserAccountMenu({
 
           {authed ? (
             <>
-              <DropdownMenuItem asChild>
-                <NavLink
-                  to="/settings/account"
-                  data-qa="account-menu-settings-link"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <SettingsIcon className="icon-xs" />
-                  <span>Settings</span>
-                </NavLink>
-              </DropdownMenuItem>
               {subscriptionAction.label && subscriptionAction.to && (
                 <DropdownMenuItem asChild>
                   <NavLink
@@ -224,6 +204,16 @@ export default function UserAccountMenu({
                   </NavLink>
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem asChild>
+                <NavLink
+                  to="/settings/account"
+                  data-qa="account-menu-settings-link"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <SettingsIcon className="icon-xs" />
+                  <span>Settings</span>
+                </NavLink>
+              </DropdownMenuItem>
             </>
           ) : (
             <DropdownMenuItem asChild>
@@ -244,7 +234,7 @@ export default function UserAccountMenu({
               <HelpCircle className="icon-xs" />
               <span>Help &amp; Support</span>
             </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-48 max-w-[calc(100vw-1rem)]">
+            <DropdownMenuSubContent className="w-52 max-w-[calc(100vw-1rem)]">
               {context !== 'help' && (
                 <DropdownMenuItem asChild>
                   <Link
@@ -257,13 +247,37 @@ export default function UserAccountMenu({
                   </Link>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem
-                onSelect={handleOpenSupport}
-                data-qa="account-menu-contact-support"
-                className="flex items-center gap-2 cursor-pointer"
-              >
-                <LifeBuoy className="icon-xs" />
-                <span>Contact Support</span>
+              <DropdownMenuItem asChild>
+                <Link
+                  to="/support/new"
+                  data-qa="account-menu-contact-support"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <LifeBuoy className="icon-xs" />
+                  <span>Contact Support</span>
+                </Link>
+              </DropdownMenuItem>
+              {authed && (
+                <DropdownMenuItem asChild>
+                  <Link
+                    to="/support/requests"
+                    data-qa="account-menu-support-requests"
+                    className="flex items-center gap-2 cursor-pointer"
+                  >
+                    <Inbox className="icon-xs" />
+                    <span>My support requests</span>
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              <DropdownMenuItem asChild>
+                <Link
+                  to="/feedback"
+                  data-qa="account-menu-send-feedback"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
+                  <MessageSquare className="icon-xs" />
+                  <span>Send Feedback</span>
+                </Link>
               </DropdownMenuItem>
             </DropdownMenuSubContent>
           </DropdownMenuSub>

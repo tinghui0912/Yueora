@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { cn } from '@/lib/utils';
 import { Search, ChevronRight, LifeBuoy, X, ArrowLeft } from 'lucide-react';
 import { Input } from '@/components/ui/input';
@@ -20,10 +20,10 @@ import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
-import { useSupportDialog } from '@/components/help/SupportDialogContext';
 
 export default function Help() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const location = useLocation();
   const searchSectionRef = useRef(null);
   const searchInputRef = useRef(null);
@@ -41,16 +41,12 @@ export default function Help() {
   const activeTopic = populatedCategories.includes(topicParam) ? topicParam : null;
 
   const [query, setQuery] = useState('');
-  const { openContactSupport } = useSupportDialog();
 
   useEffect(() => {
     if (contactParam === 'support') {
-      openContactSupport();
-      const next = new URLSearchParams(searchParams);
-      next.delete('contact');
-      setSearchParams(next, { replace: true });
+      navigate('/support/new', { replace: true });
     }
-  }, [contactParam, openContactSupport, searchParams, setSearchParams]);
+  }, [contactParam, navigate]);
 
   useEffect(() => {
     if (location.hash === '#help-search') {
@@ -365,21 +361,24 @@ export default function Help() {
         <Surface className="mt-12" padding="md" data-qa="help-contact-box">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
             <div>
-              <h2 className="type-section-title text-ink-primary">Still need help?</h2>
+              <h2 className="type-section-title text-ink-primary">Can&apos;t find what you&apos;re looking for?</h2>
               <p className="mt-1 type-body-small text-ink-secondary">
-                Our team is here to help.
+                Our support team is here to help.
               </p>
             </div>
-            <Button
-              intent="secondary"
-              size="md"
-              className="shrink-0 self-start sm:self-auto"
-              onClick={() => openContactSupport()}
-              data-qa="help-contact-support"
-            >
-              <LifeBuoy aria-hidden="true" />
-              <span>Contact Support</span>
-            </Button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0 self-start sm:self-auto">
+              <Button intent="quiet" size="md" asChild>
+                <Link to="/feedback" data-qa="help-send-feedback">
+                  Send feedback
+                </Link>
+              </Button>
+              <Button intent="secondary" size="md" asChild>
+                <Link to="/support/new" data-qa="help-contact-support">
+                  <LifeBuoy aria-hidden="true" />
+                  <span>Contact Support</span>
+                </Link>
+              </Button>
+            </div>
           </div>
         </Surface>
       </AppPage>

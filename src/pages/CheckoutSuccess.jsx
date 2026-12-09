@@ -24,7 +24,7 @@ export default function CheckoutSuccess() {
         description="This page displays the status of a completed Stripe Checkout session. Your current plan has not been changed."
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
-            <Link to="/settings/subscription">View subscription</Link>
+            <Link to="/plans">View plans</Link>
           </Button>
         }
         primaryAction={
@@ -57,7 +57,7 @@ export default function CheckoutSuccess() {
           }
           primaryAction={
             <Button intent="primary" size="md" asChild>
-              <Link to="/settings/subscription">Check subscription status</Link>
+              <Link to="/plans">Check plan status</Link>
             </Button>
           }
         />
@@ -100,7 +100,7 @@ export default function CheckoutSuccess() {
           <Link to="/practice">Start playing</Link>
         </Button>
         <Button intent="secondary" size="md" asChild>
-          <Link to="/settings/subscription">Manage subscription</Link>
+          <Link to="/plans">Manage plan</Link>
         </Button>
       </div>
     </div>

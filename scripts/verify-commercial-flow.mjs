@@ -7,6 +7,8 @@ import {
   yearlySavingPercent,
   monthlyEquivalent,
   PLAN_ORDER,
+  buildPlanCatalog,
+  determinePlanTransition,
   migratePrototypeState,
 } from '../src/lib/commercial.js';
 import {
@@ -14,6 +16,7 @@ import {
   setBillingServiceAdapter,
   getBillingOverview,
   getInvoices,
+  getPlanChangeQuote,
   createCheckoutSession,
   createCustomerPortalSession,
   requestSubscriptionChange,
@@ -179,13 +182,17 @@ assert.strictEqual(SUBSCRIPTION_STATUSES.length, 12);
 const freeNorm = normalizeSubscription({ plan: 'free', status: 'active' }, plans);
 assert.strictEqual(freeNorm.status, 'free');
 assert.strictEqual(freeNorm.hasPaidAccess, false);
-assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'menu'), { label: 'Upgrade plan', to: '/pricing' });
-assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'sidebar'), { label: 'Explore plans', to: '/pricing' });
+assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'menu'), { label: 'Upgrade plan', to: '/plans' });
+assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'sidebar'), { label: 'Explore plans', to: '/plans' });
 
 const activeNorm = normalizeSubscription({ plan: 'plus', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026' }, plans);
 assert.strictEqual(activeNorm.status, 'active');
 assert.strictEqual(activeNorm.hasPaidAccess, true);
-assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'menu'), { label: 'Manage subscription', to: '/settings/subscription' });
+assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'menu'), { label: 'Upgrade plan', to: '/plans' });
+assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'sidebar'), { label: 'View plan', to: '/plans' });
+
+const proNorm = normalizeSubscription({ plan: 'pro', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026' }, plans);
+assert.deepStrictEqual(getSubscriptionAction(proNorm, 'menu'), { label: 'Your plan', to: '/plans' });
 
 const trialNorm = normalizeSubscription({ plan: 'plus', status: 'trialing', renewal: 'May 8, 2026' }, plans);
 assert.strictEqual(trialNorm.status, 'trialing');
@@ -206,7 +213,7 @@ assert.strictEqual(unpaidNorm.hasPaidAccess, false);
 const canceledNorm = normalizeSubscription({ plan: 'pro', status: 'canceled' }, plans);
 assert.strictEqual(canceledNorm.status, 'canceled');
 assert.strictEqual(canceledNorm.hasPaidAccess, false);
-assert.deepStrictEqual(getSubscriptionAction(canceledNorm, 'menu'), { label: 'Choose a plan', to: '/pricing' });
+assert.deepStrictEqual(getSubscriptionAction(canceledNorm, 'menu'), { label: 'Choose a plan', to: '/plans' });
 
 const incompleteNorm = normalizeSubscription({ plan: 'plus', status: 'incomplete' }, plans);
 assert.strictEqual(incompleteNorm.status, 'incomplete');
@@ -214,7 +221,7 @@ assert.strictEqual(incompleteNorm.hasPaidAccess, false);
 
 const incompleteExpiredNorm = normalizeSubscription({ plan: 'plus', status: 'incomplete_expired' }, plans);
 assert.strictEqual(incompleteExpiredNorm.status, 'incomplete_expired');
-assert.deepStrictEqual(getSubscriptionAction(incompleteExpiredNorm, 'sidebar'), { label: 'Choose a plan', to: '/pricing' });
+assert.deepStrictEqual(getSubscriptionAction(incompleteExpiredNorm, 'sidebar'), { label: 'Choose a plan', to: '/plans' });
 
 const pausedNorm = normalizeSubscription({ plan: 'plus', status: 'paused' }, plans);
 assert.strictEqual(pausedNorm.status, 'paused');
@@ -228,8 +235,25 @@ const unavailableNorm = normalizeSubscription(null, plans);
 assert.strictEqual(unavailableNorm.status, 'unavailable');
 assert.deepStrictEqual(getSubscriptionAction(unavailableNorm, 'sidebar'), { label: null, to: null });
 
+// Shared Plan Catalog & transition checks (displayOrder + lifecycle aware, never string ordering)
+const catalog = buildPlanCatalog(plans);
+assert.strictEqual(catalog.length, 3);
+assert.deepStrictEqual(catalog.map((c) => c.planId), ['free', 'plus', 'pro']);
+assert.strictEqual(determinePlanTransition('free', 'monthly', freeNorm, catalog).isCurrent, true);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', freeNorm, catalog).requiresCheckout, true);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', freeNorm, catalog).ctaLabel, 'Upgrade to Plus');
+assert.strictEqual(determinePlanTransition('pro', 'monthly', activeNorm, catalog).ctaLabel, 'Upgrade to Pro');
+assert.strictEqual(determinePlanTransition('plus', 'monthly', proNorm, catalog).ctaLabel, 'Switch to Plus');
+assert.strictEqual(determinePlanTransition('free', 'monthly', proNorm, catalog).ctaLabel, 'Downgrade to Free');
+assert.strictEqual(determinePlanTransition('pro', 'monthly', proNorm, catalog).isCurrent, true);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', unavailableNorm, catalog).canTransition, false);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', loadingNorm, catalog).canTransition, false);
+
 // Billing service fails closed by default when Stripe env/backend is unconfigured
 assert.strictEqual(getBillingCapabilities().configured, false);
+const unconfiguredQuote = await getPlanChangeQuote('plus', 'monthly');
+assert.strictEqual(unconfiguredQuote.ok, false);
+assert.strictEqual(unconfiguredQuote.status, 'not_configured');
 const unconfiguredCheckout = await createCheckoutSession('plus', 'monthly', { idempotencyKey: 'cs-test' });
 assert.strictEqual(unconfiguredCheckout.ok, false);
 assert.strictEqual(unconfiguredCheckout.status, 'not_configured');
@@ -408,13 +432,13 @@ const filesToCheck = [
   'src/lib/mockData.js',
   'src/pages/PracticeSetup.jsx',
   'src/pages/Pricing.jsx',
+  'src/pages/Plans.jsx',
   'src/pages/Checkout.jsx',
   'src/pages/CheckoutSuccess.jsx',
   'src/pages/Landing.jsx',
   'src/pages/AddScore.jsx',
   'src/pages/settings/AccountSettings.jsx',
   'src/pages/settings/SecuritySettings.jsx',
-  'src/pages/settings/SubscriptionSettings.jsx',
   'src/pages/settings/BillingSettings.jsx',
   'src/pages/settings/NotificationSettings.jsx',
 ];

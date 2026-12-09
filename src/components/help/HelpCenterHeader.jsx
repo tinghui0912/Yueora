@@ -84,17 +84,24 @@ export default function HelpCenterHeader() {
             </>
           ) : (
             <>
+              <Link
+                to="/support/new"
+                data-qa="help-header-contact-link"
+                className="hidden sm:inline-flex items-center rounded-full px-2.5 py-1.5 type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              >
+                Contact Support
+              </Link>
               <span className="sm:hidden shrink-0">
                 <Button asChild intent="secondary" size="xl">
                   <Link to="/login" data-qa="help-header-login-link">
-                    Log in
+                    Sign in
                   </Link>
                 </Button>
               </span>
               <span className="hidden sm:inline-flex shrink-0">
                 <Button asChild intent="secondary" size="md">
                   <Link to="/login" data-qa="help-header-login-link">
-                    Log in
+                    Sign in
                   </Link>
                 </Button>
               </span>

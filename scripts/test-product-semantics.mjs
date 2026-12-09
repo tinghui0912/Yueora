@@ -32,6 +32,27 @@ import {
   getTopicCardsData,
   searchHelpArticles,
 } from '../src/lib/help.js';
+import {
+  FEEDBACK_TYPES,
+  getFeedbackCapabilities,
+  setFeedbackServiceAdapter,
+  validateFeedbackPayload,
+  createFeedback,
+} from '../src/lib/feedbackService.js';
+import {
+  TICKET_CATEGORIES,
+  TICKET_STATUSES,
+  SUPPORT_NOTIFICATION_EVENTS,
+  getSupportCapabilities,
+  setSupportServiceAdapter,
+  validateAttachment,
+  buildSafeSupportContext,
+  createTicket,
+  listMyTickets,
+  getTicket,
+  replyTicket,
+  submitGuestAccessRequest,
+} from '../src/lib/supportService.js';
 
 console.log('🧪 Running Yueora Product Semantics Regression Tests...\n');
 
@@ -744,7 +765,15 @@ const helpArticleCode = fs.readFileSync('src/pages/HelpArticle.jsx', 'utf8');
 const helpShellCode = fs.readFileSync('src/components/help/HelpCenterShell.jsx', 'utf8');
 const helpHeaderCode = fs.readFileSync('src/components/help/HelpCenterHeader.jsx', 'utf8');
 const helpFooterCode = fs.readFileSync('src/components/help/HelpCenterFooter.jsx', 'utf8');
-const contactDialogCode = fs.readFileSync('src/components/help/ContactSupportDialog.jsx', 'utf8');
+const feedbackPageCode = fs.readFileSync('src/pages/Feedback.jsx', 'utf8');
+const supportNewCode = fs.readFileSync('src/pages/SupportNew.jsx', 'utf8');
+const supportRequestsCode = fs.readFileSync('src/pages/SupportRequests.jsx', 'utf8');
+const supportDetailCode = fs.readFileSync('src/pages/SupportRequestDetail.jsx', 'utf8');
+const supportAccessCode = fs.readFileSync('src/pages/SupportAccessHelp.jsx', 'utf8');
+const plansPageCode = fs.readFileSync('src/pages/Plans.jsx', 'utf8');
+const landingPageCode = fs.readFileSync('src/pages/Landing.jsx', 'utf8');
+const pricingPageCode = fs.readFileSync('src/pages/Pricing.jsx', 'utf8');
+const settingsPageCode = fs.readFileSync('src/pages/Settings.jsx', 'utf8');
 const publicHeaderCode = fs.readFileSync('src/components/public/PublicHeader.jsx', 'utf8');
 const publicShellCode = fs.readFileSync('src/components/public/PublicShell.jsx', 'utf8');
 const publicMobileMenuCode = fs.readFileSync('src/components/external/PublicMobileMenu.jsx', 'utf8');
@@ -772,26 +801,16 @@ assert(
   helpShellCode.includes('<main') &&
   helpHeaderCode.includes('UserAccountMenu') &&
   helpHeaderCode.includes('/help#help-search') &&
+  helpHeaderCode.includes('/support/new') &&
   !helpHeaderCode.includes('The Lifecycle') &&
   !helpHeaderCode.includes('Pricing') &&
-  helpFooterCode.includes('Contact Support') &&
+  helpFooterCode.includes('/feedback') &&
   helpFooterCode.includes('/legal/privacy') &&
   helpFooterCode.includes('/legal/terms') &&
-  helpFooterCode.includes('Back to Yueora') &&
   !helpFooterCode.includes('Bring the music that already matters') &&
   publicShellCode.includes('<PublicHeader') &&
   publicShellCode.includes('<PublicFooter'),
-  'Help.jsx and HelpArticle.jsx use independent HelpCenterShell (with dedicated HelpCenterHeader, HelpCenterFooter, Search entry, and shared UserAccountMenu) decoupled from PublicShell'
-);
-
-assert(
-  contactDialogCode.includes('<form onSubmit={handleSubmit}') &&
-  contactDialogCode.includes('type="submit"') &&
-  contactDialogCode.includes('checkValidity') &&
-  !contactDialogCode.includes('disabled={!topic.trim()') &&
-  contactDialogCode.includes('Email draft prepared') &&
-  !contactDialogCode.includes('Message sent'),
-  'ContactSupportDialog routes submission cleanly through native HTML5 form validation without bypassing email/required checks or faking server send confirmation'
+  'Help Center, Feedback, and Support guests use dedicated HelpCenterShell decoupled from PublicShell'
 );
 
 assert(
@@ -801,21 +820,27 @@ assert(
   helpCode.includes('Browse by Topic') &&
   helpCode.includes('No articles found') &&
   helpCode.includes('Try different keywords or browse topics below.') &&
-  helpCode.includes('Still need help?') &&
-  helpCode.includes('Our team is here to help.') &&
-  helpCode.includes('Contact Support') &&
+  helpCode.includes("Can&apos;t find what you&apos;re looking for?") &&
+  helpCode.includes('Our support team is here to help.') &&
+  helpCode.includes('/support/new') &&
+  helpCode.includes('/feedback') &&
   helpCode.includes('All topics') &&
   !helpCode.includes('<ContactSupportDialog') &&
   helpArticleCode.includes('size="form"') &&
   helpArticleCode.includes('Related articles') &&
   helpArticleCode.includes('Was this helpful?') &&
+  helpArticleCode.includes('Found an error in this article?') &&
+  helpArticleCode.includes('/feedback?') &&
+  helpArticleCode.includes('sourceUrl=') &&
+  helpArticleCode.includes('pageTitle=') &&
   helpArticleCode.includes('Possible causes') &&
   helpArticleCode.includes('How to fix it') &&
   !helpArticleCode.includes('help-ts-escalation') &&
   !helpArticleCode.includes('Report a problem') &&
   !helpArticleCode.includes('<ContactSupportDialog') &&
+  (helpArticleCode.match(/Contact Support/g) || []).length === 1 &&
   helpArticleCode.includes('noted for this session'),
-  'Help.jsx and HelpArticle.jsx implement unified Help Center layout, single Contact Support escalation via global provider, and zero Report a problem duplicate'
+  'Help.jsx and HelpArticle.jsx separate Help, anonymous article feedback, and a single Support Ticket CTA without ContactSupportDialog or Report a problem'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
@@ -841,21 +866,36 @@ assert(
   userAccountMenuCode.includes("context !== 'help'") &&
   userAccountMenuCode.includes('Help &amp; Support') &&
   userAccountMenuCode.includes('DropdownMenuSub') &&
-  userAccountMenuCode.includes('Contact Support') &&
+  userAccountMenuCode.includes('/support/new') &&
+  userAccountMenuCode.includes('/support/requests') &&
+  userAccountMenuCode.includes('/feedback') &&
   userAccountMenuCode.includes('/settings/account') &&
   !userAccountMenuCode.includes('/settings/plan') &&
+  !userAccountMenuCode.includes('Manage subscription') &&
+  !userAccountMenuCode.includes('Plan &amp; Billing') &&
   userAccountMenuCode.includes('account-menu-subscription-link') &&
+  checkoutShellCode.includes('to="/plans"') &&
   checkoutShellCode.includes('to="/help"') &&
-  appCode.includes('SupportDialogProvider') &&
-  appCode.includes('path="subscription"') &&
-  appCode.includes('path="billing"') &&
-  appCode.includes('to="/settings/subscription"') &&
-  searchPaletteCode.includes('Help') &&
+  checkoutShellCode.includes('to="/support/new"') &&
+  !appCode.includes('SupportDialogProvider') &&
+  !appCode.includes('SubscriptionSettings') &&
+  appCode.includes('path="/plans"') &&
+  appCode.includes('path="/feedback"') &&
+  appCode.includes('path="/support/new"') &&
+  appCode.includes('path="/support/access"') &&
+  appCode.includes('path="/support/requests"') &&
+  appCode.includes('path="subscription" element={<Navigate to="/plans"') &&
+  appCode.includes('path="plan" element={<Navigate to="/plans"') &&
+  !settingsPageCode.includes('/settings/subscription') &&
+  !settingsPageCode.includes('/settings/plan') &&
+  searchPaletteCode.includes('/plans') &&
+  searchPaletteCode.includes('/support/new') &&
+  searchPaletteCode.includes('/feedback') &&
   !appShellCode.includes('desktop-toolbar') &&
   !appShellCode.includes('GlobalHelpMenu') &&
   !appShellCode.includes('mobile-help-menu-trigger') &&
   !appShellCode.includes('ContactSupportDialog'),
-  'Global Help Center navigation, context-aware UserAccountMenu, Settings subscription/billing split, CheckoutShell help link, and single global SupportDialogProvider mount are consistent'
+  'Global Shell menus, Settings Billing separation, CheckoutShell links, Plans/Feedback/Support routes, and ContactSupportDialog retirement are consistent'
 );
 
 // -----------------------------------------------------------------------------
@@ -929,17 +969,167 @@ const unavailableSub = getSidebarSubscriptionSummary(null);
 const unknownPlanSub = getSidebarSubscriptionSummary({ plan: 'enterprise-ghost', status: 'active' });
 
 assert(
-  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.actionTo === '/pricing' && freeSub.showUpgradePitch === true &&
-  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.actionLabel === 'Manage subscription' && plusSub.actionTo === '/settings/subscription' && plusSub.showUpgradePitch === false &&
-  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === 'Annual billing' && proSub.actionLabel === 'Manage subscription' && proSub.actionTo === '/settings/subscription' && proSub.showUpgradePitch === false &&
+  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.actionTo === '/plans' && freeSub.showUpgradePitch === true &&
+  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.actionLabel === 'View plan' && plusSub.actionTo === '/plans' && plusSub.showUpgradePitch === false &&
+  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === 'Annual billing' && proSub.actionLabel === 'View plan' && proSub.actionTo === '/plans' && proSub.showUpgradePitch === false &&
   trialSub.state === 'trial' && trialSub.badgeLabel === 'Trial' && trialSub.description.includes('Dec 20, 2026') &&
   cancellingSub.state === 'cancelling' && cancellingSub.description.includes('Nov 15, 2026') &&
-  expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' && expiredSub.actionLabel === 'Choose a plan' && expiredSub.actionTo === '/pricing' &&
+  expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' && expiredSub.actionLabel === 'Choose a plan' && expiredSub.actionTo === '/plans' &&
   loadingSub.state === 'loading' && loadingSub.planLabel === 'Checking plan' && loadingSub.actionLabel === null &&
   unavailableSub.state === 'unavailable' && unavailableSub.planLabel === 'Plan unavailable' &&
   unknownPlanSub.state === 'unavailable',
-  'Subscription Area derives real plan metadata across lifecycle states (free, paid, trial, cancelling, expired, loading, unavailable) pointing to /pricing or /settings/subscription'
+  'Subscription Area derives real plan metadata across lifecycle states (free, paid, trial, cancelling, expired, loading, unavailable) pointing cleanly to /plans'
 );
+
+// -----------------------------------------------------------------------------
+// 12. PHASE 6 COMMERCIAL SEPARATION, FEEDBACK & FORMAL SUPPORT TICKET BOUNDARIES
+// -----------------------------------------------------------------------------
+console.log('--- Phase 6 Commercial Architecture, Feedback & Support Ticket Contracts ---');
+
+assert(
+  landingPageCode.includes('Plans for every musician') &&
+  landingPageCode.includes('Explore all plans') &&
+  landingPageCode.includes('What is Yueora?') &&
+  landingPageCode.includes('buildPlanCatalog') &&
+  !landingPageCode.includes('PlanComparisonTable') &&
+  !landingPageCode.includes('checkoutPath(') &&
+  pricingPageCode.includes('Pricing FAQ') &&
+  pricingPageCode.includes('Are refunds available?') &&
+  pricingPageCode.includes('PlanComparisonTable') &&
+  pricingPageCode.includes('/plans') &&
+  !pricingPageCode.includes('checkoutPath(') &&
+  plansPageCode.includes('Choose your plan') &&
+  plansPageCode.includes('Continue to checkout') &&
+  plansPageCode.includes('getPlanChangeQuote'),
+  'Landing (preview + product FAQs), Public Pricing (comparison + Pricing FAQs -> /plans), and In-app Plans (confirmation + Checkout handoff) maintain strict separation'
+);
+
+assert(
+  feedbackPageCode.includes('HelpCenterShell') &&
+  feedbackPageCode.includes('validateFeedbackPayload') === false && feedbackPageCode.includes('createFeedback') &&
+  feedbackPageCode.includes('sourceUrl') &&
+  !feedbackPageCode.includes('localStorage') &&
+  supportNewCode.includes('Sign in to contact support') &&
+  supportNewCode.includes('/support/access') &&
+  supportNewCode.includes('TICKET_CATEGORIES') &&
+  !supportNewCode.includes('localStorage') &&
+  supportRequestsCode.includes('My support requests') &&
+  supportRequestsCode.includes('FilterTabs') &&
+  supportDetailCode.includes('replyTicket') &&
+  !supportDetailCode.includes('setStatus') &&
+  supportAccessCode.includes('submitGuestAccessRequest'),
+  'Feedback (anonymous-safe, zero localStorage), SupportNew (auth gate + guest fallback), SupportRequests, SupportRequestDetail (read-only server status), and SupportAccessHelp follow Phase 6 architecture'
+);
+
+// Async boundary verification helper
+async function verifyPhase6Services() {
+  // Feedback validation & fail-closed behavior
+  assert(
+    FEEDBACK_TYPES.length === 4 &&
+    validateFeedbackPayload({ type: 'doc_correction', description: '   ' }).valid === false &&
+    validateFeedbackPayload({ type: 'doc_correction', description: 'Typo on step 2', email: 'not-an-email' }).valid === false &&
+    validateFeedbackPayload({ type: 'doc_correction', description: 'Typo on step 2', email: '' }).valid === true,
+    'validateFeedbackPayload rejects whitespace descriptions and invalid emails while allowing optional blank email'
+  );
+
+  assert(
+    getFeedbackCapabilities().configured === false,
+    'feedbackService reports configured=false when VITE_FEEDBACK_API_BASE is unset'
+  );
+  const unconfiguredFb = await createFeedback({ type: 'typo', description: 'Fix heading typo' });
+  assert(
+    unconfiguredFb.ok === false && unconfiguredFb.status === 'not_configured',
+    'createFeedback fails closed (not_configured) without faking submission success'
+  );
+
+  let capturedFeedback = null;
+  setFeedbackServiceAdapter({
+    getCapabilities: () => ({ configured: true, attachmentsSupported: false, apiBase: '/api/feedback' }),
+    createFeedback: async (record) => {
+      capturedFeedback = record;
+      return { ok: true, configured: true, status: 'ok', data: { id: 'fb_101', submittedAt: record.submittedAt } };
+    },
+  });
+  const okFb = await createFeedback({
+    type: 'doc_correction',
+    description: 'Clarify MIDI setup step',
+    sourceUrl: '/help/add-first-score',
+    pageTitle: 'Add your first score',
+  });
+  assert(
+    okFb.ok === true &&
+    okFb.data.id === 'fb_101' &&
+    capturedFeedback.email === null &&
+    capturedFeedback.sourceUrl === '/help/add-first-score' &&
+    Boolean(capturedFeedback.submittedAt),
+    'createFeedback adapter path records anonymous context metadata cleanly without requiring login or email'
+  );
+  setFeedbackServiceAdapter(null);
+
+  // Support ticket lifecycle, attachments, ownership & fail-closed boundary
+  assert(
+    TICKET_CATEGORIES.length === 8 &&
+    Object.keys(TICKET_STATUSES).length === 5 &&
+    SUPPORT_NOTIFICATION_EVENTS.length === 4 &&
+    getSupportCapabilities().configured === false,
+    'supportService exports exact 8 categories, 5 server statuses, 4 notification events, and fail-closed capabilities'
+  );
+
+  assert(
+    validateAttachment({ name: 'script.exe', size: 100 }).valid === false &&
+    validateAttachment({ name: 'giant.pdf', size: 20 * 1024 * 1024 }).valid === false &&
+    validateAttachment({ name: 'score.musicxml', size: 2048 }).valid === true,
+    'validateAttachment enforces safe file extensions and <= 10 MB size ceiling'
+  );
+
+  const safeCtx = buildSafeSupportContext({
+    userId: 'u-1',
+    accountEmail: 'alex@example.com',
+    currentPlan: 'plus',
+    scores: [{ id: 'secret' }],
+    notes: 'private notes',
+  });
+  assert(
+    safeCtx.userId === 'u-1' && !('scores' in safeCtx) && !('notes' in safeCtx),
+    'buildSafeSupportContext excludes private repertoire and personal notes'
+  );
+
+  const unconfiguredTkt = await createTicket({ category: 'product_bugs', subject: 'Bug', description: 'Details' });
+  const unconfiguredList = await listMyTickets();
+  const unconfiguredReply = await replyTicket('SUP-1', { message: 'Follow up' });
+  const unconfiguredAccess = await submitGuestAccessRequest({
+    issueType: 'login_issues',
+    contactEmail: 'alex@example.com',
+    description: 'Locked out',
+  });
+  assert(
+    unconfiguredTkt.ok === false && unconfiguredTkt.status === 'not_configured' &&
+    unconfiguredList.ok === false && unconfiguredList.status === 'not_configured' &&
+    unconfiguredReply.ok === false && unconfiguredReply.status === 'not_configured' &&
+    unconfiguredAccess.ok === false && unconfiguredAccess.status === 'not_configured',
+    'supportService createTicket, listMyTickets, replyTicket, and submitGuestAccessRequest fail closed when unconfigured'
+  );
+
+  setSupportServiceAdapter({
+    getCapabilities: () => ({ configured: true, attachmentsSupported: true, emailNotificationsEnabled: true, guestRecoveryEnabled: true }),
+    getTicket: async (ticketId) => ({
+      ok: true,
+      configured: true,
+      status: 'ok',
+      data: { id: ticketId, ownerId: 'owner-user', status: 'in_progress' },
+    }),
+  });
+  const forbiddenCheck = await getTicket('SUP-99', { userId: 'other-user' });
+  const ownerCheck = await getTicket('SUP-99', { userId: 'owner-user' });
+  assert(
+    forbiddenCheck.ok === false && forbiddenCheck.status === 'forbidden' &&
+    ownerCheck.ok === true && ownerCheck.data.id === 'SUP-99',
+    'getTicket strictly enforces ticket ownership and rejects unauthorized cross-user reads'
+  );
+  setSupportServiceAdapter(null);
+}
+
+await verifyPhase6Services();
 
 // -----------------------------------------------------------------------------
 // SUMMARY
