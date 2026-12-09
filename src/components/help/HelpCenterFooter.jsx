@@ -1,14 +1,10 @@
 import { Link } from 'react-router-dom';
-import { useAuth } from '@/lib/AuthContext';
 import Logo from '@/components/brand/Logo';
 
 /**
- * HelpCenterFooter — Focused support footer without Marketing editorial manifesto or multi-column promo chrome.
+ * HelpCenterFooter — Focused support footer without duplicated Contact Support or Back to Yueora links.
  */
-export default function HelpCenterFooter({ onContactSupport }) {
-  const { isAuthenticated } = useAuth();
-  const backPath = isAuthenticated ? '/practice' : '/';
-
+export default function HelpCenterFooter() {
   return (
     <footer
       className="border-t border-line-subtle bg-surface-panel"
@@ -29,24 +25,6 @@ export default function HelpCenterFooter({ onContactSupport }) {
             aria-label="Help Center footer navigation"
             className="flex flex-wrap items-center gap-x-5 gap-y-2 type-body-small text-ink-secondary"
           >
-            {typeof onContactSupport === 'function' ? (
-              <button
-                type="button"
-                onClick={onContactSupport}
-                data-qa="help-footer-contact-support"
-                className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand cursor-pointer"
-              >
-                Contact Support
-              </button>
-            ) : (
-              <Link
-                to="/help?contact=support"
-                data-qa="help-footer-contact-support"
-                className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-              >
-                Contact Support
-              </Link>
-            )}
             <Link
               to="/legal/privacy"
               data-qa="help-footer-privacy-link"
@@ -60,13 +38,6 @@ export default function HelpCenterFooter({ onContactSupport }) {
               className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               Terms
-            </Link>
-            <Link
-              to={backPath}
-              data-qa="help-footer-back-link"
-              className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              Back to Yueora
             </Link>
           </nav>
         </div>

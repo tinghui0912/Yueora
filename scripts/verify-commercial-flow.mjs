@@ -7,10 +7,22 @@ import {
   yearlySavingPercent,
   monthlyEquivalent,
   PLAN_ORDER,
-  applyDemoCheckout,
   migratePrototypeState,
 } from '../src/lib/commercial.js';
 import {
+  getBillingCapabilities,
+  setBillingServiceAdapter,
+  getBillingOverview,
+  getInvoices,
+  createCheckoutSession,
+  createCustomerPortalSession,
+  requestSubscriptionChange,
+} from '../src/lib/billingService.js';
+import {
+  SUBSCRIPTION_STATUSES,
+  normalizeSubscription,
+  getSubscriptionAction,
+  getSidebarSubscriptionSummary,
   canUsePracticeInsights,
   canInviteEditors,
   canDownloadRecording,
@@ -161,76 +173,96 @@ assert.strictEqual(migrated.subscription.renewal, 'Nov 15, 2026');
 
 console.log('  ✓ Production migratePrototypeState verified with representative v8 state (scores, account, Plus added).');
 
-// Group 7. Real Paid Checkout State Transition (Calling production applyDemoCheckout)
-const baseState = {
-  plans,
-  subscription: {
-    plan: 'free',
-    status: 'active',
-    billingInterval: 'monthly',
-    renewal: 'Nov 15, 2026',
-    cancelAt: null,
-    pendingPlan: null,
-    usage: { scores: 4, imports: 5 },
+// Group 7. 12-State Subscription Normalization & Stripe Billing Service Fail-Closed Boundary
+assert.strictEqual(SUBSCRIPTION_STATUSES.length, 12);
+
+const freeNorm = normalizeSubscription({ plan: 'free', status: 'active' }, plans);
+assert.strictEqual(freeNorm.status, 'free');
+assert.strictEqual(freeNorm.hasPaidAccess, false);
+assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'menu'), { label: 'Upgrade plan', to: '/pricing' });
+assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'sidebar'), { label: 'Explore plans', to: '/pricing' });
+
+const activeNorm = normalizeSubscription({ plan: 'plus', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026' }, plans);
+assert.strictEqual(activeNorm.status, 'active');
+assert.strictEqual(activeNorm.hasPaidAccess, true);
+assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'menu'), { label: 'Manage subscription', to: '/settings/subscription' });
+
+const trialNorm = normalizeSubscription({ plan: 'plus', status: 'trialing', renewal: 'May 8, 2026' }, plans);
+assert.strictEqual(trialNorm.status, 'trialing');
+assert.strictEqual(trialNorm.hasPaidAccess, true);
+
+const cancelEndNorm = normalizeSubscription({ plan: 'pro', status: 'cancel_at_period_end', cancelAt: 'May 1, 2026' }, plans);
+assert.strictEqual(cancelEndNorm.status, 'cancel_at_period_end');
+assert.strictEqual(cancelEndNorm.hasPaidAccess, true);
+
+const pastDueNorm = normalizeSubscription({ plan: 'plus', status: 'past_due' }, plans);
+assert.strictEqual(pastDueNorm.status, 'past_due');
+assert.strictEqual(pastDueNorm.hasPaidAccess, true);
+
+const unpaidNorm = normalizeSubscription({ plan: 'plus', status: 'unpaid' }, plans);
+assert.strictEqual(unpaidNorm.status, 'unpaid');
+assert.strictEqual(unpaidNorm.hasPaidAccess, false);
+
+const canceledNorm = normalizeSubscription({ plan: 'pro', status: 'canceled' }, plans);
+assert.strictEqual(canceledNorm.status, 'canceled');
+assert.strictEqual(canceledNorm.hasPaidAccess, false);
+assert.deepStrictEqual(getSubscriptionAction(canceledNorm, 'menu'), { label: 'Choose a plan', to: '/pricing' });
+
+const incompleteNorm = normalizeSubscription({ plan: 'plus', status: 'incomplete' }, plans);
+assert.strictEqual(incompleteNorm.status, 'incomplete');
+assert.strictEqual(incompleteNorm.hasPaidAccess, false);
+
+const incompleteExpiredNorm = normalizeSubscription({ plan: 'plus', status: 'incomplete_expired' }, plans);
+assert.strictEqual(incompleteExpiredNorm.status, 'incomplete_expired');
+assert.deepStrictEqual(getSubscriptionAction(incompleteExpiredNorm, 'sidebar'), { label: 'Choose a plan', to: '/pricing' });
+
+const pausedNorm = normalizeSubscription({ plan: 'plus', status: 'paused' }, plans);
+assert.strictEqual(pausedNorm.status, 'paused');
+assert.strictEqual(pausedNorm.hasPaidAccess, false);
+
+const loadingNorm = normalizeSubscription(null, plans, { isLoading: true });
+assert.strictEqual(loadingNorm.status, 'loading');
+assert.deepStrictEqual(getSubscriptionAction(loadingNorm, 'menu'), { label: null, to: null });
+
+const unavailableNorm = normalizeSubscription(null, plans);
+assert.strictEqual(unavailableNorm.status, 'unavailable');
+assert.deepStrictEqual(getSubscriptionAction(unavailableNorm, 'sidebar'), { label: null, to: null });
+
+// Billing service fails closed by default when Stripe env/backend is unconfigured
+assert.strictEqual(getBillingCapabilities().configured, false);
+const unconfiguredCheckout = await createCheckoutSession('plus', 'monthly', { idempotencyKey: 'cs-test' });
+assert.strictEqual(unconfiguredCheckout.ok, false);
+assert.strictEqual(unconfiguredCheckout.status, 'not_configured');
+const unconfiguredPortal = await createCustomerPortalSession('//evil.example');
+assert.strictEqual(unconfiguredPortal.ok, false);
+assert.strictEqual(unconfiguredPortal.status, 'not_configured');
+const unconfiguredOverview = await getBillingOverview();
+assert.strictEqual(unconfiguredOverview.ok, false);
+const unconfiguredInvoices = await getInvoices();
+assert.deepStrictEqual(unconfiguredInvoices.invoices, []);
+const unconfiguredChange = await requestSubscriptionChange('pro', 'yearly');
+assert.strictEqual(unconfiguredChange.ok, false);
+assert.strictEqual(unconfiguredChange.status, 'not_configured');
+
+// Adapter injection verifies Checkout & Customer Portal returnPath sanitization
+let capturedReturnPath = null;
+setBillingServiceAdapter({
+  getCapabilities: () => ({ provider: 'stripe', configured: true, stripeEnabled: true, customerPortalEnabled: true, apiBase: '/api/billing' }),
+  createCheckoutSession: async (planId, interval) => ({ ok: true, configured: true, status: 'ok', url: `https://checkout.stripe.com/pay/${planId}-${interval}`, sessionId: 'cs_live_123' }),
+  createCustomerPortalSession: async (returnPath) => {
+    capturedReturnPath = returnPath;
+    return { ok: true, configured: true, status: 'ok', url: 'https://billing.stripe.com/session/live_123' };
   },
-  billingHistory: [],
-  checkout: null,
-};
-
-// 7a. Plus Yearly Purchase Transition
-const plusCheckoutState = applyDemoCheckout(baseState, {
-  planId: 'plus',
-  interval: 'yearly',
-  sessionKey: 'test-session-plus',
 });
+const adapterCheckout = await createCheckoutSession('plus', 'yearly');
+assert.strictEqual(adapterCheckout.ok, true);
+assert.strictEqual(adapterCheckout.sessionId, 'cs_live_123');
+const adapterPortal = await createCustomerPortalSession('//evil.example');
+assert.strictEqual(adapterPortal.ok, true);
+assert.strictEqual(capturedReturnPath, '/settings/billing');
+setBillingServiceAdapter(null);
 
-assert.strictEqual(plusCheckoutState.subscription.plan, 'plus');
-assert.strictEqual(plusCheckoutState.subscription.status, 'active');
-assert.strictEqual(plusCheckoutState.subscription.billingInterval, 'yearly');
-assert.strictEqual(plusCheckoutState.checkout.status, 'complete');
-assert.strictEqual(plusCheckoutState.checkout.planId, 'plus');
-assert.strictEqual(plusCheckoutState.checkout.interval, 'yearly');
-assert.strictEqual(plusCheckoutState.checkout.amount, 30);
-assert.strictEqual(plusCheckoutState.billingHistory.length, 1);
-assert.strictEqual(plusCheckoutState.billingHistory[0].amount, '$30.00');
-assert.ok(plusCheckoutState.billingHistory[0].plan.includes('Plus'), 'Billing record must reference Plus');
-assert.ok(plusCheckoutState.billingHistory[0].plan.includes('yearly'), 'Billing record must reference yearly');
-
-// Duplicate sessionKey is a no-op
-const dupeSessionState = applyDemoCheckout(plusCheckoutState, {
-  planId: 'plus',
-  interval: 'yearly',
-  sessionKey: 'test-session-plus',
-});
-assert.strictEqual(dupeSessionState, plusCheckoutState, 'Duplicate sessionKey must return unmodified state');
-
-// 7b. Pro Monthly Purchase Transition
-const proCheckoutState = applyDemoCheckout(baseState, {
-  planId: 'pro',
-  interval: 'monthly',
-  sessionKey: 'test-session-pro',
-});
-
-assert.strictEqual(proCheckoutState.subscription.plan, 'pro');
-assert.strictEqual(proCheckoutState.subscription.status, 'active');
-assert.strictEqual(proCheckoutState.subscription.billingInterval, 'monthly');
-assert.strictEqual(proCheckoutState.checkout.status, 'complete');
-assert.strictEqual(proCheckoutState.checkout.planId, 'pro');
-assert.strictEqual(proCheckoutState.checkout.interval, 'monthly');
-assert.strictEqual(proCheckoutState.checkout.amount, 6);
-assert.strictEqual(proCheckoutState.billingHistory.length, 1);
-assert.strictEqual(proCheckoutState.billingHistory[0].amount, '$6.00');
-assert.ok(proCheckoutState.billingHistory[0].plan.includes('Pro'), 'Billing record must reference Pro');
-
-// 7c. Free Checkout Attempt is Rejected
-const freeCheckoutState = applyDemoCheckout(baseState, {
-  planId: 'free',
-  interval: 'monthly',
-  sessionKey: 'test-session-free',
-});
-assert.strictEqual(freeCheckoutState, baseState, 'Free checkout attempt must return unmodified state');
-
-console.log('  ✓ Production applyDemoCheckout verified for Plus, Pro, idempotency, and Free rejection.');
+console.log('  ✓ 12-state subscription normalization & fail-closed billingService boundary verified.');
 
 // Group 8. Commercial Entitlements Verification
 assert.strictEqual(canUsePracticeInsights('free'), false);
@@ -377,11 +409,13 @@ const filesToCheck = [
   'src/pages/PracticeSetup.jsx',
   'src/pages/Pricing.jsx',
   'src/pages/Checkout.jsx',
+  'src/pages/CheckoutSuccess.jsx',
   'src/pages/Landing.jsx',
   'src/pages/AddScore.jsx',
   'src/pages/settings/AccountSettings.jsx',
   'src/pages/settings/SecuritySettings.jsx',
-  'src/pages/settings/PlanSettings.jsx',
+  'src/pages/settings/SubscriptionSettings.jsx',
+  'src/pages/settings/BillingSettings.jsx',
   'src/pages/settings/NotificationSettings.jsx',
 ];
 const forbiddenPhrases = [
@@ -392,6 +426,9 @@ const forbiddenPhrases = [
   'Continues to demo checkout',
   'It’s been a few days since Moonlight Sonata.',
   'or import digital MusicXML scores directly',
+  'YUE-2026-DEMO',
+  '•••• 4242',
+  'Checkout is a prototype',
 ];
 for (const rel of filesToCheck) {
   const full = path.resolve(rel);
@@ -405,7 +442,11 @@ for (const rel of filesToCheck) {
     }
   }
 }
-console.log('  ✓ Production-sensitive customer copy audit passed across 11 files (0 forbidden phrases found).');
+const checkoutCode = fs.readFileSync(path.resolve('src/pages/Checkout.jsx'), 'utf8');
+const checkoutSuccessCode = fs.readFileSync(path.resolve('src/pages/CheckoutSuccess.jsx'), 'utf8');
+assert.ok(!checkoutCode.includes('cardNumber') && !checkoutCode.includes('cardCvc'), 'Checkout must not collect card PAN or CVC');
+assert.ok(!checkoutSuccessCode.includes('?demo=true') && !checkoutSuccessCode.includes("get('demo')"), 'CheckoutSuccess must not unlock subscriptions via demo param');
+console.log('  ✓ Production-sensitive copy & zero-fake-card/zero-demo-checkout audit passed.');
 
 // Group 12. Prototype State Consistency & Security Activity Verification
 // 11a. Import & Score usage tracking transition

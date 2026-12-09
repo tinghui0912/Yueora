@@ -795,7 +795,7 @@ assert(
 );
 
 assert(
-  helpCode.includes('Help &amp; Support') &&
+  helpCode.includes('Help Center') &&
   helpCode.includes('id="help-search"') &&
   helpCode.includes('Popular Questions') &&
   helpCode.includes('Browse by Topic') &&
@@ -805,41 +805,57 @@ assert(
   helpCode.includes('Our team is here to help.') &&
   helpCode.includes('Contact Support') &&
   helpCode.includes('All topics') &&
+  !helpCode.includes('<ContactSupportDialog') &&
   helpArticleCode.includes('size="form"') &&
   helpArticleCode.includes('Related articles') &&
   helpArticleCode.includes('Was this helpful?') &&
   helpArticleCode.includes('Possible causes') &&
   helpArticleCode.includes('How to fix it') &&
+  !helpArticleCode.includes('help-ts-escalation') &&
+  !helpArticleCode.includes('Report a problem') &&
+  !helpArticleCode.includes('<ContactSupportDialog') &&
   helpArticleCode.includes('noted for this session'),
-  'Help.jsx and HelpArticle.jsx implement wide Help Center Topic Cards, reading-width article detail, #help-search anchor, search empty recovery, and truthful session feedback'
+  'Help.jsx and HelpArticle.jsx implement unified Help Center layout, single Contact Support escalation via global provider, and zero Report a problem duplicate'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
 const prototypeStoreCode = fs.readFileSync('src/stores/prototypeStore.js', 'utf8');
+const checkoutShellCode = fs.readFileSync('src/components/commercial/CheckoutShell.jsx', 'utf8');
+
+const helpFooterMarkup = helpFooterCode.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
 
 assert(
+  publicHeaderCode.includes('!isAuthenticated') &&
   publicHeaderCode.includes('to="/help"') &&
-  publicHeaderCode.includes('Help &amp; Support') &&
-  publicHeaderCode.includes('UserAccountMenu') &&
+  publicHeaderCode.includes('Help Center') &&
+  publicHeaderCode.includes('context="public"') &&
   publicHeaderCode.includes('Open Yueora') &&
+  publicMobileMenuCode.includes('!isAuthenticated') &&
   publicMobileMenuCode.includes('to="/help"') &&
-  publicMobileMenuCode.includes('Help &amp; Support') &&
+  publicMobileMenuCode.includes('Help Center') &&
   publicFooterCode.includes('to="/help"') &&
-  publicFooterCode.includes('Help &amp; Support') &&
+  publicFooterCode.includes('Help Center') &&
   !publicFooterCode.includes('Help &amp; FAQ') &&
-  userAccountMenuCode.includes('to="/help"') &&
+  !helpFooterMarkup.includes('Contact Support') &&
+  !helpFooterMarkup.includes('Back to Yueora') &&
+  userAccountMenuCode.includes("context !== 'help'") &&
   userAccountMenuCode.includes('Help &amp; Support') &&
   userAccountMenuCode.includes('DropdownMenuSub') &&
   userAccountMenuCode.includes('Contact Support') &&
-  userAccountMenuCode.includes('/settings/plan') &&
-  !userAccountMenuCode.includes('Help &amp; Guides') &&
-  searchPaletteCode.includes('Help & Support') &&
-  !searchPaletteCode.includes('Help & Guides') &&
+  userAccountMenuCode.includes('/settings/account') &&
+  !userAccountMenuCode.includes('/settings/plan') &&
+  userAccountMenuCode.includes('account-menu-subscription-link') &&
+  checkoutShellCode.includes('to="/help"') &&
+  appCode.includes('SupportDialogProvider') &&
+  appCode.includes('path="subscription"') &&
+  appCode.includes('path="billing"') &&
+  appCode.includes('to="/settings/subscription"') &&
+  searchPaletteCode.includes('Help') &&
   !appShellCode.includes('desktop-toolbar') &&
   !appShellCode.includes('GlobalHelpMenu') &&
   !appShellCode.includes('mobile-help-menu-trigger') &&
-  appShellCode.includes('ContactSupportDialog'),
-  'Global Help & Support navigation, Contact Support submenu inside UserAccountMenu, and Sidebar-first AppShell removal of Global Top Toolbar remain consistent'
+  !appShellCode.includes('ContactSupportDialog'),
+  'Global Help Center navigation, context-aware UserAccountMenu, Settings subscription/billing split, CheckoutShell help link, and single global SupportDialogProvider mount are consistent'
 );
 
 // -----------------------------------------------------------------------------
@@ -913,16 +929,16 @@ const unavailableSub = getSidebarSubscriptionSummary(null);
 const unknownPlanSub = getSidebarSubscriptionSummary({ plan: 'enterprise-ghost', status: 'active' });
 
 assert(
-  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.showUpgradePitch === true &&
-  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.actionLabel === 'Manage plan' && plusSub.showUpgradePitch === false &&
-  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === 'Annual billing' && proSub.actionLabel === 'Manage plan' && proSub.showUpgradePitch === false &&
+  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.actionTo === '/pricing' && freeSub.showUpgradePitch === true &&
+  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.actionLabel === 'Manage subscription' && plusSub.actionTo === '/settings/subscription' && plusSub.showUpgradePitch === false &&
+  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === 'Annual billing' && proSub.actionLabel === 'Manage subscription' && proSub.actionTo === '/settings/subscription' && proSub.showUpgradePitch === false &&
   trialSub.state === 'trial' && trialSub.badgeLabel === 'Trial' && trialSub.description.includes('Dec 20, 2026') &&
   cancellingSub.state === 'cancelling' && cancellingSub.description.includes('Nov 15, 2026') &&
-  expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' &&
+  expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' && expiredSub.actionLabel === 'Choose a plan' && expiredSub.actionTo === '/pricing' &&
   loadingSub.state === 'loading' && loadingSub.planLabel === 'Checking plan' && loadingSub.actionLabel === null &&
   unavailableSub.state === 'unavailable' && unavailableSub.planLabel === 'Plan unavailable' &&
   unknownPlanSub.state === 'unavailable',
-  'Subscription Area derives real plan metadata across all 7 states (free, paid, trial, cancelling, expired, loading, unavailable) with zero fake tier guessing'
+  'Subscription Area derives real plan metadata across lifecycle states (free, paid, trial, cancelling, expired, loading, unavailable) pointing to /pricing or /settings/subscription'
 );
 
 // -----------------------------------------------------------------------------

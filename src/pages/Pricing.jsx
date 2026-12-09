@@ -11,6 +11,7 @@ import Reveal from '@/components/public/Reveal';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { checkoutPath, formatPrice, intervalNoun, monthlyEquivalent, yearlySavingPercent } from '@/lib/commercial';
+import { normalizeSubscription } from '@/lib/commercialEntitlements';
 import { Button } from '@/components/ui/button';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 
@@ -34,17 +35,29 @@ export default function Pricing() {
 
   const interval = yearly ? 'yearly' : 'monthly';
   const saving = yearlySavingPercent(plans.plus || plans.pro);
-  const onPlus = subscription.plan === 'plus' && subscription.status === 'active';
-  const onPro = subscription.plan === 'pro' && subscription.status === 'active';
+  const normSub = normalizeSubscription(subscription, plans);
+  const hasPaidSub = normSub.hasPaidAccess;
+  const onPlus = hasPaidSub && normSub.planId === 'plus';
+  const onPro = hasPaidSub && normSub.planId === 'pro';
 
-  const freeDestination = isAuthenticated ? (activeScoresCount > 0 ? '/practice' : '/add-score') : '/register';
+  const freeDestination = isAuthenticated
+    ? hasPaidSub
+      ? '/settings/subscription'
+      : activeScoresCount > 0
+        ? '/practice'
+        : '/add-score'
+    : '/register';
 
   const plusDestination = isAuthenticated
-    ? checkoutPath('plus', interval)
+    ? hasPaidSub
+      ? '/settings/subscription'
+      : checkoutPath('plus', interval)
     : `/register?returnTo=${encodeURIComponent(checkoutPath('plus', interval))}`;
 
   const proDestination = isAuthenticated
-    ? checkoutPath('pro', interval)
+    ? hasPaidSub
+      ? '/settings/subscription'
+      : checkoutPath('pro', interval)
     : `/register?returnTo=${encodeURIComponent(checkoutPath('pro', interval))}`;
 
   return (
@@ -145,7 +158,7 @@ export default function Pricing() {
                 <div className="mt-8">
                   <Button asChild intent="secondary" size="xl" className="w-full">
                     <Link to={freeDestination}>
-                      Start free
+                      {hasPaidSub ? 'Manage subscription' : 'Start free'}
                     </Link>
                   </Button>
                 </div>
@@ -213,14 +226,37 @@ export default function Pricing() {
 
                 <div className="relative z-10 mt-8">
                   {onPlus ? (
-                    <Button
-                      asChild
-                      intent="secondary"
-                      size="xl"
-                      className="w-full"
-                    >
-                      <Link to="/settings/plan">Manage your plan</Link>
-                    </Button>
+                    <>
+                      <Button
+                        asChild
+                        intent="secondary"
+                        size="xl"
+                        className="w-full"
+                      >
+                        <Link to="/settings/subscription" data-qa="pricing-plus-manage">
+                          Manage subscription
+                        </Link>
+                      </Button>
+                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                        Current plan
+                      </p>
+                    </>
+                  ) : hasPaidSub ? (
+                    <>
+                      <Button
+                        asChild
+                        intent="secondary"
+                        size="xl"
+                        className="w-full"
+                      >
+                        <Link to="/settings/subscription" data-qa="pricing-plus-manage">
+                          Manage subscription
+                        </Link>
+                      </Button>
+                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                        Switch plans in Subscription settings.
+                      </p>
+                    </>
                   ) : (
                     <>
                       <Button
@@ -310,14 +346,37 @@ export default function Pricing() {
 
                 <div className="mt-8">
                   {onPro ? (
-                    <Button
-                      asChild
-                      intent="secondary"
-                      size="xl"
-                      className="w-full"
-                    >
-                      <Link to="/settings/plan">Manage your plan</Link>
-                    </Button>
+                    <>
+                      <Button
+                        asChild
+                        intent="secondary"
+                        size="xl"
+                        className="w-full"
+                      >
+                        <Link to="/settings/subscription" data-qa="pricing-pro-manage">
+                          Manage subscription
+                        </Link>
+                      </Button>
+                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                        Current plan
+                      </p>
+                    </>
+                  ) : hasPaidSub ? (
+                    <>
+                      <Button
+                        asChild
+                        intent="secondary"
+                        size="xl"
+                        className="w-full"
+                      >
+                        <Link to="/settings/subscription" data-qa="pricing-pro-manage">
+                          Manage subscription
+                        </Link>
+                      </Button>
+                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                        Upgrade or switch plans in Subscription settings.
+                      </p>
+                    </>
                   ) : (
                     <>
                       <Button
@@ -354,12 +413,12 @@ export default function Pricing() {
               <PlanComparisonTable features={features} plans={plans} />
             </Reveal>
 
-            {/* Prototype and Legal Footnote */}
+            {/* Billing and Legal Footnote */}
             <Reveal delay={0.1}>
               <div className="mt-12 text-center space-y-4">
                 <p className="mx-auto max-w-xl type-metadata text-ink-tertiary">
-                  Checkout is a prototype: no real payment is processed and no card details are collected. Prices are shown in US
-                  dollars. By continuing you agree to our{' '}
+                  Paid subscriptions process securely through Stripe Hosted Checkout when billing is enabled. Prices are shown
+                  in US dollars. By continuing you agree to our{' '}
                   <Link to="/legal/terms" className="underline hover:text-ink-primary">Terms</Link> and{' '}
                   <Link to="/legal/privacy" className="underline hover:text-ink-primary">Privacy Policy</Link>.
                 </p>

@@ -33,7 +33,6 @@ export default function Sidebar({
   collapsed = false,
   onToggleCollapse = undefined,
   onOpenSearch = undefined,
-  onContactSupport = undefined,
   subscriptionLoading = false,
 }) {
   const { pathname } = useLocation();
@@ -205,6 +204,7 @@ export default function Sidebar({
                 badgeTestId="desktop-notification-badge"
               />
               <UserAccountMenu
+                context="app"
                 collapsed
                 side="right"
                 align="end"
@@ -216,7 +216,6 @@ export default function Sidebar({
                 subscriptionLoading={subscriptionLoading}
                 isAuthenticated={isAuthenticated}
                 logout={logout}
-                onContactSupport={onContactSupport}
                 testId="desktop-account-trigger"
                 signOutTestId="desktop-signout-button"
               />
@@ -260,6 +259,7 @@ export default function Sidebar({
 
               <div className="mt-3 flex items-center justify-between gap-2">
                 <UserAccountMenu
+                  context="app"
                   variant="sidebar"
                   side="top"
                   align="start"
@@ -270,7 +270,6 @@ export default function Sidebar({
                   subscriptionLoading={subscriptionLoading}
                   isAuthenticated={isAuthenticated}
                   logout={logout}
-                  onContactSupport={onContactSupport}
                   testId="desktop-account-trigger"
                   signOutTestId="desktop-signout-button"
                 />

@@ -127,16 +127,18 @@ export default function PublicHeader() {
               Pricing
             </Link>
 
-            <Link
-              to="/help"
-              aria-current={isHelp ? 'page' : undefined}
-              data-qa="public-desktop-help-link"
-              className={`whitespace-nowrap type-body-small transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full ${
-                isHelp ? 'font-medium text-brand' : 'text-ink-secondary'
-              }`}
-            >
-              Help &amp; Support
-            </Link>
+            {!isAuthenticated && (
+              <Link
+                to="/help"
+                aria-current={isHelp ? 'page' : undefined}
+                data-qa="public-desktop-help-link"
+                className={`whitespace-nowrap type-body-small transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full ${
+                  isHelp ? 'font-medium text-brand' : 'text-ink-secondary'
+                }`}
+              >
+                Help Center
+              </Link>
+            )}
           </div>
 
           <div className="mx-2 hidden h-4 w-px bg-line-subtle md:block" aria-hidden="true" />
@@ -153,6 +155,8 @@ export default function PublicHeader() {
                   </Button>
                 </span>
                 <UserAccountMenu
+                  context="public"
+                  isAuthenticated={isAuthenticated}
                   user={user}
                   account={account}
                   logout={logout}

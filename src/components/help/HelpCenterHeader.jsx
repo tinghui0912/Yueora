@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 
 /**
  * HelpCenterHeader — Dedicated chrome for Help Center & Articles.
- * Keeps brand identity, concise Search Help entry on subpages, Open Yueora / Log in,
- * and shared UserAccountMenu without marketing navigation clutter.
+ * Keeps brand identity, concise Search Help entry on subpages, subtle Back to Yueora / Log in,
+ * and shared UserAccountMenu (Help context) without marketing navigation clutter.
  */
 export default function HelpCenterHeader() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -48,8 +48,8 @@ export default function HelpCenterHeader() {
           </Link>
         </div>
 
-        {/* Right: Search Help entry (on article subpages) + Open Yueora / Log in + Account Menu */}
-        <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
+        {/* Right: Search Help entry (on article subpages) + subtle Back to Yueora / Log in + Account Menu */}
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {showSearchEntry && (
             <Link
               to="/help#help-search"
@@ -65,15 +65,17 @@ export default function HelpCenterHeader() {
           {isAuthenticated ? (
             <>
               <span className="hidden sm:inline-flex shrink-0">
-                <Button asChild intent="primary" size="md">
+                <Button asChild intent="quiet" size="sm">
                   <Link to="/practice" data-qa="help-header-open-yueora">
-                    Open Yueora
+                    Back to Yueora
                   </Link>
                 </Button>
               </span>
               <UserAccountMenu
+                context="help"
                 user={user}
                 account={account}
+                isAuthenticated={isAuthenticated}
                 logout={logout}
                 touchMobile
                 testId="help-account-trigger"

@@ -98,7 +98,7 @@ export default function PublicFooter() {
               <ul className="space-y-3 text-ink-secondary">
                 <li>
                   <Link to="/help" data-qa="public-footer-help-link" className="hover:text-ink-primary transition-colors">
-                    Help &amp; Support
+                    Help Center
                   </Link>
                 </li>
                 <li>

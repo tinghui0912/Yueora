@@ -32,6 +32,7 @@ export default function CheckoutShell() {
             Secure checkout. Your payment details are protected.
           </span>
           <nav className="flex gap-4">
+            <Link to="/help" data-qa="checkout-help-link" className="hover:text-ink-primary">Help Center</Link>
             <Link to="/legal/terms" className="hover:text-ink-primary">Terms</Link>
             <Link to="/legal/privacy" className="hover:text-ink-primary">Privacy</Link>
           </nav>

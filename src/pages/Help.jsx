@@ -20,7 +20,7 @@ import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
-import ContactSupportDialog from '@/components/help/ContactSupportDialog';
+import { useSupportDialog } from '@/components/help/SupportDialogContext';
 
 export default function Help() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -41,13 +41,16 @@ export default function Help() {
   const activeTopic = populatedCategories.includes(topicParam) ? topicParam : null;
 
   const [query, setQuery] = useState('');
-  const [supportOpen, setSupportOpen] = useState(contactParam === 'support');
+  const { openContactSupport } = useSupportDialog();
 
   useEffect(() => {
     if (contactParam === 'support') {
-      setSupportOpen(true);
+      openContactSupport();
+      const next = new URLSearchParams(searchParams);
+      next.delete('contact');
+      setSearchParams(next, { replace: true });
     }
-  }, [contactParam]);
+  }, [contactParam, openContactSupport, searchParams, setSearchParams]);
 
   useEffect(() => {
     if (location.hash === '#help-search') {
@@ -55,15 +58,6 @@ export default function Help() {
       searchInputRef.current?.focus({ preventScroll: true });
     }
   }, [location.hash]);
-
-  const handleSupportOpenChange = (nextOpen) => {
-    setSupportOpen(nextOpen);
-    if (!nextOpen && searchParams.get('contact')) {
-      const next = new URLSearchParams(searchParams);
-      next.delete('contact');
-      setSearchParams(next, { replace: true });
-    }
-  };
 
   const trimmedQuery = query.trim();
   const isSearching = trimmedQuery.length > 0;
@@ -83,10 +77,10 @@ export default function Help() {
   };
 
   return (
-    <HelpCenterShell onContactSupport={() => handleSupportOpenChange(true)}>
+    <HelpCenterShell>
       <AppPage size="standard" className="pb-16" data-qa="help-center-page">
         <header>
-          <h1 className="type-page-title text-ink-primary">Help &amp; Support</h1>
+          <h1 className="type-page-title text-ink-primary">Help Center</h1>
           <p className="mt-2 max-w-2xl type-body text-ink-secondary">
             Find answers, learn how Yueora works, and get help when you need it.
           </p>
@@ -380,7 +374,7 @@ export default function Help() {
               intent="secondary"
               size="md"
               className="shrink-0 self-start sm:self-auto"
-              onClick={() => setSupportOpen(true)}
+              onClick={() => openContactSupport()}
               data-qa="help-contact-support"
             >
               <LifeBuoy aria-hidden="true" />
@@ -389,8 +383,6 @@ export default function Help() {
           </div>
         </Surface>
       </AppPage>
-
-      <ContactSupportDialog open={supportOpen} onOpenChange={handleSupportOpenChange} />
     </HelpCenterShell>
   );
 }

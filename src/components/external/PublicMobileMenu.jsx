@@ -60,14 +60,16 @@ export default function PublicMobileMenu({ open, onClose }) {
             >
               Pricing &amp; Plans
             </Link>
-            <Link
-              to="/help"
-              onClick={onClose}
-              data-qa="public-mobile-help-link"
-              className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
-            >
-              Help &amp; Support
-            </Link>
+            {!isAuthenticated && (
+              <Link
+                to="/help"
+                onClick={onClose}
+                data-qa="public-mobile-help-link"
+                className="py-3.5 type-marketing-body text-ink-primary border-b border-line-subtle/50 hover:text-brand transition-colors"
+              >
+                Help Center
+              </Link>
+            )}
 
             <div className="pt-5 mt-2 flex flex-col gap-3">
               {isAuthenticated ? (

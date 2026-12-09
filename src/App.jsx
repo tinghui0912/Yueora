@@ -57,8 +57,10 @@ const AccountSettings = lazy(() => import('@/pages/settings/AccountSettings'));
 const SecuritySettings = lazy(() => import('@/pages/settings/SecuritySettings'));
 const PreferencesSettings = lazy(() => import('@/pages/settings/PreferencesSettings'));
 const NotificationSettings = lazy(() => import('@/pages/settings/NotificationSettings'));
-const PlanSettings = lazy(() => import('@/pages/settings/PlanSettings'));
+const SubscriptionSettings = lazy(() => import('@/pages/settings/SubscriptionSettings'));
+const BillingSettings = lazy(() => import('@/pages/settings/BillingSettings'));
 const PrivacySettings = lazy(() => import('@/pages/settings/PrivacySettings'));
+import { SupportDialogProvider } from '@/components/help/SupportDialogContext';
 
 // Commercial code-split
 import CheckoutShell from '@/components/commercial/CheckoutShell';
@@ -138,7 +140,9 @@ const AuthenticatedApp = () => {
               <Route path="security" element={<SecuritySettings />} />
               <Route path="preferences" element={<PreferencesSettings />} />
               <Route path="notifications" element={<NotificationSettings />} />
-              <Route path="plan" element={<PlanSettings />} />
+              <Route path="subscription" element={<SubscriptionSettings />} />
+              <Route path="billing" element={<BillingSettings />} />
+              <Route path="plan" element={<Navigate to="/settings/subscription" replace />} />
               <Route path="privacy" element={<PrivacySettings />} />
             </Route>
           </Route>
@@ -171,8 +175,10 @@ function App() {
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
         <Router>
-          <ScrollToTop />
-          <AuthenticatedApp />
+          <SupportDialogProvider>
+            <ScrollToTop />
+            <AuthenticatedApp />
+          </SupportDialogProvider>
         </Router>
         <Toaster />
       </QueryClientProvider>

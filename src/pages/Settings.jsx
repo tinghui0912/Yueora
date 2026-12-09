@@ -8,7 +8,8 @@ const items = [
   { to: '/settings/security', label: 'Security' },
   { to: '/settings/preferences', label: 'Preferences' },
   { to: '/settings/notifications', label: 'Notifications' },
-  { to: '/settings/plan', label: 'Plan & billing' },
+  { to: '/settings/subscription', label: 'Subscription' },
+  { to: '/settings/billing', label: 'Billing' },
   { to: '/settings/privacy', label: 'Data & privacy' },
 ];
 
@@ -17,7 +18,7 @@ export default function Settings() {
     <AppPage size="standard" className="space-y-6" data-qa="settings-page">
       <PageHeader
         title="Settings"
-        description="Manage your personal profile, credentials, musical preferences, and workspace plan."
+        description="Manage your account, security, musical preferences, subscription, and billing."
       />
 
       <div className="flex flex-col gap-6 md:flex-row">

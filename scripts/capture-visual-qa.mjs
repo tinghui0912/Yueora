@@ -301,13 +301,15 @@ const TARGETS = [
   { name: 'settings-desktop', category: 'DEV Demo', path: '/settings/account?demo=true', w: 1440, h: 900 },
   { name: 'settings-security', category: 'DEV Demo', path: '/settings/security?demo=true', w: 1440, h: 900 },
   { name: 'settings-notifications', category: 'DEV Demo', path: '/settings/notifications?demo=true', w: 1440, h: 900 },
-  { name: 'settings-plan', category: 'DEV Demo', path: '/settings/plan?demo=true', w: 1440, h: 900 },
+  { name: 'settings-subscription', category: 'DEV Demo', path: '/settings/subscription?demo=true', w: 1440, h: 900 },
+  { name: 'settings-subscription-cancelling', category: 'DEV Demo', path: '/settings/subscription?state=cancel_at_period_end&demo=true', w: 1440, h: 900 },
+  { name: 'settings-billing', category: 'DEV Demo', path: '/settings/billing?demo=true', w: 1440, h: 900 },
+  { name: 'settings-billing-sample', category: 'DEV Demo', path: '/settings/billing?fixture=sample&demo=true', w: 1440, h: 900 },
   { name: 'settings-preferences', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 1440, h: 900 },
   { name: 'settings-privacy', category: 'DEV Demo', path: '/settings/privacy?demo=true', w: 1440, h: 900 },
   { name: 'mfa-manage', category: 'DEV Demo', path: '/mfa?demo=true&manage=true', w: 1440, h: 900 },
-  { name: 'checkout', category: 'DEV Demo', path: '/checkout?plan=plus&interval=monthly&demo=true', w: 1440, h: 900 },
-  { name: 'checkout-payment-failure', category: 'DEV Demo', path: '/checkout?plan=plus&interval=monthly&state=declined&demo=true', w: 1440, h: 900 },
-  { name: 'checkout-success', category: 'DEV Demo', path: '/checkout/success?demo=true', w: 1440, h: 900 },
+  { name: 'checkout', category: 'Interaction', path: '/checkout?plan=plus&interval=monthly&demo=true', w: 1440, h: 900, isInteraction: 'checkout-free-unconfigured' },
+  { name: 'checkout-success', category: 'DEV Demo', path: '/checkout/success?session_id=cs_test_phase5&demo=true', w: 1440, h: 900 },
   { name: 'sharing-free', category: 'DEV Demo', path: '/score/clair-de-lune?dialog=sharing&plan=free&demo=true', w: 1440, h: 900, isDialog: true },
   { name: 'sharing-pro', category: 'DEV Demo', path: '/score/clair-de-lune?dialog=sharing&plan=pro&demo=true', w: 1440, h: 900, isDialog: true },
   { name: 'perf-locked-download', category: 'DEV Demo', path: '/performances/perf-clair-take-1?plan=free&demo=true', w: 1440, h: 900 },
@@ -3572,7 +3574,7 @@ async function verifyPageStructure(client, baseUrl) {
     footerHelpText: document.querySelector('[data-qa="public-footer-help-link"]')?.textContent?.trim() || null,
     hasPublicAccountTrigger: Boolean(document.querySelector('[data-qa="public-account-trigger"]')),
   }))()`);
-  if (!publicShellHelpState.hasPublicHelpNav || publicShellHelpState.footerHelpText !== 'Help & Support' || publicShellHelpState.hasPublicAccountTrigger) {
+  if (!publicShellHelpState.hasPublicHelpNav || publicShellHelpState.footerHelpText !== 'Help Center' || publicShellHelpState.hasPublicAccountTrigger) {
     throw new Error(`PublicShell Help navigation check failed on /pricing: ${JSON.stringify(publicShellHelpState)}`);
   }
 
@@ -3598,7 +3600,7 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelpAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
       hasHelpLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
       footerHasManifesto: footerText.includes('Bring the music that already matters'),
-      footerHasLinks: footerText.includes('Contact Support') && footerText.includes('Privacy') && footerText.includes('Terms') && footerText.includes('Back to Yueora'),
+      footerHasLinks: footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
       h1,
       containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
       popularCount: popularLinks.length,
@@ -3627,7 +3629,7 @@ async function verifyPageStructure(client, baseUrl) {
     !helpHomeLoggedOut.hasHelpLoginLink ||
     helpHomeLoggedOut.footerHasManifesto ||
     !helpHomeLoggedOut.footerHasLinks ||
-    helpHomeLoggedOut.h1 !== 'Help & Support' ||
+    helpHomeLoggedOut.h1 !== 'Help Center' ||
     helpHomeLoggedOut.containerWidth < 900 ||
     helpHomeLoggedOut.popularCount !== 5 ||
     helpHomeLoggedOut.topicCards.length !== 7 ||
@@ -3638,8 +3640,8 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
 
-  // Test ContactSupportDialog native HTML5 form validation from HelpCenterFooter (invalid empty/email inputs vs valid draft)
-  await ev(`document.querySelector('[data-qa="help-footer-contact-support"]')?.click()`);
+  // Test ContactSupportDialog native HTML5 form validation via primary Support CTA (invalid empty/email inputs vs valid draft)
+  await ev(`document.querySelector('[data-qa="help-contact-support"]')?.click()`);
   await new Promise((r) => setTimeout(r, 200));
   const validationMatrix = await ev(`(() => {
     const form = document.querySelector('[data-qa="contact-support-form"]');
@@ -3793,8 +3795,12 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: acctTriggerCenter.x, y: acctTriggerCenter.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 250));
   const acctMenuText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
-  if (!acctMenuText.includes('Account') || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
-    throw new Error(`HelpCenter UserAccountMenu items check failed: ${acctMenuText}`);
+  const helpMenuSubCheck = await ev(`({
+    hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
+    hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
+  })`);
+  if (!helpMenuSubCheck.hasSettingsLink || !helpMenuSubCheck.hasSubLink || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
+    throw new Error(`HelpCenter UserAccountMenu items check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
   }
   await ev(`document.querySelector('[data-qa="help-signout-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
@@ -3825,7 +3831,7 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await new Promise((r) => setTimeout(r, 300));
 
-  // 2) Sidebar Account Menu -> Plan & Billing + Help & Support submenu -> Contact Support dialog
+  // 2) Sidebar Account Menu -> Unified Subscription Action + Help & Support submenu -> Contact Support dialog
   const desktopAcctCenter = await ev(`(() => {
     const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
@@ -3836,13 +3842,14 @@ async function verifyPageStructure(client, baseUrl) {
   await new Promise((r) => setTimeout(r, 250));
   const desktopAcctMenuState = await ev(`({
     text: document.querySelector('[data-qa="account-menu-content"]')?.innerText || '',
-    hasPlanLink: Boolean(document.querySelector('[data-qa="account-menu-plan-link"]')),
+    hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
+    hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
     hasHelpTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
   })`);
   if (
-    !desktopAcctMenuState.text.includes('Account') ||
+    !desktopAcctMenuState.hasSettingsLink ||
     !desktopAcctMenuState.text.includes('Settings') ||
-    !desktopAcctMenuState.hasPlanLink ||
+    !desktopAcctMenuState.hasSubLink ||
     !desktopAcctMenuState.hasHelpTrigger
   ) {
     throw new Error(`AppShell Sidebar Account dropdown missing items: ${JSON.stringify(desktopAcctMenuState)}`);
@@ -4113,19 +4120,18 @@ async function verifyPageStructure(client, baseUrl) {
     const menuItems = await ev(`(() => {
       const text = document.body.innerText;
       return {
-        hasAccountLink: text.includes('Account'),
-        hasSettingsLink: text.includes('Settings'),
-        hasPlanLink: !!document.querySelector('[data-qa="account-menu-plan-link"]') || text.includes('Plan & Billing'),
+        hasSettingsLink: !!document.querySelector('[data-qa="account-menu-settings-link"]') && text.includes('Settings'),
+        hasSubLink: !!document.querySelector('[data-qa="account-menu-subscription-link"]'),
         hasHelpTrigger: !!document.querySelector('[data-qa="account-menu-help-trigger"]'),
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`);
 
-    if (!menuItems.hasAccountLink || !menuItems.hasSettingsLink || !menuItems.hasPlanLink || !menuItems.hasHelpTrigger || !menuItems.hasSignout || menuItems.overflow) {
+    if (!menuItems.hasSettingsLink || !menuItems.hasSubLink || !menuItems.hasHelpTrigger || !menuItems.hasSignout || menuItems.overflow) {
       throw new Error(`Mobile account menu check failed: ${JSON.stringify(menuItems)}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Account/Settings/Plan & Billing/Help submenu/Sign out), zero standalone Help button.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Subscription CTA/Help submenu/Sign out), zero standalone Help button.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -4133,7 +4139,7 @@ async function verifyPageStructure(client, baseUrl) {
     await new Promise((r) => setTimeout(r, 200));
   }
 
-  // 5b. Public Mobile Header Account + Hamburger Non-Overlap & PublicMobileMenu Help Link (390px & 320px)
+  // 5b. Public Mobile Header Account + Hamburger Non-Overlap & PublicMobileMenu Help Link (logged-in vs logged-out)
   await navigateAndWait(`${baseUrl}/pricing?demo=true`);
   const pubMobAuth = await ev(`(() => {
     const acct = document.querySelector('[data-qa="public-account-trigger"]');
@@ -4143,26 +4149,34 @@ async function verifyPageStructure(client, baseUrl) {
     return {
       hasAcct: Boolean(acct),
       hasBurger: Boolean(burger),
+      hasTopHelp: Boolean(document.querySelector('[data-qa="public-desktop-help-link"]')),
       rA: rA ? { left: Math.round(rA.left), right: Math.round(rA.right) } : null,
       rB: rB ? { left: Math.round(rB.left), right: Math.round(rB.right) } : null,
       noOverlap: Boolean(rA && rB && rA.right <= rB.left + 1),
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     };
   })()`);
-  if (!pubMobAuth.hasAcct || !pubMobAuth.hasBurger || !pubMobAuth.noOverlap || pubMobAuth.overflow) {
+  if (!pubMobAuth.hasAcct || !pubMobAuth.hasBurger || pubMobAuth.hasTopHelp || !pubMobAuth.noOverlap || pubMobAuth.overflow) {
     throw new Error(`Public mobile authenticated header check failed: ${JSON.stringify(pubMobAuth)}`);
   }
   await ev(`document.querySelector('header button[aria-label="Open menu"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
+  if (await ev(`Boolean(document.querySelector('[data-qa="public-mobile-help-link"]'))`)) {
+    throw new Error('Authenticated PublicMobileMenu must omit redundant Help Center link (accessible via UserAccountMenu)');
+  }
+  await ev(`localStorage.removeItem('yueora_demo_auth')`);
+  await navigateAndWait(`${baseUrl}/pricing`);
+  await ev(`document.querySelector('header button[aria-label="Open menu"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
   const mobHelpLinkVisible = await ev(`Boolean(document.querySelector('[data-qa="public-mobile-help-link"]'))`);
-  if (!mobHelpLinkVisible) throw new Error('PublicMobileMenu missing Help & Support link [data-qa="public-mobile-help-link"]');
+  if (!mobHelpLinkVisible) throw new Error('Guest PublicMobileMenu missing Help Center link [data-qa="public-mobile-help-link"]');
   await ev(`document.querySelector('[data-qa="public-mobile-help-link"]')?.click()`);
   await new Promise((r) => setTimeout(r, 300));
   const mobHelpNav = await ev(`({
     path: window.location.pathname,
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')),
-    acctTouchHeight: Math.round(document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect()?.height || 0),
+    hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
     firstRowCols: (() => {
       const cards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
       const t0 = cards[0] ? Math.round(cards[0].getBoundingClientRect().top) : 0;
@@ -4173,10 +4187,16 @@ async function verifyPageStructure(client, baseUrl) {
     mobHelpNav.path !== '/help' ||
     !mobHelpNav.hasHelpShell ||
     mobHelpNav.hasMarketingHamburger ||
-    mobHelpNav.acctTouchHeight < 44 ||
+    !mobHelpNav.hasLoginLink ||
     mobHelpNav.firstRowCols !== 1
   ) {
     throw new Error(`PublicMobileMenu -> HelpCenterShell navigation check failed: ${JSON.stringify(mobHelpNav)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/help?demo=true`);
+  const helpMobAuthTouch = await ev(`Math.round(document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect()?.height || 0)`);
+  if (helpMobAuthTouch < 44) {
+    throw new Error(`HelpCenterHeader mobile account trigger touch height < 44px: ${helpMobAuthTouch}`);
   }
 
   // 320px Help Center & Troubleshooting overflow guard
@@ -4560,7 +4580,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-content"]'))`))) {
         throw new Error('desktop-account-menu-open dropdown failed to open');
       }
-      assertionDescription = 'Desktop Sidebar Account Menu opened with Plan & Billing and Help & Support submenu';
+      assertionDescription = 'Desktop Sidebar Account Menu opened with Settings, Subscription CTA, and Help & Support submenu';
     } else if (target.isInteraction === 'help-submenu-open') {
       const acctCoords = await ev(`(() => {
         const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]');
@@ -4631,6 +4651,23 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         throw new Error(`sidebar-free-plan state mismatch: ${JSON.stringify(freeCheck)}`);
       }
       assertionDescription = 'Free Plan Sidebar subscription area ("Free plan" + "Explore plans") captured';
+    } else if (target.isInteraction === 'checkout-free-unconfigured') {
+      await ev(`(() => {
+        const raw = window.localStorage.getItem('yueora-prototype');
+        const parsed = raw ? JSON.parse(raw) : { state: {}, version: 9 };
+        parsed.state = parsed.state || {};
+        parsed.state.subscription = {
+          ...(parsed.state.subscription || {}),
+          plan: 'free',
+          status: 'free',
+        };
+        window.localStorage.setItem('yueora-prototype', JSON.stringify(parsed));
+      })()`);
+      const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+      await S('Page.reload', { ignoreCache: true });
+      await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
+      await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+      await new Promise((r) => setTimeout(r, 500));
     }
   }
 
@@ -4744,17 +4781,34 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('settings-preferences-mobile missing Compact SegmentedControl or had horizontal overflow');
     assertionDescription = 'Preferences settings mobile renders Compact SegmentedControl with zero horizontal overflow';
-  } else if (target.name === 'checkout-payment-failure') {
-    const check = await ev(`document.body.innerText.includes('declined')`);
-    if (!check) throw new Error('checkout-payment-failure missing card declined message');
-    assertionDescription = 'Displays card declined error state';
-  } else if (target.name === 'checkout-success') {
+  } else if (target.name === 'checkout') {
     const check = await ev(`(() => {
       const text = document.body.innerText;
-      return text.includes('Subscription confirmed') || text.includes('active') || text.includes('Yueora');
+      const inputCount = document.querySelectorAll('input').length;
+      return Boolean(document.querySelector('[data-qa="checkout-unconfigured-notice"]')) && text.includes('Stripe Hosted Checkout') && inputCount === 0;
     })()`);
-    if (!check) throw new Error('checkout-success missing subscription confirmation card');
-    assertionDescription = 'Displays active subscription confirmation receipt';
+    if (!check) throw new Error('checkout missing honest Stripe Hosted Checkout unconfigured notice or unexpectedly rendered card inputs');
+    assertionDescription = 'Displays honest Stripe Hosted Checkout notice with zero card inputs';
+  } else if (target.name === 'checkout-success') {
+    const check = await ev(`(() => {
+      const lower = (document.body.innerText || '').toLowerCase();
+      return lower.includes('confirming your subscription') || lower.includes('subscription confirmed');
+    })()`);
+    if (!check) throw new Error('checkout-success missing confirmation or webhook pending state');
+    assertionDescription = 'Displays Stripe Checkout confirmation or webhook pending notice';
+  } else if (target.name === 'settings-subscription') {
+    const check = await ev(`(() => {
+      const card = document.querySelector('[data-qa="subscription-plan-card"]');
+      const bars = document.querySelector('[data-qa="subscription-usage-bars"]');
+      if (!card || !bars) return false;
+      return !/^\\s*\\//m.test(bars.innerText || '');
+    })()`);
+    if (!check) throw new Error('settings-subscription missing plan card, usage bars, or numeric score count');
+    assertionDescription = 'Displays Subscription settings with plan card, status badge, and numeric usage limits';
+  } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
+    const check = await ev(`Boolean(document.querySelector('[data-qa="billing-overview-section"]') && document.querySelector('[data-qa="billing-portal-button"]'))`);
+    if (!check) throw new Error(`${target.name} missing billing overview or Stripe Customer Portal trigger`);
+    assertionDescription = 'Displays Billing settings overview, payment summary, invoices, and Stripe Portal button';
   } else if (target.name === 'mfa-manage') {
     let mfaReady = false;
     for (let i = 0; i < 40; i++) {
@@ -4793,10 +4847,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   } else if (target.name === 'mobile-account-menu-open') {
     const check = await ev(`(() => {
       const text = document.body.innerText;
-      return text.includes('Account') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
+      return text.includes('Settings') && !!document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
     })()`);
     if (!check) throw new Error('mobile-account-menu-open missing menu contents');
-    assertionDescription = 'Mobile account menu rendered with navigation and signout options';
+    assertionDescription = 'Mobile account menu rendered with Settings, Subscription CTA, Help submenu, and Sign out';
   } else if (target.name === 'mobile-search-open') {
     const check = await ev(`(() => {
       const dlg = document.querySelector('[role="dialog"]');
@@ -4841,7 +4895,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
 
   if (target.isInteraction === 'sidebar-collapsed') {
     await ev(`window.localStorage.removeItem('yueora_sidebar_collapsed')`);
-  } else if (target.isInteraction === 'sidebar-free-plan') {
+  } else if (target.isInteraction === 'sidebar-free-plan' || target.isInteraction === 'checkout-free-unconfigured') {
     await ev(`window.localStorage.removeItem('yueora-prototype')`);
   }
 

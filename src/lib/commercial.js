@@ -73,71 +73,6 @@ export function readCheckoutQuery(search, plans) {
   return { planId, interval, plan, reason: null };
 }
 
-/** A long, clearly-fake confirmation reference for the demo journey. */
-export function demoReference() {
-  const stamp = Date.now().toString(36).toUpperCase().slice(-6);
-  return `YUE-${stamp}`;
-}
-
-export function addBillingPeriod(date, interval) {
-  const next = new Date(date);
-  if (interval === 'yearly') next.setFullYear(next.getFullYear() + 1);
-  else next.setMonth(next.getMonth() + 1);
-  return next;
-}
-
-export function formatDate(date) {
-  return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-/**
- * Canonical checkout state mutation for completing a demo purchase.
- * Pure state transition function consumed by prototypeStore completeDemoCheckout.
- */
-export function applyDemoCheckout(state, { planId, interval, sessionKey }) {
-  const plan = state.plans?.[planId];
-  if (!plan || planId === 'free') return state;
-  if (state.checkout?.sessionKey === sessionKey) return state;
-
-  const now = new Date();
-  const amount = planPrice(plan, interval);
-  const reference = demoReference();
-  const renewal = formatDate(addBillingPeriod(now, interval));
-
-  return {
-    ...state,
-    subscription: {
-      ...state.subscription,
-      plan: planId,
-      status: 'active',
-      billingInterval: interval,
-      renewal,
-      cancelAt: null,
-      pendingPlan: null,
-    },
-    billingHistory: [
-      {
-        id: `demo-${Date.now()}`,
-        date: formatDate(now),
-        amount: `$${amount}.00`,
-        plan: `${plan.name} ${interval === 'yearly' ? 'yearly' : 'monthly'}`,
-        invoice: reference,
-        demo: true,
-      },
-      ...(state.billingHistory || []),
-    ],
-    checkout: {
-      status: 'complete',
-      reference,
-      planId,
-      interval,
-      amount,
-      completedAt: now.toISOString(),
-      sessionKey,
-    },
-  };
-}
-
 /**
  * Production Zustand persistence migration logic (v8 -> v9+).
  * Pure state transition function consumed by prototypeStore persist.migrate.
@@ -188,6 +123,13 @@ export function migratePrototypeState(persistedState, version) {
   if (!merged.preflight) merged.preflight = { modelReady: false, micGranted: false, midiConnected: false, cameraGranted: false };
   if (merged.subscription && merged.subscription.renewal === 'Sep 15, 2026') {
     merged.subscription.renewal = 'Nov 15, 2026';
+  }
+  // Remove any legacy local mock card / client-crafted fake invoice records from persisted state
+  if (merged.subscription && merged.subscription.payment) {
+    merged.subscription.payment = null;
+  }
+  if (Array.isArray(merged.billingHistory)) {
+    merged.billingHistory = merged.billingHistory.filter((item) => !item?.demo && !String(item?.invoice || '').startsWith('YUE-2026-'));
   }
   if (Array.isArray(merged.scores)) {
     merged.scores = merged.scores.map((s) => {

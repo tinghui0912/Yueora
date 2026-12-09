@@ -4,6 +4,7 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Button } from '@/components/ui/button';
+import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
 import {
   Dialog,
   DialogContent,
@@ -14,9 +15,18 @@ import {
 
 const SUPPORT_EMAIL = 'support@yueora.com';
 
+export const SUPPORT_TOPICS = /** @type {const} */ ([
+  'Account',
+  'Subscription & Billing',
+  'Score Import',
+  'Recognition Issues',
+  'Practice',
+  'Other',
+]);
+
 /**
- * ContactSupportDialog — Deduplicated modal for product support and issue reporting.
- * Provides a truthful email delivery mechanism rather than simulating backend ticket ingestion.
+ * ContactSupportDialog — Single global modal for product support and issue reporting.
+ * Provides preset topic shortcuts plus free-text subject prefill and truthful email draft delivery.
  */
 export default function ContactSupportDialog({
   open,
@@ -74,7 +84,7 @@ export default function ContactSupportDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent className="max-w-md" data-qa="contact-support-dialog">
         <DialogHeader>
           <DialogTitle>Contact support</DialogTitle>
         </DialogHeader>
@@ -108,13 +118,24 @@ export default function ContactSupportDialog({
           </>
         ) : (
           <form onSubmit={handleSubmit} className="space-y-3" data-qa="contact-support-form">
-            <div className="space-y-1.5">
+            <div className="space-y-2">
               <Label htmlFor="support-topic">Topic</Label>
+              <FilterTabs aria-label="Common support topics" data-qa="support-topic-presets">
+                {SUPPORT_TOPICS.map((preset) => (
+                  <FilterTab
+                    key={preset}
+                    active={topic === preset}
+                    onClick={() => setTopic(preset)}
+                  >
+                    {preset}
+                  </FilterTab>
+                ))}
+              </FilterTabs>
               <Input
                 id="support-topic"
                 value={topic}
                 onChange={(e) => setTopic(e.target.value)}
-                placeholder="What’s this about?"
+                placeholder="Choose a topic above or describe briefly"
                 required
               />
             </div>

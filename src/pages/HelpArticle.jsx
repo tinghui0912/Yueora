@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, ThumbsUp, ThumbsDown, LifeBuoy, Flag } from 'lucide-react';
+import { ChevronRight, ThumbsUp, ThumbsDown, LifeBuoy } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
 import { getHelpContentType, getHelpContentTypeMeta } from '@/lib/help';
 import { Button } from '@/components/ui/button';
@@ -12,7 +12,7 @@ import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { Separator } from '@/components/ui/separator';
-import ContactSupportDialog from '@/components/help/ContactSupportDialog';
+import { useSupportDialog } from '@/components/help/SupportDialogContext';
 
 function renderStepContent(item) {
   if (typeof item === 'string') {
@@ -30,37 +30,25 @@ export default function HelpArticle() {
   const { slug } = useParams();
   const article = getHelpArticle(slug);
   const [feedbackBySlug, setFeedbackBySlug] = useState({});
-  const [supportOpen, setSupportOpen] = useState(false);
-  const [supportTopic, setSupportTopic] = useState('');
+  const { openContactSupport } = useSupportDialog();
 
   const feedback = feedbackBySlug[slug] || null;
   const setFeedback = (val) => {
     setFeedbackBySlug((prev) => ({ ...prev, [slug]: val }));
   };
 
-  const openContact = (topic = '') => {
-    setSupportTopic(topic);
-    setSupportOpen(true);
-  };
-
   if (!article) {
     return (
-      <HelpCenterShell onContactSupport={() => openContact()}>
+      <HelpCenterShell>
         <AppPage size="form" className="py-16 text-center">
           <h1 className="type-section-title text-ink-primary">Article not found</h1>
           <p className="mt-1.5 type-body-small text-ink-secondary">
             The help article you opened could not be found.
           </p>
           <Link to="/help" className="mt-4 inline-block type-body-small font-medium text-brand hover:underline">
-            Back to Help &amp; Support
+            Back to Help Center
           </Link>
         </AppPage>
-
-        <ContactSupportDialog
-          open={supportOpen}
-          onOpenChange={setSupportOpen}
-          defaultTopic={supportTopic}
-        />
       </HelpCenterShell>
     );
   }
@@ -74,10 +62,10 @@ export default function HelpArticle() {
   const hasFixes = Array.isArray(article.fixes) && article.fixes.length > 0;
 
   return (
-    <HelpCenterShell onContactSupport={() => openContact()}>
+    <HelpCenterShell>
       <AppPage size="form" className="pb-14" data-qa="help-article-page">
         <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5 type-body-small text-ink-tertiary">
-          <Link to="/help" className="hover:text-ink-primary">Help &amp; Support</Link>
+          <Link to="/help" className="hover:text-ink-primary">Help Center</Link>
           <ChevronRight aria-hidden="true" className="icon-xs shrink-0" />
           <Link
             to={`/help?topic=${encodeURIComponent(article.category)}`}
@@ -147,22 +135,6 @@ export default function HelpArticle() {
                   </ul>
                 </Notice>
               )}
-
-              <Notice tone="muted" padding="md" data-qa="help-ts-escalation">
-                <p className="type-subsection text-ink-primary">Still not working?</p>
-                <p className="mt-1 type-body-small text-ink-secondary">
-                  If these checks did not resolve the issue, reach out with what happened and which browser or score format you used.
-                </p>
-                <Button
-                  intent="secondary"
-                  size="sm"
-                  className="mt-3"
-                  onClick={() => openContact(`Troubleshooting: ${article.title}`)}
-                >
-                  <LifeBuoy aria-hidden="true" />
-                  <span>Contact support</span>
-                </Button>
-              </Notice>
             </>
           ) : (
             <>
@@ -247,57 +219,61 @@ export default function HelpArticle() {
         )}
 
         <Surface className="mt-8" padding="md" data-qa="help-article-feedback">
-          <p className="type-body-small font-medium text-ink-primary">Was this helpful?</p>
-          <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Button
-              intent={feedback === 'up' ? 'primary' : 'secondary'}
-              size="sm"
-              aria-pressed={feedback === 'up'}
-              onClick={() => setFeedback('up')}
-              data-qa="help-feedback-yes"
-            >
-              <ThumbsUp aria-hidden="true" />
-              <span>Yes</span>
-            </Button>
-            <Button
-              intent={feedback === 'down' ? 'primary' : 'secondary'}
-              size="sm"
-              aria-pressed={feedback === 'down'}
-              onClick={() => setFeedback('down')}
-              data-qa="help-feedback-no"
-            >
-              <ThumbsDown aria-hidden="true" />
-              <span>No</span>
-            </Button>
-            {feedback && (
-              <span role="status" className="type-body-small text-ink-tertiary" data-qa="help-feedback-status">
-                Thanks — feedback is noted for this session.
-              </span>
-            )}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button intent="secondary" size="sm" onClick={() => openContact()} data-qa="help-article-contact">
-              <LifeBuoy aria-hidden="true" />
-              <span>Contact support</span>
-            </Button>
-            <Button
-              intent="quiet"
-              size="sm"
-              onClick={() => openContact(`Problem report: ${article.title}`)}
-              data-qa="help-article-report"
-            >
-              <Flag aria-hidden="true" />
-              <span>Report a problem</span>
-            </Button>
+          <div className="space-y-5">
+            <div>
+              <p className="type-body-small font-medium text-ink-primary">Was this helpful?</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <Button
+                  intent={feedback === 'up' ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={feedback === 'up'}
+                  onClick={() => setFeedback('up')}
+                  data-qa="help-feedback-yes"
+                >
+                  <ThumbsUp aria-hidden="true" />
+                  <span>Yes</span>
+                </Button>
+                <Button
+                  intent={feedback === 'down' ? 'primary' : 'secondary'}
+                  size="sm"
+                  aria-pressed={feedback === 'down'}
+                  onClick={() => setFeedback('down')}
+                  data-qa="help-feedback-no"
+                >
+                  <ThumbsDown aria-hidden="true" />
+                  <span>No</span>
+                </Button>
+                {feedback && (
+                  <span role="status" className="type-body-small text-ink-tertiary" data-qa="help-feedback-status">
+                    Thanks — feedback is noted for this session.
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <Separator />
+
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+              <div>
+                <p className="type-subsection text-ink-primary">Still need help?</p>
+                <p className="mt-0.5 type-body-small text-ink-secondary">
+                  Our team is here to help.
+                </p>
+              </div>
+              <Button
+                intent="secondary"
+                size="sm"
+                className="shrink-0 self-start sm:self-auto"
+                onClick={() => openContactSupport(article.title)}
+                data-qa="help-article-contact"
+              >
+                <LifeBuoy aria-hidden="true" />
+                <span>Contact Support</span>
+              </Button>
+            </div>
           </div>
         </Surface>
       </AppPage>
-
-      <ContactSupportDialog
-        open={supportOpen}
-        onOpenChange={setSupportOpen}
-        defaultTopic={supportTopic}
-      />
     </HelpCenterShell>
   );
 }

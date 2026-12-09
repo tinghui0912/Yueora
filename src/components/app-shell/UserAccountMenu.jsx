@@ -1,7 +1,5 @@
-import { useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
-  User,
   Settings as SettingsIcon,
   CreditCard,
   HelpCircle,
@@ -28,15 +26,19 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from '@/components/ui/tooltip';
-import ContactSupportDialog from '@/components/help/ContactSupportDialog';
+import { useSupportDialog } from '@/components/help/SupportDialogContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
+import {
+  normalizeSubscription,
+  getSubscriptionAction,
+  getSidebarSubscriptionSummary,
+} from '@/lib/commercialEntitlements';
 
 /**
  * UserAccountMenu — Unified Avatar dropdown shared across Desktop Sidebar,
  * Mobile Header, PublicHeader, and HelpCenterHeader.
- * Hosts account identity & real plan status, Settings & Plan & Billing routes,
- * Help & Support submenu (Help Center + Contact Support), and auth session action.
+ * Hosts account identity & real plan status, unified Settings & Subscription routes,
+ * context-aware Help & Support submenu (Help Center + Contact Support), and auth action.
  *
  * @param {{
  *   user?: { full_name?: string, email?: string } | null,
@@ -45,6 +47,7 @@ import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
  *   plans?: Record<string, any> | null,
  *   subscriptionLoading?: boolean,
  *   isAuthenticated?: boolean,
+ *   context?: 'app' | 'public' | 'help',
  *   logout?: () => void,
  *   onContactSupport?: () => void,
  *   variant?: 'avatar' | 'sidebar',
@@ -64,6 +67,7 @@ export default function UserAccountMenu({
   plans: plansProp = undefined,
   subscriptionLoading = false,
   isAuthenticated: isAuthenticatedProp = undefined,
+  context = 'app',
   logout,
   onContactSupport = undefined,
   variant = 'avatar',
@@ -77,11 +81,15 @@ export default function UserAccountMenu({
 }) {
   const storeSubscription = usePrototypeStore((s) => s.subscription);
   const storePlans = usePrototypeStore((s) => s.plans);
-  const [fallbackSupportOpen, setFallbackSupportOpen] = useState(false);
+  const { openContactSupport } = useSupportDialog();
 
   const authed = typeof isAuthenticatedProp === 'boolean' ? isAuthenticatedProp : Boolean(user);
   const subscription = subscriptionProp !== undefined ? subscriptionProp : storeSubscription;
   const plans = plansProp !== undefined ? plansProp : storePlans;
+  const normalizedSub = normalizeSubscription(subscription, plans, {
+    isLoading: subscriptionLoading,
+  });
+  const subscriptionAction = getSubscriptionAction(normalizedSub, 'menu');
   const subSummary = getSidebarSubscriptionSummary(subscription, plans, {
     isLoading: subscriptionLoading,
   });
@@ -99,7 +107,7 @@ export default function UserAccountMenu({
       onContactSupport();
       return;
     }
-    setFallbackSupportOpen(true);
+    openContactSupport();
   };
 
   const triggerEl =
@@ -195,27 +203,27 @@ export default function UserAccountMenu({
           {authed ? (
             <>
               <DropdownMenuItem asChild>
-                <NavLink to="/settings/account" className="flex items-center gap-2 cursor-pointer">
-                  <User className="icon-xs" />
-                  <span>Account</span>
-                </NavLink>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <NavLink to="/settings" end className="flex items-center gap-2 cursor-pointer">
+                <NavLink
+                  to="/settings/account"
+                  data-qa="account-menu-settings-link"
+                  className="flex items-center gap-2 cursor-pointer"
+                >
                   <SettingsIcon className="icon-xs" />
                   <span>Settings</span>
                 </NavLink>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <NavLink
-                  to="/settings/plan"
-                  data-qa="account-menu-plan-link"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <CreditCard className="icon-xs" />
-                  <span>Plan &amp; Billing</span>
-                </NavLink>
-              </DropdownMenuItem>
+              {subscriptionAction.label && subscriptionAction.to && (
+                <DropdownMenuItem asChild>
+                  <NavLink
+                    to={subscriptionAction.to}
+                    data-qa="account-menu-subscription-link"
+                    className="flex items-center gap-2 cursor-pointer"
+                  >
+                    <CreditCard className="icon-xs" />
+                    <span>{subscriptionAction.label}</span>
+                  </NavLink>
+                </DropdownMenuItem>
+              )}
             </>
           ) : (
             <DropdownMenuItem asChild>
@@ -237,16 +245,18 @@ export default function UserAccountMenu({
               <span>Help &amp; Support</span>
             </DropdownMenuSubTrigger>
             <DropdownMenuSubContent className="w-48 max-w-[calc(100vw-1rem)]">
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/help"
-                  data-qa="account-menu-help-link"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <BookOpen className="icon-xs" />
-                  <span>Help Center</span>
-                </Link>
-              </DropdownMenuItem>
+              {context !== 'help' && (
+                <DropdownMenuItem asChild>
+                  <Link
+                    to="/help"
+                    data-qa="account-menu-help-link"
+                    className="flex items-center gap-2 cursor-pointer"
+                  >
+                    <BookOpen className="icon-xs" />
+                    <span>Help Center</span>
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 onSelect={handleOpenSupport}
                 data-qa="account-menu-contact-support"
@@ -274,13 +284,6 @@ export default function UserAccountMenu({
           )}
         </DropdownMenuContent>
       </DropdownMenu>
-
-      {typeof onContactSupport !== 'function' && (
-        <ContactSupportDialog
-          open={fallbackSupportOpen}
-          onOpenChange={setFallbackSupportOpen}
-        />
-      )}
     </>
   );
 }

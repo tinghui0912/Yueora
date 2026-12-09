@@ -11,14 +11,7 @@ import {
   plans as seedPlans,
   billingHistory as seedBillingHistory,
 } from '@/lib/mockData';
-import {
-  addBillingPeriod,
-  demoReference,
-  formatDate,
-  planPrice,
-  applyDemoCheckout,
-  migratePrototypeState,
-} from '@/lib/commercial';
+import { migratePrototypeState } from '@/lib/commercial';
 import {
   getScoreQuota,
   getImportQuota,
@@ -229,7 +222,7 @@ const subscriptionSeed = {
   renewal: 'Nov 15, 2026',
   cancelAt: null,
   pendingPlan: null,
-  payment: { brand: 'Visa', last4: '4242', expMonth: '08', expYear: '29' },
+  payment: null,
   usage: { scores: 8, imports: 14, storage: '1.2 GB' },
 };
 
@@ -1486,11 +1479,6 @@ export const usePrototypeStore = create(
           subscription: { ...st.subscription, status: 'cancelling', cancelAt: st.subscription.renewal, pendingPlan: 'free' },
         })),
 
-      // Canonical path to complete a demo purchase for paid plans (Plus, Pro).
-      // sessionKey makes repeat clicks on the same checkout a no-op.
-      completeDemoCheckout: ({ planId, interval, sessionKey }) =>
-        set((st) => applyDemoCheckout(st, { planId, interval, sessionKey })),
-
       // ---- Account actions ----
       setAvatar: (avatar) => set((st) => ({ account: { ...st.account, avatar } })),
       setDisplayName: (displayName) => set((st) => ({ account: { ...st.account, displayName } })),
@@ -1596,13 +1584,6 @@ export const usePrototypeStore = create(
           account: {
             ...st.account,
             mfa: { ...st.account.mfa, [method]: enabled, ...extra },
-          },
-        })),
-      updatePaymentMethod: (card) =>
-        set((st) => ({
-          subscription: {
-            ...st.subscription,
-            payment: { ...st.subscription.payment, ...card },
           },
         })),
 

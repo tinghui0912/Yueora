@@ -6,7 +6,6 @@ import MobileNav from './MobileNav';
 import SearchPalette from './SearchPalette';
 import NotificationsPopover from './NotificationsPopover';
 import UserAccountMenu from './UserAccountMenu';
-import ContactSupportDialog from '@/components/help/ContactSupportDialog';
 import Logo from '@/components/brand/Logo';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
@@ -29,7 +28,6 @@ export default function AppShell() {
   const subscription = usePrototypeStore((s) => s.subscription);
   const plans = usePrototypeStore((s) => s.plans);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [supportOpen, setSupportOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialSidebarCollapsed);
 
   const toggleSidebarCollapsed = () => {
@@ -78,6 +76,7 @@ export default function AppShell() {
           />
 
           <UserAccountMenu
+            context="app"
             side="bottom"
             align="end"
             user={user}
@@ -86,7 +85,6 @@ export default function AppShell() {
             plans={plans}
             isAuthenticated={isAuthenticated}
             logout={logout}
-            onContactSupport={() => setSupportOpen(true)}
             testId="mobile-account-trigger"
             signOutTestId="mobile-signout-button"
           />
@@ -107,7 +105,6 @@ export default function AppShell() {
             collapsed={sidebarCollapsed}
             onToggleCollapse={toggleSidebarCollapsed}
             onOpenSearch={() => setSearchOpen(true)}
-            onContactSupport={() => setSupportOpen(true)}
           />
         </aside>
 
@@ -123,7 +120,6 @@ export default function AppShell() {
 
       <MobileNav />
       <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
-      <ContactSupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
     </div>
   );
 }

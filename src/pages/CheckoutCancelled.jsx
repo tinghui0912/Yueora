@@ -5,7 +5,7 @@ import StateMessage from '@/components/patterns/StateMessage';
 
 /**
  * CheckoutCancelled — leaving checkout is not the same as cancelling a
- * subscription. Nothing was recorded and the plan is untouched.
+ * subscription. Nothing was charged and the plan is untouched.
  */
 export default function CheckoutCancelled() {
   return (
@@ -14,12 +14,19 @@ export default function CheckoutCancelled() {
         icon={Info}
         title="Checkout cancelled"
         description="No payment was made and your subscription has not changed."
-        secondaryAction={<Button intent="secondary" asChild><Link to="/settings/plan">Plan &amp; billing</Link></Button>}
-        primaryAction={<Button asChild><Link to="/pricing">Return to Pricing</Link></Button>}
+        secondaryAction={
+          <Button intent="secondary" size="md" asChild>
+            <Link to="/settings/subscription">Subscription</Link>
+          </Button>
+        }
+        primaryAction={
+          <Button intent="primary" size="md" asChild>
+            <Link to="/pricing">Return to Pricing</Link>
+          </Button>
+        }
       />
       <p className="mx-auto max-w-md text-center type-metadata text-ink-tertiary">
-        Cancelling a checkout is different from cancelling a subscription. If you already have Pro, it is still
-        active — manage it from Plan &amp; billing at any time.
+        Cancelling a checkout does not cancel an existing subscription — manage your active plan anytime from Subscription settings.
       </p>
     </div>
   );
