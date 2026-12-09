@@ -309,6 +309,7 @@ const TARGETS = [
   { name: 'plans-cancelling', category: 'DEV Demo', path: '/plans?state=cancel_at_period_end&demo=true', w: 1440, h: 900 },
   { name: 'plans-change-confirm', category: 'Interaction', path: '/plans?state=free&demo=true', w: 1440, h: 900, isInteraction: 'plans-change-confirm' },
   { name: 'plans-mobile', category: 'DEV Demo', path: '/plans?state=free&demo=true', w: 390, h: 844 },
+  { name: 'pricing-auth', category: 'DEV Demo', path: '/pricing?demo=true', w: 1440, h: 900 },
   { name: 'pricing-mobile', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'settings-billing', category: 'DEV Demo', path: '/settings/billing?demo=true', w: 1440, h: 900 },
   { name: 'settings-billing-sample', category: 'DEV Demo', path: '/settings/billing?fixture=sample&demo=true', w: 1440, h: 900 },
@@ -4864,10 +4865,35 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
       const page = document.querySelector('[data-qa="plans-page"]');
       const wideMatch = Boolean(page && page.className.includes('max-w-page-wide'));
-      return noOverflow && noCurrentSummary && noBillingButton && noCompareCopy && wideMatch && Boolean(grid);
+      const transitionCheck = target.name === 'plans-pro'
+        ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
+           document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Switch to Plus' &&
+           document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Current plan')
+        : target.name === 'plans-plus'
+          ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
+             document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro')
+          : target.name === 'plans-free'
+            ? (document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Upgrade to Plus' &&
+               document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro')
+            : true;
+      return noOverflow && noCurrentSummary && noBillingButton && noCompareCopy && wideMatch && transitionCheck && Boolean(grid);
     })()`);
-    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, removed summary/billing/copy assertions, or had horizontal overflow`);
-    assertionDescription = `Displays wide-layout ${target.name} cleanly without Compare plans copy or Current plan card`;
+    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, transition CTA labels, or had horizontal overflow`);
+    assertionDescription = `Displays wide-layout ${target.name} cleanly with Upgrade to / Switch to CTAs`;
+  } else if (target.name === 'pricing-auth') {
+    const check = await ev(`(() => {
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const bodyText = document.body?.innerText || '';
+      const noHelperNote = !bodyText.includes('Review change details in Plans.') && !bodyText.includes('View your plan');
+      const freeCta = document.querySelector('[data-qa="pricing-auth-cta-free"]')?.textContent?.trim();
+      const plusCta = document.querySelector('[data-qa="pricing-auth-cta-plus"]')?.textContent?.trim();
+      const proBtn = document.querySelector('[data-qa="pricing-current-plan-pro"]');
+      const proCta = proBtn?.textContent?.trim();
+      const proDisabled = Boolean(proBtn && proBtn.hasAttribute('disabled'));
+      return noOverflow && noHelperNote && freeCta === 'Switch to Free' && plusCta === 'Switch to Plus' && proCta === 'Current plan' && proDisabled;
+    })()`);
+    if (!check) throw new Error('pricing-auth failed signed-in Pro transition CTA assertions (Switch to Free / Switch to Plus / Current plan disabled)');
+    assertionDescription = 'Signed-in Pro Pricing page displays Switch to Free, Switch to Plus, and disabled Current plan cleanly';
   } else if (target.name === 'pricing-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;

@@ -16,7 +16,7 @@
 All tier names, prices, intervals, features, and quotas originate from `mockData.js` `plans`, consumed through:
 
 - `buildPlanCatalog(plans)`: produces normalized catalog entries `{ planId, id, name, description, eyebrow, badge, price: { monthly, yearly }, currency: 'USD', billingIntervals, features, entitlements, usageLimits, displayOrder, availability }`. If pricing metadata is missing or invalid, marks `availability: 'unavailable'` rather than inventing `$0`.
-- `determinePlanTransition(targetPlanId, targetInterval, normalizedSub, catalog)`: derives `{ actionType, ctaLabel, isCurrent, canTransition, requiresCheckout }` using `displayOrder` and subscription lifecycle state (never alphabetical name ordering), blocking duplicate purchases of an already-active plan.
+- `determinePlanTransition(targetPlanId, targetInterval, normalizedSub, catalog)`: derives `{ actionType, ctaLabel, isCurrent, canTransition, requiresCheckout }` using `displayOrder` and subscription lifecycle state (never alphabetical name ordering), returning `Upgrade to ...` for higher tiers, `Switch to ...` for lower tiers (`Switch to Plus`, `Switch to Free`), and blocking duplicate purchases of an already-active plan.
 
 ---
 
@@ -24,12 +24,13 @@ All tier names, prices, intervals, features, and quotas originate from `mockData
 
 ### `/pricing` CTA Rules (`PublicShell`)
 - Unregistered / Logged-out -> `Get started` (`/register?returnTo=%2Fplans`) + `Sign in` (`/login?returnTo=%2Fplans`).
-- Authenticated Free -> `View plans / Upgrade` -> `/plans` (never straight to `/checkout`).
-- Authenticated Plus / Pro -> `View your plan` / `View plans` -> `/plans`.
+- Authenticated Free -> `Current plan` (Free) / `Upgrade to Plus` / `Upgrade to Pro` -> `/plans` (never straight to `/checkout`).
+- Authenticated Plus -> `Switch to Free` / `Current plan` (Plus) / `Upgrade to Pro` -> `/plans`.
+- Authenticated Pro -> `Switch to Free` / `Switch to Plus` / `Current plan` (Pro) -> `/plans`.
 
-### `/plans` Upgrade / Downgrade Confirmation Flow (`AppShell`)
+### `/plans` Upgrade / Switch Confirmation Flow (`AppShell`)
 1. Toggle Monthly / Yearly interval and compare plans in the catalog grid (active tier is marked `Current plan`; `/settings/subscription` owns detailed current plan status and quota usage).
-2. Select target tier (`Upgrade to Plus`, `Upgrade to Pro`, `Switch to Plus`, `Downgrade to Free`).
+2. Select target tier (`Upgrade to Plus`, `Upgrade to Pro`, `Switch to Plus`, `Switch to Free`).
 3. Review **Plan Change Summary** (`Current Plan -> Target Plan`, rate, interval, price difference, live server quote via `getPlanChangeQuote` or honest `not_configured` notice regarding proration/taxes/effective timing).
 4. Continue via **Continue to checkout** (`/checkout?plan=...&interval=...`) for new paid subscriptions, or `requestSubscriptionChange` when connected to server Stripe billing.
 

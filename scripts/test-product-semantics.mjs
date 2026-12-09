@@ -1000,12 +1000,17 @@ assert(
   pricingPageCode.includes('Pricing FAQ') &&
   pricingPageCode.includes('Are refunds available?') &&
   pricingPageCode.includes('PlanComparisonTable') &&
+  pricingPageCode.includes('determinePlanTransition') &&
   pricingPageCode.includes('/plans') &&
   !pricingPageCode.includes('checkoutPath(') &&
+  !pricingPageCode.includes('Downgrade to Free') &&
+  !pricingPageCode.includes('Review change details in Plans.') &&
+  !pricingPageCode.includes('View your plan') &&
   plansPageCode.includes('size="wide"') &&
   plansPageCode.includes('Choose your plan') &&
   plansPageCode.includes('Continue to checkout') &&
   plansPageCode.includes('getPlanChangeQuote') &&
+  !plansPageCode.includes('Downgrade to Free') &&
   !plansPageCode.includes('Compare plans') &&
   !plansPageCode.includes('Select a tier to review changes before continuing.') &&
   !plansPageCode.includes('plans-current-summary') &&

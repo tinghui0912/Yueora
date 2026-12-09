@@ -122,7 +122,7 @@ export function buildPlanCatalog(customPlans = canonicalPlans) {
 }
 
 /**
- * Determines purchase eligibility and Upgrade / Switch / Downgrade action from catalog displayOrder
+ * Determines purchase eligibility and Upgrade / Switch action from catalog displayOrder
  * and normalized subscription state (never from alphabetical sorting).
  *
  * @param {string} targetPlanId
@@ -227,16 +227,6 @@ export function determinePlanTransition(
     return {
       actionType: 'upgrade',
       ctaLabel: `Upgrade to ${targetEntry.name}`,
-      isCurrent: false,
-      canTransition: true,
-      requiresCheckout: false,
-    };
-  }
-
-  if (targetPlanId === 'free') {
-    return {
-      actionType: 'downgrade',
-      ctaLabel: 'Downgrade to Free',
       isCurrent: false,
       canTransition: true,
       requiresCheckout: false,

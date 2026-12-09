@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
+import { Check } from 'lucide-react';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   buildPlanCatalog,
+  determinePlanTransition,
   formatPrice,
   intervalNoun,
   monthlyEquivalent,
@@ -78,44 +79,56 @@ const pricingFaqs = [
 /**
  * @returns {{
  *   label: string,
- *   to: string,
- *   secondaryNote: string,
+ *   to: string | null,
+ *   secondaryNote: string | null,
  *   intent: 'primary' | 'secondary',
+ *   disabled: boolean,
  *   qa: string,
  * }}
  */
-function getPublicCardCta(item, { isAuthenticated, normSub }) {
+function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog }) {
   if (!isAuthenticated) {
     return {
       label: 'Get started',
       to: `/register?returnTo=${encodeURIComponent('/plans')}`,
       secondaryNote: 'Or sign in to manage your existing plan.',
       intent: item.planId === 'plus' ? 'primary' : 'secondary',
+      disabled: false,
       qa: `pricing-guest-cta-${item.planId}`,
     };
   }
 
-  const isCurrentTier =
-    normSub.isAvailable &&
-    normSub.planId === item.planId &&
-    (normSub.status === 'free' || normSub.hasPaidAccess);
+  const transition = determinePlanTransition(item.planId, interval, normSub, catalog);
 
-  if (isCurrentTier && normSub.planId !== 'free') {
+  if (transition.isCurrent) {
     return {
-      label: 'View your plan',
-      to: '/plans',
-      secondaryNote: 'Current plan',
+      label: 'Current plan',
+      to: null,
+      secondaryNote: null,
       intent: 'secondary',
-      qa: `pricing-view-your-plan-${item.planId}`,
+      disabled: true,
+      qa: `pricing-current-plan-${item.planId}`,
     };
   }
 
-  if (normSub.status === 'free') {
+  if (transition.actionType === 'upgrade') {
     return {
-      label: item.planId === 'free' ? 'View your plan' : 'View plans / Upgrade',
+      label: transition.ctaLabel,
       to: '/plans',
-      secondaryNote: item.planId === 'free' ? 'Current plan' : 'Review details before checkout.',
-      intent: item.planId === 'plus' ? 'primary' : 'secondary',
+      secondaryNote: null,
+      intent: item.planId === 'plus' || normSub.planId === 'plus' ? 'primary' : 'secondary',
+      disabled: false,
+      qa: `pricing-auth-cta-${item.planId}`,
+    };
+  }
+
+  if (transition.actionType === 'switch' || transition.actionType === 'choose') {
+    return {
+      label: transition.ctaLabel,
+      to: '/plans',
+      secondaryNote: null,
+      intent: 'secondary',
+      disabled: false,
       qa: `pricing-auth-cta-${item.planId}`,
     };
   }
@@ -123,8 +136,9 @@ function getPublicCardCta(item, { isAuthenticated, normSub }) {
   return {
     label: 'View plans',
     to: '/plans',
-    secondaryNote: 'Compare or change plan in Plans.',
+    secondaryNote: null,
     intent: 'secondary',
+    disabled: false,
     qa: `pricing-auth-cta-${item.planId}`,
   };
 }
@@ -178,7 +192,7 @@ export default function Pricing() {
         <section className="pb-20 md:pb-24">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             {catalog.map((item, idx) => {
-              const cta = getPublicCardCta(item, { isAuthenticated, normSub });
+              const cta = getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog });
               const displayPrice =
                 item.availability === 'available'
                   ? yearly
@@ -248,15 +262,28 @@ export default function Pricing() {
                     </div>
 
                     <div className="mt-8">
-                      <Button asChild intent={cta.intent} size="xl" className="w-full">
-                        <Link to={cta.to} data-qa={cta.qa}>
-                          <span>{cta.label}</span>
-                          <ArrowRight className="w-4 h-4" />
-                        </Link>
-                      </Button>
-                      <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                        {cta.secondaryNote}
-                      </p>
+                      {cta.disabled || !cta.to ? (
+                        <Button
+                          intent="secondary"
+                          size="xl"
+                          disabled
+                          className="w-full"
+                          data-qa={cta.qa}
+                        >
+                          {cta.label}
+                        </Button>
+                      ) : (
+                        <Button asChild intent={cta.intent} size="xl" className="w-full">
+                          <Link to={cta.to} data-qa={cta.qa}>
+                            <span>{cta.label}</span>
+                          </Link>
+                        </Button>
+                      )}
+                      {cta.secondaryNote && (
+                        <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                          {cta.secondaryNote}
+                        </p>
+                      )}
                     </div>
                   </Surface>
                 </Reveal>
