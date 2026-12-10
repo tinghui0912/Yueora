@@ -269,6 +269,8 @@ const TARGETS = [
   { name: 'pricing-1024', category: 'Public', path: '/pricing', w: 1024, h: 768 },
   { name: 'pricing-390', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'about-1440', category: 'Public', path: '/about', w: 1440, h: 900 },
+  { name: 'legal-terms', category: 'Public', path: '/legal/terms', w: 1440, h: 900 },
+  { name: 'legal-copyright', category: 'Public', path: '/legal/copyright', w: 1440, h: 900 },
   { name: 'help-1440', category: 'Public', path: '/help', w: 1440, h: 900 },
   { name: 'help-1280', category: 'Public', path: '/help', w: 1280, h: 800 },
   { name: 'help-1024', category: 'Public', path: '/help', w: 1024, h: 768 },
@@ -3891,6 +3893,68 @@ async function verifyPageStructure(client, baseUrl) {
   if (!(await ev(`Boolean(document.querySelector('[data-qa="support-detail-forbidden"]'))`))) {
     throw new Error('Unauthorized support request detail check did not render access restricted message');
   }
+
+  // Verify PublicFooter 4-column IA and Legal consolidation (/legal/acceptable-use redirect -> /legal/terms#acceptable-use)
+  await navigateAndWait(`${baseUrl}/`);
+  const footerCheck = await ev(`(() => {
+    const nav = document.querySelector('[data-qa="public-footer-nav"]');
+    const headings = Array.from(nav ? nav.querySelectorAll(':scope > div > p') : []).map((el) => el.textContent?.trim());
+    const hrefs = Array.from(nav ? nav.querySelectorAll('a') : []).map((a) => a.getAttribute('href'));
+    const text = nav?.innerText || '';
+    return {
+      headings,
+      hrefs,
+      aboutCount: hrefs.filter((h) => h === '/about').length,
+      hasAcceptableUse: text.includes('Acceptable Use') || hrefs.includes('/legal/acceptable-use'),
+      hasCopyrightLink: text.includes('Copyright & Takedown') && hrefs.includes('/legal/copyright'),
+      hasSupportLinks: hrefs.includes('/help') && hrefs.includes('/support/new') && hrefs.includes('/feedback'),
+    };
+  })()`);
+  if (
+    JSON.stringify(footerCheck.headings) !== JSON.stringify(['Product', 'Company', 'Support', 'Legal']) ||
+    footerCheck.aboutCount !== 1 ||
+    footerCheck.hasAcceptableUse ||
+    !footerCheck.hasCopyrightLink ||
+    !footerCheck.hasSupportLinks
+  ) {
+    throw new Error(`PublicFooter 4-column IA check failed: ${JSON.stringify(footerCheck)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/legal/acceptable-use`);
+  const legacyRedirect = await ev(`({
+    pathname: window.location.pathname,
+    hash: window.location.hash,
+    hasAcceptableUseSection: Boolean(document.getElementById('acceptable-use')),
+  })`);
+  if (
+    legacyRedirect.pathname !== '/legal/terms' ||
+    legacyRedirect.hash !== '#acceptable-use' ||
+    !legacyRedirect.hasAcceptableUseSection
+  ) {
+    throw new Error(`Legacy /legal/acceptable-use redirect check failed: ${JSON.stringify(legacyRedirect)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/legal/copyright`);
+  const copyrightCheck = await ev(`(() => ({
+    h1: document.querySelector('main h1')?.textContent?.trim(),
+    hasHonestNotice: Boolean(document.querySelector('[data-qa="copyright-takedown-notice"]')),
+    hasContactLink: document.querySelector('[data-qa="copyright-contact-support"]')?.getAttribute('href')?.startsWith('/support/new'),
+    hasFakeRequestBtn: (document.body?.innerText || '').includes('Submit a takedown request') || (document.body?.innerText || '').includes('Request received'),
+  }))()`);
+  if (
+    copyrightCheck.h1 !== 'Copyright & Takedown' ||
+    !copyrightCheck.hasHonestNotice ||
+    !copyrightCheck.hasContactLink ||
+    copyrightCheck.hasFakeRequestBtn
+  ) {
+    throw new Error(`Copyright & Takedown honesty check failed: ${JSON.stringify(copyrightCheck)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/legal/privacy`);
+  if ((await ev(`document.querySelector('main h1')?.textContent?.trim()`)) !== 'Privacy Policy') {
+    throw new Error('Privacy Policy route check failed');
+  }
+
   await navigateAndWait(`${baseUrl}/library?demo=true`);
 
   // 3) Sidebar Notifications Popover + Mark all read + restore seed

@@ -14,7 +14,7 @@ export default function LegalLayout({ title, updated = undefined, intro = undefi
 
       <div className="mt-10 space-y-9">
         {sections.map((s, i) => (
-          <section key={i}>
+          <section key={s.id || i} id={s.id} className="scroll-mt-24">
             <h2 className="type-section-title text-ink-primary font-medium">{s.heading}</h2>
             <div className="mt-3 space-y-3 type-body text-ink-secondary">
               {s.paragraphs.map((p, j) => <p key={j}>{p}</p>)}

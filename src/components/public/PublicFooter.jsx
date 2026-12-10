@@ -3,20 +3,15 @@ import Logo from '@/components/brand/Logo';
 import { ScoreSheetGlyph } from '@/components/brand/MusicalGlyphs';
 
 /**
- * PublicFooter — shared marketing, product, and legal footer.
- * Matches UGC Footer simplicity & editorial calm:
- * - max-w-7xl mx-auto px-6 md:px-10 py-16 md:py-20
- * - prominent editorial brand block
- * - quiet, high-legibility navigation columns
- * - minimal bottom baseline with editorial sign-off
+ * PublicFooter — shared marketing, company, support, and legal footer.
  */
 export default function PublicFooter() {
   return (
-    <footer className="border-t border-line-subtle bg-surface-panel">
+    <footer className="border-t border-line-subtle bg-surface-panel" data-qa="public-footer">
       <div className="mx-auto max-w-7xl px-6 md:px-10 py-16 md:py-20">
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-12 lg:gap-16">
           {/* Brand & Editorial Manifesto Block */}
-          <div className="max-w-md">
+          <div className="max-w-sm lg:max-w-xs xl:max-w-sm">
             <Link to="/" className="inline-flex items-center">
               <Logo variant="full" size="lg" />
             </Link>
@@ -29,13 +24,15 @@ export default function PublicFooter() {
             </div>
           </div>
 
-          {/* Grouped Secondary Navigation */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-8 sm:gap-12 type-body-small">
-            {/* Product */}
+          {/* 4-Column SaaS Navigation Architecture */}
+          <nav
+            aria-label="Footer navigation"
+            className="grid grid-cols-2 sm:grid-cols-4 gap-8 lg:gap-10 type-body-small"
+            data-qa="public-footer-nav"
+          >
+            {/* 1. Product */}
             <div>
-              <p className="type-eyebrow text-ink-primary mb-4">
-                Product
-              </p>
+              <p className="type-eyebrow text-ink-primary mb-4">Product</p>
               <ul className="space-y-3 text-ink-secondary">
                 <li>
                   <a href="/#lifecycle" className="hover:text-ink-primary transition-colors">
@@ -65,65 +62,90 @@ export default function PublicFooter() {
               </ul>
             </div>
 
-            {/* Philosophy */}
+            {/* 2. Company */}
             <div>
-              <p className="type-eyebrow text-ink-primary mb-4">
-                Philosophy
-              </p>
+              <p className="type-eyebrow text-ink-primary mb-4">Company</p>
               <ul className="space-y-3 text-ink-secondary">
                 <li>
-                  <Link to="/about" className="hover:text-ink-primary transition-colors">
-                    Your Music, Not Ours
-                  </Link>
-                </li>
-                <li>
-                  <span className="text-ink-tertiary">Zero Streak Shaming</span>
-                </li>
-                <li>
-                  <span className="text-ink-tertiary">Acoustic Following</span>
-                </li>
-                <li>
-                  <Link to="/about" className="hover:text-ink-primary transition-colors">
+                  <Link
+                    to="/about"
+                    data-qa="public-footer-about-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
                     About Yueora
                   </Link>
                 </li>
               </ul>
             </div>
 
-            {/* Care & Legal */}
-            <div className="col-span-2 sm:col-span-1">
-              <p className="type-eyebrow text-ink-primary mb-4">
-                Care &amp; Legal
-              </p>
+            {/* 3. Support */}
+            <div>
+              <p className="type-eyebrow text-ink-primary mb-4">Support</p>
               <ul className="space-y-3 text-ink-secondary">
                 <li>
-                  <Link to="/help" data-qa="public-footer-help-link" className="hover:text-ink-primary transition-colors">
+                  <Link
+                    to="/help"
+                    data-qa="public-footer-help-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
                     Help Center
                   </Link>
                 </li>
                 <li>
-                  <Link to="/legal/privacy" className="hover:text-ink-primary transition-colors">
-                    Privacy Policy
+                  <Link
+                    to="/support/new"
+                    data-qa="public-footer-support-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
+                    Contact Support
                   </Link>
                 </li>
                 <li>
-                  <Link to="/legal/terms" className="hover:text-ink-primary transition-colors">
-                    Terms of Service
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/legal/acceptable-use" className="hover:text-ink-primary transition-colors">
-                    Acceptable Use
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/legal/copyright" className="hover:text-ink-primary transition-colors">
-                    Copyright &amp; Ownership
+                  <Link
+                    to="/feedback"
+                    data-qa="public-footer-feedback-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
+                    Send Feedback
                   </Link>
                 </li>
               </ul>
             </div>
-          </div>
+
+            {/* 4. Legal */}
+            <div>
+              <p className="type-eyebrow text-ink-primary mb-4">Legal</p>
+              <ul className="space-y-3 text-ink-secondary">
+                <li>
+                  <Link
+                    to="/legal/privacy"
+                    data-qa="public-footer-privacy-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/legal/terms"
+                    data-qa="public-footer-terms-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
+                    Terms of Service
+                  </Link>
+                </li>
+                <li>
+                  <Link
+                    to="/legal/copyright"
+                    data-qa="public-footer-copyright-link"
+                    className="hover:text-ink-primary transition-colors"
+                  >
+                    Copyright &amp; Takedown
+                  </Link>
+                </li>
+              </ul>
+            </div>
+          </nav>
         </div>
 
         {/* Minimal Bottom Baseline */}

@@ -1163,6 +1163,78 @@ async function verifyPhase6Services() {
 await verifyPhase6Services();
 
 // -----------------------------------------------------------------------------
+// 13. PUBLIC FOOTER 4-COLUMN IA & LEGAL CONSOLIDATION CONTRACTS
+// -----------------------------------------------------------------------------
+console.log('--- PublicFooter 4-Column IA & Consolidated Legal Architecture ---');
+
+const legalLayoutCode = fs.readFileSync('src/components/legal/LegalLayout.jsx', 'utf8');
+const termsCode = fs.readFileSync('src/pages/legal/Terms.jsx', 'utf8');
+const acceptableUseCode = fs.readFileSync('src/pages/legal/AcceptableUse.jsx', 'utf8');
+const copyrightCode = fs.readFileSync('src/pages/legal/Copyright.jsx', 'utf8');
+const privacyCode = fs.readFileSync('src/pages/legal/Privacy.jsx', 'utf8');
+const externalFooterCode = fs.readFileSync('src/components/external/ExternalFooter.jsx', 'utf8');
+
+assert(
+  publicFooterCode.includes('Product') &&
+  publicFooterCode.includes('Company') &&
+  publicFooterCode.includes('Support') &&
+  publicFooterCode.includes('Legal') &&
+  !publicFooterCode.includes('Philosophy') &&
+  !publicFooterCode.includes('Care &amp; Legal') &&
+  !publicFooterCode.includes('Zero Streak Shaming') &&
+  !publicFooterCode.includes('Acoustic Following') &&
+  !publicFooterCode.includes('/legal/acceptable-use') &&
+  !publicFooterCode.includes('Acceptable Use') &&
+  (publicFooterCode.match(/to="\/about"/g) || []).length === 1 &&
+  publicFooterCode.includes('to="/help"') &&
+  publicFooterCode.includes('to="/support/new"') &&
+  publicFooterCode.includes('to="/feedback"') &&
+  publicFooterCode.includes('to="/legal/privacy"') &&
+  publicFooterCode.includes('to="/legal/terms"') &&
+  publicFooterCode.includes('to="/legal/copyright"') &&
+  publicFooterCode.includes('Copyright &amp; Takedown') &&
+  publicFooterCode.includes('Bring the music that already matters to you') &&
+  publicFooterCode.includes('Every piece has a life in Yueora.'),
+  'PublicFooter implements 4-column SaaS IA (Product, Company, Support, Legal), drops Philosophy/Acceptable Use/placeholders/duplicate About, and preserves brand manifesto & baseline'
+);
+
+assert(
+  legalLayoutCode.includes('id={s.id}') &&
+  termsCode.includes("id: 'acceptable-use'") &&
+  termsCode.includes("heading: 'Acceptable Use'") &&
+  termsCode.includes("heading: 'Prohibited Activities'") &&
+  termsCode.includes("heading: 'Enforcement & Termination'") &&
+  termsCode.includes("heading: 'Reporting Violations'") &&
+  termsCode.includes('Report this score') &&
+  termsCode.includes('Your Content & Ownership') &&
+  !termsCode.includes('See our Acceptable Use Policy') &&
+  acceptableUseCode.includes('Navigate to="/legal/terms#acceptable-use"') &&
+  !appCode.includes('legal/AcceptableUse') &&
+  appCode.includes('/legal/terms#acceptable-use'),
+  'Acceptable Use rules are fully integrated into Terms.jsx with stable #acceptable-use anchor and /legal/acceptable-use redirects seamlessly'
+);
+
+assert(
+  copyrightCode.includes('title="Copyright & Takedown"') &&
+  copyrightCode.includes('Your responsibility') &&
+  copyrightCode.includes('Reporting infringement') &&
+  copyrightCode.includes('What to include') &&
+  copyrightCode.includes('Counter-notice') &&
+  copyrightCode.includes('Repeat infringers') &&
+  !copyrightCode.includes('setSent(true)') &&
+  !copyrightCode.includes('Request received') &&
+  copyrightCode.includes('copyright-takedown-notice') &&
+  copyrightCode.includes('/support/new') &&
+  privacyCode.includes('title="Privacy Policy"') &&
+  privacyCode.includes('Preserved takes') &&
+  externalFooterCode.includes('to="/help"') &&
+  externalFooterCode.includes('to="/legal/terms"') &&
+  externalFooterCode.includes('to="/legal/privacy"') &&
+  !externalFooterCode.includes('Company'),
+  'Copyright & Takedown removes fake submission dialog and offers honest Support routes; Privacy stays standalone; ExternalFooter stays minimal'
+);
+
+// -----------------------------------------------------------------------------
 // SUMMARY
 // -----------------------------------------------------------------------------
 console.log('\n================ PRODUCT SEMANTICS SUMMARY ================');

@@ -25,7 +25,6 @@ import SharedScore from '@/pages/SharedScore';
 import InviteAcceptance from '@/pages/InviteAcceptance';
 import Terms from '@/pages/legal/Terms';
 import Privacy from '@/pages/legal/Privacy';
-import AcceptableUse from '@/pages/legal/AcceptableUse';
 import Copyright from '@/pages/legal/Copyright';
 
 // App Core (Library & Practice Hub eager)
@@ -125,7 +124,7 @@ const AuthenticatedApp = () => {
         <Route path="/invite/:inviteToken" element={<InviteAcceptance />} />
         <Route path="/legal/terms" element={<Terms />} />
         <Route path="/legal/privacy" element={<Privacy />} />
-        <Route path="/legal/acceptable-use" element={<AcceptableUse />} />
+        <Route path="/legal/acceptable-use" element={<Navigate to="/legal/terms#acceptable-use" replace />} />
         <Route path="/legal/copyright" element={<Copyright />} />
 
         {/* Authenticated */}
