@@ -1396,7 +1396,7 @@ export const YUEORA_NATIVE_RECIPES = [
       }),
       responsive: responsiveSpec({
         behaviorAssertions: ['Visible exclusively below 768px (md:hidden) with 5 equal 78.0px slots at 390px width.'],
-        layoutBehavior: 'fixed inset-x-0 bottom-0 grid grid-cols-4 items-center',
+        layoutBehavior: 'fixed inset-x-0 bottom-0 grid grid-cols-5 items-center',
         visibilityBehavior: 'Hidden on md (>=768px) desktop viewports where Sidebar takes over',
         sizeConstraints: 'min-h-12 tab slots plus safe-area paddingBottom',
       }),

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import {
   LayoutGrid, List, Plus, SlidersHorizontal, ArrowUpDown, Play, Star,
-  FolderInput, Trash2, Heart, X, Check, CheckSquare, LogOut, BookmarkMinus, Inbox, Search, Lock,
+  FolderInput, Trash2, Heart, X, Check, CheckSquare, LogOut, BookmarkMinus, Search, Lock,
 } from 'lucide-react';
 import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import { getScoreQuota, getEffectiveScoreUsage } from '@/lib/commercialEntitlements';
@@ -20,7 +20,6 @@ import { Input } from '@/components/ui/input';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
-import { CountBadge } from '@/components/patterns/CountBadge';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { Separator } from '@/components/ui/separator';
 import EmptyState from '@/components/patterns/EmptyState';
@@ -90,7 +89,6 @@ export default function Library() {
   const scoreQuota = getScoreQuota(subscription?.plan);
   const { effectiveCount } = getEffectiveScoreUsage(scores, imports);
   const isAtScoreLimit = !scoreQuota.isUnlimited && effectiveCount >= scoreQuota.limit;
-  const attentionImports = imports.filter((i) => i.status === 'needs_review' || i.status === 'failed').length;
 
   const folders = usePrototypeStore((s) => s.folders);
   const createFolder = usePrototypeStore((s) => s.createFolder);
@@ -238,7 +236,7 @@ export default function Library() {
 
   return (
     <AppPage size="wide" className="space-y-6" data-qa="library-collection-page">
-      {/* 1. Repertoire Header (Title + Score Count + Imports) */}
+      {/* 1. Repertoire Header (Title + Score Count) */}
       <PageHeader
         title={headerTitle}
         description={
@@ -255,15 +253,6 @@ export default function Library() {
               </Link>
             )}
           </span>
-        }
-        secondaryAction={
-          <Button intent="secondary" size="md" asChild>
-            <Link to="/imports" data-qa="repertoire-imports-link">
-              <Inbox className="icon-sm" />
-              <span>Imports</span>
-              {attentionImports > 0 && <CountBadge tone="attention">{attentionImports}</CountBadge>}
-            </Link>
-          </Button>
         }
       />
 

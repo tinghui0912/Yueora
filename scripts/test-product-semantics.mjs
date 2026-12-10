@@ -232,7 +232,8 @@ assert(getActiveWorkspace('/library') === 'repertoire', 'Route /library activate
 assert(getActiveWorkspace('/score/moonlight') === 'repertoire', 'Nested route /score/:id activates Repertoire workspace');
 assert(getActiveWorkspace('/performances') === 'performances', 'Route /performances activates Preserved Takes workspace');
 assert(getActiveWorkspace('/performances/perf-1') === 'performances', 'Nested route /performances/:id activates Preserved Takes workspace');
-assert(getActiveWorkspace('/imports') === null, 'Secondary route /imports does NOT falsely activate primary workspace');
+assert(getActiveWorkspace('/imports') === 'imports', 'Route /imports activates Imports primary workspace');
+assert(getActiveWorkspace('/imports/imp-1') === 'imports', 'Nested route /imports/:importId activates Imports primary workspace');
 assert(getActiveWorkspace('/add-score') === null, 'Secondary route /add-score does NOT falsely activate primary workspace');
 
 const sidebarNavItemCode = fs.readFileSync('src/components/app-shell/SidebarNavItem.jsx', 'utf8');
@@ -260,9 +261,22 @@ const importDetailCode = fs.readFileSync('src/pages/ImportDetail.jsx', 'utf8');
 const storeCode = fs.readFileSync('src/stores/prototypeStore.js', 'utf8');
 assert(appCode.includes('startImportLifecycle'), 'AppShell/AuthenticatedApp mounts background startImportLifecycle');
 assert(!importsCode.includes('setInterval'), 'Imports page does NOT rely on page-local setInterval for processing');
-assert(importsCode.includes('emptyCopyByTab') && importsCode.includes('View all imports'), 'Imports keeps filter-specific emptyCopyByTab mapping and View all imports action');
-assert(libCode.includes("i.status === 'needs_review' || i.status === 'failed'") && libCode.includes('<CountBadge tone="attention">'), 'Library Imports CountBadge counts only needs_review + failed with attention tone');
-assert(!libCode.includes("const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review')"), 'Library no longer groups processing into Imports attention badge');
+assert(
+  importsCode.includes('emptyCopyByTab') &&
+  !importsCode.includes('ctaLabel') &&
+  !importsCode.includes('ctaTo') &&
+  !importsCode.includes('Add score') &&
+  !importsCode.includes('Browse Repertoire') &&
+  !importsCode.includes('View all imports'),
+  'Imports keeps filter-specific emptyCopyByTab copy without duplicate EmptyState CTAs'
+);
+assert(
+  !libCode.includes('attentionImports') &&
+  !libCode.includes('repertoire-imports-link') &&
+  !libCode.includes('CountBadge') &&
+  libCode.includes('getEffectiveScoreUsage(scores, imports)'),
+  'Library removes attentionImports/Imports button from PageHeader while preserving imports usage calculation for quotas'
+);
 assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('getUserMedia') && addScoreCode.includes('readMusicXmlMetadata'), 'AddScore uses real file picker validation, camera capture, and MusicXML inspection');
 assert(importDetailCode.includes('validateSelectedFiles') && importDetailCode.includes('cancelImport') && importDetailCode.includes("replaceTarget?.scope === 'all'"), 'ImportDetail validates replaced source files, supports Cancel import, and distinguishes single-page vs whole-source replace');
 assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemainingIssuesSkipped'), 'RecognitionReview requires explicit confirmation before skipping unreviewed issues');
@@ -281,16 +295,31 @@ const importsHeader = extractPageHeader(importsCode);
 
 assert(sidebarCode.includes('desktop-add-score') && sidebarCode.includes('to="/add-score"'), 'Desktop Sidebar Global Actions exposes single Add score action navigating to /add-score');
 assert((mobileNavCode.match(/to="\/add-score"/g) || []).length === 1 && mobileNavCode.includes('aria-label="Add score"'), 'Mobile bottom navigation exposes single central Add score Plus trigger navigating to /add-score');
+assert(
+  mobileNavCode.includes('grid-cols-5') &&
+  mobileNavCode.indexOf('to="/practice"') < mobileNavCode.indexOf('to="/library"') &&
+  mobileNavCode.indexOf('to="/library"') < mobileNavCode.indexOf('to="/add-score"') &&
+  mobileNavCode.indexOf('to="/add-score"') < mobileNavCode.indexOf('to="/imports"') &&
+  mobileNavCode.indexOf('to="/imports"') < mobileNavCode.indexOf('to="/performances"') &&
+  mobileNavCode.includes('Inbox') &&
+  !mobileNavCode.includes('CountBadge'),
+  'MobileNav renders 5 equal slots (Practice, Repertoire, Add score, Imports, Takes) without Imports attention badge'
+);
 const primaryNavBlock = sidebarCode.match(/<nav[\s\S]*?<\/nav>/)?.[0] || '';
 assert(
   primaryNavBlock.includes('to="/practice"') &&
   primaryNavBlock.includes('to="/library"') &&
+  primaryNavBlock.includes('to="/imports"') &&
   primaryNavBlock.includes('to="/performances"') &&
+  primaryNavBlock.indexOf('to="/practice"') < primaryNavBlock.indexOf('to="/library"') &&
+  primaryNavBlock.indexOf('to="/library"') < primaryNavBlock.indexOf('to="/imports"') &&
+  primaryNavBlock.indexOf('to="/imports"') < primaryNavBlock.indexOf('to="/performances"') &&
   !primaryNavBlock.includes('/add-score') &&
-  !primaryNavBlock.includes('/imports') &&
   !primaryNavBlock.includes('/settings') &&
-  !primaryNavBlock.includes('/help'),
-  'Sidebar Primary Navigation (<nav>) contains strictly three primary Workspaces (Practice, Repertoire, Preserved Takes)'
+  !primaryNavBlock.includes('/help') &&
+  !primaryNavBlock.includes('CountBadge') &&
+  !primaryNavBlock.includes('Badge'),
+  'Sidebar Primary Navigation (<nav>) contains strictly four primary Workspaces (Practice, Repertoire, Imports, Preserved Takes) with zero attention badge'
 );
 assert(
   practiceHeader.includes('title="Practice"') &&
@@ -305,12 +334,13 @@ assert(
 assert(
   libraryHeader.includes('title={headerTitle}') &&
   !libraryHeader.includes('primaryAction') &&
+  !libraryHeader.includes('secondaryAction') &&
   !libraryHeader.includes('repertoire-add-score') &&
+  !libraryHeader.includes('repertoire-imports-link') &&
   !libraryHeader.includes('/add-score') &&
-  libraryHeader.includes('repertoire-imports-link') &&
-  libraryHeader.includes('to="/imports"') &&
-  libraryHeader.includes('{attentionImports > 0 && <CountBadge tone="attention">{attentionImports}</CountBadge>}'),
-  'Repertoire PageHeader removes Add score primaryAction while keeping Imports link and attentionImports CountBadge'
+  !libraryHeader.includes('/imports') &&
+  !libraryHeader.includes('CountBadge'),
+  'Repertoire PageHeader keeps title + score summary and removes both Add score and redundant Imports button/badge'
 );
 assert(
   importsHeader.includes('title="Imports"') &&
@@ -615,12 +645,15 @@ assert(
 );
 assert(libCode.includes('Start with something you love.') && libCode.includes('Trash is empty') && libCode.includes('LibraryEmptyState'), 'Repertoire genuine empty state preserves contextual Add score CTA and Trash distinction');
 assert(
-  /all:\s*\{[\s\S]*?ctaLabel:\s*'Add score'[\s\S]*?ctaTo:\s*'\/add-score'/.test(importsCode) &&
-  /processing:\s*\{[\s\S]*?ctaLabel:\s*'Add score'[\s\S]*?ctaTo:\s*'\/add-score'/.test(importsCode) &&
-  /needs_review:\s*\{[\s\S]*?ctaLabel:\s*'Browse Repertoire'[\s\S]*?ctaTo:\s*'\/library'/.test(importsCode) &&
-  /failed:\s*\{[\s\S]*?ctaLabel:\s*'Browse Repertoire'[\s\S]*?ctaTo:\s*'\/library'/.test(importsCode) &&
-  /completed:\s*\{[\s\S]*?ctaLabel:\s*'Browse Repertoire'[\s\S]*?ctaTo:\s*'\/library'/.test(importsCode),
-  'Imports emptyCopyByTab preserves contextual CTA mapping across all 5 filters (all/processing -> Add score; needs_review/failed/completed -> Browse Repertoire)'
+  /all:\s*\{[\s\S]*?title:\s*'No imports yet'/.test(importsCode) &&
+  /processing:\s*\{[\s\S]*?title:\s*'No imports currently processing'/.test(importsCode) &&
+  /needs_review:\s*\{[\s\S]*?title:\s*'No scores need review'/.test(importsCode) &&
+  /failed:\s*\{[\s\S]*?title:\s*'No failed imports'/.test(importsCode) &&
+  /completed:\s*\{[\s\S]*?title:\s*'No completed imports'/.test(importsCode) &&
+  !importsCode.includes("from '@/components/ui/button'") &&
+  !importsCode.includes('ctaLabel') &&
+  !importsCode.includes('ctaTo'),
+  'Imports emptyCopyByTab retains all 5 explanatory states without redundant EmptyState CTA buttons or unused Button import'
 );
 assert(perfCode.includes('Clear filters') && perfCode.includes('Delete preserved take?'), 'Performances filtered empty state exposes Clear filters and uses preserved take terminology');
 
@@ -746,25 +779,29 @@ assert(
   !helpCode.includes('PublicShell') &&
   helpArticleCode.includes('<HelpCenterShell') &&
   !helpArticleCode.includes('PublicShell') &&
-  contactUsPageCode.includes('<HelpCenterShell showContactCta={false}') &&
+  contactUsPageCode.includes('<HelpCenterShell>') &&
+  !contactUsPageCode.includes('showContactCta') &&
   !contactUsPageCode.includes('<AppShell') &&
   !contactUsPageCode.includes('PublicShell') &&
   helpShellCode.includes('<HelpCenterHeader') &&
   helpShellCode.includes('<HelpCenterFooter') &&
   helpShellCode.includes('<main') &&
-  helpShellCode.includes('Still need help?') &&
-  helpShellCode.includes('help-contact-us') &&
-  helpShellCode.includes('to="/contact"') &&
+  !helpShellCode.includes('showContactCta') &&
+  !helpShellCode.includes('Still need help?') &&
+  !helpShellCode.includes('help-contact-us') &&
   helpHeaderCode.includes('UserAccountMenu') &&
-  helpHeaderCode.includes('hideContactUs') &&
+  !helpHeaderCode.includes('hideContactUs') &&
   helpHeaderCode.includes('/help#help-search') &&
   !helpHeaderCode.includes('help-header-contact-link') &&
   !helpHeaderCode.includes('to="/contact"') &&
   !/>Contact Us</.test(helpHeaderCode) &&
   !helpHeaderCode.includes('The Lifecycle') &&
   !helpHeaderCode.includes('Pricing') &&
-  userAccountMenuCode.includes('hideContactUs = false') &&
-  userAccountMenuCode.includes('!hideContactUs') &&
+  !userAccountMenuCode.includes('hideContactUs') &&
+  !userAccountMenuCode.includes('MessageSquare') &&
+  !userAccountMenuCode.includes('account-menu-contact-link') &&
+  !userAccountMenuCode.includes('to="/contact"') &&
+  !userAccountMenuCode.includes('Contact Us') &&
   !helpFooterCode.includes('help-footer-contact-link') &&
   !helpFooterCode.includes('to="/contact"') &&
   !/>Contact Us</.test(helpFooterCode) &&
@@ -775,7 +812,7 @@ assert(
   !helpFooterCode.includes('Bring the music that already matters') &&
   publicShellCode.includes('<PublicHeader') &&
   publicShellCode.includes('<PublicFooter'),
-  'Help Center, HelpArticle, and Contact Us share HelpCenterShell decoupled from PublicShell with single shared Still need help? Contact Us CTA'
+  'Help Center, HelpArticle, and Contact Us share clean HelpCenterShell decoupled from PublicShell, while Header/Footer/UserAccountMenu contain zero Contact Us links'
 );
 
 assert(
@@ -793,8 +830,10 @@ assert(
   helpCode.includes('No articles found.') &&
   helpCode.includes('Clear search') &&
   !helpCode.includes('help-empty-contact-link') &&
-  !helpCode.includes('Still need help?') &&
-  !helpCode.includes('help-contact-us') &&
+  helpCode.includes('Still need help?') &&
+  helpCode.includes('help-contact-us') &&
+  helpCode.includes('to="/contact"') &&
+  helpCode.includes('LifeBuoy') &&
   !helpCode.includes('/support/new') &&
   !helpCode.includes('<ContactSupportDialog') &&
   !helpArticleCode.includes('getHelpContentType') &&
@@ -806,9 +845,10 @@ assert(
   helpArticleCode.includes('ThumbsDown') &&
   !helpArticleCode.includes('help-article-contact') &&
   !helpArticleCode.includes('help-article-escalation') &&
+  !helpArticleCode.includes('help-contact-us') &&
   helpArticleCode.includes('On this page') &&
   helpArticleCode.includes('Related Articles'),
-  'Help.jsx (Search-first + clean category-grouped link index, single shared CTA in HelpCenterShell, zero Topic Cards/FilterTabs/type badges) and HelpArticle.jsx (unified section renderer, session-scoped Was this helpful? without body Contact Us CTA) match architecture'
+  'Help.jsx (Search-first + category directory + single bottom Still need help? Contact Us CTA, none in search empty) and HelpArticle.jsx (unified section renderer, Was this helpful? without Contact Us) match self-service-first architecture'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
@@ -839,9 +879,9 @@ assert(
   !userAccountMenuCode.includes('/support/requests') &&
   !userAccountMenuCode.includes('/feedback') &&
   userAccountMenuCode.includes('to="/help"') &&
-  userAccountMenuCode.includes('to="/contact"') &&
+  !userAccountMenuCode.includes('to="/contact"') &&
   userAccountMenuCode.includes('Help Center') &&
-  userAccountMenuCode.includes('Contact Us') &&
+  !userAccountMenuCode.includes('Contact Us') &&
   userAccountMenuCode.includes('/settings/account') &&
   !userAccountMenuCode.includes('/settings/plan') &&
   !userAccountMenuCode.includes('Manage subscription') &&
@@ -912,10 +952,11 @@ assert(
   sidebarCode.includes('NotificationsPopover') &&
   sidebarCode.includes('TooltipProvider') &&
   sidebarNavItemCode.includes('Tooltip') &&
-  !sidebarCode.includes('/imports') &&
+  sidebarCode.includes('to="/imports"') &&
+  sidebarCode.includes('Inbox') &&
   !sidebarCode.includes('/settings') &&
   !sidebarCode.includes('/help'),
-  'Desktop Sidebar organizes Brand, Global Search, Add score, 3 Workspaces, Subscription Area, and side-by-side Account/Notifications with collapse tooltips'
+  'Desktop Sidebar organizes Brand, Global Search, Add score, 4 Workspaces (incl. Imports without badge), Subscription Area, and side-by-side Account/Notifications with collapse tooltips'
 );
 
 assert(

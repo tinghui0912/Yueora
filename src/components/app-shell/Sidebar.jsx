@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
+import { Inbox, PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
 import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
 import { getActiveWorkspace } from '@/lib/navigation';
@@ -27,7 +27,7 @@ import NotificationsPopover from './NotificationsPopover';
  * Organized into 4 areas:
  * A. Brand & Collapse Toggle
  * B. Global Actions (Global Search + Add score)
- * C. Primary Workspaces (Practice, Repertoire, Preserved Takes)
+ * C. Primary Workspaces (Practice, Repertoire, Imports, Preserved Takes)
  * D. Account & Global Utilities (Subscription state + Account Menu + Notifications)
  */
 export default function Sidebar({
@@ -184,6 +184,13 @@ export default function Sidebar({
             label="Repertoire"
             collapsed={collapsed}
             isActive={activeWorkspace === 'repertoire'}
+          />
+          <SidebarNavItem
+            to="/imports"
+            icon={Inbox}
+            label="Imports"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'imports'}
           />
           <SidebarNavItem
             to="/performances"

@@ -3,7 +3,6 @@ import {
   Settings as SettingsIcon,
   CreditCard,
   BookOpen,
-  MessageSquare,
   LogOut,
   LogIn,
 } from 'lucide-react';
@@ -34,7 +33,7 @@ import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
  * UserAccountMenu — Unified Avatar dropdown shared across Desktop Sidebar,
  * Mobile Header, PublicHeader, and HelpCenterHeader.
  * Hosts account identity & plan status, subscription/settings links,
- * direct Help Center and Contact Us links for both signed-in users and guests, and session action.
+ * direct Help Center link for both signed-in users and guests, and session action.
  *
  * @param {{
  *   user?: { full_name?: string, email?: string } | null,
@@ -50,7 +49,6 @@ import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
  *   align?: 'center' | 'start' | 'end',
  *   touchMobile?: boolean,
  *   tooltipLabel?: string,
- *   hideContactUs?: boolean,
  *   testId?: string,
  *   signOutTestId?: string,
  * }} props
@@ -69,7 +67,6 @@ export default function UserAccountMenu({
   align = 'end',
   touchMobile = false,
   tooltipLabel = undefined,
-  hideContactUs = false,
   testId = 'account-menu-trigger',
   signOutTestId = 'signout-button',
 }) {
@@ -231,19 +228,6 @@ export default function UserAccountMenu({
             <span>Help Center</span>
           </Link>
         </DropdownMenuItem>
-
-        {!hideContactUs && (
-          <DropdownMenuItem asChild>
-            <Link
-              to="/contact"
-              data-qa="account-menu-contact-link"
-              className="flex items-center gap-2 cursor-pointer"
-            >
-              <MessageSquare className="icon-xs" />
-              <span>Contact Us</span>
-            </Link>
-          </DropdownMenuItem>
-        )}
 
         {authed && (
           <DropdownMenuItem

@@ -4,12 +4,13 @@
  *
  * Primary workspaces:
  * - 'practice'     -> /practice, /practice/*, /score/:scoreId/setup
- * - 'repertoire'   -> /library, /score/:scoreId
- * - 'performances' -> /performances, /performances/:performanceId
- * - null           -> secondary routes (/imports, /add-score, /notifications, /settings/*)
+ * - 'repertoire'   -> /library, /library/*, /score/:scoreId
+ * - 'imports'      -> /imports, /imports/:importId
+ * - 'performances' -> /performances, /performances/*
+ * - null           -> secondary routes (/add-score, /notifications, /settings/*)
  *
  * @param {string} pathname
- * @returns {'practice' | 'repertoire' | 'performances' | null}
+ * @returns {'practice' | 'repertoire' | 'imports' | 'performances' | null}
  */
 export function getActiveWorkspace(pathname = '') {
   if (!pathname) return null;
@@ -17,6 +18,7 @@ export function getActiveWorkspace(pathname = '') {
   if (/^\/score\/[^/]+\/setup(?:\/|$)/.test(pathname)) return 'practice';
   if (pathname === '/library' || pathname.startsWith('/library/')) return 'repertoire';
   if (/^\/score\/[^/]+(?:\/|$)/.test(pathname)) return 'repertoire';
+  if (pathname === '/imports' || pathname.startsWith('/imports/')) return 'imports';
   if (pathname === '/performances' || pathname.startsWith('/performances/')) return 'performances';
   return null;
 }

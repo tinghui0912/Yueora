@@ -10,7 +10,7 @@ import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 /**
  * HelpCenterHeader — Shared Help Center top navigation.
  * Shows Yueora / Help Center identifier, optional Search Help on article subpages,
- * Back to Yueora, and UserAccountMenu (with Contact Us hidden) or Sign in.
+ * Back to Yueora, and UserAccountMenu or Sign in.
  */
 export default function HelpCenterHeader() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -81,7 +81,6 @@ export default function HelpCenterHeader() {
                 isAuthenticated={isAuthenticated}
                 logout={logout}
                 touchMobile
-                hideContactUs
                 testId="help-account-trigger"
                 signOutTestId="help-signout-button"
               />

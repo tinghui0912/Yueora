@@ -1,5 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
-import { Plus } from 'lucide-react';
+import { Inbox, Plus } from 'lucide-react';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
 import { getActiveWorkspace } from '@/lib/navigation';
 
@@ -13,8 +13,8 @@ export default function MobileNav({ embedded = false }) {
     <nav
       className={
         embedded
-          ? 'grid grid-cols-4 items-center border-t border-line-subtle/50 bg-surface-panel/95'
-          : 'fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 items-center border-t border-line-subtle/50 bg-surface-panel/95 backdrop-blur-lg md:hidden'
+          ? 'grid grid-cols-5 items-center border-t border-line-subtle/50 bg-surface-panel/95'
+          : 'fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-line-subtle/50 bg-surface-panel/95 backdrop-blur-lg md:hidden'
       }
       style={{ paddingBottom: embedded ? undefined : 'max(0.35rem, env(safe-area-inset-bottom))' }}
       aria-label="Mobile navigation"
@@ -27,7 +27,7 @@ export default function MobileNav({ embedded = false }) {
         className={`${navTabBase} ${activeWorkspace === 'practice' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         <PracticeGlyph className="h-5 w-5" />
-        <span className="truncate">Practice</span>
+        <span className="max-w-full truncate px-0.5">Practice</span>
       </Link>
 
       <Link
@@ -37,7 +37,7 @@ export default function MobileNav({ embedded = false }) {
         className={`${navTabBase} ${activeWorkspace === 'repertoire' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         <RepertoireGlyph className="h-5 w-5" />
-        <span className="truncate">Repertoire</span>
+        <span className="max-w-full truncate px-0.5">Repertoire</span>
       </Link>
 
       <Link
@@ -52,13 +52,23 @@ export default function MobileNav({ embedded = false }) {
       </Link>
 
       <Link
+        to="/imports"
+        data-qa="mobile-nav-slot"
+        aria-current={activeWorkspace === 'imports' ? 'page' : undefined}
+        className={`${navTabBase} ${activeWorkspace === 'imports' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
+      >
+        <Inbox className="h-5 w-5" />
+        <span className="max-w-full truncate px-0.5">Imports</span>
+      </Link>
+
+      <Link
         to="/performances"
         data-qa="mobile-nav-slot"
         aria-current={activeWorkspace === 'performances' ? 'page' : undefined}
         className={`${navTabBase} ${activeWorkspace === 'performances' ? 'text-brand font-medium' : 'text-ink-secondary hover:text-ink-primary'}`}
       >
         <MemoryGlyph className="h-5 w-5" />
-        <span className="truncate">Takes</span>
+        <span className="max-w-full truncate px-0.5">Takes</span>
       </Link>
     </nav>
   );

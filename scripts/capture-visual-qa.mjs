@@ -3861,7 +3861,7 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await new Promise((r) => setTimeout(r, 300));
 
-  // 2) Sidebar Account Menu -> Flat Help Center & Contact Us navigation
+  // 2) Sidebar Account Menu -> Flat Settings & Help Center navigation (zero Contact Us)
   const desktopAcctCenter = await ev(`(() => {
     const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
@@ -3888,15 +3888,16 @@ async function verifyPageStructure(client, baseUrl) {
     !desktopAcctMenuState.triggerEmail.includes('@') ||
     desktopAcctMenuState.sidebarPlanText.includes('Monthly billing') ||
     !desktopAcctMenuState.hasHelpLink ||
-    !desktopAcctMenuState.hasContactLink ||
+    desktopAcctMenuState.hasContactLink ||
+    desktopAcctMenuState.text.includes('Contact Us') ||
     desktopAcctMenuState.hasSubTrigger
   ) {
     throw new Error(`AppShell Sidebar Account dropdown flat links check failed: ${JSON.stringify(desktopAcctMenuState)}`);
   }
-  await ev(`document.querySelector('[data-qa="account-menu-contact-link"]')?.click()`);
+  await ev(`document.querySelector('[data-qa="account-menu-help-link"]')?.click()`);
   await new Promise((r) => setTimeout(r, 300));
-  if (!(await ev(`window.location.pathname === '/contact' && Boolean(document.querySelector('[data-qa="contact-us-form"]')) && (document.querySelector('#contact-email')?.value || '').includes('@')`))) {
-    throw new Error('Account Menu -> Contact Us failed to navigate to /contact with prefilled email');
+  if (!(await ev(`window.location.pathname === '/help' && Boolean(document.querySelector('[data-qa="help-contact-us"]'))`))) {
+    throw new Error('Account Menu -> Help Center failed to navigate to /help with bottom Still need help? CTA');
   }
 
   // Test legacy Settings redirects & SupportRequestDetail unauthorized boundary
@@ -4742,7 +4743,7 @@ async function verifyPageStructure(client, baseUrl) {
     collapsedCheck.hasSubCard ||
     !collapsedCheck.hasSearch ||
     !collapsedCheck.hasAddScore ||
-    collapsedCheck.navCount !== 3 ||
+    collapsedCheck.navCount !== 4 ||
     !collapsedCheck.hasBell ||
     !collapsedCheck.hasAcct ||
     collapsedCheck.overflow
@@ -4793,8 +4794,8 @@ async function verifyPageStructure(client, baseUrl) {
     !tsDetail.hasHelpfulSection ||
     !tsDetail.hasHelpfulBtns ||
     tsDetail.hasArticleContactBtn ||
-    !tsDetail.hasSharedContactCta ||
-    tsDetail.totalContactLinks !== 1 ||
+    tsDetail.hasSharedContactCta ||
+    tsDetail.totalContactLinks !== 0 ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
     !tsDetail.hasFixes ||
@@ -4864,8 +4865,8 @@ async function verifyPageStructure(client, baseUrl) {
     guideDetail.hasSendFeedbackText ||
     guideDetail.hasContactSupportText ||
     guideDetail.hasContactUsInBody ||
-    !guideDetail.hasSharedContactCta ||
-    guideDetail.totalContactLinks !== 1
+    guideDetail.hasSharedContactCta ||
+    guideDetail.totalContactLinks !== 0
   ) {
     throw new Error(`Unified HelpArticle detail check failed on add-first-score: ${JSON.stringify(guideDetail)}`);
   }
@@ -4884,11 +4885,17 @@ async function verifyPageStructure(client, baseUrl) {
     const nav = document.querySelector('[data-qa="mobile-navigation"]');
     const slots = nav ? Array.from(nav.querySelectorAll('[data-qa="mobile-nav-slot"]')) : [];
     const widths = slots.map(s => s.getBoundingClientRect().width);
+    const labels = slots.map(s => (s.textContent?.trim() || s.getAttribute('aria-label') || ''));
+    const hrefs = slots.map(s => s.getAttribute('href'));
+    const hasBadgeInImports = Boolean(nav?.querySelector('a[href="/imports"] .rounded-full, a[href="/imports"] [data-qa*="badge"]'));
     const scrollWidth = document.documentElement.scrollWidth;
     const clientWidth = document.documentElement.clientWidth;
     return {
       hasNav: !!nav,
       slotCount: slots.length,
+      labels,
+      hrefs,
+      hasBadgeInImports,
       widths,
       delta: widths.length > 0 ? (Math.max(...widths) - Math.min(...widths)) : 999,
       hasHorizontalOverflow: scrollWidth > clientWidth,
@@ -4898,8 +4905,12 @@ async function verifyPageStructure(client, baseUrl) {
   if (!mobileNavData.hasNav) {
     throw new Error('Mobile navigation must be rendered at 390px viewport');
   }
-  if (mobileNavData.slotCount !== 4) {
-    throw new Error(`Mobile navigation must feature 4 slots, found: ${mobileNavData.slotCount}`);
+  if (
+    mobileNavData.slotCount !== 5 ||
+    JSON.stringify(mobileNavData.hrefs) !== JSON.stringify(['/practice', '/library', '/add-score', '/imports', '/performances']) ||
+    mobileNavData.hasBadgeInImports
+  ) {
+    throw new Error(`Mobile navigation must feature 5 clean slots ending with Takes and Imports before it without badge, found: ${JSON.stringify(mobileNavData)}`);
   }
   if (mobileNavData.delta > 4) {
     throw new Error(`Mobile navigation slot width delta is too large: ${mobileNavData.delta.toFixed(2)}px (expected <= 4px, widths: ${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')})`);
@@ -4907,7 +4918,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (mobileNavData.hasHorizontalOverflow) {
     throw new Error('Mobile viewport has horizontal overflow at 390px');
   }
-  console.log(`  ✓ Mobile Navigation: 4 equal-width slots verified (delta=${mobileNavData.delta.toFixed(2)}px, widths: [${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')}]).`);
+  console.log(`  ✓ Mobile Navigation: 5 equal-width slots verified (delta=${mobileNavData.delta.toFixed(2)}px, widths: [${mobileNavData.widths.map(w => w.toFixed(1)).join(', ')}]).`);
 
   // 4b. MobileNav Computed Style Invariants (Section 67)
   const mobileNavComputed = await ev(`(() => {
@@ -4980,16 +4991,16 @@ async function verifyPageStructure(client, baseUrl) {
         hasYourPlan: text.includes('Your plan'),
         hasHelpTrigger: !!document.querySelector('[data-qa="account-menu-help-trigger"]'),
         hasHelpLink: !!document.querySelector('[data-qa="account-menu-help-link"]'),
-        hasContactLink: !!document.querySelector('[data-qa="account-menu-contact-link"]'),
+        hasContactLink: !!document.querySelector('[data-qa="account-menu-contact-link"]') || text.includes('Contact Us'),
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`);
 
-    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || menuItems.hasHelpTrigger || !menuItems.hasHelpLink || !menuItems.hasContactLink || !menuItems.hasSignout || menuItems.overflow) {
+    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || menuItems.hasHelpTrigger || !menuItems.hasHelpLink || menuItems.hasContactLink || !menuItems.hasSignout || menuItems.overflow) {
       throw new Error(`Mobile account menu check failed: ${JSON.stringify(menuItems)}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Help Center/Contact Us/Sign out, zero Your plan), zero standalone Help button.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Help Center/Sign out, zero Your plan & Contact Us), zero standalone Help button.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -5078,6 +5089,57 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('320px HelpArticle Troubleshooting page caused horizontal overflow');
   }
   console.log('  ✓ Public Mobile -> HelpCenterShell navigation (44px mobile touch, zero marketing hamburger) and 320px zero-overflow verified.');
+
+  // 320px 5-slot MobileNav (/imports & /imports/:importId active state + zero overlap/overflow)
+  await navigateAndWait(`${baseUrl}/imports?demo=true`);
+  const mobNav320 = await ev(`(() => {
+    const nav = document.querySelector('[data-qa="mobile-navigation"]');
+    const slots = nav ? Array.from(nav.querySelectorAll('[data-qa="mobile-nav-slot"]')) : [];
+    const widths = slots.map((s) => s.getBoundingClientRect().width);
+    const rects = slots.map((s) => s.getBoundingClientRect());
+    const noHorizSlotOverlap = rects.every((r, idx) => idx === 0 || r.left >= rects[idx - 1].right - 0.5);
+    const noIconLabelOverlap = slots.every((s) => {
+      if (s.getAttribute('href') === '/add-score') return true;
+      const svg = s.querySelector('svg');
+      const label = s.querySelector('span');
+      if (!svg || !label) return true;
+      return label.getBoundingClientRect().top >= svg.getBoundingClientRect().bottom - 1;
+    });
+    const importsLink = nav?.querySelector('a[href="/imports"]');
+    return {
+      slotCount: slots.length,
+      hrefs: slots.map((s) => s.getAttribute('href')),
+      delta: widths.length ? Math.max(...widths) - Math.min(...widths) : 999,
+      importsActive: importsLink?.getAttribute('aria-current') === 'page',
+      hasImportsBadge: Boolean(importsLink?.querySelector('.rounded-full, [data-qa*="badge"]') || /\d/.test(importsLink?.textContent || '')),
+      noHorizSlotOverlap,
+      noIconLabelOverlap,
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+    };
+  })()`);
+  if (
+    mobNav320.slotCount !== 5 ||
+    JSON.stringify(mobNav320.hrefs) !== JSON.stringify(['/practice', '/library', '/add-score', '/imports', '/performances']) ||
+    mobNav320.delta > 4 ||
+    !mobNav320.importsActive ||
+    mobNav320.hasImportsBadge ||
+    !mobNav320.noHorizSlotOverlap ||
+    !mobNav320.noIconLabelOverlap ||
+    mobNav320.overflow
+  ) {
+    throw new Error(`320px MobileNav 5-slot /imports check failed: ${JSON.stringify(mobNav320)}`);
+  }
+  await ev(`document.querySelector('a[href^="/imports/"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const detailImportsActive = await ev(`(() => ({
+    path: window.location.pathname,
+    importsActive: document.querySelector('[data-qa="mobile-navigation"] a[href="/imports"]')?.getAttribute('aria-current') === 'page',
+    overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  }))()`);
+  if (!detailImportsActive.path.startsWith('/imports/') || !detailImportsActive.importsActive || detailImportsActive.overflow) {
+    throw new Error(`320px /imports/:importId failed to retain active Imports MobileNav state: ${JSON.stringify(detailImportsActive)}`);
+  }
+  console.log('  ✓ 320px 5-slot MobileNav (zero overlap/overflow) and /imports + /imports/:importId active state verified.');
 
   // 6. Responsive Breakpoint md (768px)
   await S('Emulation.setDeviceMetricsOverride', {
@@ -5453,11 +5515,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         const seps = menu.querySelectorAll('[role="separator"]').length;
         const signout = menu.querySelector('[data-qa="desktop-signout-button"]');
         const isNeutralSignout = Boolean(signout) && !signout.className.includes('text-danger');
-        return !text.includes('Your plan') && seps === 1 && isNeutralSignout;
+        const noContact = !text.includes('Contact Us') && !menu.querySelector('[data-qa="account-menu-contact-link"]');
+        return !text.includes('Your plan') && seps === 1 && isNeutralSignout && noContact;
       })()`))) {
-        throw new Error('desktop-account-menu-open dropdown failed or unexpectedly rendered Your plan / extra separators / red signout');
+        throw new Error('desktop-account-menu-open dropdown failed or unexpectedly rendered Your plan / Contact Us / extra separators / red signout');
       }
-      assertionDescription = 'Desktop Sidebar Account Menu opened with flat Settings, Help Center, Contact Us, and Sign out (no Your plan / submenu)';
+      assertionDescription = 'Desktop Sidebar Account Menu opened with flat Settings, Help Center, and Sign out (zero Contact Us / Your plan / submenu)';
     } else if (target.isInteraction === 'notifications-popover-open') {
       const coords = await ev(`(() => {
         const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]');
@@ -6000,11 +6063,11 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const text = document.body.innerText;
       const hasMenu = Boolean(document.querySelector('[data-qa="account-menu-content"]'));
       const hasTrigger = Boolean(document.querySelector('[data-qa="mobile-account-trigger"]'));
-      const ok = hasMenu && text.includes('Settings') && !text.includes('Your plan') && !document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
+      const ok = hasMenu && text.includes('Settings') && !text.includes('Your plan') && !text.includes('Contact Us') && !document.querySelector('[data-qa="account-menu-contact-link"]') && !document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
       return { ok, hasMenu, hasTrigger, href: window.location.href, sample: text.slice(0, 220) };
     })()`);
-    if (!check.ok) throw new Error(`mobile-account-menu-open missing menu contents or unexpectedly showed Your plan: ${JSON.stringify(check)}`);
-    assertionDescription = 'Mobile account menu rendered with Settings, Help Center, Contact Us, and Sign out (zero Your plan)';
+    if (!check.ok) throw new Error(`mobile-account-menu-open missing menu contents or unexpectedly showed Your plan/Contact Us: ${JSON.stringify(check)}`);
+    assertionDescription = 'Mobile account menu rendered with Settings, Help Center, and Sign out (zero Contact Us / Your plan)';
   } else if (target.name === 'mobile-search-open') {
     const check = await ev(`(() => {
       const dlg = document.querySelector('[role="dialog"]');
@@ -6013,6 +6076,68 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('mobile-search-open missing search dialog input');
     assertionDescription = 'Search palette dialog rendered with active search input';
+  } else if (target.name === 'imports-desktop') {
+    const check = await ev(`(() => {
+      const aside = document.querySelector('[data-qa="desktop-sidebar"]');
+      const navLinks = aside ? Array.from(aside.querySelectorAll('nav a')) : [];
+      const navHrefs = navLinks.map((a) => a.getAttribute('href'));
+      const importsLink = aside?.querySelector('nav a[href="/imports"]');
+      const activeImports = importsLink?.getAttribute('aria-current') === 'page';
+      const hasImportsBadge = Boolean(importsLink?.querySelector('.rounded-full, [data-qa*="badge"]') || /\d/.test(importsLink?.textContent || ''));
+      return {
+        navHrefs,
+        activeImports,
+        hasImportsBadge,
+        title: document.querySelector('main h1')?.textContent?.trim(),
+      };
+    })()`);
+    if (
+      JSON.stringify(check.navHrefs) !== JSON.stringify(['/practice', '/library', '/imports', '/performances']) ||
+      !check.activeImports ||
+      check.hasImportsBadge ||
+      check.title !== 'Imports'
+    ) {
+      throw new Error(`imports-desktop Sidebar workspace check failed: ${JSON.stringify(check)}`);
+    }
+    // Verify EmptyState has zero CTAs across empty tabs by temporarily emptying store imports or switching to an empty tab
+    await ev(`(() => {
+      const emptyState = document.querySelector('[data-qa="empty-state"]');
+      if (!emptyState) {
+        const tabs = Array.from(document.querySelectorAll('[role="tablist"] button, [data-qa="filter-tab"]'));
+        const completedTab = tabs.find((t) => (t.textContent || '').trim() === 'Completed');
+        completedTab?.click();
+      }
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const emptyCheck = await ev(`(() => {
+      const es = document.querySelector('[data-qa="empty-state"]');
+      if (!es) return { hasEmpty: false, ctaCount: 0, text: '' };
+      const btns = Array.from(es.querySelectorAll('a, button'));
+      return {
+        hasEmpty: true,
+        ctaCount: btns.length,
+        text: es.innerText || '',
+      };
+    })()`);
+    if (emptyCheck.hasEmpty && (emptyCheck.ctaCount > 0 || emptyCheck.text.includes('View all imports') || emptyCheck.text.includes('Browse Repertoire'))) {
+      throw new Error(`imports-desktop EmptyState must not render CTA buttons: ${JSON.stringify(emptyCheck)}`);
+    }
+    await ev(`(() => {
+      const tabs = Array.from(document.querySelectorAll('[role="tablist"] button, [data-qa="filter-tab"]'));
+      const allTab = tabs.find((t) => (t.textContent || '').trim() === 'All');
+      allTab?.click();
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    assertionDescription = 'Imports active in 4-workspace Sidebar without badge, clean 5-tab view and CTA-free EmptyState';
+  } else if (target.name === 'library-desktop') {
+    const check = await ev(`(() => ({
+      hasRepertoireImportsLink: Boolean(document.querySelector('[data-qa="repertoire-imports-link"]')),
+      hasImportsCountBadgeInHeader: Boolean(document.querySelector('main header [data-qa="count-badge"]')),
+    }))()`);
+    if (check.hasRepertoireImportsLink || check.hasImportsCountBadgeInHeader) {
+      throw new Error(`library-desktop must remove Imports button & attention CountBadge from PageHeader: ${JSON.stringify(check)}`);
+    }
+    assertionDescription = 'Library PageHeader keeps score count without duplicate Imports button or attention badge';
   } else if (
     target.name === 'practice-1280' ||
     target.name === 'practice-1024' ||
@@ -6022,15 +6147,26 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     target.name === 'library-320' ||
     target.name === 'add-score-mobile'
   ) {
-    const check = await ev(`(() => ({
-      noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
-      hasMain: Boolean(document.querySelector('main')),
-      hasTitle: Boolean(document.querySelector('main h1')),
-    }))()`);
-    if (!check.noOverflow || !check.hasMain || !check.hasTitle) {
-      throw new Error(`${target.name} responsive shell check failed: ${JSON.stringify(check)}`);
+    const check = await ev(`(() => {
+      const nav = document.querySelector('[data-qa="mobile-navigation"]');
+      const slots = nav ? Array.from(nav.querySelectorAll('[data-qa="mobile-nav-slot"]')) : [];
+      const navVisible = nav && window.getComputedStyle(nav).display !== 'none';
+      const noLabelClip = slots.every((s) => {
+        const span = s.querySelector('span');
+        return !span || s.getBoundingClientRect().height <= 64;
+      });
+      return {
+        noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        hasMain: Boolean(document.querySelector('main')),
+        hasTitle: Boolean(document.querySelector('main h1')),
+        slotCount: navVisible ? slots.length : null,
+        noLabelClip,
+      };
+    })()`);
+    if (!check.noOverflow || !check.hasMain || !check.hasTitle || (check.slotCount !== null && (check.slotCount !== 5 || !check.noLabelClip))) {
+      throw new Error(`${target.name} responsive shell / 5-slot MobileNav check failed: ${JSON.stringify(check)}`);
     }
-    assertionDescription = `${target.w}x${target.h} responsive shell, page header, and zero horizontal overflow verified`;
+    assertionDescription = `${target.w}x${target.h} responsive shell, 5-slot mobile nav, page header, and zero horizontal overflow verified`;
   }
 
   // 3. Capture Viewport Screenshot via CDP (viewport remains strictly target.w × target.h)

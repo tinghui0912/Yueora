@@ -10,7 +10,6 @@ import { Surface } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { FilterTabs, FilterTab } from '@/components/patterns/FilterTabs';
 import { Progress } from '@/components/ui/progress';
-import { Button } from '@/components/ui/button';
 
 const tabs = [
   { key: 'all', label: 'All' },
@@ -31,32 +30,22 @@ const emptyCopyByTab = {
   all: {
     title: 'No imports yet',
     description: 'Scores you upload or capture will show background recognition progress here.',
-    ctaLabel: 'Add score',
-    ctaTo: '/add-score',
   },
   processing: {
     title: 'No imports currently processing',
     description: 'Active uploads run in the background so you can navigate anywhere without waiting.',
-    ctaLabel: 'Add score',
-    ctaTo: '/add-score',
   },
   needs_review: {
     title: 'No scores need review',
     description: 'Scores with uncertain notation spots appear here once processing finishes.',
-    ctaLabel: 'Browse Repertoire',
-    ctaTo: '/library',
   },
   failed: {
     title: 'No failed imports',
     description: 'Any file that could not be recognized will appear here with troubleshooting guidance.',
-    ctaLabel: 'Browse Repertoire',
-    ctaTo: '/library',
   },
   completed: {
     title: 'No completed imports',
     description: 'Finished imports ready to play appear here and in your Repertoire.',
-    ctaLabel: 'Browse Repertoire',
-    ctaTo: '/library',
   },
 };
 
@@ -93,18 +82,6 @@ export default function Imports() {
               icon={Inbox}
               title={emptyState.title}
               description={emptyState.description}
-              action={
-                <div className="flex flex-wrap items-center justify-center gap-2">
-                  <Button asChild intent="primary" size="md">
-                    <Link to={emptyState.ctaTo}>{emptyState.ctaLabel}</Link>
-                  </Button>
-                  {tab !== 'all' && items.length > 0 && (
-                    <Button intent="secondary" size="md" onClick={() => setTab('all')}>
-                      View all imports
-                    </Button>
-                  )}
-                </div>
-              }
             />
           </Surface>
         </div>
