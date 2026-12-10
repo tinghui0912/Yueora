@@ -222,6 +222,9 @@ export const SUBSCRIPTION_STATUSES = /** @type {const} */ ([
  *   renewal: string | null,
  *   cancelAt: string | null,
  *   trialEndsAt: string | null,
+ *   pendingPlan: string | null,
+ *   pendingBillingInterval: 'monthly' | 'yearly' | null,
+ *   pendingEffectiveAt: string | null,
  *   hasPaidAccess: boolean,
  *   isFree: boolean,
  *   isLoading: boolean,
@@ -251,6 +254,9 @@ export function normalizeSubscription(
       renewal: null,
       cancelAt: null,
       trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
       hasPaidAccess: false,
       isFree: false,
       isLoading: true,
@@ -275,6 +281,9 @@ export function normalizeSubscription(
       renewal: null,
       cancelAt: null,
       trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
       hasPaidAccess: false,
       isFree: false,
       isLoading: false,
@@ -296,6 +305,9 @@ export function normalizeSubscription(
       renewal: null,
       cancelAt: null,
       trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
       hasPaidAccess: false,
       isFree: false,
       isLoading: false,
@@ -320,6 +332,20 @@ export function normalizeSubscription(
   const trialEndsAt = typeof rawSubscription.trialEndsAt === 'string'
     ? rawSubscription.trialEndsAt
     : (rawStatus === 'trialing' || rawStatus === 'trial' ? renewal : null);
+  const pendingPlan =
+    typeof rawSubscription.pendingPlan === 'string' && rawSubscription.pendingPlan.trim()
+      ? normalizePlanId(rawSubscription.pendingPlan)
+      : null;
+  const pendingBillingInterval =
+    rawSubscription.pendingBillingInterval === 'yearly'
+      ? 'yearly'
+      : rawSubscription.pendingBillingInterval === 'monthly'
+        ? 'monthly'
+        : null;
+  const pendingEffectiveAt =
+    typeof rawSubscription.pendingEffectiveAt === 'string'
+      ? rawSubscription.pendingEffectiveAt
+      : null;
 
   let status = /** @type {any} */ ('unavailable');
   if (rawStatus === 'unavailable' || rawStatus === 'error') {
@@ -333,6 +359,9 @@ export function normalizeSubscription(
       renewal: null,
       cancelAt: null,
       trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
       hasPaidAccess: false,
       isFree: false,
       isLoading: false,
@@ -381,6 +410,9 @@ export function normalizeSubscription(
       renewal: null,
       cancelAt: null,
       trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
       hasPaidAccess: false,
       isFree: false,
       isLoading: false,
@@ -417,6 +449,9 @@ export function normalizeSubscription(
     renewal,
     cancelAt: cancelAt || renewal,
     trialEndsAt,
+    pendingPlan,
+    pendingBillingInterval,
+    pendingEffectiveAt,
     hasPaidAccess,
     isFree,
     isLoading: false,

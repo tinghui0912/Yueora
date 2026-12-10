@@ -960,6 +960,11 @@ assert(
 // -----------------------------------------------------------------------------
 console.log('--- Phase 6 Commercial Architecture, Feedback & Support Ticket Contracts ---');
 
+const plansModalCode = fs.readFileSync('src/components/commercial/PlanChangeConfirmationModal.jsx', 'utf8');
+const checkoutSuccessPageCode = fs.readFileSync('src/pages/CheckoutSuccess.jsx', 'utf8');
+const checkoutCancelledPageCode = fs.readFileSync('src/pages/CheckoutCancelled.jsx', 'utf8');
+const prototypeBillingCode = fs.readFileSync('src/lib/prototypeBilling.js', 'utf8');
+
 assert(
   landingPageCode.includes('Plans for every musician') &&
   landingPageCode.includes('Explore all plans') &&
@@ -972,8 +977,8 @@ assert(
   pricingPageCode.includes('Are refunds available?') &&
   pricingPageCode.includes('PlanComparisonTable') &&
   pricingPageCode.includes('determinePlanTransition') &&
-  pricingPageCode.includes('paymentPath(') &&
-  !pricingPageCode.includes("to: '/plans'") &&
+  pricingPageCode.includes('/plans?plan=') &&
+  !pricingPageCode.includes('paymentPath(') &&
   !pricingPageCode.includes('Downgrade to Free') &&
   !pricingPageCode.includes('Review change details in Plans.') &&
   !pricingPageCode.includes('View your plan') &&
@@ -982,21 +987,41 @@ assert(
   !pricingPageCode.includes('pricing-final-') &&
   plansPageCode.includes('size="wide"') &&
   plansPageCode.includes('Choose your plan') &&
-  plansPageCode.includes('paymentPath(') &&
-  !plansPageCode.includes('Review plan change') &&
-  !plansPageCode.includes('plans-change-summary') &&
-  !plansPageCode.includes('getPlanChangeQuote') &&
+  plansPageCode.includes('PlanChangeConfirmationModal') &&
+  plansPageCode.includes('plans-current-summary') &&
+  plansPageCode.includes('resolveHybridTransition') &&
+  plansPageCode.includes('applyPrototypePlanUpgrade') &&
+  plansPageCode.includes('schedulePrototypePlanChange') &&
+  plansPageCode.includes('cancelPrototypePendingChange') &&
   !plansPageCode.includes('Downgrade to Free') &&
-  !plansPageCode.includes('Compare plans') &&
-  !plansPageCode.includes('Select a tier to review changes before continuing.') &&
-  !plansPageCode.includes('plans-current-summary') &&
-  !plansPageCode.includes('plans-to-billing-link') &&
+  plansModalCode.includes('Confirm plan change') &&
+  plansModalCode.includes('Review your subscription changes before confirming.') &&
+  prototypeBillingCode.includes('Confirm upgrade') &&
+  prototypeBillingCode.includes('Confirm downgrade') &&
+  prototypeBillingCode.includes('Confirm billing change') &&
+  plansModalCode.includes('Prototype preview — no real payment will be processed.') &&
+  prototypeBillingCode.includes('Mastercard •••• 4242') &&
+  prototypeBillingCode.includes('Sample payment method · Prototype only') &&
+  prototypeBillingCode.includes("quoteType: 'illustrative'") &&
+  prototypeBillingCode.includes('isPrototype: true') &&
   checkoutPageCode.includes('Contact information') &&
+  checkoutPageCode.includes('Billing information') &&
   checkoutPageCode.includes('Payment method') &&
-  checkoutPageCode.includes('Subscribe') &&
-  !checkoutPageCode.includes('Stripe unavailable') &&
-  !checkoutPageCode.includes('Back to plans'),
-  'Landing, Public Pricing (direct Payment CTA when signed in), In-app Plans (direct Payment navigation), and Payment (Contact info, Payment method, single Subscribe button) maintain clean flow'
+  checkoutPageCode.includes('Prototype checkout. No real payment will be processed.') &&
+  checkoutPageCode.includes('Complete demo purchase') &&
+  checkoutPageCode.includes('/payment/cancelled') &&
+  checkoutPageCode.includes('applyPrototypePurchase') &&
+  checkoutSuccessPageCode.includes('Your demo subscription is active') &&
+  checkoutSuccessPageCode.includes('This is a prototype confirmation. No real payment was processed.') &&
+  !checkoutSuccessPageCode.includes('Payment received') &&
+  !checkoutSuccessPageCode.includes('session_id') &&
+  checkoutCancelledPageCode.includes('Checkout cancelled') &&
+  checkoutCancelledPageCode.includes('/plans') &&
+  checkoutCancelledPageCode.includes('/practice') &&
+  subscriptionSettingsCode.includes('subscription-pending-notice') &&
+  subscriptionSettingsCode.includes('Cancel scheduled change') &&
+  subscriptionSettingsCode.includes('cancelPrototypePendingChange'),
+  'Hybrid Subscription & Checkout UX (Flow A /payment, Flow B PlanChangeConfirmationModal in /plans, scheduled pending changes in SubscriptionSettings, signed-in /pricing routing to /plans, prototype checkout result pages) matches architecture'
 );
 
 assert(

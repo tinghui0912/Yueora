@@ -17,7 +17,6 @@ import {
   formatPrice,
   intervalNoun,
   monthlyEquivalent,
-  paymentPath,
   yearlySavingPercent,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
@@ -112,10 +111,12 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
     };
   }
 
+  const plansPathForSelection = `/plans?plan=${encodeURIComponent(item.planId)}&interval=${encodeURIComponent(interval)}`;
+
   if (transition.actionType === 'upgrade') {
     return {
       label: transition.ctaLabel,
-      to: paymentPath(item.planId, interval),
+      to: plansPathForSelection,
       secondaryNote: null,
       intent: item.planId === 'plus' || normSub.planId === 'plus' ? 'primary' : 'secondary',
       disabled: false,
@@ -126,7 +127,7 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
   if (transition.actionType === 'switch' || transition.actionType === 'choose') {
     return {
       label: transition.ctaLabel,
-      to: paymentPath(item.planId, interval),
+      to: plansPathForSelection,
       secondaryNote: null,
       intent: 'secondary',
       disabled: false,

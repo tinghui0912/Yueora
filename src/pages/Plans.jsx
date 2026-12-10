@@ -1,6 +1,6 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Check, Loader2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { CalendarClock, Check, Loader2 } from 'lucide-react';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import { Surface } from '@/components/patterns/Surface';
@@ -9,163 +9,193 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
+import PlanChangeConfirmationModal from '@/components/commercial/PlanChangeConfirmationModal';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   buildPlanCatalog,
-  determinePlanTransition,
   formatPrice,
+  intervalLabel,
   intervalNoun,
   monthlyEquivalent,
   paymentPath,
+  planPrice,
   yearlySavingPercent,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
+import {
+  buildIllustrativePlanChangeQuote,
+  resolveDevSubscriptionPreview,
+  resolveHybridTransition,
+} from '@/lib/prototypeBilling';
 
-function resolveDevPreviewSubscription(rawSubscription) {
-  if (!import.meta.env.DEV || typeof window === 'undefined') {
-    return { subscription: rawSubscription, isLoading: false };
+function buildPaymentDestination(planId, interval, previewStateParam, previewPmNone) {
+  let dest = paymentPath(planId, interval);
+  if (import.meta.env.DEV) {
+    if (previewStateParam) {
+      dest += `&state=${encodeURIComponent(previewStateParam)}`;
+    }
+    if (previewPmNone) {
+      dest += '&pm=none';
+    }
   }
-  const stateParam = new URLSearchParams(window.location.search).get('state');
-  if (!stateParam) {
-    return { subscription: rawSubscription, isLoading: false };
+  return dest;
+}
+
+/** @returns {{ label: string, variant: 'default' | 'secondary' | 'destructive' | 'outline' }} */
+function statusBadgeLabel(status) {
+  switch (status) {
+    case 'trialing':
+      return { label: 'Trialing', variant: 'default' };
+    case 'cancel_at_period_end':
+      return { label: 'Ending soon', variant: 'outline' };
+    case 'past_due':
+      return { label: 'Past due', variant: 'destructive' };
+    case 'unpaid':
+      return { label: 'Unpaid', variant: 'destructive' };
+    case 'canceled':
+    case 'incomplete_expired':
+      return { label: 'Canceled', variant: 'outline' };
+    case 'free':
+      return { label: 'Free', variant: 'secondary' };
+    default:
+      return { label: 'Active', variant: 'secondary' };
   }
-
-  const baseUsage = rawSubscription?.usage || { imports: 1, storage: '42 MB' };
-  const presets = {
-    loading: { subscription: null, isLoading: true },
-    unavailable: { subscription: { status: 'unavailable' }, isLoading: false },
-    free: { subscription: { plan: 'free', status: 'free', usage: baseUsage }, isLoading: false },
-    active: {
-      subscription: {
-        plan: 'plus',
-        status: 'active',
-        billingInterval: 'monthly',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    pro: {
-      subscription: {
-        plan: 'pro',
-        status: 'active',
-        billingInterval: 'monthly',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    trialing: {
-      subscription: {
-        plan: 'plus',
-        status: 'trialing',
-        billingInterval: 'monthly',
-        trialEndsAt: 'May 8, 2026',
-        renewal: 'May 8, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    cancel_at_period_end: {
-      subscription: {
-        plan: 'plus',
-        status: 'cancel_at_period_end',
-        billingInterval: 'monthly',
-        cancelAt: 'May 1, 2026',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    cancelling: {
-      subscription: {
-        plan: 'plus',
-        status: 'cancel_at_period_end',
-        billingInterval: 'monthly',
-        cancelAt: 'May 1, 2026',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    past_due: {
-      subscription: {
-        plan: 'plus',
-        status: 'past_due',
-        billingInterval: 'monthly',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    unpaid: {
-      subscription: {
-        plan: 'plus',
-        status: 'unpaid',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    canceled: {
-      subscription: {
-        plan: 'plus',
-        status: 'canceled',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    incomplete: {
-      subscription: {
-        plan: 'plus',
-        status: 'incomplete',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    incomplete_expired: {
-      subscription: {
-        plan: 'plus',
-        status: 'incomplete_expired',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    paused: {
-      subscription: {
-        plan: 'plus',
-        status: 'paused',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-  };
-
-  const preset = presets[stateParam.toLowerCase()];
-  return preset || { subscription: rawSubscription, isLoading: false };
 }
 
 export default function Plans() {
+  const location = useLocation();
+  const navigate = useNavigate();
+
   const storeSubscription = usePrototypeStore((s) => s.subscription);
   const plans = usePrototypeStore((s) => s.plans);
+  const applyPrototypePlanUpgrade = usePrototypeStore((s) => s.applyPrototypePlanUpgrade);
+  const schedulePrototypePlanChange = usePrototypeStore((s) => s.schedulePrototypePlanChange);
+  const cancelPrototypePendingChange = usePrototypeStore((s) => s.cancelPrototypePendingChange);
 
-  const { subscription: effectiveSubscription, isLoading } =
-    resolveDevPreviewSubscription(storeSubscription);
+  const [previewOverridden, setPreviewOverridden] = useState(false);
+
+  const previewInfo = resolveDevSubscriptionPreview(storeSubscription, location.search);
+  const activePreview =
+    import.meta.env.DEV && previewInfo.isPreview && !previewOverridden;
+  const effectiveSubscription = activePreview ? previewInfo.subscription : storeSubscription;
+  const isLoading = activePreview ? previewInfo.isLoading : false;
+
   const norm = normalizeSubscription(effectiveSubscription, plans, { isLoading });
   const catalog = useMemo(() => buildPlanCatalog(plans), [plans]);
 
-  const [yearly, setYearly] = useState(norm.billingInterval === 'yearly');
+  const urlParams = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const queryInterval = urlParams.get('interval');
+  const queryTargetPlan = urlParams.get('plan');
+
+  const [yearly, setYearly] = useState(
+    queryInterval === 'yearly'
+      ? true
+      : queryInterval === 'monthly'
+        ? false
+        : norm.billingInterval === 'yearly'
+  );
   const targetInterval = yearly ? 'yearly' : 'monthly';
   const saving = yearlySavingPercent(plans?.plus || plans?.pro);
+
+  const [modalTarget, setModalTarget] = useState(null); // { planId, interval }
+  const [modalOpen, setModalOpen] = useState(false);
+
+  useEffect(() => {
+    if (!queryTargetPlan || !norm.isAvailable) return;
+    const requestedInterval = queryInterval === 'yearly' ? 'yearly' : 'monthly';
+    if (queryInterval === 'yearly') setYearly(true);
+    else if (queryInterval === 'monthly') setYearly(false);
+
+    const route = resolveHybridTransition({
+      targetPlanId: queryTargetPlan,
+      targetInterval: requestedInterval,
+      normalizedSub: norm,
+      catalog,
+      paymentMethodOptions: { search: location.search },
+    });
+
+    if (route.mode === 'modal') {
+      setModalTarget({ planId: queryTargetPlan, interval: requestedInterval });
+      setModalOpen(true);
+      const cleaned = new URLSearchParams(location.search);
+      cleaned.delete('plan');
+      cleaned.delete('interval');
+      const nextSearch = cleaned.toString();
+      navigate(`/plans${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+    }
+  }, [queryTargetPlan, queryInterval, norm, catalog, location.search, navigate]);
+
+  const modalQuote = useMemo(() => {
+    if (!modalTarget || !norm.isAvailable) return null;
+    return buildIllustrativePlanChangeQuote({
+      currentSub: norm,
+      targetPlanId: modalTarget.planId,
+      targetInterval: modalTarget.interval,
+      plans,
+    });
+  }, [modalTarget, norm, plans]);
+
+  const currentPlanObj = norm.planId ? plans?.[norm.planId] || plans?.free : null;
+  const currentPrice =
+    currentPlanObj && norm.planId !== 'free' && norm.billingInterval
+      ? planPrice(currentPlanObj, norm.billingInterval)
+      : 0;
+  const summaryBadge = statusBadgeLabel(norm.status);
+
+  const hasPendingChange = Boolean(
+    norm.pendingPlan ||
+      (norm.pendingBillingInterval &&
+        norm.billingInterval &&
+        norm.pendingBillingInterval !== norm.billingInterval)
+  );
+  const pendingPlanObj = norm.pendingPlan ? plans?.[norm.pendingPlan] : null;
+  const pendingSummaryText = (() => {
+    if (!hasPendingChange) return '';
+    const targetName = pendingPlanObj?.name || currentPlanObj?.name || 'Updated plan';
+    const nextInterval = norm.pendingBillingInterval || 'monthly';
+    const intervalText =
+      norm.pendingPlan === 'free' ? '' : ` (${intervalLabel(nextInterval)})`;
+    const dateText = norm.pendingEffectiveAt || norm.renewal || 'your next renewal date';
+    return `${targetName}${intervalText} starting on ${dateText}`;
+  })();
+
+  const handleOpenConfirmModal = (planId, interval) => {
+    setModalTarget({ planId, interval });
+    setModalOpen(true);
+  };
+
+  const handleConfirmPlanChange = async () => {
+    if (!modalTarget || !modalQuote) {
+      return { ok: false, error: 'Plan change details are unavailable.' };
+    }
+    const baseline = activePreview ? effectiveSubscription : undefined;
+
+    if (modalQuote.timing === 'immediate') {
+      const res = applyPrototypePlanUpgrade({
+        planId: modalTarget.planId,
+        interval: modalTarget.interval,
+        baselineSubscription: baseline,
+      });
+      if (res.ok && activePreview) setPreviewOverridden(true);
+      return res;
+    }
+
+    const res = schedulePrototypePlanChange({
+      planId: modalTarget.planId,
+      interval: modalTarget.interval,
+      effectiveAt: modalQuote.effectiveDate,
+      baselineSubscription: baseline,
+    });
+    if (res.ok && activePreview) setPreviewOverridden(true);
+    return res;
+  };
+
+  const handleCancelPendingChange = () => {
+    cancelPrototypePendingChange({
+      baselineSubscription: activePreview ? effectiveSubscription : undefined,
+    });
+    if (activePreview) setPreviewOverridden(true);
+  };
 
   return (
     <AppPage size="wide" className="space-y-8" data-qa="plans-page">
@@ -194,6 +224,57 @@ export default function Plans() {
         </Notice>
       )}
 
+      {/* Current Subscription Summary */}
+      {norm.isAvailable && currentPlanObj && (
+        <Surface tone="panel" padding="md" border="subtle" data-qa="plans-current-summary">
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="type-caption text-ink-tertiary">Current subscription</span>
+                <Badge variant={summaryBadge.variant} shape="pill" data-qa="plans-summary-status">
+                  {summaryBadge.label}
+                </Badge>
+              </div>
+              <div className="flex flex-wrap items-baseline gap-2.5">
+                <h2 className="type-panel-title text-ink-primary" data-qa="plans-summary-name">
+                  Yueora {currentPlanObj.name}
+                </h2>
+                <span className="type-body-small text-ink-secondary" data-qa="plans-summary-price">
+                  {norm.planId === 'free'
+                    ? '$0 · Free forever'
+                    : norm.billingInterval
+                      ? `${formatPrice(currentPrice)} / ${intervalNoun(norm.billingInterval)} · ${intervalLabel(norm.billingInterval)} billing`
+                      : 'Billing interval pending confirmation'}
+                </span>
+              </div>
+              {norm.renewal && norm.planId !== 'free' && (
+                <p className="type-metadata text-ink-tertiary" data-qa="plans-summary-renewal">
+                  Next renewal: {norm.renewal}
+                </p>
+              )}
+            </div>
+
+            {hasPendingChange && (
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2 type-body-small text-ink-secondary" data-qa="plans-pending-summary">
+                  <CalendarClock className="icon-xs shrink-0 text-brand" />
+                  <span>Scheduled: {pendingSummaryText}</span>
+                </div>
+                <Button
+                  type="button"
+                  intent="secondary"
+                  size="sm"
+                  onClick={handleCancelPendingChange}
+                  data-qa="plans-cancel-pending-button"
+                >
+                  Cancel scheduled change
+                </Button>
+              </div>
+            )}
+          </div>
+        </Surface>
+      )}
+
       <section className="space-y-5" aria-label="Available plans">
         <div className="flex flex-wrap items-center justify-end gap-4">
           <SegmentedControl
@@ -212,22 +293,32 @@ export default function Plans() {
 
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3" data-qa="plans-catalog-grid">
           {catalog.map((item) => {
-            const transition = determinePlanTransition(item.planId, targetInterval, norm, catalog);
+            const route = resolveHybridTransition({
+              targetPlanId: item.planId,
+              targetInterval,
+              normalizedSub: norm,
+              catalog,
+              paymentMethodOptions: {
+                search: location.search,
+                demoHasPaymentMethod: activePreview ? !previewInfo.previewPmNone : true,
+              },
+            });
             const periodPrice = item.availability === 'available' ? item.price[targetInterval] : null;
+            const isBillingUnavailable = !norm.isAvailable || item.availability !== 'available';
 
             return (
               <Surface
                 key={item.planId}
                 tone="panel"
                 padding="md"
-                border={transition.isCurrent ? 'brand' : 'subtle'}
+                border={route.isCurrent ? 'brand' : 'subtle'}
                 className="flex flex-col justify-between gap-6"
                 data-qa={`plan-card-${item.planId}`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="type-eyebrow text-ink-tertiary">{item.eyebrow}</span>
-                    {transition.isCurrent ? (
+                    {route.isCurrent ? (
                       <Badge variant="default" shape="pill" data-qa={`plan-current-badge-${item.planId}`}>
                         Current plan
                       </Badge>
@@ -275,21 +366,28 @@ export default function Plans() {
                   </ul>
                 </div>
 
-                <div>
-                  {transition.isCurrent || !transition.canTransition ? (
-                    <Button
-                      intent="secondary"
-                      size="md"
-                      disabled
-                      className="w-full"
-                      data-qa={`plan-card-cta-${item.planId}`}
-                    >
-                      {transition.ctaLabel}
-                    </Button>
-                  ) : (
+                <div className="space-y-2">
+                  {route.isCurrent || !route.canTransition || isBillingUnavailable ? (
+                    <>
+                      <Button
+                        intent="secondary"
+                        size="md"
+                        disabled
+                        className="w-full"
+                        data-qa={`plan-card-cta-${item.planId}`}
+                      >
+                        {route.ctaLabel}
+                      </Button>
+                      {!route.isCurrent && isBillingUnavailable && (
+                        <p className="text-center type-metadata text-ink-tertiary">
+                          Unavailable until subscription details finish loading.
+                        </p>
+                      )}
+                    </>
+                  ) : route.mode === 'checkout' ? (
                     <Button
                       intent={
-                        transition.actionType === 'upgrade' || transition.actionType === 'choose'
+                        route.actionType === 'upgrade' || route.actionType === 'choose'
                           ? 'primary'
                           : 'secondary'
                       }
@@ -298,11 +396,27 @@ export default function Plans() {
                       className="w-full"
                     >
                       <Link
-                        to={paymentPath(item.planId, targetInterval)}
+                        to={buildPaymentDestination(
+                          item.planId,
+                          targetInterval,
+                          activePreview ? previewInfo.previewStateParam : null,
+                          previewInfo.previewPmNone
+                        )}
                         data-qa={`plan-card-cta-${item.planId}`}
                       >
-                        {transition.ctaLabel}
+                        {route.ctaLabel}
                       </Link>
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      intent={route.changeKind === 'upgrade' ? 'primary' : 'secondary'}
+                      size="md"
+                      onClick={() => handleOpenConfirmModal(item.planId, targetInterval)}
+                      className="w-full"
+                      data-qa={`plan-card-cta-${item.planId}`}
+                    >
+                      {route.ctaLabel}
                     </Button>
                   )}
                 </div>
@@ -311,6 +425,37 @@ export default function Plans() {
           })}
         </div>
       </section>
+
+      <PlanChangeConfirmationModal
+        open={modalOpen}
+        onOpenChange={setModalOpen}
+        quote={modalQuote}
+        existingPendingChange={
+          hasPendingChange
+            ? {
+                pendingPlan: norm.pendingPlan || norm.planId,
+                pendingBillingInterval: norm.pendingBillingInterval || norm.billingInterval,
+                pendingEffectiveAt: norm.pendingEffectiveAt || norm.renewal,
+              }
+            : null
+        }
+        onConfirm={handleConfirmPlanChange}
+        onChangePaymentMethod={
+          modalTarget
+            ? () => {
+                setModalOpen(false);
+                navigate(
+                  buildPaymentDestination(
+                    modalTarget.planId,
+                    modalTarget.interval,
+                    activePreview ? previewInfo.previewStateParam : null,
+                    previewInfo.previewPmNone
+                  )
+                );
+              }
+            : undefined
+        }
+      />
     </AppPage>
   );
 }

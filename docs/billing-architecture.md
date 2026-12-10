@@ -1,68 +1,64 @@
 # Yueora Billing & Subscription Architecture
 
 > **Status Summary:**
-> - **UI Architecture:** Implemented (`/plans`, `/pricing`, `/checkout`, `/checkout/success`, `/checkout/cancelled`, `/settings/subscription`, `/settings/billing`, unified Shell navigation & `UserAccountMenu`)
-> - **Frontend Service Contract:** Implemented (`src/lib/billingService.js`, `src/lib/commercial.js` shared Plan Catalog, `src/lib/commercialEntitlements.js`)
+> - **UI Architecture:** Implemented (`/plans`, `/pricing`, `/payment`, `/payment/success`, `/payment/cancelled`, `/settings/subscription`, `/settings/billing`, unified Shell navigation & `UserAccountMenu`)
+> - **Local Prototype Subscription Simulation:** Implemented (`src/lib/prototypeBilling.js`, `src/stores/prototypeStore.js`, `src/components/commercial/PlanChangeConfirmationModal.jsx`)
 > - **Backend Billing API Integration:** Pending (requires server `/api/billing/*` endpoints & webhook consumer)
-> - **Stripe Live Payment & Portal Integration:** Pending (requires Stripe Secret Key, Webhook Secret, `VITE_STRIPE_PUBLISHABLE_KEY`, and `VITE_BILLING_API_BASE`)
+> - **Stripe Live Payment Integration:** Pending (requires Stripe Secret Key, `VITE_STRIPE_PUBLISHABLE_KEY`, and `VITE_BILLING_API_BASE`)
+> - **Stripe Webhook Synchronization:** Pending (server webhook verification & authoritative subscription sync)
 
 ---
 
-## 1. Domain & Module Separation
+## 1. Hybrid Checkout & Domain Separation
 
-Yueora strictly separates commercial responsibilities across dedicated surfaces:
+Yueora combines **Flow A (Dedicated Prototype Checkout)** for first-time paid acquisitions and **Flow B (In-App Plan Change Confirmation Modal)** for existing subscribers inside `/plans`, while preserving every Shell boundary:
 
-| Surface | Route | Shell | Responsibility | Out of Scope |
+| Surface | Route | Shell | Responsibility | Prototype Boundaries |
 |---|---|---|---|---|
-| **Public Pricing** | `/pricing` | `PublicShell` | Marketing overview, Monthly/Yearly pricing, shared Plan Catalog comparison, Pricing FAQ | Card collection, invoices, direct Checkout bypass for logged-in users |
-| **In-app Plans** | `/plans` | `AppShell` | Authenticated Current Plan Summary, usage limits, dynamic Upgrade / Switch / Downgrade selection, Plan Change Confirmation & quote review | Card PAN/CVC entry, invoice PDFs |
-| **Checkout** | `/checkout` | `CheckoutShell` | Validate selected plan/interval, guard against duplicate active paid subscriptions, explain Stripe Hosted Checkout handoff, initiate Checkout Session | Collecting cards client-side, simulating card declines, client entitlements |
-| **Checkout Confirmation** | `/checkout/success` | `CheckoutShell` | Display confirmation after Stripe redirect (`?session_id=...`), or honest webhook-pending status (`Payment received. We're confirming your subscription. This usually takes a moment.`) | Marking subscriptions active client-side without server confirmation |
-| **Subscription Settings** | `/settings/subscription` | `AppShell` (`Settings`) | Current plan summary, normalized lifecycle state (12 states), entitlements & usage quotas, Customer Portal link, and direct CTA entries (`Explore plans` / `Change plan` / `Choose a plan`) routing into `/plans` | Full 3-column plan comparison matrix, card inputs, invoice tables |
-| **Billing Settings** | `/settings/billing` | `AppShell` (`Settings`) | Independent billing email, country/currency overview, read-only Stripe payment method summary, invoice history (`Paid`, `Open`, `Failed`, `Void`, `Uncollectible`), Customer Portal `[Manage billing]` | Plan comparison grids, plan upgrade/downgrade picking, fabricated Visa/invoices |
+| **Public Pricing** | `/pricing` | `PublicShell` | Marketing overview, Monthly/Yearly pricing, shared Plan Catalog comparison, Pricing FAQ | Signed-in selections route through `/plans?plan=...&interval=...` rather than bypassing in-app confirmation |
+| **In-app Plans (Flow B Host)** | `/plans` | `AppShell` | Current Subscription Summary, usage/renewal visibility, pending change management, 3-tier comparison cards, `PlanChangeConfirmationModal` for existing subscribers | All upgrade proration/totals explicitly labeled `Illustrative estimate` (`prototypeBilling.js`); sample `Mastercard •••• 4242` only |
+| **Prototype Checkout (Flow A)** | `/payment` (`/checkout` redirects here) | `CheckoutShell` | Contact info preview, Billing region preview, disabled visual-only card placeholders, `OrderSummary`, `"Complete demo purchase"` & `"Cancel"` | Zero live Stripe API calls, zero real card PAN/CVC storage, explicitly labeled `Prototype checkout. No real payment will be processed.` |
+| **Checkout Confirmation** | `/payment/success` (`/checkout/success` redirects) | `CheckoutShell` | Validates local completed `checkout` state and displays `"Your demo subscription is active"` + `"This is a prototype confirmation. No real payment was processed."` | Zero fake Stripe session IDs, zero fake invoices, zero `"Payment received"` claims |
+| **Checkout Cancelled** | `/payment/cancelled` (`/checkout/cancelled` redirects) | `CheckoutShell` | Displays `"Checkout cancelled"` with links back to `/plans` & `/practice` | Leaves existing subscription state untouched |
+| **Subscription Settings** | `/settings/subscription` | `AppShell` (`Settings`) | Current plan summary, normalized lifecycle state (12 states), pending scheduled-change banner (`"Cancel scheduled change"`), entitlements & quotas | No card collection or inline 3-column comparison grid |
+| **Billing Settings** | `/settings/billing` | `AppShell` (`Settings`) | Fail-closed future Stripe Billing Overview & Invoice History host | Empty invoices until live Stripe billing is connected |
 
-Settings navigation includes 7 sections: `Account`, `Security`, `Preferences`, `Notifications`, `Subscription`, `Billing`, `Data & privacy`. Legacy `/settings/plan` redirects (`Navigate replace`) directly to `/plans`.
-
----
-
-## 2. Shell & Account Menu Navigation Matrix
-
-| Shell / Component | Commercial Entry Points | Support & Help Entry Points |
-|---|---|---|
-| `UserAccountMenu` (`app` / `public` / `help`) | Optional `Upgrade plan` (Free/Plus) / `Choose a plan` (expired/canceled) routing to `/plans` (omitted on Pro) + `Settings` (`/settings/account`); sidebar footer trigger shows email under display name | Submenu `Help & Support`: `Help Center` (`/help`, omitted when `context="help"`), `Contact Support` (`/support/new`), `My support requests` (`/support/requests`), `Send Feedback` (`/feedback`) |
-| `AppShell` / `Sidebar` | Sidebar Subscription Area routes to `/plans` (`Explore plans`, `View plan`, `Choose a plan`) | Via `UserAccountMenu` |
-| `PublicHeader` / `PublicMobileMenu` | Guests: `Get started` / `Log in`; Signed-in: `Open Yueora` + `UserAccountMenu` | Guests: `Help Center` (`/help`); Signed-in: via `UserAccountMenu` |
-| `HelpCenterShell` | Authenticated `UserAccountMenu` (`context="help"`); Guests: `Sign in` + `Contact Support` | `HelpCenterHeader` (`Search Help` on articles, `Back to Yueora`), `HelpCenterFooter` (`Send Feedback`, `Privacy`, `Terms`) |
-| `CheckoutShell` | Header: `Back to plans` (`/plans`) | Footer: `Help Center` (`/help`), `Contact Support` (`/support/new`), `Terms`, `Privacy` |
+Settings navigation keeps 7 sections (`Account`, `Security`, `Preferences`, `Notifications`, `Subscription`, `Billing`, `Data & privacy`), and legacy `/settings/plan`, `/checkout`, `/checkout/success`, and `/checkout/cancelled` redirect cleanly via `<Navigate replace>` to canonical routes.
 
 ---
 
-## 3. Stripe Integration Contract (`src/lib/billingService.js`)
+## 2. Prototype Transition Rules (`prototypeBilling.js` + `prototypeStore.js`)
 
-All Stripe requests use `src/lib/billingService.js`, failing closed (`status: 'not_configured'`) whenever `VITE_STRIPE_PUBLISHABLE_KEY` / `VITE_BILLING_API_BASE` are absent:
+Plan pricing always originates from `src/lib/mockData.js` -> `src/lib/commercial.js` (`buildPlanCatalog()` & `determinePlanTransition()`).
 
-- `GET /api/billing/overview` -> `{ billingEmail, country, currency, taxStatus, paymentMethod }`
-- `GET /api/billing/subscription` -> webhook-synced subscription status
-- `GET /api/billing/invoices` -> `{ invoices: [...] }`
-- `POST /api/billing/plan-change-quote` -> `{ planId, interval }` -> `{ immediateCharge, applicableTaxes, effectiveTiming }`
-- `POST /api/billing/checkout-session` -> `{ planId, interval, idempotencyKey }` -> `{ url, sessionId }`
-- `POST /api/billing/portal-session` -> `{ returnPath }` -> `{ url }`
-- `POST /api/billing/subscription-change` -> `{ planId, interval }`
-
----
-
-## 4. Stripe Webhook Events & 12-State Normalization
-
-Required webhook handlers: `checkout.session.completed`, `customer.subscription.created`, `customer.subscription.updated`, `customer.subscription.deleted`, `invoice.paid`, `invoice.payment_failed`, `invoice.finalized`.
-
-Normalized statuses (`SUBSCRIPTION_STATUSES` in `src/lib/commercialEntitlements.js`):
-`free`, `active`, `trialing`, `cancel_at_period_end`, `past_due`, `unpaid`, `canceled`, `incomplete`, `incomplete_expired`, `paused`, `loading`, `unavailable`.
+- **First-time Paid (`Free -> Plus/Pro`, `Canceled -> Paid`):** Routes to `/payment?plan=...&interval=...` -> `applyPrototypePurchase()` activates subscription locally on `"Complete demo purchase"`.
+- **Immediate Paid Upgrade (`Plus -> Pro`):** Checks `hasReusablePrototypePaymentMethod()`.
+  - When sample reusable payment method exists: opens `PlanChangeConfirmationModal` inside `/plans` -> `applyPrototypePlanUpgrade()` updates plan immediately upon `"Confirm upgrade"`.
+  - When reusable payment method is absent (e.g., `?pm=none` dev fixture): routes to `/payment`.
+- **Downgrades & Interval Switches (`Pro -> Plus`, `Paid -> Free`, `Monthly <-> Yearly`):** Opens `PlanChangeConfirmationModal` -> `schedulePrototypePlanChange()` preserves active tier/interval/entitlements and stores `pendingPlan`, `pendingBillingInterval`, `pendingEffectiveAt` until next renewal. Cancelling via `"Cancel scheduled change"` runs `cancelPrototypePendingChange()`.
+- **Existing Pending Change Guard:** Confirming a new scheduled change while a pending change exists displays the existing pending change and requires explicit acknowledgement before replacing it.
 
 ---
 
-## 5. Security Boundaries
+## 3. Future Stripe Integration Contract (`src/lib/billingService.js`)
 
-1. **Zero Client Card Collection:** No PAN, expiration, or CVC inputs anywhere in React pages.
-2. **Zero Client Secret Keys:** Stripe Secret Keys and Webhook Secrets stay strictly on server.
-3. **Fail-Closed Default:** Unconfigured calls return `{ ok: false, configured: false, status: 'not_configured' }` without fabricating charges, Visa cards, quotes, or receipts.
-4. **No URL Entitlement Bypass:** Production rejects `?demo=true` / query-string privilege spoofing; dev preview fixtures (`?state=`, `?fixture=`) are strictly gated behind `import.meta.env.DEV`.
+`src/lib/billingService.js` remains isolated and fail-closed (`status: 'not_configured'`) whenever `VITE_STRIPE_PUBLISHABLE_KEY` / `VITE_BILLING_API_BASE` are absent:
+
+- `GET /api/billing/overview`
+- `GET /api/billing/subscription`
+- `GET /api/billing/invoices`
+- `POST /api/billing/plan-change-quote`
+- `POST /api/billing/checkout-session`
+- `POST /api/billing/portal-session`
+- `POST /api/billing/subscription-change`
+
+All new prototype checkout & quote flows stay in `src/lib/prototypeBilling.js` and `src/stores/prototypeStore.js` so real Stripe server endpoints can swap in later without redesigning UI components.
+
+---
+
+## 4. Security Boundaries
+
+1. **Zero Real Card Collection:** Checkout card fields are disabled non-editable visual placeholders; no PAN, expiration, or CVC is accepted, logged, or persisted.
+2. **Zero Client Secret Keys or Fake Invoices:** `billingHistory` stays `[]`; `checkout` records contain no fake Stripe session IDs.
+3. **Explicit Prototype Disclosure:** Modal quotes carry `isPrototype: true, quoteType: 'illustrative'` and explicit prototype notices; Checkout displays `"Prototype checkout. No real payment will be processed."` and `"This is a prototype confirmation. No real payment was processed."`.
+4. **DEV Fixture Isolation:** Preview params (`?state=`, `?pm=none`, `?fixture=`) are strictly gated behind `import.meta.env.DEV`.

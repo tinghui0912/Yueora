@@ -1,23 +1,30 @@
 import { useMemo, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router-dom';
-import { AlertCircle, Check, CreditCard, Loader2, Lock, Mail, ShieldCheck } from 'lucide-react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertCircle,
+  Check,
+  CreditCard,
+  Globe,
+  Loader2,
+  Lock,
+  Mail,
+  ShieldCheck,
+} from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   INTERVALS,
   buildPlanCatalog,
   determinePlanTransition,
-  intervalLabel,
   planPrice,
   readCheckoutQuery,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
-import {
-  createCheckoutSession,
-  getBillingCapabilities,
-  requestSubscriptionChange,
-} from '@/lib/billingService';
+import { resolveDevSubscriptionPreview } from '@/lib/prototypeBilling';
 import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import { Field } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
@@ -26,19 +33,20 @@ import OrderSummary from '@/components/commercial/OrderSummary';
 import StateMessage from '@/components/patterns/StateMessage';
 
 const PAYMENT_METHOD_NOTES = {
-  card: 'Card authorization is completed securely by the payment provider.',
-  apple_pay: 'Express Apple Pay authorization via your payment provider session.',
-  google_pay: 'Express Google Pay authorization via your payment provider session.',
+  card: 'Placeholder fields below are disabled in prototype mode and never store real card numbers.',
+  apple_pay: 'Visual Apple Pay preview only — no external wallet session is launched.',
+  google_pay: 'Visual Google Pay preview only — no external wallet session is launched.',
 };
 
 export default function Checkout() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const plans = usePrototypeStore((s) => s.plans);
   const subscription = usePrototypeStore((s) => s.subscription);
   const account = usePrototypeStore((s) => s.account);
+  const applyPrototypePurchase = usePrototypeStore((s) => s.applyPrototypePurchase);
 
-  // Single idempotency key per Payment screen visit to prevent duplicate session creation
   const sessionKey = useRef(`pm-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`).current;
   const submittingRef = useRef(false);
 
@@ -53,28 +61,30 @@ export default function Checkout() {
   );
 
   const { reason } = readCheckoutQuery(search, plans);
-  const capabilities = getBillingCapabilities();
-  const normSub = normalizeSubscription(subscription, plans);
+  const previewInfo = resolveDevSubscriptionPreview(subscription, search);
+  const effectiveSubscription = previewInfo.isPreview ? previewInfo.subscription : subscription;
+  const normSub = normalizeSubscription(effectiveSubscription, plans, {
+    isLoading: previewInfo.isLoading,
+  });
   const catalog = useMemo(() => buildPlanCatalog(plans), [plans]);
   const transition =
     requestedPlan && hasValidInterval
       ? determinePlanTransition(requestedPlanId, safeInterval, normSub, catalog)
       : null;
 
-  const isExistingSubscriberSwitch = Boolean(
+  const isExistingSubscriberUpgradeFallback = Boolean(
     requestedPlan &&
       hasValidInterval &&
       normSub.hasPaidAccess &&
       transition?.canTransition &&
-      !transition.requiresCheckout
+      transition.actionType === 'upgrade'
   );
 
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [processing, setProcessing] = useState(false);
   const [paymentError, setPaymentError] = useState('');
-  const [simulationNotice, setSimulationNotice] = useState('');
 
-  if (!requestedPlan || !hasValidInterval) {
+  if (!requestedPlan || !hasValidInterval || reason) {
     return (
       <StateMessage
         icon={ShieldCheck}
@@ -110,209 +120,242 @@ export default function Checkout() {
     );
   }
 
-  if (!isExistingSubscriberSwitch && reason) {
-    return (
-      <StateMessage
-        icon={ShieldCheck}
-        title="Nothing to pay for"
-        description={reason}
-        primaryAction={
-          <Button intent="primary" size="md" asChild>
-            <Link to="/plans">View plans</Link>
-          </Button>
-        }
-      />
-    );
-  }
-
   const price = planPrice(requestedPlan, safeInterval);
   const contactEmail = user?.email || account?.email || 'you@example.com';
 
-  const handleSubscribe = async (e) => {
+  const handleCompleteDemoPurchase = (e) => {
     e.preventDefault();
     if (submittingRef.current || processing) return;
 
     submittingRef.current = true;
     setPaymentError('');
-    setSimulationNotice('');
     setProcessing(true);
 
     try {
-      if (!capabilities.configured) {
-        setSimulationNotice(
-          `Simulated payment confirmed for Yueora ${requestedPlan.name} (${intervalLabel(safeInterval)}). Live billing activates once connected to a payment provider.`
-        );
-        return;
-      }
-
-      if (isExistingSubscriberSwitch) {
-        const res = await requestSubscriptionChange(requestedPlanId, safeInterval);
-        if (res.ok) {
-          setSimulationNotice(
-            res.data?.message ||
-              `Subscription update requested for Yueora ${requestedPlan.name}. Status updates once confirmed.`
-          );
-        } else {
-          setPaymentError(res.error || 'Unable to update your subscription right now.');
-        }
-        return;
-      }
-
-      const result = await createCheckoutSession(requestedPlanId, safeInterval, {
-        idempotencyKey: sessionKey,
+      const result = applyPrototypePurchase({
+        planId: requestedPlanId,
+        interval: safeInterval,
+        sessionKey,
+        baselineSubscription: previewInfo.isPreview ? effectiveSubscription : undefined,
       });
-      if (result.ok && result.url && typeof window !== 'undefined') {
-        window.location.assign(result.url);
+
+      if (!result?.ok) {
+        setPaymentError(result?.error || 'Unable to complete demo purchase.');
+        setProcessing(false);
+        submittingRef.current = false;
         return;
       }
-      setPaymentError(result.error || 'Unable to start payment session. Please try again.');
+
+      navigate('/payment/success');
     } catch {
-      setPaymentError('Unable to complete subscription request. Please try again.');
-    } finally {
+      setPaymentError('Unable to complete demo purchase. Please try again.');
       setProcessing(false);
       submittingRef.current = false;
     }
   };
 
-  const headline = isExistingSubscriberSwitch
-    ? transition?.ctaLabel || `Switch to ${requestedPlan.name}`
+  const headline = isExistingSubscriberUpgradeFallback
+    ? `Upgrade to ${requestedPlan.name}`
     : `Subscribe to ${requestedPlan.name}`;
 
-  const subtitle = isExistingSubscriberSwitch
-    ? `Review your contact details and payment method to switch from ${normSub.planName} to ${requestedPlan.name}.`
-    : 'Review your contact details and payment method to confirm your subscription.';
+  const subtitle = isExistingSubscriberUpgradeFallback
+    ? `Add a sample payment confirmation in prototype mode to move from ${normSub.planName} to ${requestedPlan.name}.`
+    : 'Review your contact details and payment preview to activate your demo subscription.';
 
   return (
-    <div data-qa="payment-page">
-      <p className="type-caption text-ink-tertiary">Payment</p>
+    <form onSubmit={handleCompleteDemoPurchase} data-qa="payment-page">
+      <p className="type-caption text-ink-tertiary">Prototype Checkout</p>
       <h1 className="mt-1 type-page-title text-ink-primary">{headline}</h1>
       <p className="mt-2 max-w-xl type-body-small text-ink-secondary">{subtitle}</p>
 
       <div className="mt-8 grid gap-8 md:grid-cols-[1fr_340px] md:items-start">
-        <div className="order-2 md:order-1">
-          <Surface asChild padding="lg">
-            <form onSubmit={handleSubscribe} className="space-y-6">
+        <div className="order-2 space-y-6 md:order-1">
+          <Surface padding="lg" className="space-y-6">
+            {/* Contact Information */}
+            <section className="space-y-3" data-qa="payment-contact-info">
+              <h2 className="type-subsection text-ink-primary">Contact information</h2>
+              <Surface tone="canvas" padding="sm">
+                <dl className="grid gap-3 type-body-small sm:grid-cols-2">
+                  <div>
+                    <dt className="flex items-center gap-1.5 type-caption text-ink-tertiary">
+                      <Mail className="icon-xs" />
+                      <span>Account email</span>
+                    </dt>
+                    <dd className="mt-1 font-medium text-ink-primary">{contactEmail}</dd>
+                  </div>
+                  <div>
+                    <dt className="type-caption text-ink-tertiary">Billing currency</dt>
+                    <dd className="mt-1 text-ink-primary">USD</dd>
+                  </div>
+                </dl>
+              </Surface>
+            </section>
+
+            <Separator />
+
+            {/* Billing Information Preview */}
+            <section className="space-y-3" data-qa="payment-billing-info">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="type-subsection text-ink-primary">Billing information</h2>
+                <Badge variant="outline" shape="pill">Preview</Badge>
+              </div>
+              <Surface tone="canvas" padding="sm">
+                <dl className="grid gap-3 type-body-small sm:grid-cols-2">
+                  <div>
+                    <dt className="flex items-center gap-1.5 type-caption text-ink-tertiary">
+                      <Globe className="icon-xs" />
+                      <span>Country or region</span>
+                    </dt>
+                    <dd className="mt-1 text-ink-primary">United States (Sample)</dd>
+                  </div>
+                  <div>
+                    <dt className="type-caption text-ink-tertiary">Billing contact</dt>
+                    <dd className="mt-1 text-ink-primary">{account?.displayName || 'Account holder'}</dd>
+                  </div>
+                </dl>
+              </Surface>
+            </section>
+
+            <Separator />
+
+            {/* Payment Method Preview */}
+            <section className="space-y-4" data-qa="payment-method-section">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <CreditCard className="icon-sm shrink-0 text-ink-primary" />
-                  <h2 className="type-panel-title text-ink-primary">Payment details</h2>
+                  <h2 className="type-subsection text-ink-primary">Payment method</h2>
                 </div>
                 <span className="flex items-center gap-1 whitespace-nowrap type-caption text-ink-tertiary">
-                  <Lock className="icon-xs shrink-0" /> Encrypted payment
+                  <Lock className="icon-xs shrink-0" />{' '}
+                  {price === 0 ? 'No charge due today' : 'Visual preview only'}
                 </span>
               </div>
 
-              <Separator />
-
-              {/* Contact information */}
-              <section className="space-y-3" data-qa="payment-contact-info">
-                <h3 className="type-subsection text-ink-primary">Contact information</h3>
-                <Surface tone="canvas" padding="sm">
-                  <dl className="grid gap-3 type-body-small sm:grid-cols-2">
-                    <div>
-                      <dt className="flex items-center gap-1.5 type-caption text-ink-tertiary">
-                        <Mail className="icon-xs" />
-                        <span>Account email</span>
-                      </dt>
-                      <dd className="mt-1 font-medium text-ink-primary">{contactEmail}</dd>
-                    </div>
-                    <div>
-                      <dt className="type-caption text-ink-tertiary">Billing currency</dt>
-                      <dd className="mt-1 text-ink-primary">USD</dd>
-                    </div>
-                  </dl>
-                </Surface>
-              </section>
-
-              <Separator />
-
-              {/* Payment method */}
-              <section className="space-y-3" data-qa="payment-method-section">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h3 className="type-subsection text-ink-primary">Payment method</h3>
-                  <span className="type-metadata text-ink-tertiary">
-                    {price === 0 ? 'No charge due today' : 'Simulated preview'}
-                  </span>
-                </div>
-
-                <SegmentedControl
-                  value={paymentMethod}
-                  onValueChange={setPaymentMethod}
-                  size="compact"
-                  aria-label="Payment method"
-                  className="w-full"
-                >
-                  <SegmentedControlItem value="card" className="flex-1">
-                    Card
-                  </SegmentedControlItem>
-                  <SegmentedControlItem value="apple_pay" className="flex-1">
-                    Apple Pay
-                  </SegmentedControlItem>
-                  <SegmentedControlItem value="google_pay" className="flex-1">
-                    Google Pay
-                  </SegmentedControlItem>
-                </SegmentedControl>
-
-                <p className="type-metadata text-ink-secondary">
-                  {PAYMENT_METHOD_NOTES[paymentMethod]}
-                </p>
-              </section>
-
-              {paymentError && (
-                <Notice
-                  role="alert"
-                  tone="danger"
-                  padding="sm"
-                  data-qa="payment-error-notice"
-                  className="flex items-center gap-2 type-metadata"
-                >
-                  <AlertCircle className="icon-xs shrink-0" />
-                  <span>{paymentError}</span>
-                </Notice>
-              )}
-
-              {simulationNotice && (
-                <Notice
-                  role="status"
-                  tone="neutral"
-                  padding="sm"
-                  data-qa="payment-simulated-notice"
-                  className="flex items-center gap-2 type-metadata"
-                >
-                  <Check className="icon-xs shrink-0 text-brand" />
-                  <span>{simulationNotice}</span>
-                </Notice>
-              )}
-
-              <Separator />
-
-              <div>
-                <Button
-                  type="submit"
-                  intent="primary"
-                  size="lg"
-                  disabled={processing}
-                  className="w-full"
-                  data-qa="payment-subscribe-button"
-                >
-                  {processing ? (
-                    <>
-                      <Loader2 className="icon-sm animate-spin" />
-                      <span>Subscribing…</span>
-                    </>
-                  ) : (
-                    <span>Subscribe</span>
-                  )}
-                </Button>
+              <div className="flex flex-wrap items-center gap-2" aria-label="Supported payment method logos">
+                <Badge variant="outline" shape="pill">Visa</Badge>
+                <Badge variant="outline" shape="pill">Mastercard</Badge>
+                <Badge variant="outline" shape="pill">Apple Pay</Badge>
+                <Badge variant="outline" shape="pill">Google Pay</Badge>
               </div>
-            </form>
+
+              <SegmentedControl
+                value={paymentMethod}
+                onValueChange={setPaymentMethod}
+                size="compact"
+                aria-label="Payment method"
+                className="w-full"
+              >
+                <SegmentedControlItem value="card" className="flex-1">
+                  Card
+                </SegmentedControlItem>
+                <SegmentedControlItem value="apple_pay" className="flex-1">
+                  Apple Pay
+                </SegmentedControlItem>
+                <SegmentedControlItem value="google_pay" className="flex-1">
+                  Google Pay
+                </SegmentedControlItem>
+              </SegmentedControl>
+
+              {paymentMethod === 'card' && (
+                <div className="grid gap-3 sm:grid-cols-2" data-qa="payment-card-placeholders">
+                  <div className="sm:col-span-2">
+                    <Field label="Card number (preview)" htmlFor="preview-pan-placeholder">
+                      <Input
+                        id="preview-pan-placeholder"
+                        disabled
+                        readOnly
+                        tabIndex={-1}
+                        value="Sample placeholder — disabled in prototype"
+                        aria-label="Card number placeholder (disabled in prototype)"
+                      />
+                    </Field>
+                  </div>
+                  <Field label="Expiration (preview)" htmlFor="preview-exp-placeholder">
+                    <Input
+                      id="preview-exp-placeholder"
+                      disabled
+                      readOnly
+                      tabIndex={-1}
+                      value="MM / YY"
+                      aria-label="Expiration date placeholder (disabled in prototype)"
+                    />
+                  </Field>
+                  <Field label="CVC (preview)" htmlFor="preview-sec-placeholder">
+                    <Input
+                      id="preview-sec-placeholder"
+                      disabled
+                      readOnly
+                      tabIndex={-1}
+                      value="3-digit code"
+                      aria-label="Security code placeholder (disabled in prototype)"
+                    />
+                  </Field>
+                </div>
+              )}
+
+              <p className="type-metadata text-ink-secondary">
+                {PAYMENT_METHOD_NOTES[paymentMethod]}
+              </p>
+
+              <Notice tone="muted" padding="sm" data-qa="payment-prototype-notice">
+                <p className="type-body-small text-ink-primary">
+                  Prototype checkout. No real payment will be processed.
+                </p>
+              </Notice>
+            </section>
+
+            {paymentError && (
+              <Notice
+                role="alert"
+                tone="danger"
+                padding="sm"
+                data-qa="payment-error-notice"
+                className="flex items-center gap-2 type-metadata"
+              >
+                <AlertCircle className="icon-xs shrink-0" />
+                <span>{paymentError}</span>
+              </Notice>
+            )}
           </Surface>
         </div>
 
-        <div className="order-1 md:order-2">
+        <div className="order-1 space-y-4 md:order-2">
           <OrderSummary plan={requestedPlan} interval={safeInterval} />
+
+          <Surface padding="md" className="space-y-3">
+            <Button
+              type="submit"
+              intent="primary"
+              size="lg"
+              disabled={processing}
+              className="w-full"
+              data-qa="payment-subscribe-button"
+            >
+              {processing ? (
+                <>
+                  <Loader2 className="icon-sm animate-spin" />
+                  <span>Completing demo purchase…</span>
+                </>
+              ) : (
+                <span>Complete demo purchase</span>
+              )}
+            </Button>
+
+            <Button
+              type="button"
+              intent="secondary"
+              size="md"
+              asChild
+              disabled={processing}
+              className="w-full"
+            >
+              <Link to="/payment/cancelled" data-qa="payment-cancel-button">
+                Cancel
+              </Link>
+            </Button>
+          </Surface>
         </div>
       </div>
-    </div>
+    </form>
   );
 }

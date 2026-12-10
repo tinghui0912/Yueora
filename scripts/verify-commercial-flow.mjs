@@ -12,6 +12,12 @@ import {
   migratePrototypeState,
 } from '../src/lib/commercial.js';
 import {
+  PROTOTYPE_PAYMENT_METHOD,
+  hasReusablePrototypePaymentMethod,
+  resolveHybridTransition,
+  buildIllustrativePlanChangeQuote,
+} from '../src/lib/prototypeBilling.js';
+import {
   getBillingCapabilities,
   setBillingServiceAdapter,
   getBillingOverview,
@@ -185,9 +191,12 @@ assert.strictEqual(freeNorm.hasPaidAccess, false);
 assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'menu'), { label: 'Upgrade plan', to: '/plans' });
 assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'sidebar'), { label: 'Explore plans', to: '/plans' });
 
-const activeNorm = normalizeSubscription({ plan: 'plus', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026' }, plans);
+const activeNorm = normalizeSubscription({ plan: 'plus', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026', pendingPlan: 'pro', pendingBillingInterval: 'yearly', pendingEffectiveAt: 'May 1, 2026' }, plans);
 assert.strictEqual(activeNorm.status, 'active');
 assert.strictEqual(activeNorm.hasPaidAccess, true);
+assert.strictEqual(activeNorm.pendingPlan, 'pro');
+assert.strictEqual(activeNorm.pendingBillingInterval, 'yearly');
+assert.strictEqual(activeNorm.pendingEffectiveAt, 'May 1, 2026');
 assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'menu'), { label: 'Upgrade plan', to: '/plans' });
 assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'sidebar'), { label: 'View plan', to: '/plans' });
 
@@ -250,6 +259,84 @@ assert.strictEqual(determinePlanTransition('free', 'monthly', proNorm, catalog).
 assert.strictEqual(determinePlanTransition('pro', 'monthly', proNorm, catalog).isCurrent, true);
 assert.strictEqual(determinePlanTransition('plus', 'monthly', unavailableNorm, catalog).canTransition, false);
 assert.strictEqual(determinePlanTransition('plus', 'monthly', loadingNorm, catalog).canTransition, false);
+
+// Prototype Hybrid Checkout routing & illustrative quote checks
+const hybridFreeToPlus = resolveHybridTransition({ targetPlanId: 'plus', targetInterval: 'monthly', normalizedSub: freeNorm, catalog });
+assert.strictEqual(hybridFreeToPlus.mode, 'checkout');
+assert.strictEqual(hybridFreeToPlus.requiresCheckout, true);
+
+const hybridCanceledToPro = resolveHybridTransition({ targetPlanId: 'pro', targetInterval: 'yearly', normalizedSub: canceledNorm, catalog });
+assert.strictEqual(hybridCanceledToPro.mode, 'checkout');
+assert.strictEqual(hybridCanceledToPro.requiresCheckout, true);
+
+const hybridPlusToProModal = resolveHybridTransition({ targetPlanId: 'pro', targetInterval: 'monthly', normalizedSub: activeNorm, catalog });
+assert.strictEqual(hybridPlusToProModal.mode, 'modal');
+assert.strictEqual(hybridPlusToProModal.timing, 'immediate');
+assert.strictEqual(hybridPlusToProModal.changeKind, 'upgrade');
+assert.strictEqual(hybridPlusToProModal.paymentMethod.label, PROTOTYPE_PAYMENT_METHOD.label);
+
+const hybridPlusToProNoPm = resolveHybridTransition({
+  targetPlanId: 'pro',
+  targetInterval: 'monthly',
+  normalizedSub: activeNorm,
+  catalog,
+  paymentMethodOptions: { demoHasPaymentMethod: false },
+});
+assert.strictEqual(hybridPlusToProNoPm.mode, 'checkout');
+assert.strictEqual(hybridPlusToProNoPm.requiresCheckout, true);
+assert.strictEqual(hasReusablePrototypePaymentMethod(activeNorm, { forceMissing: true }).hasMethod, false);
+
+const hybridProToPlusModal = resolveHybridTransition({ targetPlanId: 'plus', targetInterval: 'monthly', normalizedSub: proNorm, catalog });
+assert.strictEqual(hybridProToPlusModal.mode, 'modal');
+assert.strictEqual(hybridProToPlusModal.timing, 'next_renewal');
+assert.strictEqual(hybridProToPlusModal.changeKind, 'downgrade');
+
+const hybridIntervalSwitch = resolveHybridTransition({ targetPlanId: 'plus', targetInterval: 'yearly', normalizedSub: activeNorm, catalog });
+assert.strictEqual(hybridIntervalSwitch.mode, 'modal');
+assert.strictEqual(hybridIntervalSwitch.timing, 'next_renewal');
+assert.strictEqual(hybridIntervalSwitch.changeKind, 'interval_change');
+
+const hybridPlusToFree = resolveHybridTransition({ targetPlanId: 'free', targetInterval: 'monthly', normalizedSub: activeNorm, catalog });
+assert.strictEqual(hybridPlusToFree.mode, 'modal');
+assert.strictEqual(hybridPlusToFree.timing, 'next_renewal');
+assert.strictEqual(hybridPlusToFree.changeKind, 'downgrade');
+
+const upgradeQuote = buildIllustrativePlanChangeQuote({
+  currentSub: activeNorm,
+  targetPlanId: 'pro',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(upgradeQuote.isPrototype, true);
+assert.strictEqual(upgradeQuote.quoteType, 'illustrative');
+assert.strictEqual(upgradeQuote.changeKind, 'upgrade');
+assert.strictEqual(upgradeQuote.timing, 'immediate');
+assert.strictEqual(upgradeQuote.proratedCredit, 1.8);
+assert.strictEqual(upgradeQuote.dueToday, 4.2);
+assert.strictEqual(upgradeQuote.confirmButtonLabel, 'Confirm upgrade');
+assert.strictEqual(upgradeQuote.paymentMethod.label, 'Mastercard •••• 4242');
+
+const downgradeQuote = buildIllustrativePlanChangeQuote({
+  currentSub: proNorm,
+  targetPlanId: 'plus',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(downgradeQuote.isPrototype, true);
+assert.strictEqual(downgradeQuote.timing, 'next_renewal');
+assert.strictEqual(downgradeQuote.dueToday, 0);
+assert.strictEqual(downgradeQuote.paymentMethod, null);
+assert.strictEqual(downgradeQuote.confirmButtonLabel, 'Confirm downgrade');
+
+const intervalQuote = buildIllustrativePlanChangeQuote({
+  currentSub: activeNorm,
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(intervalQuote.timing, 'next_renewal');
+assert.strictEqual(intervalQuote.dueToday, 0);
+assert.strictEqual(intervalQuote.confirmButtonLabel, 'Confirm billing change');
 
 // Billing service fails closed by default when Stripe env/backend is unconfigured
 assert.strictEqual(getBillingCapabilities().configured, false);

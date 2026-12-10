@@ -1,27 +1,33 @@
 import { Link } from 'react-router-dom';
-import { AlertCircle, CheckCircle2, Clock } from 'lucide-react';
+import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
 import { Button } from '@/components/ui/button';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import StateMessage from '@/components/patterns/StateMessage';
 
 export default function CheckoutSuccess() {
   const plans = usePrototypeStore((s) => s.plans);
   const subscription = usePrototypeStore((s) => s.subscription);
+  const checkout = usePrototypeStore((s) => s.checkout);
 
-  const searchParams = new URLSearchParams(window.location.search);
-  const sessionId = searchParams.get('session_id');
   const norm = normalizeSubscription(subscription, plans);
-  const effectivePlan = norm.planId ? (plans[norm.planId] || plans.plus) : null;
+  const completedPlanId = checkout?.planId;
+  const completedPlan = completedPlanId ? plans?.[completedPlanId] : null;
+  const hasValidPrototypeCheckout =
+    checkout?.status === 'complete' &&
+    checkout?.isPrototype === true &&
+    Boolean(completedPlan) &&
+    completedPlanId !== 'free';
 
-  if (!sessionId && !(norm.hasPaidAccess && (norm.status === 'active' || norm.status === 'trialing'))) {
+  if (!hasValidPrototypeCheckout) {
     return (
       <StateMessage
         icon={AlertCircle}
         title="No completed checkout"
-        description="This page displays the status of a completed Stripe Checkout session. Your current plan has not been changed."
+        description="Complete a prototype checkout from Plans to preview subscription activation. Your current plan has not been changed."
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
             <Link to="/plans">View plans</Link>
@@ -36,86 +42,69 @@ export default function CheckoutSuccess() {
     );
   }
 
-  const isConfirmedPaid =
-    norm.hasPaidAccess &&
-    (norm.status === 'active' || norm.status === 'trialing') &&
-    effectivePlan &&
-    norm.planId !== 'free';
-
-  if (!isConfirmedPaid) {
-    return (
-      <div className="mx-auto max-w-xl" data-qa="checkout-pending-confirmation">
-        <StateMessage
-          icon={Clock}
-          tone="brand"
-          title="Confirming your subscription"
-          description="Payment received. We're confirming your subscription. This usually takes a moment."
-          secondaryAction={
-            <Button intent="secondary" size="md" asChild>
-              <Link to="/practice">Return to Practice</Link>
-            </Button>
-          }
-          primaryAction={
-            <Button intent="primary" size="md" asChild>
-              <Link to="/plans">Check plan status</Link>
-            </Button>
-          }
-        />
-      </div>
-    );
-  }
-
-  const interval = norm.billingInterval || 'monthly';
-  const amount = interval === 'yearly' ? effectivePlan.priceYearly : effectivePlan.priceMonthly;
+  const interval = checkout.interval || norm.billingInterval || 'monthly';
+  const amount =
+    typeof checkout.amount === 'number'
+      ? checkout.amount
+      : interval === 'yearly'
+        ? completedPlan.priceYearly
+        : completedPlan.priceMonthly;
 
   return (
-    <div className="mx-auto max-w-xl" data-qa="checkout-confirmed-page">
+    <div className="mx-auto max-w-xl space-y-6" data-qa="checkout-confirmed-page">
       <div className="flex items-center gap-3">
         <Surface tone="panel" radius="control" padding="sm" className="flex h-11 w-11 items-center justify-center">
           <CheckCircle2 className="h-6 w-6 text-brand" />
         </Surface>
         <div>
-          <p className="type-caption text-ink-tertiary">Subscription confirmed</p>
-          <h1 className="type-page-title text-ink-primary">You&apos;re on {effectivePlan.name}</h1>
+          <p className="type-caption text-ink-tertiary">Prototype checkout complete</p>
+          <h1 className="type-page-title text-ink-primary">Your demo subscription is active</h1>
         </div>
       </div>
 
-      <p className="mt-4 type-body-small text-ink-secondary">
-        Your subscription to {effectivePlan.name} is active with {intervalLabel(interval).toLowerCase()}{' '}
-        billing. All plan entitlements are ready in your workspace.
-      </p>
+      <Notice tone="muted" padding="sm" data-qa="checkout-prototype-confirmation-notice">
+        <p className="type-body-small text-ink-primary">
+          This is a prototype confirmation. No real payment was processed.
+        </p>
+      </Notice>
 
-      <Surface asChild divided className="mt-6">
+      <Surface asChild divided data-qa="checkout-summary-details">
         <dl className="px-5 type-body-small">
-          <Row label="Plan" value={`Yueora ${effectivePlan.name}`} />
-          <Row label="Billing interval" value={`Every ${intervalNoun(interval)}`} />
-          <Row label="Plan rate" value={formatPrice(amount)} />
-          {sessionId && <Row label="Checkout session" value={sessionId} mono />}
+          <Row label="Selected plan" value={`Yueora ${completedPlan.name}`} />
+          <Row label="Billing interval" value={intervalLabel(interval)} />
+          <Row label="Plan rate" value={`${formatPrice(amount)} / ${intervalNoun(interval)}`} />
+          {checkout.completedAt && (
+            <Row label="Prototype confirmation time" value={checkout.completedAt} />
+          )}
+          <Row
+            label="Current plan status"
+            value={norm.status === 'active' ? 'Active (Prototype)' : norm.planLabel}
+          />
           {norm.renewal && <Row label="Next renewal" value={norm.renewal} />}
         </dl>
       </Surface>
 
-      <div className="mt-6 flex flex-wrap gap-3">
+      <div className="flex flex-wrap gap-3">
         <Button intent="primary" size="md" asChild>
-          <Link to="/practice">Start playing</Link>
+          <Link to="/plans" data-qa="checkout-success-plans-link">
+            View Plans
+          </Link>
         </Button>
         <Button intent="secondary" size="md" asChild>
-          <Link to="/plans">Manage plan</Link>
+          <Link to="/practice" data-qa="checkout-success-practice-link">
+            Go to Practice
+          </Link>
         </Button>
       </div>
     </div>
   );
 }
 
-function Row({ label, value, mono = false }) {
+function Row({ label, value }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-3">
       <dt className="text-ink-secondary">{label}</dt>
-      {mono ? (
-        <dd className="text-right font-mono type-metadata text-ink-primary">{value}</dd>
-      ) : (
-        <dd className="text-right text-ink-primary">{value}</dd>
-      )}
+      <dd className="text-right text-ink-primary">{value}</dd>
     </div>
   );
 }

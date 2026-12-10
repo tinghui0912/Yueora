@@ -4,29 +4,33 @@ import { Button } from '@/components/ui/button';
 import StateMessage from '@/components/patterns/StateMessage';
 
 /**
- * CheckoutCancelled — leaving checkout is not the same as cancelling a
- * subscription. Nothing was charged and the plan is untouched.
+ * CheckoutCancelled — leaving prototype checkout does not modify the user's
+ * existing subscription.
  */
 export default function CheckoutCancelled() {
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl" data-qa="checkout-cancelled-page">
       <StateMessage
         icon={Info}
         title="Checkout cancelled"
-        description="No payment was made and your subscription has not changed."
+        description="No real or prototype payment was processed, and your existing subscription has not changed."
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
-            <Link to="/plans">Choose your plan</Link>
+            <Link to="/practice" data-qa="checkout-cancelled-practice-link">
+              Return to Practice
+            </Link>
           </Button>
         }
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/pricing">Return to Pricing</Link>
+            <Link to="/plans" data-qa="checkout-cancelled-plans-link">
+              Back to Plans
+            </Link>
           </Button>
         }
       />
       <p className="mx-auto max-w-md text-center type-metadata text-ink-tertiary">
-        Cancelling a checkout does not cancel an existing subscription — manage your active plan anytime from Plans.
+        Cancelling checkout never alters an active plan — manage your subscription anytime from Plans.
       </p>
     </div>
   );

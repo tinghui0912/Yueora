@@ -222,6 +222,8 @@ const subscriptionSeed = {
   renewal: 'Nov 15, 2026',
   cancelAt: null,
   pendingPlan: null,
+  pendingBillingInterval: null,
+  pendingEffectiveAt: null,
   payment: null,
   usage: { scores: 8, imports: 14, storage: '1.2 GB' },
 };
@@ -230,7 +232,7 @@ const subscriptionSeed = {
 // purchased in this prototype yet — the success page validates against it.
 const checkoutSeed = {
   status: 'idle', // idle | complete
-  reference: null,
+  isPrototype: false,
   planId: null,
   interval: null,
   amount: null,
@@ -1464,19 +1466,157 @@ export const usePrototypeStore = create(
         set((st) => ({ notifications: st.notifications.map((n) => ({ ...n, unread: false })) })),
 
       // ---- Subscription actions ----
+      applyPrototypePurchase: (/** @type {Record<string, any>} */ opts = {}) => {
+        const { planId, interval, sessionKey, baselineSubscription } = opts;
+        if (planId !== 'plus' && planId !== 'pro') {
+          return { ok: false, error: 'Only Plus or Pro plans can be activated via demo checkout.' };
+        }
+        const safeInterval = interval === 'yearly' ? 'yearly' : 'monthly';
+        const st = get();
+        const planDef = st.plans?.[planId];
+        if (!planDef) {
+          return { ok: false, error: 'Selected plan could not be found.' };
+        }
+        const amount = safeInterval === 'yearly' ? planDef.priceYearly : planDef.priceMonthly;
+        const base = baselineSubscription || st.subscription;
+        const renewal = base?.renewal || 'Nov 15, 2026';
+        const completedAt = new Date().toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+          hour: 'numeric',
+          minute: '2-digit',
+        });
+
+        set({
+          subscription: {
+            ...base,
+            plan: planId,
+            status: 'active',
+            billingInterval: safeInterval,
+            renewal,
+            cancelAt: null,
+            pendingPlan: null,
+            pendingBillingInterval: null,
+            pendingEffectiveAt: null,
+            payment: null,
+          },
+          checkout: {
+            status: 'complete',
+            isPrototype: true,
+            planId,
+            interval: safeInterval,
+            amount,
+            completedAt,
+            sessionKey: sessionKey || null,
+          },
+        });
+        return { ok: true, planId, interval: safeInterval, amount, completedAt };
+      },
+
+      applyPrototypePlanUpgrade: (/** @type {Record<string, any>} */ opts = {}) => {
+        const { planId, interval, baselineSubscription } = opts;
+        if (planId !== 'plus' && planId !== 'pro') {
+          return { ok: false, error: 'Invalid target upgrade plan.' };
+        }
+        const safeInterval = interval === 'yearly' ? 'yearly' : 'monthly';
+        const st = get();
+        const base = baselineSubscription || st.subscription;
+        set({
+          subscription: {
+            ...base,
+            plan: planId,
+            status: 'active',
+            billingInterval: safeInterval,
+            renewal: base?.renewal || 'Nov 15, 2026',
+            cancelAt: null,
+            pendingPlan: null,
+            pendingBillingInterval: null,
+            pendingEffectiveAt: null,
+            payment: null,
+          },
+        });
+        return { ok: true, planId, interval: safeInterval };
+      },
+
+      schedulePrototypePlanChange: (/** @type {Record<string, any>} */ opts = {}) => {
+        const { planId, interval, effectiveAt, baselineSubscription } = opts;
+        if (!['free', 'plus', 'pro'].includes(planId)) {
+          return { ok: false, error: 'Invalid target plan for scheduled change.' };
+        }
+        const st = get();
+        const base = baselineSubscription || st.subscription;
+        const nextInterval = planId === 'free' ? 'monthly' : (interval === 'yearly' ? 'yearly' : 'monthly');
+        const effective = effectiveAt || base?.renewal || 'Nov 15, 2026';
+        const isCancellingToFree = planId === 'free';
+
+        set({
+          subscription: {
+            ...base,
+            status: isCancellingToFree ? 'cancel_at_period_end' : (base?.status === 'trialing' ? 'trialing' : 'active'),
+            cancelAt: isCancellingToFree ? effective : null,
+            pendingPlan: planId,
+            pendingBillingInterval: nextInterval,
+            pendingEffectiveAt: effective,
+            payment: null,
+          },
+        });
+        return { ok: true, pendingPlan: planId, pendingBillingInterval: nextInterval, pendingEffectiveAt: effective };
+      },
+
+      cancelPrototypePendingChange: (/** @type {Record<string, any>} */ opts = {}) => {
+        const { baselineSubscription } = opts;
+        const st = get();
+        const base = baselineSubscription || st.subscription;
+        const wasCancelling = base?.status === 'cancelling' || base?.status === 'cancel_at_period_end';
+        set({
+          subscription: {
+            ...base,
+            status: wasCancelling ? 'active' : (base?.status || 'active'),
+            cancelAt: null,
+            pendingPlan: null,
+            pendingBillingInterval: null,
+            pendingEffectiveAt: null,
+            payment: null,
+          },
+        });
+        return { ok: true };
+      },
+
       cancelSubscription: () =>
         set((st) => ({
-          subscription: { ...st.subscription, status: 'cancelling', cancelAt: st.subscription.renewal, pendingPlan: 'free' },
+          subscription: {
+            ...st.subscription,
+            status: 'cancelling',
+            cancelAt: st.subscription.renewal,
+            pendingPlan: 'free',
+            pendingBillingInterval: 'monthly',
+            pendingEffectiveAt: st.subscription.renewal,
+          },
         })),
 
       resumeSubscription: () =>
         set((st) => ({
-          subscription: { ...st.subscription, status: 'active', cancelAt: null, pendingPlan: null },
+          subscription: {
+            ...st.subscription,
+            status: 'active',
+            cancelAt: null,
+            pendingPlan: null,
+            pendingBillingInterval: null,
+            pendingEffectiveAt: null,
+          },
         })),
 
       downgradeToFree: () =>
         set((st) => ({
-          subscription: { ...st.subscription, status: 'cancelling', cancelAt: st.subscription.renewal, pendingPlan: 'free' },
+          subscription: {
+            ...st.subscription,
+            status: 'cancelling',
+            cancelAt: st.subscription.renewal,
+            pendingPlan: 'free',
+            pendingBillingInterval: 'monthly',
+            pendingEffectiveAt: st.subscription.renewal,
+          },
         })),
 
       // ---- Account actions ----

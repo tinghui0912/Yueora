@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, Check, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, CalendarClock, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -10,6 +11,7 @@ import SettingsSection from '@/components/patterns/SettingsSection';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
 import { getBillingCapabilities } from '@/lib/billingService';
+import { resolveDevSubscriptionPreview } from '@/lib/prototypeBilling';
 import {
   canDownloadRecording,
   canInviteEditors,
@@ -22,132 +24,6 @@ import {
   normalizeSubscription,
   parseStorageToBytes,
 } from '@/lib/commercialEntitlements';
-
-function resolveDevPreviewSubscription(rawSubscription) {
-  if (!import.meta.env.DEV || typeof window === 'undefined') {
-    return { subscription: rawSubscription, isLoading: false, isPreview: false };
-  }
-  const stateParam = new URLSearchParams(window.location.search).get('state');
-  if (!stateParam) {
-    return { subscription: rawSubscription, isLoading: false, isPreview: false };
-  }
-
-  const baseUsage = rawSubscription?.usage || { imports: 1, storage: '42 MB' };
-  const presets = {
-    loading: { subscription: null, isLoading: true },
-    unavailable: { subscription: { status: 'unavailable' }, isLoading: false },
-    free: { subscription: { plan: 'free', status: 'free', usage: baseUsage }, isLoading: false },
-    active: {
-      subscription: {
-        plan: 'plus',
-        status: 'active',
-        billingInterval: 'monthly',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    trialing: {
-      subscription: {
-        plan: 'plus',
-        status: 'trialing',
-        billingInterval: 'monthly',
-        trialEndsAt: 'May 8, 2026',
-        renewal: 'May 8, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    cancel_at_period_end: {
-      subscription: {
-        plan: 'plus',
-        status: 'cancel_at_period_end',
-        billingInterval: 'monthly',
-        cancelAt: 'May 1, 2026',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    cancelling: {
-      subscription: {
-        plan: 'plus',
-        status: 'cancel_at_period_end',
-        billingInterval: 'monthly',
-        cancelAt: 'May 1, 2026',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    past_due: {
-      subscription: {
-        plan: 'plus',
-        status: 'past_due',
-        billingInterval: 'monthly',
-        renewal: 'May 1, 2026',
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    unpaid: {
-      subscription: {
-        plan: 'plus',
-        status: 'unpaid',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    canceled: {
-      subscription: {
-        plan: 'plus',
-        status: 'canceled',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    incomplete: {
-      subscription: {
-        plan: 'plus',
-        status: 'incomplete',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    incomplete_expired: {
-      subscription: {
-        plan: 'plus',
-        status: 'incomplete_expired',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-    paused: {
-      subscription: {
-        plan: 'plus',
-        status: 'paused',
-        billingInterval: 'monthly',
-        renewal: null,
-        usage: baseUsage,
-      },
-      isLoading: false,
-    },
-  };
-
-  const preset = presets[stateParam.toLowerCase()];
-  if (!preset) {
-    return { subscription: rawSubscription, isLoading: false, isPreview: false };
-  }
-  return { ...preset, isPreview: true };
-}
 
 /** @returns {{ label: string, variant: 'default' | 'secondary' | 'destructive' | 'outline' }} */
 function statusBadgeProps(status) {
@@ -181,9 +57,14 @@ export default function SubscriptionSettings() {
   const plans = usePrototypeStore((s) => s.plans);
   const scores = usePrototypeStore((s) => s.scores);
   const imports = usePrototypeStore((s) => s.imports);
+  const cancelPrototypePendingChange = usePrototypeStore((s) => s.cancelPrototypePendingChange);
 
-  const { subscription: effectiveSubscription, isLoading } =
-    resolveDevPreviewSubscription(storeSubscription);
+  const [previewOverridden, setPreviewOverridden] = useState(false);
+
+  const previewInfo = resolveDevSubscriptionPreview(storeSubscription);
+  const activePreview = import.meta.env.DEV && previewInfo.isPreview && !previewOverridden;
+  const effectiveSubscription = activePreview ? previewInfo.subscription : storeSubscription;
+  const isLoading = activePreview ? previewInfo.isLoading : false;
   const norm = normalizeSubscription(effectiveSubscription, plans, { isLoading });
   const capabilities = getBillingCapabilities();
 
@@ -204,6 +85,23 @@ export default function SubscriptionSettings() {
         ? effectivePlan.priceYearly
         : effectivePlan.priceMonthly
       : null;
+
+  const hasPendingChange = Boolean(
+    norm.pendingPlan ||
+      (norm.pendingBillingInterval &&
+        norm.billingInterval &&
+        norm.pendingBillingInterval !== norm.billingInterval)
+  );
+  const pendingPlanObj = norm.pendingPlan ? plans[norm.pendingPlan] : null;
+  const pendingEffectiveDate = norm.pendingEffectiveAt || norm.cancelAt || norm.renewal || 'your next renewal date';
+  const isSamePlanIntervalSwitch =
+    hasPendingChange &&
+    (!norm.pendingPlan || norm.pendingPlan === norm.planId) &&
+    norm.pendingBillingInterval &&
+    norm.pendingBillingInterval !== norm.billingInterval;
+  const pendingHeadline = isSamePlanIntervalSwitch
+    ? `Your billing interval is scheduled to change to ${intervalLabel(norm.pendingBillingInterval)} on ${pendingEffectiveDate}.`
+    : `Your plan is scheduled to change to ${pendingPlanObj?.name || 'Updated plan'}${norm.pendingPlan === 'free' || !norm.pendingBillingInterval ? '' : ` (${intervalLabel(norm.pendingBillingInterval)})`} on ${pendingEffectiveDate}.`;
 
   return (
     <Surface asChild divided border="none" tone="panel" radius="none">
@@ -328,6 +226,39 @@ export default function SubscriptionSettings() {
                 )}
               </Surface>
 
+              {hasPendingChange && (
+                <Notice tone="neutral" padding="md" data-qa="subscription-pending-notice">
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-1.5">
+                      <div className="flex items-center gap-2">
+                        <CalendarClock className="icon-xs shrink-0 text-brand" />
+                        <p className="type-body-small font-medium text-ink-primary">
+                          {pendingHeadline}
+                        </p>
+                      </div>
+                      <p className="type-metadata text-ink-secondary">
+                        Current active plan: Yueora {effectivePlan.name} ({intervalLabel(norm.billingInterval || 'monthly')}). Effective date: {pendingEffectiveDate}. Current entitlements remain active until then.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      intent="secondary"
+                      size="sm"
+                      onClick={() => {
+                        cancelPrototypePendingChange({
+                          baselineSubscription: activePreview ? effectiveSubscription : undefined,
+                        });
+                        if (activePreview) setPreviewOverridden(true);
+                      }}
+                      className="shrink-0 self-start"
+                      data-qa="subscription-cancel-pending-button"
+                    >
+                      Cancel scheduled change
+                    </Button>
+                  </div>
+                </Notice>
+              )}
+
               {norm.status === 'trialing' && (
                 <Notice tone="neutral" padding="sm" data-qa="subscription-lifecycle-notice">
                   <p className="type-body-small text-ink-primary">
@@ -337,7 +268,7 @@ export default function SubscriptionSettings() {
                 </Notice>
               )}
 
-              {norm.status === 'cancel_at_period_end' && (
+              {norm.status === 'cancel_at_period_end' && !hasPendingChange && (
                 <Notice tone="neutral" padding="sm" data-qa="subscription-lifecycle-notice">
                   <p className="type-body-small text-ink-primary">
                     Cancellation scheduled. Your {effectivePlan.name} features remain active
