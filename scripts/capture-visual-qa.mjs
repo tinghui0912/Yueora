@@ -5900,6 +5900,29 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error(`${target.name} missing editable billing info, payment method + Add payment method, top Upgrade plan, bottom Cancel subscription, or invoices`);
     assertionDescription = 'Displays top Upgrade plan, editable Billing information, Payment methods (+ Add payment method & Default), invoices, and bottom Cancel subscription';
+  } else if (target.name === 'settings-security') {
+    const check = await ev(`(() => {
+      const text = document.body?.innerText || '';
+      const enableBtn = document.querySelector('[data-qa="security-enable-2fa-button"]');
+      return Boolean(
+        document.querySelector('[data-qa="security-settings-page"]') &&
+        enableBtn &&
+        enableBtn.textContent?.trim() === 'Enable 2FA' &&
+        text.includes('Password') &&
+        text.includes('Two-factor authentication') &&
+        !text.includes('Passkeys') &&
+        text.includes('Active sessions') &&
+        text.includes('Security activity')
+      );
+    })()`);
+    if (!check) throw new Error('settings-security missing Enable 2FA / Active sessions / Security activity or unexpectedly rendered Passkeys');
+    await ev(`document.querySelector('[data-qa="security-enable-2fa-button"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+    const dialogOpen = await ev(`Boolean(document.querySelector('[data-qa="security-2fa-dialog"]') && (document.body?.innerText || '').includes('Set up 2FA'))`);
+    if (!dialogOpen) throw new Error('settings-security clicking Enable 2FA did not open 2FA setup dialog');
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 200));
+    assertionDescription = 'Security settings matches classic Password / Enable 2FA dialog / Active sessions / Security activity layout without Passkeys';
   } else if (target.name === 'mfa-manage') {
     let mfaReady = false;
     for (let i = 0; i < 40; i++) {
