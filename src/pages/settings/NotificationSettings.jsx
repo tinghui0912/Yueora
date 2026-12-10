@@ -28,7 +28,7 @@ export default function NotificationSettings() {
   const preferredTime = prefs.practicePreferredTime || 'Evening';
 
   return (
-    <Surface asChild divided border="none" tone="canvas" radius="none">
+    <Surface asChild divided border="none" tone="panel" radius="none">
       <div>
         <SettingsSection title="Notification preferences" desc="Choose what you hear about, and how. Practice reminders are gentle by default.">
           <Surface divided className="max-w-2xl overflow-hidden">

@@ -58,7 +58,7 @@ export default function PrivacySettings() {
   };
 
   return (
-    <Surface asChild divided border="none" tone="canvas" radius="none">
+    <Surface asChild divided border="none" tone="panel" radius="none">
       <div>
         <SettingsSection title="Data sharing" desc="Control how your data is used to improve Yueora.">
           <div className="max-w-sm space-y-5">

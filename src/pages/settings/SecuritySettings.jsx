@@ -92,7 +92,7 @@ export default function SecuritySettings() {
   const securityActivity = account?.securityActivity || [];
 
   return (
-    <Surface asChild divided border="none" tone="canvas" radius="none">
+    <Surface asChild divided border="none" tone="panel" radius="none">
       <div>
         {/* 1. Sign-in Method */}
         <SettingsSection

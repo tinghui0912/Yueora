@@ -29,7 +29,7 @@ export default function PreferencesSettings() {
       : PERFORMANCE_RECORDINGS.find((o) => o.value === performanceRecording)?.description || '';
 
   return (
-    <Surface asChild divided border="none" tone="canvas" radius="none">
+    <Surface asChild divided border="none" tone="panel" radius="none">
       <div>
         <SettingsSection
           title="Practice defaults"

@@ -1125,7 +1125,16 @@ assert(
         !subscriptionSettingsCode.includes('Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.') &&
         subscriptionSettingsCode.includes('View plan') &&
         !subscriptionSettingsCode.includes('Change plan') &&
-        !subscriptionSettingsCode.includes('Next renewal:')
+        !subscriptionSettingsCode.includes('Next renewal:') &&
+        [
+          'AccountSettings.jsx',
+          'SecuritySettings.jsx',
+          'PreferencesSettings.jsx',
+          'NotificationSettings.jsx',
+          'SubscriptionSettings.jsx',
+          'BillingSettings.jsx',
+          'PrivacySettings.jsx',
+        ].every((f) => fs.readFileSync(`src/pages/settings/${f}`, 'utf8').includes('<Surface asChild divided border="none" tone="panel" radius="none">'))
       );
     })(),
     'BrandHomeLink auth-aware navigation across all shells, ExternalShell invite headerMode, preserved invite returnTo, Switch to CTA preservation, and Subscription/Billing editable info, payment method, upgrade & cancel lifecycle controls hold cleanly'
