@@ -322,42 +322,6 @@ export default function Pricing() {
             <MarketingFaqList faqs={pricingFaqs} />
           </div>
         </MarketingSection>
-
-        {/* 5. Final CTA & Truthful Legal Footnote */}
-        <section className="py-16 md:py-20">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10 text-center space-y-5">
-            <h2 className="type-section-title text-ink-primary">
-              {isAuthenticated ? 'Ready to review your options?' : 'Start your repertoire calmly'}
-            </h2>
-            <div className="flex flex-wrap items-center justify-center gap-3">
-              {isAuthenticated ? (
-                <Button asChild intent="primary" size="lg">
-                  <Link to="/plans" data-qa="pricing-final-plans-cta">View plans</Link>
-                </Button>
-              ) : (
-                <>
-                  <Button asChild intent="primary" size="lg">
-                    <Link to="/register?returnTo=%2Fplans" data-qa="pricing-final-get-started">
-                      Get started
-                    </Link>
-                  </Button>
-                  <Button asChild intent="secondary" size="lg">
-                    <Link to="/login?returnTo=%2Fplans" data-qa="pricing-final-signin">
-                      Sign in
-                    </Link>
-                  </Button>
-                </>
-              )}
-            </div>
-
-            <p className="mx-auto max-w-xl type-metadata text-ink-tertiary pt-2">
-              Paid subscriptions process securely through Stripe Hosted Checkout when billing is enabled. Prices are shown
-              in US dollars. By continuing you agree to our{' '}
-              <Link to="/legal/terms" className="underline hover:text-ink-primary">Terms</Link> and{' '}
-              <Link to="/legal/privacy" className="underline hover:text-ink-primary">Privacy Policy</Link>.
-            </p>
-          </div>
-        </section>
       </AppPage>
     </PublicShell>
   );

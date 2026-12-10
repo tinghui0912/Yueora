@@ -977,6 +977,9 @@ assert(
   !pricingPageCode.includes('Downgrade to Free') &&
   !pricingPageCode.includes('Review change details in Plans.') &&
   !pricingPageCode.includes('View your plan') &&
+  !pricingPageCode.includes('Ready to review your options?') &&
+  !pricingPageCode.includes('Start your repertoire calmly') &&
+  !pricingPageCode.includes('pricing-final-') &&
   plansPageCode.includes('size="wide"') &&
   plansPageCode.includes('Choose your plan') &&
   plansPageCode.includes('paymentPath(') &&
