@@ -1000,18 +1000,28 @@ assert(
   !plansPageCode.includes('<PageHeader') &&
   plansPageCode.includes('Choose your plan') &&
   plansPageCode.includes('PlanChangeConfirmationModal') &&
-  plansPageCode.includes('plans-current-summary') &&
+  !plansPageCode.includes('plans-current-summary') &&
+  !plansPageCode.includes('Current subscription') &&
   plansPageCode.includes('resolveHybridTransition') &&
   plansPageCode.includes('applyPrototypePlanUpgrade') &&
   plansPageCode.includes('schedulePrototypePlanChange') &&
-  plansPageCode.includes('cancelPrototypePendingChange') &&
+  !plansPageCode.includes('cancelPrototypePendingChange') &&
+  !plansPageCode.includes('plans-pending-banner') &&
+  !plansPageCode.includes('plans-cancel-pending-button') &&
+  !plansPageCode.includes('Cancel scheduled change') &&
   !plansPageCode.includes('Downgrade to Free') &&
   plansModalCode.includes('Confirm plan change') &&
   plansModalCode.includes('Review your subscription changes before confirming.') &&
-  prototypeBillingCode.includes('Confirm upgrade') &&
-  prototypeBillingCode.includes('Confirm downgrade') &&
+  prototypeBillingCode.includes("'Pay now'") &&
+  prototypeBillingCode.includes("'Confirm'") &&
   prototypeBillingCode.includes('Confirm billing change') &&
-  plansModalCode.includes('Prototype preview — no real payment will be processed.') &&
+  prototypeBillingCode.includes('isScheduledDifferencePayment') &&
+  plansModalCode.includes('requiresPayment') &&
+  !plansModalCode.includes('plan-modal-prototype-notice') &&
+  !plansModalCode.includes('Prototype preview — no real payment will be processed.') &&
+  !plansModalCode.includes('plan-modal-replace-pending') &&
+  !plansModalCode.includes('Existing scheduled change:') &&
+  !plansModalCode.includes('Replace existing scheduled change') &&
   prototypeBillingCode.includes('Mastercard •••• 4242') &&
   prototypeBillingCode.includes('Sample payment method · Prototype only') &&
   prototypeBillingCode.includes("quoteType: 'illustrative'") &&

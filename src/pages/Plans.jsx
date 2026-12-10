@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarClock, Check, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { Badge } from '@/components/ui/badge';
@@ -12,11 +12,9 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   buildPlanCatalog,
   formatPrice,
-  intervalLabel,
   intervalNoun,
   monthlyEquivalent,
   paymentPath,
-  planPrice,
   yearlySavingPercent,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
@@ -39,27 +37,6 @@ function buildPaymentDestination(planId, interval, previewStateParam, previewPmN
   return dest;
 }
 
-/** @returns {{ label: string, variant: 'default' | 'secondary' | 'destructive' | 'outline' }} */
-function statusBadgeLabel(status) {
-  switch (status) {
-    case 'trialing':
-      return { label: 'Trialing', variant: 'default' };
-    case 'cancel_at_period_end':
-      return { label: 'Ending soon', variant: 'outline' };
-    case 'past_due':
-      return { label: 'Past due', variant: 'destructive' };
-    case 'unpaid':
-      return { label: 'Unpaid', variant: 'destructive' };
-    case 'canceled':
-    case 'incomplete_expired':
-      return { label: 'Canceled', variant: 'outline' };
-    case 'free':
-      return { label: 'Free', variant: 'secondary' };
-    default:
-      return { label: 'Active', variant: 'secondary' };
-  }
-}
-
 export default function Plans() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -68,7 +45,6 @@ export default function Plans() {
   const plans = usePrototypeStore((s) => s.plans);
   const applyPrototypePlanUpgrade = usePrototypeStore((s) => s.applyPrototypePlanUpgrade);
   const schedulePrototypePlanChange = usePrototypeStore((s) => s.schedulePrototypePlanChange);
-  const cancelPrototypePendingChange = usePrototypeStore((s) => s.cancelPrototypePendingChange);
 
   const [previewOverridden, setPreviewOverridden] = useState(false);
 
@@ -139,30 +115,6 @@ export default function Plans() {
     });
   }, [modalTarget, norm, plans]);
 
-  const currentPlanObj = norm.planId ? plans?.[norm.planId] || plans?.free : null;
-  const currentPrice =
-    currentPlanObj && norm.planId !== 'free' && norm.billingInterval
-      ? planPrice(currentPlanObj, norm.billingInterval)
-      : 0;
-  const summaryBadge = statusBadgeLabel(norm.status);
-
-  const hasPendingChange = Boolean(
-    norm.pendingPlan ||
-      (norm.pendingBillingInterval &&
-        norm.billingInterval &&
-        norm.pendingBillingInterval !== norm.billingInterval)
-  );
-  const pendingPlanObj = norm.pendingPlan ? plans?.[norm.pendingPlan] : null;
-  const pendingSummaryText = (() => {
-    if (!hasPendingChange) return '';
-    const targetName = pendingPlanObj?.name || currentPlanObj?.name || 'Updated plan';
-    const nextInterval = norm.pendingBillingInterval || 'monthly';
-    const intervalText =
-      norm.pendingPlan === 'free' ? '' : ` (${intervalLabel(nextInterval)})`;
-    const dateText = norm.pendingEffectiveAt || norm.renewal || 'your next renewal date';
-    return `${targetName}${intervalText} starting on ${dateText}`;
-  })();
-
   const handleOpenConfirmModal = (planId, interval) => {
     setModalTarget({ planId, interval });
     setModalOpen(true);
@@ -194,13 +146,6 @@ export default function Plans() {
     return res;
   };
 
-  const handleCancelPendingChange = () => {
-    cancelPrototypePendingChange({
-      baselineSubscription: activePreview ? effectiveSubscription : undefined,
-    });
-    if (activePreview) setPreviewOverridden(true);
-  };
-
   return (
     <div className="space-y-8" data-qa="plans-page">
       <header className="mx-auto max-w-2xl text-center space-y-2">
@@ -228,57 +173,6 @@ export default function Plans() {
             We couldn&apos;t load your subscription status right now. Please refresh or check back shortly before changing plans.
           </p>
         </Notice>
-      )}
-
-      {/* Current Subscription Summary */}
-      {norm.isAvailable && currentPlanObj && (
-        <Surface tone="panel" padding="md" border="subtle" data-qa="plans-current-summary">
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="space-y-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="type-caption text-ink-tertiary">Current subscription</span>
-                <Badge variant={summaryBadge.variant} shape="pill" data-qa="plans-summary-status">
-                  {summaryBadge.label}
-                </Badge>
-              </div>
-              <div className="flex flex-wrap items-baseline gap-2.5">
-                <h2 className="type-panel-title text-ink-primary" data-qa="plans-summary-name">
-                  Yueora {currentPlanObj.name}
-                </h2>
-                <span className="type-body-small text-ink-secondary" data-qa="plans-summary-price">
-                  {norm.planId === 'free'
-                    ? '$0 · Free forever'
-                    : norm.billingInterval
-                      ? `${formatPrice(currentPrice)} / ${intervalNoun(norm.billingInterval)} · ${intervalLabel(norm.billingInterval)} billing`
-                      : 'Billing interval pending confirmation'}
-                </span>
-              </div>
-              {norm.renewal && norm.planId !== 'free' && (
-                <p className="type-metadata text-ink-tertiary" data-qa="plans-summary-renewal">
-                  Next renewal: {norm.renewal}
-                </p>
-              )}
-            </div>
-
-            {hasPendingChange && (
-              <div className="flex flex-wrap items-center gap-3">
-                <div className="flex items-center gap-2 type-body-small text-ink-secondary" data-qa="plans-pending-summary">
-                  <CalendarClock className="icon-xs shrink-0 text-brand" />
-                  <span>Scheduled: {pendingSummaryText}</span>
-                </div>
-                <Button
-                  type="button"
-                  intent="secondary"
-                  size="sm"
-                  onClick={handleCancelPendingChange}
-                  data-qa="plans-cancel-pending-button"
-                >
-                  Cancel scheduled change
-                </Button>
-              </div>
-            )}
-          </div>
-        </Surface>
       )}
 
       <section className="space-y-5" aria-label="Available plans">
@@ -437,15 +331,6 @@ export default function Plans() {
         open={modalOpen}
         onOpenChange={setModalOpen}
         quote={modalQuote}
-        existingPendingChange={
-          hasPendingChange
-            ? {
-                pendingPlan: norm.pendingPlan || norm.planId,
-                pendingBillingInterval: norm.pendingBillingInterval || norm.billingInterval,
-                pendingEffectiveAt: norm.pendingEffectiveAt || norm.renewal,
-              }
-            : null
-        }
         onConfirm={handleConfirmPlanChange}
         onChangePaymentMethod={
           modalTarget

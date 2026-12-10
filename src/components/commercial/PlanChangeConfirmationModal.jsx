@@ -17,47 +17,25 @@ import {
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
-import { intervalLabel } from '@/lib/commercial';
-
-function formatPendingSummary(pending) {
-  if (!pending?.pendingPlan) return '';
-  const name =
-    pending.pendingPlan.charAt(0).toUpperCase() + pending.pendingPlan.slice(1);
-  const intText =
-    pending.pendingPlan === 'free'
-      ? ''
-      : ` (${intervalLabel(pending.pendingBillingInterval || 'monthly')})`;
-  const dateText = pending.pendingEffectiveAt
-    ? ` on ${pending.pendingEffectiveAt}`
-    : ' at next renewal';
-  return `${name}${intText}${dateText}`;
-}
 
 export default function PlanChangeConfirmationModal({
   open,
   onOpenChange,
   quote,
-  existingPendingChange = null,
   onConfirm,
   onChangePaymentMethod,
 }) {
   const [modalState, setModalState] = useState('confirm'); // confirm | processing | success | scheduled | error
   const [errorMessage, setErrorMessage] = useState('');
-  const [replaceConfirmed, setReplaceConfirmed] = useState(false);
   const submittingRef = useRef(false);
-
-  const hasExistingPending = Boolean(existingPendingChange?.pendingPlan);
-  const needsReplaceAck = hasExistingPending && modalState === 'confirm';
 
   useEffect(() => {
     if (open) {
       setModalState('confirm');
       setErrorMessage('');
-      setReplaceConfirmed(false);
       submittingRef.current = false;
     }
   }, [open, quote?.targetPlan?.planId, quote?.targetPlan?.interval]);
@@ -65,6 +43,7 @@ export default function PlanChangeConfirmationModal({
   if (!quote) return null;
 
   const isImmediate = quote.timing === 'immediate';
+  const requiresPayment = Boolean(quote.requiresPayment || Number(quote.dueToday) > 0 || isImmediate);
   const isProcessing = modalState === 'processing';
   const targetBadgeLabel =
     quote.changeKind === 'upgrade'
@@ -75,7 +54,6 @@ export default function PlanChangeConfirmationModal({
 
   const handleConfirmClick = async () => {
     if (submittingRef.current || isProcessing) return;
-    if (needsReplaceAck && !replaceConfirmed) return;
 
     submittingRef.current = true;
     setErrorMessage('');
@@ -162,37 +140,6 @@ export default function PlanChangeConfirmationModal({
               </DialogDescription>
             </DialogHeader>
 
-            <Notice tone="muted" padding="sm" data-qa="plan-modal-prototype-notice">
-              <p className="type-metadata text-ink-secondary">
-                Prototype preview — no real payment will be processed.
-              </p>
-            </Notice>
-
-            {hasExistingPending && (
-              <Notice tone="neutral" padding="sm" data-qa="plan-modal-replace-pending">
-                <p className="type-body-small font-medium text-ink-primary">
-                  Existing scheduled change: {formatPendingSummary(existingPendingChange)}
-                </p>
-                <p className="mt-1 type-metadata text-ink-secondary">
-                  Confirming below replaces your previously scheduled change.
-                </p>
-                <div className="mt-3 flex items-center gap-2.5">
-                  <Checkbox
-                    id="replace-pending-confirm"
-                    checked={replaceConfirmed}
-                    onCheckedChange={(checked) => setReplaceConfirmed(Boolean(checked))}
-                    data-qa="plan-modal-replace-checkbox"
-                  />
-                  <label
-                    htmlFor="replace-pending-confirm"
-                    className="type-body-small text-ink-primary cursor-pointer"
-                  >
-                    Replace existing scheduled change
-                  </label>
-                </div>
-              </Notice>
-            )}
-
             {/* Subscription Comparison: Current Plan | New Plan */}
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-qa="plan-modal-comparison">
               <Surface tone="canvas" padding="md" border="subtle" data-qa="plan-modal-current-col">
@@ -247,7 +194,15 @@ export default function PlanChangeConfirmationModal({
                   <dt className="text-ink-secondary">Target plan price</dt>
                   <dd className="text-ink-primary">{quote.formattedTargetPrice}</dd>
                 </div>
-                {isImmediate ? (
+                {!isImmediate && (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="text-ink-secondary">Effective date</dt>
+                    <dd className="text-ink-primary" data-qa="plan-modal-effective-date">
+                      {quote.effectiveDate}
+                    </dd>
+                  </div>
+                )}
+                {requiresPayment ? (
                   <>
                     <div className="flex items-baseline justify-between gap-4">
                       <dt className="text-ink-secondary">Illustrative prorated credit</dt>
@@ -273,20 +228,12 @@ export default function PlanChangeConfirmationModal({
                     </div>
                   </>
                 ) : (
-                  <>
-                    <div className="flex items-baseline justify-between gap-4">
-                      <dt className="text-ink-secondary">Effective date</dt>
-                      <dd className="text-ink-primary" data-qa="plan-modal-effective-date">
-                        {quote.effectiveDate}
-                      </dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4">
-                      <dt className="font-medium text-ink-primary">Amount due today</dt>
-                      <dd className="font-medium text-ink-primary" data-qa="plan-modal-due-today">
-                        $0.00 (no immediate charge or refund)
-                      </dd>
-                    </div>
-                  </>
+                  <div className="flex items-baseline justify-between gap-4">
+                    <dt className="font-medium text-ink-primary">Amount due today</dt>
+                    <dd className="font-medium text-ink-primary" data-qa="plan-modal-due-today">
+                      $0.00 (no immediate charge or refund)
+                    </dd>
+                  </div>
                 )}
                 <div className="flex items-baseline justify-between gap-4">
                   <dt className="text-ink-secondary">Next renewal date</dt>
@@ -306,8 +253,8 @@ export default function PlanChangeConfirmationModal({
               </p>
             </Surface>
 
-            {/* Sample Payment Method (immediate upgrades only) */}
-            {isImmediate && quote.paymentMethod && (
+            {/* Sample Payment Method (when payment applies) */}
+            {requiresPayment && quote.paymentMethod && (
               <Surface tone="panel" padding="sm" border="subtle" data-qa="plan-modal-payment-method">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5">
@@ -362,7 +309,7 @@ export default function PlanChangeConfirmationModal({
                 intent="primary"
                 size="md"
                 onClick={handleConfirmClick}
-                disabled={isProcessing || (needsReplaceAck && !replaceConfirmed)}
+                disabled={isProcessing}
                 data-qa="plan-modal-confirm"
               >
                 {isProcessing ? (

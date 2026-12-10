@@ -3926,8 +3926,8 @@ async function verifyPageStructure(client, baseUrl) {
 
   // Scenario 1: Free -> Plus Monthly via /payment inside CommercialFlowShell
   await navigateAndWait(`${baseUrl}/plans?state=free&demo=true`);
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]')) && !document.querySelector('[data-qa="authenticated-shell"]') && !document.querySelector('[data-qa="desktop-sidebar"]') && !document.querySelector('[data-qa="mobile-header"]') && document.querySelector('[data-qa="commercial-close-button"]')?.getAttribute('aria-label') === 'Close plan selection' && Boolean(document.querySelector('[data-qa="plans-current-summary"]'))`))) {
-    throw new Error('Scenario 1: /plans must render inside full-screen CommercialFlowShell (selection mode) without AppShell Sidebar or Mobile Header and with Close plan selection button');
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]')) && !document.querySelector('[data-qa="authenticated-shell"]') && !document.querySelector('[data-qa="desktop-sidebar"]') && !document.querySelector('[data-qa="mobile-header"]') && document.querySelector('[data-qa="commercial-close-button"]')?.getAttribute('aria-label') === 'Close plan selection' && !document.querySelector('[data-qa="plans-current-summary"]')`))) {
+    throw new Error('Scenario 1: /plans must render inside full-screen CommercialFlowShell (selection mode) without AppShell Sidebar, Mobile Header, or Current subscription card');
   }
   await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
   for (let i = 0; i < 30; i++) {
@@ -4013,30 +4013,69 @@ async function verifyPageStructure(client, baseUrl) {
       btnText: document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim(),
     };
   })()`);
-  if (s3ModalCheck.path !== '/plans' || !s3ModalCheck.hasModal || !s3ModalCheck.hasIllustrative || !s3ModalCheck.hasMastercard || s3ModalCheck.btnText !== 'Confirm upgrade') {
+  if (s3ModalCheck.path !== '/plans' || !s3ModalCheck.hasModal || !s3ModalCheck.hasIllustrative || !s3ModalCheck.hasMastercard || s3ModalCheck.btnText !== 'Pay now') {
     throw new Error(`Scenario 3 (Plus -> Pro modal open) failed: ${JSON.stringify(s3ModalCheck)}`);
   }
   await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
   if (!(await ev(`Boolean(document.querySelector('[data-qa="plan-modal-success"]'))`))) {
-    throw new Error('Scenario 3 failed to show modal success state after Confirm upgrade');
+    throw new Error('Scenario 3 failed to show modal success state after Pay now');
   }
   await ev(`document.querySelector('[data-qa="plan-modal-done-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 200));
   const s3PostSub = await ev(`({
     sub: JSON.parse(window.localStorage.getItem('yueora-prototype') || '{}')?.state?.subscription,
-    summaryName: document.querySelector('[data-qa="plans-summary-name"]')?.textContent?.trim(),
+    proIsCurrent: Boolean(document.querySelector('[data-qa="plan-current-badge-pro"]')),
   })`);
-  if (s3PostSub.sub?.plan !== 'pro' || s3PostSub.summaryName !== 'Yueora Pro') {
+  if (s3PostSub.sub?.plan !== 'pro' || !s3PostSub.proIsCurrent) {
     throw new Error(`Scenario 3 failed to activate Pro immediately: ${JSON.stringify(s3PostSub)}`);
+  }
+
+  // Scenario 4b: Pro Monthly -> Plus Yearly applies prorated difference ("Pay now", -$3.60, $26.40) and schedules activation for after Pro month expires
+  await navigateAndWait(`${baseUrl}/plans?state=pro&demo=true`);
+  const s4bTabCoords = await ev(`(() => {
+    const items = Array.from(document.querySelectorAll('[data-qa="plans-interval-switch"] button'));
+    const tab = items.find((b) => (b.textContent || '').includes('Yearly'));
+    if (!tab) return null;
+    const r = tab.getBoundingClientRect();
+    return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+  })()`);
+  if (!s4bTabCoords) throw new Error('Scenario 4b missing Yearly tab button');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: s4bTabCoords.x, y: s4bTabCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: s4bTabCoords.x, y: s4bTabCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 200));
+  await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const s4bModal = await ev(`({
+    btn: document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim(),
+    dueToday: document.querySelector('[data-qa="plan-modal-due-today"]')?.textContent?.trim(),
+    effectiveDate: document.querySelector('[data-qa="plan-modal-effective-date"]')?.textContent?.trim(),
+    hasPaymentMethod: Boolean(document.querySelector('[data-qa="plan-modal-payment-method"]')),
+  })`);
+  if (
+    s4bModal.btn !== 'Pay now' ||
+    s4bModal.dueToday !== '$26.40' ||
+    s4bModal.effectiveDate !== 'May 1, 2026' ||
+    !s4bModal.hasPaymentMethod
+  ) {
+    throw new Error(`Scenario 4b Pro Monthly -> Plus Yearly modal mismatch: ${JSON.stringify(s4bModal)}`);
+  }
+  await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 250));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="plan-modal-scheduled"]'))`))) {
+    throw new Error('Scenario 4b failed to keep Pro active until expiry and schedule Plus Yearly');
+  }
+  const s4bSub = await ev(`JSON.parse(window.localStorage.getItem('yueora-prototype') || '{}')?.state?.subscription`);
+  if (s4bSub?.plan !== 'pro' || s4bSub?.pendingPlan !== 'plus' || s4bSub?.pendingBillingInterval !== 'yearly' || s4bSub?.pendingEffectiveAt !== 'May 1, 2026') {
+    throw new Error(`Scenario 4b subscription state mismatch: ${JSON.stringify(s4bSub)}`);
   }
 
   // Scenario 4 & 8: Pro Active -> Plus opens modal, schedules pending change, visible in SubscriptionSettings, Cancel scheduled change works
   await navigateAndWait(`${baseUrl}/plans?state=pro&demo=true`);
   await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
-  if ((await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim()`)) !== 'Confirm downgrade') {
-    throw new Error('Scenario 4 modal button expected "Confirm downgrade"');
+  if ((await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim()`)) !== 'Confirm') {
+    throw new Error('Scenario 4 modal button expected "Confirm"');
   }
   await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
@@ -4047,10 +4086,10 @@ async function verifyPageStructure(client, baseUrl) {
   await new Promise((r) => setTimeout(r, 200));
   const s4Pending = await ev(`({
     sub: JSON.parse(window.localStorage.getItem('yueora-prototype') || '{}')?.state?.subscription,
-    pendingText: document.querySelector('[data-qa="plans-pending-summary"]')?.textContent || '',
+    hasPendingBanner: Boolean(document.querySelector('[data-qa="plans-pending-banner"], [data-qa="plans-pending-summary"], [data-qa="plans-cancel-pending-button"]')),
   })`);
-  if (s4Pending.sub?.plan !== 'pro' || s4Pending.sub?.pendingPlan !== 'plus' || !s4Pending.pendingText.includes('Plus')) {
-    throw new Error(`Scenario 4 failed to keep Pro active while scheduling Plus: ${JSON.stringify(s4Pending)}`);
+  if (s4Pending.sub?.plan !== 'pro' || s4Pending.sub?.pendingPlan !== 'plus' || s4Pending.hasPendingBanner) {
+    throw new Error(`Scenario 4 failed to keep Pro active while scheduling Plus without rendering top pending banner on /plans: ${JSON.stringify(s4Pending)}`);
   }
 
   await navigateAndWait(`${baseUrl}/settings/subscription?demo=true`);
@@ -5198,10 +5237,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     } else if (target.isInteraction === 'plans-upgrade-modal') {
       await ev(`document.querySelector('[data-qa="plan-card-cta-pro"]')?.click()`);
       await new Promise((r) => setTimeout(r, 250));
-      if (!(await ev(`Boolean(document.querySelector('[data-qa="plan-change-modal"]')) && (document.querySelector('[data-qa="plan-change-modal"]')?.innerText || '').includes('Confirm plan change')`))) {
-        throw new Error('plans-upgrade-modal failed to open PlanChangeConfirmationModal on /plans');
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="plan-change-modal"]')) && (document.querySelector('[data-qa="plan-change-modal"]')?.innerText || '').includes('Confirm plan change') && !document.querySelector('[data-qa="plan-modal-prototype-notice"]') && !document.querySelector('[data-qa="plan-modal-replace-pending"]')`))) {
+        throw new Error('plans-upgrade-modal failed to open clean PlanChangeConfirmationModal on /plans');
       }
-      assertionDescription = 'Plus Active -> Pro opens in-app PlanChangeConfirmationModal cleanly over AppShell';
+      assertionDescription = 'Plus Active -> Pro opens clean PlanChangeConfirmationModal over CommercialFlowShell';
     } else if (target.isInteraction === 'pricing-auth-to-checkout') {
       await ev(`document.querySelector('[data-qa="pricing-auth-cta-plus"]')?.click()`);
       for (let i = 0; i < 30; i++) {
@@ -5417,7 +5456,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     const check = await ev(`(() => {
       const targetName = ${JSON.stringify(target.name)};
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
-      const hasCurrentSummary = Boolean(document.querySelector('[data-qa="plans-current-summary"]'));
+      const noCurrentSummary = !document.querySelector('[data-qa="plans-current-summary"]');
       const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
       const page = document.querySelector('[data-qa="plans-page"]');
       const selectionShell = Boolean(
@@ -5444,10 +5483,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
                document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro' &&
                (document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') || '').startsWith('/payment?plan=pro&interval=monthly'))
             : true;
-      return noOverflow && hasCurrentSummary && selectionShell && transitionCheck && Boolean(grid);
+      return noOverflow && noCurrentSummary && selectionShell && transitionCheck && Boolean(grid);
     })()`);
-    if (!check) throw new Error(`${target.name} failed Plans Current Summary, CommercialFlowShell selection isolation, hybrid modal/checkout CTA routing, or had horizontal overflow`);
-    assertionDescription = `Displays ${target.name} inside full-screen CommercialFlowShell selection mode with Current Subscription Summary and Hybrid Checkout/Modal CTAs`;
+    if (!check) throw new Error(`${target.name} failed CommercialFlowShell selection isolation, current-summary removal, hybrid modal/checkout CTA routing, or had horizontal overflow`);
+    assertionDescription = `Displays ${target.name} inside full-screen CommercialFlowShell selection mode without Current subscription summary`;
   } else if (target.name === 'pricing-auth') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;

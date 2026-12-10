@@ -317,7 +317,7 @@ assert.strictEqual(upgradeQuote.changeKind, 'upgrade');
 assert.strictEqual(upgradeQuote.timing, 'immediate');
 assert.strictEqual(upgradeQuote.proratedCredit, 1.8);
 assert.strictEqual(upgradeQuote.dueToday, 4.2);
-assert.strictEqual(upgradeQuote.confirmButtonLabel, 'Confirm upgrade');
+assert.strictEqual(upgradeQuote.confirmButtonLabel, 'Pay now');
 assert.strictEqual(upgradeQuote.paymentMethod.label, 'Mastercard •••• 4242');
 
 const downgradeQuote = buildIllustrativePlanChangeQuote({
@@ -330,7 +330,40 @@ assert.strictEqual(downgradeQuote.isPrototype, true);
 assert.strictEqual(downgradeQuote.timing, 'next_renewal');
 assert.strictEqual(downgradeQuote.dueToday, 0);
 assert.strictEqual(downgradeQuote.paymentMethod, null);
-assert.strictEqual(downgradeQuote.confirmButtonLabel, 'Confirm downgrade');
+assert.strictEqual(downgradeQuote.confirmButtonLabel, 'Confirm');
+
+const proMonthlyToPlusYearlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(proMonthlyToPlusYearlyQuote.isPrototype, true);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.changeKind, 'downgrade');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.timing, 'next_renewal');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.requiresPayment, true);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.proratedCredit, 3.6);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.dueToday, 26.4);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.nextRenewalDate, 'May 1, 2027');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.paymentMethod?.label, 'Mastercard •••• 4242');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.confirmButtonLabel, 'Pay now');
+
+const proToPlusYearlyModalRoute = resolveHybridTransition({
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  normalizedSub: proNorm,
+});
+assert.strictEqual(proToPlusYearlyModalRoute.mode, 'modal');
+assert.strictEqual(proToPlusYearlyModalRoute.timing, 'next_renewal');
+
+const proToPlusYearlyNoPmRoute = resolveHybridTransition({
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  normalizedSub: proNorm,
+  paymentMethodOptions: { forceMissing: true },
+});
+assert.strictEqual(proToPlusYearlyNoPmRoute.mode, 'checkout');
 
 const intervalQuote = buildIllustrativePlanChangeQuote({
   currentSub: activeNorm,

@@ -30,6 +30,13 @@ function roundCents(val) {
   return Math.round(Number(val || 0) * 100) / 100;
 }
 
+function addOneYearToDisplayDate(dateStr) {
+  if (typeof dateStr !== 'string') return dateStr;
+  const match = dateStr.match(/\b(20\d{2})\b/);
+  if (!match) return dateStr;
+  return dateStr.replace(match[1], String(Number(match[1]) + 1));
+}
+
 export function formatCurrencyAmount(amount) {
   const num = Number(amount || 0);
   if (!Number.isFinite(num)) return '$0.00';
@@ -374,6 +381,39 @@ export function resolveHybridTransition({
     };
   }
 
+  const currentObj = normalizedSub?.planId ? canonicalPlans?.[normalizedSub.planId] : null;
+  const targetObj = targetPlanId ? canonicalPlans?.[targetPlanId] : null;
+  const currentAmt = planPrice(currentObj, normalizedSub?.billingInterval || 'monthly');
+  const targetAmt = planPrice(targetObj, targetInterval === 'yearly' ? 'yearly' : 'monthly');
+  const requiresDowngradeDifferencePayment =
+    (normalizedSub?.billingInterval || 'monthly') === 'monthly' &&
+    targetInterval === 'yearly' &&
+    targetPlanId !== 'free' &&
+    targetAmt > currentAmt;
+
+  if (requiresDowngradeDifferencePayment) {
+    const pmCheck = hasReusablePrototypePaymentMethod(normalizedSub, paymentMethodOptions);
+    if (!pmCheck.hasMethod) {
+      return {
+        ...transition,
+        requiresCheckout: true,
+        mode: 'checkout',
+        changeKind: 'downgrade',
+        timing: 'after_checkout',
+        paymentMethod: null,
+        fallbackReason: pmCheck.reason,
+      };
+    }
+    return {
+      ...transition,
+      requiresCheckout: false,
+      mode: 'modal',
+      changeKind: 'downgrade',
+      timing: 'next_renewal',
+      paymentMethod: pmCheck.method,
+    };
+  }
+
   return {
     ...transition,
     requiresCheckout: false,
@@ -417,26 +457,36 @@ export function buildIllustrativePlanChangeQuote({
       : 'downgrade';
 
   const timing = changeKind === 'upgrade' ? 'immediate' : 'next_renewal';
-  const nextRenewalDate = currentSub?.renewal || PROTOTYPE_BILLING_CYCLE_FIXTURE.defaultRenewalDate;
+  const isScheduledDifferencePayment =
+    changeKind === 'downgrade' &&
+    currentInterval === 'monthly' &&
+    safeTargetInterval === 'yearly' &&
+    targetPlanId !== 'free' &&
+    targetPrice > currentPrice;
+  const requiresPayment = changeKind === 'upgrade' || isScheduledDifferencePayment;
+
+  const currentPeriodEnd = currentSub?.renewal || PROTOTYPE_BILLING_CYCLE_FIXTURE.defaultRenewalDate;
+  const nextRenewalDate =
+    isScheduledDifferencePayment ? addOneYearToDisplayDate(currentPeriodEnd) : currentPeriodEnd;
 
   const proratedCredit =
-    timing === 'immediate' && currentPrice > 0
+    requiresPayment && currentPrice > 0
       ? roundCents(currentPrice * PROTOTYPE_BILLING_CYCLE_FIXTURE.unusedRatio)
       : 0;
 
   const dueToday =
-    timing === 'immediate'
+    requiresPayment
       ? Math.max(0, roundCents(targetPrice - proratedCredit))
       : 0;
 
-  const effectiveDate = timing === 'immediate' ? 'Immediately upon confirmation' : nextRenewalDate;
+  const effectiveDate = timing === 'immediate' ? 'Immediately upon confirmation' : currentPeriodEnd;
   const nextBillingAmount = targetPrice;
 
   const confirmButtonLabel =
-    changeKind === 'upgrade'
-      ? 'Confirm upgrade'
+    requiresPayment || dueToday > 0
+      ? 'Pay now'
       : changeKind === 'downgrade'
-        ? 'Confirm downgrade'
+        ? 'Confirm'
         : 'Confirm billing change';
 
   return {
@@ -446,6 +496,7 @@ export function buildIllustrativePlanChangeQuote({
     taxStatus: 'Tax calculation is not connected in this prototype',
     changeKind,
     timing,
+    requiresPayment,
     confirmButtonLabel,
     effectiveDate,
     nextRenewalDate,
@@ -460,7 +511,7 @@ export function buildIllustrativePlanChangeQuote({
     formattedProratedCredit: formatCurrencyAmount(proratedCredit),
     dueToday,
     formattedDueToday: formatCurrencyAmount(dueToday),
-    paymentMethod: timing === 'immediate' ? PROTOTYPE_PAYMENT_METHOD : null,
+    paymentMethod: requiresPayment ? PROTOTYPE_PAYMENT_METHOD : null,
     cycleFixture: PROTOTYPE_BILLING_CYCLE_FIXTURE,
     currentPlan: {
       planId: currentId,
