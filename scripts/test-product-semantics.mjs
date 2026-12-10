@@ -1017,6 +1017,10 @@ assert(
   prototypeBillingCode.includes('Confirm billing change') &&
   prototypeBillingCode.includes('isScheduledDifferencePayment') &&
   plansModalCode.includes('requiresPayment') &&
+  plansModalCode.includes('Add payment method') &&
+  plansModalCode.includes('plan-modal-add-pm-dialog') &&
+  !plansModalCode.includes('plan-modal-add-pm-back') &&
+  !plansPageCode.includes('onChangePaymentMethod') &&
   !plansModalCode.includes('plan-modal-prototype-notice') &&
   !plansModalCode.includes('Prototype preview — no real payment will be processed.') &&
   !plansModalCode.includes('plan-modal-replace-pending') &&

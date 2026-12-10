@@ -2,10 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   AlertCircle,
   CalendarClock,
-  Check,
   CheckCircle2,
   CreditCard,
   Loader2,
+  Lock,
+  Plus,
 } from 'lucide-react';
 import {
   Dialog,
@@ -16,8 +17,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
+import { Input } from '@/components/ui/input';
+import { Field } from '@/components/ui/field';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 
@@ -26,31 +28,30 @@ export default function PlanChangeConfirmationModal({
   onOpenChange,
   quote,
   onConfirm,
-  onChangePaymentMethod,
 }) {
   const [modalState, setModalState] = useState('confirm'); // confirm | processing | success | scheduled | error
+  const [addPaymentOpen, setAddPaymentOpen] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const submittingRef = useRef(false);
 
   useEffect(() => {
     if (open) {
       setModalState('confirm');
+      setAddPaymentOpen(false);
       setErrorMessage('');
       submittingRef.current = false;
+    } else {
+      setAddPaymentOpen(false);
     }
   }, [open, quote?.targetPlan?.planId, quote?.targetPlan?.interval]);
 
   if (!quote) return null;
 
   const isImmediate = quote.timing === 'immediate';
-  const requiresPayment = Boolean(quote.requiresPayment || Number(quote.dueToday) > 0 || isImmediate);
+  const requiresPayment = Boolean(
+    quote.requiresPayment || Number(quote.dueToday) > 0 || isImmediate
+  );
   const isProcessing = modalState === 'processing';
-  const targetBadgeLabel =
-    quote.changeKind === 'upgrade'
-      ? 'Upgrade'
-      : quote.changeKind === 'downgrade'
-        ? 'Downgrade'
-        : 'Billing switch';
 
   const handleConfirmClick = async () => {
     if (submittingRef.current || isProcessing) return;
@@ -76,255 +77,361 @@ export default function PlanChangeConfirmationModal({
   };
 
   const handleOpenChange = (nextOpen) => {
-    if (isProcessing) return;
+    if (isProcessing || (!nextOpen && addPaymentOpen)) return;
     onOpenChange?.(nextOpen);
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-2xl" data-qa="plan-change-modal">
-        {modalState === 'success' || modalState === 'scheduled' ? (
-          <div className="space-y-5" data-qa={`plan-modal-${modalState}`}>
-            <DialogHeader>
-              <div className="flex items-center gap-3">
-                <Surface tone="canvas" padding="sm" radius="control">
-                  {modalState === 'success' ? (
-                    <CheckCircle2 className="icon-md text-brand" />
-                  ) : (
-                    <CalendarClock className="icon-md text-brand" />
-                  )}
-                </Surface>
-                <div>
-                  <DialogTitle>
-                    {modalState === 'success'
-                      ? 'Prototype upgrade confirmed'
-                      : 'Plan change scheduled'}
-                  </DialogTitle>
-                  <DialogDescription>
-                    {modalState === 'success'
-                      ? `Yueora ${quote.targetPlan.name} (${quote.targetPlan.intervalLabel}) is now active.`
-                      : `Scheduled to take effect on ${quote.effectiveDate}.`}
-                  </DialogDescription>
+    <>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-w-lg" data-qa="plan-change-modal">
+          {modalState === 'success' || modalState === 'scheduled' ? (
+            <div className="space-y-5" data-qa={`plan-modal-${modalState}`}>
+              <DialogHeader>
+                <div className="flex items-center gap-3">
+                  <Surface tone="canvas" padding="sm" radius="control">
+                    {modalState === 'success' ? (
+                      <CheckCircle2 className="icon-md text-brand" />
+                    ) : (
+                      <CalendarClock className="icon-md text-brand" />
+                    )}
+                  </Surface>
+                  <div>
+                    <DialogTitle>
+                      {modalState === 'success'
+                        ? 'Prototype upgrade confirmed'
+                        : 'Plan change scheduled'}
+                    </DialogTitle>
+                    <DialogDescription>
+                      {modalState === 'success'
+                        ? `Yueora ${quote.targetPlan.name} (${quote.targetPlan.intervalLabel}) is now active.`
+                        : `Scheduled to take effect on ${quote.effectiveDate}.`}
+                    </DialogDescription>
+                  </div>
                 </div>
+              </DialogHeader>
+
+              <Notice tone="neutral" padding="sm">
+                <p className="type-body-small text-ink-primary">
+                  {modalState === 'success'
+                    ? `Your prototype entitlements have been updated to ${quote.targetPlan.name}.`
+                    : `Your ${quote.currentPlan.name} plan and entitlements remain active until ${quote.effectiveDate}, then switch to ${quote.targetPlan.name}${quote.targetPlan.planId === 'free' ? '' : ` (${quote.targetPlan.intervalLabel})`}.`}
+                </p>
+                <p className="mt-1 type-metadata text-ink-tertiary">
+                  Prototype preview — no real payment was processed.
+                </p>
+              </Notice>
+
+              <DialogFooter>
+                <Button
+                  intent="primary"
+                  size="md"
+                  onClick={() => handleOpenChange(false)}
+                  data-qa="plan-modal-done-button"
+                >
+                  Done
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : (
+            <div className="space-y-5">
+              <DialogHeader>
+                <DialogTitle>Confirm plan change</DialogTitle>
+                <DialogDescription>
+                  Review your subscription changes before confirming.
+                </DialogDescription>
+              </DialogHeader>
+
+              {/* Compact Pricing & Proration Breakdown */}
+              <div className="space-y-3" data-qa="plan-modal-quote-summary">
+                <div className="flex items-start justify-between gap-4">
+                  <div>
+                    <p className="type-body-small font-medium text-ink-primary">
+                      Yueora {quote.targetPlan.name} · {quote.targetPlan.intervalLabel}
+                    </p>
+                    <p className="type-metadata text-ink-tertiary">
+                      {isImmediate
+                        ? 'Active immediately upon confirmation'
+                        : `Starts on ${quote.effectiveDate} after ${quote.currentPlan.name} ends`}
+                    </p>
+                  </div>
+                  <span className="type-body-small font-medium text-ink-primary shrink-0">
+                    {quote.formattedTargetPrice}
+                  </span>
+                </div>
+
+                {!isImmediate && (
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="type-metadata text-ink-secondary">Effective date</span>
+                    <span
+                      className="type-body-small font-medium text-ink-primary"
+                      data-qa="plan-modal-effective-date"
+                    >
+                      {quote.effectiveDate}
+                    </span>
+                  </div>
+                )}
+
+                {requiresPayment && (
+                  <div className="flex items-start justify-between gap-4">
+                    <div>
+                      <p className="type-body-small text-ink-secondary">
+                        Illustrative prorated credit
+                      </p>
+                      <p className="type-metadata text-ink-tertiary">
+                        Unused balance from {quote.currentPlan.name} ({quote.currentPlan.intervalLabel})
+                      </p>
+                    </div>
+                    <span className="type-body-small text-ink-secondary shrink-0">
+                      -{quote.formattedProratedCredit}
+                    </span>
+                  </div>
+                )}
+
+                <Separator />
+
+                <div className="flex items-baseline justify-between gap-4">
+                  <span className="type-body-small font-medium text-ink-primary">
+                    {requiresPayment ? 'Estimated amount due today' : 'Amount due today'}
+                  </span>
+                  <span
+                    className={
+                      requiresPayment
+                        ? 'type-panel-title text-ink-primary'
+                        : 'type-body-small font-medium text-ink-primary'
+                    }
+                    data-qa="plan-modal-due-today"
+                  >
+                    {requiresPayment
+                      ? quote.formattedDueToday
+                      : '$0.00 (no immediate charge or refund)'}
+                  </span>
+                </div>
+
+                <p
+                  className="type-metadata text-ink-tertiary"
+                  data-qa="plan-modal-illustrative-label"
+                >
+                  Next renewal: {quote.nextRenewalDate} ({quote.formattedNextBillingAmount})
+                  {requiresPayment ? ` · ${quote.disclaimer}` : ''}
+                </p>
               </div>
-            </DialogHeader>
 
-            <Notice tone="neutral" padding="sm">
-              <p className="type-body-small text-ink-primary">
-                {modalState === 'success'
-                  ? `Your prototype entitlements have been updated to ${quote.targetPlan.name}.`
-                  : `Your ${quote.currentPlan.name} plan and entitlements remain active until ${quote.effectiveDate}, then switch to ${quote.targetPlan.name}${quote.targetPlan.planId === 'free' ? '' : ` (${quote.targetPlan.intervalLabel})`}.`}
-              </p>
-              <p className="mt-1 type-metadata text-ink-tertiary">
-                Prototype preview — no real payment was processed.
-              </p>
-            </Notice>
+              {/* Payment Method Card */}
+              {requiresPayment && quote.paymentMethod && (
+                <Surface tone="panel" padding="md" border="subtle" data-qa="plan-modal-payment-method">
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <span className="type-body-small font-medium text-ink-primary">
+                        Payment method
+                      </span>
+                      <Button
+                        type="button"
+                        intent="secondary"
+                        size="xs"
+                        onClick={() => setAddPaymentOpen(true)}
+                        disabled={isProcessing}
+                        data-qa="plan-modal-add-pm"
+                      >
+                        <Plus className="icon-xs" />
+                        <span>Add payment method</span>
+                      </Button>
+                    </div>
 
-            <DialogFooter>
-              <Button
-                intent="primary"
-                size="md"
-                onClick={() => handleOpenChange(false)}
-                data-qa="plan-modal-done-button"
-              >
-                Done
-              </Button>
-            </DialogFooter>
-          </div>
-        ) : (
+                    <Surface tone="canvas" padding="sm" border="brand">
+                      <div className="flex items-center gap-3">
+                        <span
+                          className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-brand"
+                          aria-hidden="true"
+                        >
+                          <span className="h-2 w-2 rounded-full bg-brand" />
+                        </span>
+                        <CreditCard className="icon-sm shrink-0 text-ink-primary" />
+                        <div className="min-w-0">
+                          <p className="type-body-small font-medium text-ink-primary truncate">
+                            {quote.paymentMethod.label}
+                          </p>
+                          <p className="type-metadata text-ink-tertiary truncate">
+                            {quote.paymentMethod.badge}
+                          </p>
+                        </div>
+                      </div>
+                    </Surface>
+                  </div>
+                </Surface>
+              )}
+
+              {modalState === 'error' && errorMessage && (
+                <Notice tone="danger" padding="sm" role="alert" data-qa="plan-modal-error">
+                  <div className="flex items-center gap-2 type-body-small">
+                    <AlertCircle className="icon-xs shrink-0" />
+                    <span>{errorMessage}</span>
+                  </div>
+                </Notice>
+              )}
+
+              <DialogFooter>
+                <Button
+                  type="button"
+                  intent="secondary"
+                  size="md"
+                  onClick={() => handleOpenChange(false)}
+                  disabled={isProcessing}
+                  data-qa="plan-modal-cancel"
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  intent="primary"
+                  size="md"
+                  onClick={handleConfirmClick}
+                  disabled={isProcessing}
+                  data-qa="plan-modal-confirm"
+                >
+                  {isProcessing ? (
+                    <>
+                      <Loader2 className="icon-sm animate-spin" />
+                      <span>Confirming…</span>
+                    </>
+                  ) : (
+                    <span>{quote.confirmButtonLabel}</span>
+                  )}
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={addPaymentOpen} onOpenChange={setAddPaymentOpen}>
+        <DialogContent className="max-w-lg" data-qa="plan-modal-add-pm-dialog">
           <div className="space-y-5">
             <DialogHeader>
-              <DialogTitle>Confirm plan change</DialogTitle>
+              <DialogTitle>Add payment method</DialogTitle>
               <DialogDescription>
-                Review your subscription changes before confirming.
+                Preview only — no real card details are collected or stored in this prototype.
               </DialogDescription>
             </DialogHeader>
 
-            {/* Subscription Comparison: Current Plan | New Plan */}
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2" data-qa="plan-modal-comparison">
-              <Surface tone="canvas" padding="md" border="subtle" data-qa="plan-modal-current-col">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="type-caption text-ink-tertiary">Current Plan</span>
-                  <Badge variant="outline" shape="pill">Current</Badge>
-                </div>
-                <p className="mt-2 type-panel-title text-ink-primary">
-                  {quote.currentPlan.name} · {quote.currentPlan.intervalLabel}
-                </p>
-                <p className="mt-0.5 type-body-small text-ink-secondary">
-                  {quote.currentPlan.formattedPrice}
-                </p>
-                <Separator className="my-3" />
-                <ul className="space-y-1.5 type-metadata text-ink-secondary">
-                  {quote.currentPlan.features.slice(0, 4).map((feat) => (
-                    <li key={feat} className="flex items-start gap-1.5">
-                      <Check className="mt-0.5 icon-xs shrink-0 text-ink-tertiary" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Surface>
+            <div className="space-y-4">
+              <div className="grid grid-cols-2 gap-3" data-qa="plan-modal-add-pm-wallets">
+                <Button
+                  type="button"
+                  intent="secondary"
+                  size="md"
+                  disabled
+                  className="w-full"
+                >
+                  Apple Pay
+                </Button>
+                <Button
+                  type="button"
+                  intent="secondary"
+                  size="md"
+                  disabled
+                  className="w-full"
+                >
+                  Google Pay
+                </Button>
+              </div>
 
-              <Surface tone="panel" padding="md" border="brand" data-qa="plan-modal-new-col">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="type-caption text-brand">New Plan</span>
-                  <Badge variant="default" shape="pill">{targetBadgeLabel}</Badge>
+              <div className="flex items-center gap-3">
+                <Separator className="flex-1" />
+                <span className="type-caption text-ink-tertiary">or</span>
+                <Separator className="flex-1" />
+              </div>
+
+              <div className="flex items-center gap-1.5 type-metadata text-ink-secondary">
+                <Lock className="icon-xs shrink-0 text-ink-tertiary" />
+                <span>Card preview placeholders (disabled in prototype)</span>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2" data-qa="plan-modal-add-pm-form">
+                <div className="sm:col-span-2">
+                  <Field label="Card number (preview)" htmlFor="modal-preview-pan">
+                    <Input
+                      id="modal-preview-pan"
+                      disabled
+                      readOnly
+                      tabIndex={-1}
+                      value="Sample placeholder — disabled in prototype"
+                      aria-label="Card number placeholder (disabled in prototype)"
+                    />
+                  </Field>
                 </div>
-                <p className="mt-2 type-panel-title text-ink-primary">
-                  {quote.targetPlan.name} · {quote.targetPlan.intervalLabel}
-                </p>
-                <p className="mt-0.5 type-body-small text-ink-secondary">
-                  {quote.targetPlan.formattedPrice}
-                </p>
-                <Separator className="my-3" />
-                <ul className="space-y-1.5 type-metadata text-ink-secondary">
-                  {quote.targetPlan.features.slice(0, 4).map((feat) => (
-                    <li key={feat} className="flex items-start gap-1.5">
-                      <Check className="mt-0.5 icon-xs shrink-0 text-brand" />
-                      <span>{feat}</span>
-                    </li>
-                  ))}
-                </ul>
-              </Surface>
+                <Field label="Expiration (preview)" htmlFor="modal-preview-exp">
+                  <Input
+                    id="modal-preview-exp"
+                    disabled
+                    readOnly
+                    tabIndex={-1}
+                    value="MM / YY"
+                    aria-label="Expiration date placeholder (disabled in prototype)"
+                  />
+                </Field>
+                <Field label="CVC (preview)" htmlFor="modal-preview-sec">
+                  <Input
+                    id="modal-preview-sec"
+                    disabled
+                    readOnly
+                    tabIndex={-1}
+                    value="3-digit code"
+                    aria-label="Security code placeholder (disabled in prototype)"
+                  />
+                </Field>
+              </div>
+
+              <div className="space-y-3 pt-1">
+                <p className="type-body-small font-medium text-ink-primary">Billing address</p>
+                <Field label="Full name" htmlFor="modal-preview-name">
+                  <Input
+                    id="modal-preview-name"
+                    disabled
+                    readOnly
+                    tabIndex={-1}
+                    value="Alex Morgan"
+                    aria-label="Billing full name (sample)"
+                  />
+                </Field>
+                <Field label="Country or region" htmlFor="modal-preview-country">
+                  <Input
+                    id="modal-preview-country"
+                    disabled
+                    readOnly
+                    tabIndex={-1}
+                    value="United States (Sample)"
+                    aria-label="Billing country or region (sample)"
+                  />
+                </Field>
+                <Field label="Address" htmlFor="modal-preview-address">
+                  <Input
+                    id="modal-preview-address"
+                    disabled
+                    readOnly
+                    tabIndex={-1}
+                    value="Sample billing address (preview)"
+                    aria-label="Billing street address placeholder (disabled in prototype)"
+                  />
+                </Field>
+              </div>
             </div>
-
-            {/* Payment / Schedule Summary */}
-            <Surface tone="canvas" padding="md" border="subtle" data-qa="plan-modal-quote-summary">
-              <dl className="space-y-2.5 type-body-small">
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-ink-secondary">Target plan price</dt>
-                  <dd className="text-ink-primary">{quote.formattedTargetPrice}</dd>
-                </div>
-                {!isImmediate && (
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="text-ink-secondary">Effective date</dt>
-                    <dd className="text-ink-primary" data-qa="plan-modal-effective-date">
-                      {quote.effectiveDate}
-                    </dd>
-                  </div>
-                )}
-                {requiresPayment ? (
-                  <>
-                    <div className="flex items-baseline justify-between gap-4">
-                      <dt className="text-ink-secondary">Illustrative prorated credit</dt>
-                      <dd className="text-ink-secondary">-{quote.formattedProratedCredit}</dd>
-                    </div>
-                    <div className="flex items-baseline justify-between gap-4">
-                      <dt className="text-ink-secondary">Taxes</dt>
-                      <dd className="type-metadata text-ink-tertiary text-right">
-                        {quote.taxStatus}
-                      </dd>
-                    </div>
-                    <Separator />
-                    <div className="flex items-baseline justify-between gap-4">
-                      <dt className="font-medium text-ink-primary">
-                        Estimated amount due today
-                      </dt>
-                      <dd
-                        className="type-panel-title text-ink-primary"
-                        data-qa="plan-modal-due-today"
-                      >
-                        {quote.formattedDueToday}
-                      </dd>
-                    </div>
-                  </>
-                ) : (
-                  <div className="flex items-baseline justify-between gap-4">
-                    <dt className="font-medium text-ink-primary">Amount due today</dt>
-                    <dd className="font-medium text-ink-primary" data-qa="plan-modal-due-today">
-                      $0.00 (no immediate charge or refund)
-                    </dd>
-                  </div>
-                )}
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-ink-secondary">Next renewal date</dt>
-                  <dd className="text-ink-primary">{quote.nextRenewalDate}</dd>
-                </div>
-                <div className="flex items-baseline justify-between gap-4">
-                  <dt className="text-ink-secondary">Next billing amount</dt>
-                  <dd className="text-ink-primary">{quote.formattedNextBillingAmount}</dd>
-                </div>
-              </dl>
-
-              <p
-                className="mt-3 type-metadata text-ink-tertiary"
-                data-qa="plan-modal-illustrative-label"
-              >
-                {quote.disclaimer}
-              </p>
-            </Surface>
-
-            {/* Sample Payment Method (when payment applies) */}
-            {requiresPayment && quote.paymentMethod && (
-              <Surface tone="panel" padding="sm" border="subtle" data-qa="plan-modal-payment-method">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5">
-                    <CreditCard className="icon-sm shrink-0 text-ink-primary" />
-                    <div>
-                      <p className="type-body-small font-medium text-ink-primary">
-                        {quote.paymentMethod.label}
-                      </p>
-                      <p className="type-metadata text-ink-tertiary">
-                        {quote.paymentMethod.badge}
-                      </p>
-                    </div>
-                  </div>
-                  {onChangePaymentMethod && (
-                    <Button
-                      type="button"
-                      intent="quiet"
-                      size="xs"
-                      onClick={onChangePaymentMethod}
-                      disabled={isProcessing}
-                      data-qa="plan-modal-change-pm"
-                    >
-                      Change
-                    </Button>
-                  )}
-                </div>
-              </Surface>
-            )}
-
-            {modalState === 'error' && errorMessage && (
-              <Notice tone="danger" padding="sm" role="alert" data-qa="plan-modal-error">
-                <div className="flex items-center gap-2 type-body-small">
-                  <AlertCircle className="icon-xs shrink-0" />
-                  <span>{errorMessage}</span>
-                </div>
-              </Notice>
-            )}
 
             <DialogFooter>
               <Button
                 type="button"
-                intent="secondary"
-                size="md"
-                onClick={() => handleOpenChange(false)}
-                disabled={isProcessing}
-                data-qa="plan-modal-cancel"
-              >
-                Cancel
-              </Button>
-              <Button
-                type="button"
                 intent="primary"
                 size="md"
-                onClick={handleConfirmClick}
-                disabled={isProcessing}
-                data-qa="plan-modal-confirm"
+                className="w-full"
+                onClick={() => setAddPaymentOpen(false)}
+                data-qa="plan-modal-add-pm-continue"
               >
-                {isProcessing ? (
-                  <>
-                    <Loader2 className="icon-sm animate-spin" />
-                    <span>Confirming…</span>
-                  </>
-                ) : (
-                  <span>{quote.confirmButtonLabel}</span>
-                )}
+                Continue
               </Button>
             </DialogFooter>
           </div>
-        )}
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

@@ -4016,6 +4016,47 @@ async function verifyPageStructure(client, baseUrl) {
   if (s3ModalCheck.path !== '/plans' || !s3ModalCheck.hasModal || !s3ModalCheck.hasIllustrative || !s3ModalCheck.hasMastercard || s3ModalCheck.btnText !== 'Pay now') {
     throw new Error(`Scenario 3 (Plus -> Pro modal open) failed: ${JSON.stringify(s3ModalCheck)}`);
   }
+  const s3AddPmBtnText = await ev(`document.querySelector('[data-qa="plan-modal-add-pm"]')?.textContent?.trim() || null`);
+  if (s3AddPmBtnText !== 'Add payment method') {
+    throw new Error(`Scenario 3 missing direct "Add payment method" button in Payment method box: ${s3AddPmBtnText}`);
+  }
+  await ev(`document.querySelector('[data-qa="plan-modal-add-pm"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const s3AddPmDialog = await ev(`(() => {
+    const confirmRect = document.querySelector('[data-qa="plan-change-modal"]')?.getBoundingClientRect();
+    const addRect = document.querySelector('[data-qa="plan-modal-add-pm-dialog"]')?.getBoundingClientRect();
+    return {
+      path: window.location.pathname,
+      hasConfirmDialogStillOpen: Boolean(confirmRect),
+      hasAddDialog: Boolean(addRect),
+      sameWidth: Boolean(confirmRect && addRect && Math.abs(confirmRect.width - addRect.width) <= 1),
+      hasBackButton: Boolean(document.querySelector('[data-qa="plan-modal-add-pm-back"]')),
+      hasForm: Boolean(document.querySelector('[data-qa="plan-modal-add-pm-form"]')),
+      allCardInputsDisabled: Array.from(document.querySelectorAll('[data-qa="plan-modal-add-pm-dialog"] input')).every((el) => el.hasAttribute('disabled')),
+    };
+  })()`);
+  if (
+    s3AddPmDialog.path !== '/plans' ||
+    !s3AddPmDialog.hasConfirmDialogStillOpen ||
+    !s3AddPmDialog.hasAddDialog ||
+    !s3AddPmDialog.sameWidth ||
+    s3AddPmDialog.hasBackButton ||
+    !s3AddPmDialog.hasForm ||
+    !s3AddPmDialog.allCardInputsDisabled
+  ) {
+    throw new Error(`Scenario 3 Add payment method separate dialog check failed: ${JSON.stringify(s3AddPmDialog)}`);
+  }
+  const s3ContCoords = await ev(`(() => {
+    const r = document.querySelector('[data-qa="plan-modal-add-pm-continue"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!s3ContCoords) throw new Error('Scenario 3 missing Continue button coordinates inside Add payment method dialog');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: s3ContCoords.x, y: s3ContCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: s3ContCoords.x, y: s3ContCoords.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`window.location.pathname === '/plans' && !document.querySelector('[data-qa="plan-modal-add-pm-dialog"]') && Boolean(document.querySelector('[data-qa="plan-modal-confirm"]'))`))) {
+    throw new Error('Scenario 3 Continue from Add payment method dialog failed to close second modal cleanly while keeping Confirm plan change open');
+  }
   await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
   if (!(await ev(`Boolean(document.querySelector('[data-qa="plan-modal-success"]'))`))) {

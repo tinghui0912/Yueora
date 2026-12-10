@@ -332,22 +332,6 @@ export default function Plans() {
         onOpenChange={setModalOpen}
         quote={modalQuote}
         onConfirm={handleConfirmPlanChange}
-        onChangePaymentMethod={
-          modalTarget
-            ? () => {
-                setModalOpen(false);
-                navigate(
-                  buildPaymentDestination(
-                    modalTarget.planId,
-                    modalTarget.interval,
-                    activePreview ? previewInfo.previewStateParam : null,
-                    previewInfo.previewPmNone
-                  ),
-                  { state: returnToState }
-                );
-              }
-            : undefined
-        }
       />
     </div>
   );
