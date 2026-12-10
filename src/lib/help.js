@@ -7,6 +7,7 @@ function normalizeSearchText(value) {
 
 function getArticleSearchBlob(article) {
   const parts = [];
+  if (article?.category) parts.push(article.category);
   if (article?.excerpt) parts.push(article.excerpt);
   if (article?.summary) parts.push(article.summary);
   if (Array.isArray(article?.sections)) {
@@ -31,11 +32,12 @@ function getArticleSearchBlob(article) {
 
 function scoreArticleMatch(article, query, tokens) {
   const title = normalizeSearchText(article?.title);
+  const category = normalizeSearchText(article?.category);
   const excerpt = normalizeSearchText(article?.excerpt);
   const summary = normalizeSearchText(article?.summary);
   const keywords = normalizeSearchText((article?.keywords || []).join(' '));
   const fullBlob = getArticleSearchBlob(article);
-  const combined = `${title} ${keywords} ${fullBlob}`.trim();
+  const combined = `${title} ${category} ${keywords} ${fullBlob}`.trim();
 
   if (!tokens.every((token) => combined.includes(token))) {
     return -1;
@@ -49,6 +51,7 @@ function scoreArticleMatch(article, query, tokens) {
   if (keywords.includes(query)) score += 35;
   if (summary.includes(query)) score += 28;
   if (excerpt.includes(query)) score += 25;
+  if (category.includes(query)) score += 18;
   if (fullBlob.includes(query)) score += 15;
 
   for (const token of tokens) {
@@ -56,15 +59,28 @@ function scoreArticleMatch(article, query, tokens) {
     if (keywords.includes(token)) score += 8;
     if (summary.includes(token)) score += 6;
     if (excerpt.includes(token)) score += 5;
+    if (category.includes(token)) score += 4;
     if (fullBlob.includes(token)) score += 3;
   }
 
   return score;
 }
 
+export function getPopulatedHelpCategories(categories = [], articles = []) {
+  const populated = new Set((articles || []).map((a) => a?.category).filter(Boolean));
+  return (categories || []).filter((c) => populated.has(c));
+}
+
+export function getHelpArticleGroups(categories = [], articles = []) {
+  return getPopulatedHelpCategories(categories, articles).map((category) => ({
+    category,
+    articles: (articles || []).filter((a) => a && a.category === category),
+  }));
+}
+
 /**
- * Full-text search across Help Center articles without category or type dependencies.
- * Matches titles, summaries, excerpts, keywords, section headings, paragraphs, bullets, and steps.
+ * Full-text search across Help Center articles without type classification dependencies.
+ * Matches titles, categories, summaries, excerpts, keywords, section headings, paragraphs, bullets, and steps.
  */
 export function searchHelpArticles(articles = [], rawQuery = '') {
   const query = normalizeSearchText(rawQuery);

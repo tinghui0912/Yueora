@@ -14,16 +14,16 @@ Yueora maintains a flat, calm Help Center paired with a single public Contact Us
 
 | Concept | Route(s) | Access | Purpose | Backend Contract |
 |---|---|---|---|---|
-| **Help Center** | `/help`, `/help/:slug` | Public (`HelpCenterShell`) | Search-first knowledge base, flat **All Articles** directory, unified article reader | Static catalog (`src/lib/mockData.js`) + full-text search (`src/lib/help.js`) |
+| **Help Center** | `/help`, `/help/:slug` | Public (`HelpCenterShell`) | Search-first knowledge base, clean category-grouped article link index, unified article reader | Static catalog (`src/lib/mockData.js`) + full-text search & category grouping (`src/lib/help.js`) |
 | **Contact Us** | `/contact` | Public & Authenticated (`HelpCenterShell`) | Single form for Account & Sign-in, Subscription & Billing, Technical Issue, Product Feedback, Documentation Issue, and Other | `contactService.js` -> `POST /api/contact` (fails closed with `not_configured` when disconnected) |
 
 ---
 
 ## 2. Simplified Help Center (`/help`, `/help/:slug`)
 
-- **No Type or Topic Taxonomy:** Articles do not expose `Guide`, `FAQ`, or `Troubleshooting` labels/badges, and `/help` does not group or filter by topic cards or tabs. Legacy `/help?topic=...` redirects to `/help`.
-- **Search-First + Flat Directory:** `searchHelpArticles()` searches `title`, `excerpt`, `summary`, `keywords`, section headings, `paragraphs`, `bullets`, and `steps`, ranking strictly by text match relevance.
-- **Unified Article Structure:** Every article in `helpArticles` uses a uniform schema (`slug`, `title`, `updated`, `excerpt`, `keywords`, optional `summary`, `sections[]`, `related[]`). `HelpArticle.jsx` iterates `sections[]` uniformly, auto-generates an **On this page** outline when 3+ populated sections exist, links clean **Related Articles** (without type badges), omits unbacked client feedback toggles, and escalates via **Contact Us** (`/contact`) with clean page context.
+- **Editorial Categories, Zero Type Badges:** Articles keep their 7 editorial categories (`Getting Started`, `Repertoire`, `Imports & Recognition`, `Practice`, `Preserved Takes`, `Account & Billing`, `Troubleshooting`) rendered directly on `/help` as clean vertical category sections with underlined title links — without Topic Cards, `FilterTabs`, `?topic=` routing, or `Guide`/`FAQ`/`Troubleshooting` badges.
+- **Search-First + Category Index:** `searchHelpArticles()` searches `title`, `category`, `excerpt`, `summary`, `keywords`, section headings, `paragraphs`, `bullets`, and `steps`, ranking strictly by text match relevance.
+- **Unified Article Structure:** Every article in `helpArticles` uses a uniform schema (`slug`, `category`, `title`, `updated`, `excerpt`, `keywords`, optional `summary`, `sections[]`, `related[]`). `HelpArticle.jsx` iterates `sections[]` uniformly, auto-generates an **On this page** outline when 3+ populated sections exist, links clean **Related Articles** (without type badges), and provides an honest session-scoped **Was this helpful?** prompt (without claiming persistent feedback analytics or repeating Contact Us buttons inside article bodies).
 
 ---
 

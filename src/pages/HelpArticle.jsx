@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, Info, LifeBuoy } from 'lucide-react';
+import { ChevronRight, Info, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
@@ -112,6 +113,12 @@ function renderSectionBody(section, totalSections) {
 export default function HelpArticle() {
   const { slug } = useParams();
   const article = getHelpArticle(slug);
+  const [feedbackBySlug, setFeedbackBySlug] = useState({});
+
+  const feedback = feedbackBySlug[slug] || null;
+  const setFeedback = (val) => {
+    setFeedbackBySlug((prev) => ({ ...prev, [slug]: val }));
+  };
 
   if (!article) {
     return (
@@ -149,12 +156,6 @@ export default function HelpArticle() {
     .map((relSlug) => getHelpArticle(relSlug))
     .filter(Boolean)
     .slice(0, 3);
-
-  const contactHref = `/contact?category=documentation_issue&sourceUrl=${encodeURIComponent(
-    `/help/${article.slug}`
-  )}&pageTitle=${encodeURIComponent(article.title)}&subject=${encodeURIComponent(
-    article.title
-  )}`;
 
   const articleMainColumn = (
     <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
@@ -204,20 +205,42 @@ export default function HelpArticle() {
         </section>
       )}
 
-      <Surface tone="panel" padding="lg" className="mt-8" data-qa="help-article-escalation">
+      <Surface tone="panel" padding="lg" className="mt-8" data-qa="help-article-feedback">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <h2 className="type-subsection text-ink-primary">Still need help?</h2>
-            <p className="mt-1 type-body-small text-ink-secondary">
-              Need assistance or want to report a problem with this article? Reach out to our team.
-            </p>
+            <h2 className="type-subsection text-ink-primary">Was this helpful?</h2>
+            {feedback ? (
+              <p role="status" className="mt-1 type-body-small text-ink-tertiary" data-qa="help-feedback-status">
+                Thanks — feedback is noted for this session.
+              </p>
+            ) : (
+              <p className="mt-0.5 type-metadata text-ink-secondary">
+                Let us know if this answered your question.
+              </p>
+            )}
           </div>
-          <Button intent="secondary" size="md" asChild className="shrink-0 self-start sm:self-auto">
-            <Link to={contactHref} data-qa="help-article-contact">
-              <LifeBuoy aria-hidden="true" />
-              <span>Contact Us</span>
-            </Link>
-          </Button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              intent={feedback === 'up' ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={feedback === 'up'}
+              onClick={() => setFeedback('up')}
+              data-qa="help-feedback-yes"
+            >
+              <ThumbsUp aria-hidden="true" />
+              <span>Yes</span>
+            </Button>
+            <Button
+              intent={feedback === 'down' ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={feedback === 'down'}
+              onClick={() => setFeedback('down')}
+              data-qa="help-feedback-no"
+            >
+              <ThumbsDown aria-hidden="true" />
+              <span>No</span>
+            </Button>
+          </div>
         </div>
       </Surface>
     </div>

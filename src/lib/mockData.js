@@ -263,9 +263,20 @@ export const currentPlan = {
 export const billingHistory = [];
 
 // ---------- Help articles ----------
+export const helpCategories = [
+  'Getting Started',
+  'Repertoire',
+  'Imports & Recognition',
+  'Practice',
+  'Preserved Takes',
+  'Account & Billing',
+  'Troubleshooting',
+];
+
 export const helpArticles = [
   {
     "slug": "add-first-score",
+    "category": "Getting Started",
     "title": "Add your first score",
     "updated": "Dec 2, 2026",
     "excerpt": "Bring in a PDF, sheet photos, or MusicXML and add it to your Repertoire.",
@@ -335,6 +346,7 @@ export const helpArticles = [
   },
   {
     "slug": "tour-practice",
+    "category": "Getting Started",
     "title": "A quick tour of Practice",
     "updated": "Sep 1, 2026",
     "excerpt": "Practice grows with you — from starting your first piece to reflecting on sessions.",
@@ -379,6 +391,7 @@ export const helpArticles = [
   },
   {
     "slug": "yueora-workflow",
+    "category": "Getting Started",
     "title": "Understanding the Yueora workflow",
     "updated": "Dec 2, 2026",
     "excerpt": "How Imports, Repertoire, Practice, and Preserved Takes connect from first upload to saved recordings.",
@@ -425,6 +438,7 @@ export const helpArticles = [
   },
   {
     "slug": "organize-library",
+    "category": "Repertoire",
     "title": "Managing and organizing your Repertoire",
     "updated": "Dec 2, 2026",
     "excerpt": "Use views, folders, favorites, and selection mode to keep your music tidy.",
@@ -473,6 +487,7 @@ export const helpArticles = [
   },
   {
     "slug": "trash-and-restore",
+    "category": "Repertoire",
     "title": "What happens when I remove or trash a score?",
     "updated": "Aug 25, 2026",
     "excerpt": "Owned scores move to Trash cleanly, while shared and saved scores leave your list.",
@@ -503,6 +518,7 @@ export const helpArticles = [
   },
   {
     "slug": "sharing-basics",
+    "category": "Repertoire",
     "title": "Sharing a score and choosing permissions",
     "updated": "Nov 18, 2026",
     "excerpt": "Invite people by email, or turn on a link with the permissions you choose.",
@@ -549,6 +565,7 @@ export const helpArticles = [
   },
   {
     "slug": "invite-accept",
+    "category": "Repertoire",
     "title": "Accepting a score invitation",
     "updated": "Aug 20, 2026",
     "excerpt": "Invitations are tied to an email — sign in with the matching account to accept.",
@@ -577,6 +594,7 @@ export const helpArticles = [
   },
   {
     "slug": "shared-score-access",
+    "category": "Repertoire",
     "title": "Opening a shared link and saving a score",
     "updated": "Dec 2, 2026",
     "excerpt": "Public links let visitors view, and eligible scores can be saved into your Repertoire.",
@@ -605,6 +623,7 @@ export const helpArticles = [
   },
   {
     "slug": "supported-formats",
+    "category": "Imports & Recognition",
     "title": "Which file formats are supported?",
     "updated": "Dec 2, 2026",
     "excerpt": "PDF, PNG/JPG images, camera photos, and MusicXML (.musicxml, .xml, .mxl) up to 50 MB.",
@@ -640,6 +659,7 @@ export const helpArticles = [
   },
   {
     "slug": "queue-and-review",
+    "category": "Imports & Recognition",
     "title": "Understanding Imports and review states",
     "updated": "Nov 18, 2026",
     "excerpt": "Track score processing stages from upload through review and interactive readiness.",
@@ -693,6 +713,7 @@ export const helpArticles = [
   },
   {
     "slug": "review-recognition",
+    "category": "Imports & Recognition",
     "title": "Reviewing recognition results",
     "updated": "Aug 30, 2026",
     "excerpt": "Compare the original scan beside recognized notation before you practice.",
@@ -737,6 +758,7 @@ export const helpArticles = [
   },
   {
     "slug": "fix-recognition-errors",
+    "category": "Imports & Recognition",
     "title": "Fixing recognition errors in the Editor",
     "updated": "Aug 30, 2026",
     "excerpt": "Switch between Score, Original, and Split views and adjust individual notes.",
@@ -782,6 +804,7 @@ export const helpArticles = [
   },
   {
     "slug": "editor-basics",
+    "category": "Imports & Recognition",
     "title": "Editor basics",
     "updated": "Aug 30, 2026",
     "excerpt": "Select, add, and correct notes, articulations, and fingerings on the score canvas.",
@@ -812,6 +835,7 @@ export const helpArticles = [
   },
   {
     "slug": "practice-setup",
+    "category": "Practice",
     "title": "Starting and setting up a practice session",
     "updated": "Dec 2, 2026",
     "excerpt": "Choose mode, input source, range, tempo, metronome, and optional recording before you play.",
@@ -870,6 +894,7 @@ export const helpArticles = [
   },
   {
     "slug": "practice-input-devices",
+    "category": "Practice",
     "title": "How do Microphone and MIDI inputs work?",
     "updated": "Dec 2, 2026",
     "excerpt": "What Yueora checks today for browser Microphone, Camera, and Web MIDI readiness.",
@@ -901,6 +926,7 @@ export const helpArticles = [
   },
   {
     "slug": "practice-feedback",
+    "category": "Practice",
     "title": "Does Yueora grade my playing during Practice?",
     "updated": "Sep 2, 2026",
     "excerpt": "No scores, percentages, or streak pressure — just calm session awareness.",
@@ -928,6 +954,7 @@ export const helpArticles = [
   },
   {
     "slug": "practice-summary",
+    "category": "Practice",
     "title": "Practice history, Weekly Rhythm, and Progress & insights",
     "updated": "Dec 2, 2026",
     "excerpt": "How your 7-day rhythm, private session log, and 4-week insights work together.",
@@ -978,6 +1005,7 @@ export const helpArticles = [
   },
   {
     "slug": "practice-suggestions",
+    "category": "Practice",
     "title": "Practice suggestions and notification settings",
     "updated": "Nov 18, 2026",
     "excerpt": "Gentle, pressure-free invitations that respect your cadence and peace of mind.",
@@ -1018,6 +1046,7 @@ export const helpArticles = [
   },
   {
     "slug": "saving-a-performance",
+    "category": "Preserved Takes",
     "title": "Recording and preserving a take",
     "updated": "Nov 7, 2026",
     "excerpt": "Choose to record in Setup, then choose to keep the take from your session summary.",
@@ -1067,6 +1096,7 @@ export const helpArticles = [
   },
   {
     "slug": "downloading-a-recording",
+    "category": "Preserved Takes",
     "title": "Downloading an original recording",
     "updated": "Nov 18, 2026",
     "excerpt": "Keep a copy of the original audio or video captured in your session.",
@@ -1094,6 +1124,7 @@ export const helpArticles = [
   },
   {
     "slug": "sharing-a-performance",
+    "category": "Preserved Takes",
     "title": "Sharing a preserved take",
     "updated": "Nov 7, 2026",
     "excerpt": "Share a recording privately without sharing the underlying score or history.",
@@ -1134,6 +1165,7 @@ export const helpArticles = [
   },
   {
     "slug": "managing-performance-access",
+    "category": "Preserved Takes",
     "title": "Managing or revoking access to a shared take",
     "updated": "Nov 7, 2026",
     "excerpt": "Review who can watch, toggle commenting, or switch a take back to Private.",
@@ -1160,6 +1192,7 @@ export const helpArticles = [
   },
   {
     "slug": "composite-share-video",
+    "category": "Preserved Takes",
     "title": "Making a share video beside the score",
     "updated": "Nov 7, 2026",
     "excerpt": "Render a local video pairing your saved recording with measure-by-measure notation.",
@@ -1200,6 +1233,7 @@ export const helpArticles = [
   },
   {
     "slug": "why-share-videos-stay-local",
+    "category": "Preserved Takes",
     "title": "Why share videos stay on your device",
     "updated": "Nov 7, 2026",
     "excerpt": "Rendered share videos are device exports and never count toward Yueora storage.",
@@ -1225,6 +1259,7 @@ export const helpArticles = [
   },
   {
     "slug": "performance-comments",
+    "category": "Preserved Takes",
     "title": "Comments and replies on a take",
     "updated": "Nov 7, 2026",
     "excerpt": "Keep short conversations attached directly to a specific preserved take.",
@@ -1251,6 +1286,7 @@ export const helpArticles = [
   },
   {
     "slug": "managing-comments",
+    "category": "Preserved Takes",
     "title": "Managing or disabling comments on a take",
     "updated": "Nov 7, 2026",
     "excerpt": "As take owner, remove comments or turn off new replies anytime.",
@@ -1277,6 +1313,7 @@ export const helpArticles = [
   },
   {
     "slug": "history-vs-performances",
+    "category": "Preserved Takes",
     "title": "Practice history vs Preserved Takes",
     "updated": "Nov 7, 2026",
     "excerpt": "Practice history is your private session log; Preserved Takes holds saved recordings.",
@@ -1303,6 +1340,7 @@ export const helpArticles = [
   },
   {
     "slug": "account-password-email",
+    "category": "Account & Billing",
     "title": "Managing your account email and password",
     "updated": "Nov 11, 2026",
     "excerpt": "Update your display profile, verify email changes, or update your password.",
@@ -1344,6 +1382,7 @@ export const helpArticles = [
   },
   {
     "slug": "two-factor-auth",
+    "category": "Account & Billing",
     "title": "Setting up two-factor authentication (MFA)",
     "updated": "Nov 11, 2026",
     "excerpt": "Protect your music archive with authenticator app or SMS codes.",
@@ -1385,6 +1424,7 @@ export const helpArticles = [
   },
   {
     "slug": "active-sessions",
+    "category": "Account & Billing",
     "title": "Managing active sessions and unfamiliar devices",
     "updated": "Nov 11, 2026",
     "excerpt": "Review signed-in browsers and revoke old sessions in one click.",
@@ -1424,6 +1464,7 @@ export const helpArticles = [
   },
   {
     "slug": "plan-limits-upgrades",
+    "category": "Account & Billing",
     "title": "Free, Plus, and Pro plan limits and upgrades",
     "updated": "Nov 11, 2026",
     "excerpt": "Compare score caps, monthly import allowances, storage quotas, and sharing.",
@@ -1456,6 +1497,7 @@ export const helpArticles = [
   },
   {
     "slug": "change-plan",
+    "category": "Account & Billing",
     "title": "Change your plan",
     "updated": "Nov 8, 2026",
     "excerpt": "Upgrade from pricing, and downgrade, cancel, or resume in Plan & billing.",
@@ -1496,6 +1538,7 @@ export const helpArticles = [
   },
   {
     "slug": "payment-and-receipts",
+    "category": "Account & Billing",
     "title": "Payment methods and billing receipts",
     "updated": "Nov 11, 2026",
     "excerpt": "Update your card and download itemized subscription receipts.",
@@ -1536,6 +1579,7 @@ export const helpArticles = [
   },
   {
     "slug": "billing-history",
+    "category": "Account & Billing",
     "title": "Billing history and invoices",
     "updated": "Nov 8, 2026",
     "excerpt": "Where to review past charges and open itemized receipts.",
@@ -1562,6 +1606,7 @@ export const helpArticles = [
   },
   {
     "slug": "export-data",
+    "category": "Account & Billing",
     "title": "Exporting your data or deleting your account",
     "updated": "Aug 22, 2026",
     "excerpt": "Download an archive of your data, or permanently delete your account.",
@@ -1594,6 +1639,7 @@ export const helpArticles = [
   },
   {
     "slug": "recognition-failure",
+    "category": "Troubleshooting",
     "title": "Score recognition failed or looks incomplete",
     "updated": "Dec 2, 2026",
     "excerpt": "How to diagnose low contrast, glare, cropped staves, or skewed scan pages.",
@@ -1653,6 +1699,7 @@ export const helpArticles = [
   },
   {
     "slug": "import-upload-issues",
+    "category": "Troubleshooting",
     "title": "File won’t upload or import is blocked",
     "updated": "Dec 2, 2026",
     "excerpt": "Resolve unsupported formats, 50 MB file size caps, empty files, or monthly plan quotas.",
@@ -1708,6 +1755,7 @@ export const helpArticles = [
   },
   {
     "slug": "audio-camera-input-issues",
+    "category": "Troubleshooting",
     "title": "Microphone or camera isn’t ready in Setup or Add score",
     "updated": "Dec 2, 2026",
     "excerpt": "Fix blocked browser permissions or device conflicts when checking audio and video.",
@@ -1770,6 +1818,7 @@ export const helpArticles = [
   },
   {
     "slug": "midi-device-issues",
+    "category": "Troubleshooting",
     "title": "MIDI keyboard is not detected",
     "updated": "Dec 2, 2026",
     "excerpt": "Troubleshoot Web MIDI browser compatibility, cable connections, and device detection.",
@@ -1830,6 +1879,7 @@ export const helpArticles = [
   },
   {
     "slug": "shared-link-not-working",
+    "category": "Troubleshooting",
     "title": "Can’t open, practice, or download a shared score",
     "updated": "Dec 2, 2026",
     "excerpt": "Resolve expired links, wrong account invitations, or view-only permission limits.",

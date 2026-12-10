@@ -3629,8 +3629,9 @@ async function verifyPageStructure(client, baseUrl) {
       hasFilterTabs: Boolean(document.querySelector('[data-qa="help-filter-all"], [data-qa="help-filter-category"]')),
       hasTypeBadges: Array.from(document.querySelectorAll('[data-qa="help-articles-list"] a span')).some((el) => /^(FAQ|Troubleshooting|Guide)$/i.test(el.textContent?.trim() || '')),
       badgeElCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-type"]').length,
+      groupHeadings: Array.from(document.querySelectorAll('[data-qa="help-article-group"] h2')).map((el) => el.textContent?.trim()),
       directoryCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
-      articlesCountText: document.querySelector('[data-qa="help-articles-count"]')?.textContent?.trim() || '',
+      linksUnderlined: Array.from(document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]')).every((a) => window.getComputedStyle(a).textDecorationLine.includes('underline')),
       hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
     };
   })()`);
@@ -3651,15 +3652,17 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.h1 !== 'How can we help?' ||
     helpHomeLoggedOut.searchPlaceholder !== 'Search for a question or problem...' ||
     helpHomeLoggedOut.containerWidth < 900 ||
-    helpHomeLoggedOut.directoryWidth < 600 ||
+    helpHomeLoggedOut.directoryWidth < 560 ||
+    helpHomeLoggedOut.directoryWidth > 720 ||
     helpHomeLoggedOut.hasPopularSection ||
     helpHomeLoggedOut.topicCardCount !== 0 ||
     helpHomeLoggedOut.hasBrowseByTopicCopy ||
     helpHomeLoggedOut.hasFilterTabs ||
     helpHomeLoggedOut.hasTypeBadges ||
     helpHomeLoggedOut.badgeElCount !== 0 ||
+    helpHomeLoggedOut.groupHeadings.length !== 7 ||
     helpHomeLoggedOut.directoryCount !== 40 ||
-    helpHomeLoggedOut.articlesCountText !== '40 articles' ||
+    !helpHomeLoggedOut.linksUnderlined ||
     !helpHomeLoggedOut.hasContactBtn
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
@@ -4069,12 +4072,13 @@ async function verifyPageStructure(client, baseUrl) {
       breadcrumbLinks,
       hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
       hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
-      hasFakeFeedback: text.includes('Was this helpful?'),
+      hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && text.includes('Was this helpful?'),
+      hasHelpfulBtns: Boolean(document.querySelector('[data-qa="help-feedback-yes"]')) && Boolean(document.querySelector('[data-qa="help-feedback-no"]')),
+      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-contact"]')) || Boolean(document.querySelector('[data-qa="help-article-escalation"]')),
       hasProblem: Boolean(document.getElementById('section-problem')),
       hasCauses: Boolean(document.getElementById('section-possible-causes')),
       hasFixes: Boolean(document.getElementById('section-how-to-fix-it')),
       relatedCount: document.querySelectorAll('[data-qa="help-related-link"]').length,
-      contactHref: document.querySelector('[data-qa="help-article-contact"]')?.getAttribute('href') || '',
     };
   })()`);
   if (
@@ -4085,14 +4089,26 @@ async function verifyPageStructure(client, baseUrl) {
     tsDetail.breadcrumbLinks[0] !== '/help' ||
     !tsDetail.hasToc ||
     tsDetail.hasTypeBadge ||
-    tsDetail.hasFakeFeedback ||
+    !tsDetail.hasHelpfulSection ||
+    !tsDetail.hasHelpfulBtns ||
+    tsDetail.hasArticleContactBtn ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
     !tsDetail.hasFixes ||
-    tsDetail.relatedCount === 0 ||
-    !tsDetail.contactHref.startsWith('/contact?')
+    tsDetail.relatedCount === 0
   ) {
     throw new Error(`Unified HelpArticle detail check failed on recognition-failure: ${JSON.stringify(tsDetail)}`);
+  }
+
+  // Test interactive session-scoped Was this helpful? toggle
+  await ev(`document.querySelector('[data-qa="help-feedback-yes"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const helpfulClickState = await ev(`({
+    yesPressed: document.querySelector('[data-qa="help-feedback-yes"]')?.getAttribute('aria-pressed'),
+    statusText: document.querySelector('[data-qa="help-feedback-status"]')?.textContent?.trim() || '',
+  })`);
+  if (helpfulClickState.yesPressed !== 'true' || !helpfulClickState.statusText.includes('noted for this session')) {
+    throw new Error(`HelpArticle helpfulness toggle failed: ${JSON.stringify(helpfulClickState)}`);
   }
 
   // Click Search Help header link from article page -> returns to /help#help-search and focuses search input
@@ -4126,10 +4142,11 @@ async function verifyPageStructure(client, baseUrl) {
       hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
       hasPrereqs: Boolean(document.getElementById('section-before-you-start')),
       stepCount: document.querySelectorAll('#section-steps li').length,
+      hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && pageText.includes('Was this helpful?'),
       contactBtnCount: document.querySelectorAll('[data-qa="help-article-contact"]').length,
-      contactHref: document.querySelector('[data-qa="help-article-contact"]')?.getAttribute('href') || '',
       hasSendFeedbackText: pageText.includes('Send feedback'),
       hasContactSupportText: pageText.includes('Contact Support'),
+      hasContactUsInBody: pageText.includes('Contact Us'),
     };
   })()`);
   if (
@@ -4137,10 +4154,11 @@ async function verifyPageStructure(client, baseUrl) {
     guideDetail.hasTypeBadge ||
     !guideDetail.hasPrereqs ||
     guideDetail.stepCount < 3 ||
-    guideDetail.contactBtnCount !== 1 ||
-    !guideDetail.contactHref.startsWith('/contact?') ||
+    !guideDetail.hasHelpfulSection ||
+    guideDetail.contactBtnCount !== 0 ||
     guideDetail.hasSendFeedbackText ||
-    guideDetail.hasContactSupportText
+    guideDetail.hasContactSupportText ||
+    guideDetail.hasContactUsInBody
   ) {
     throw new Error(`Unified HelpArticle detail check failed on add-first-score: ${JSON.stringify(guideDetail)}`);
   }

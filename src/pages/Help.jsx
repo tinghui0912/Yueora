@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronRight, LifeBuoy, Search, X } from 'lucide-react';
-import { helpArticles } from '@/lib/mockData';
-import { searchHelpArticles } from '@/lib/help';
+import { helpArticles, helpCategories } from '@/lib/mockData';
+import { getHelpArticleGroups, searchHelpArticles } from '@/lib/help';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
@@ -50,6 +50,11 @@ export default function Help() {
   const displayedArticles = useMemo(
     () => (isSearching ? searchHelpArticles(helpArticles, trimmedQuery) : helpArticles),
     [isSearching, trimmedQuery]
+  );
+
+  const articleGroups = useMemo(
+    () => getHelpArticleGroups(helpCategories, helpArticles),
+    []
   );
 
   const handleClearSearch = () => {
@@ -141,10 +146,10 @@ export default function Help() {
           </div>
         </MarketingSection>
 
-        {/* 2. Flat All Articles Directory / Search Results */}
+        {/* 2. Categorized Article Index / Search Results */}
         <MarketingSection className="py-12 md:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-            <div className="mx-auto max-w-3xl">
+            <div className="mx-auto max-w-2xl">
               {isSearching ? (
                 <section aria-label="Search results" data-qa="help-search-results">
                   <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
@@ -220,48 +225,38 @@ export default function Help() {
                   )}
                 </section>
               ) : (
-                <section aria-labelledby="help-directory-heading" data-qa="help-articles-directory">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
-                    <h2 id="help-directory-heading" className="type-section-title text-ink-primary">
-                      All Articles
-                    </h2>
-                    <span className="type-metadata text-ink-tertiary" data-qa="help-articles-count">
-                      {displayedArticles.length}{' '}
-                      {displayedArticles.length === 1 ? 'article' : 'articles'}
-                    </span>
-                  </div>
-
-                  <Surface asChild divided tone="panel" data-qa="help-articles-list">
-                    <ul>
-                      {displayedArticles.map((article) => (
-                        <li key={article.slug}>
-                          <InteractiveRow asChild>
-                            <Link
-                              to={`/help/${article.slug}`}
-                              className="flex items-center justify-between gap-4 px-5 py-4"
-                              data-qa="help-article-link"
-                            >
-                              <div className="min-w-0 space-y-0.5">
-                                <p className="type-body-small font-medium text-ink-primary">
-                                  {article.title}
-                                </p>
-                                {article.excerpt && (
-                                  <p className="type-metadata text-ink-secondary">
-                                    {article.excerpt}
-                                  </p>
-                                )}
-                              </div>
-                              <ChevronRight
-                                aria-hidden="true"
-                                className="icon-sm shrink-0 text-ink-tertiary"
-                              />
-                            </Link>
-                          </InteractiveRow>
-                        </li>
-                      ))}
-                    </ul>
-                  </Surface>
-                </section>
+                <div className="space-y-10 sm:space-y-12" data-qa="help-articles-directory">
+                  {articleGroups.map((group) => {
+                    const headingId = `help-category-${group.category
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-|-$/g, '')}`;
+                    return (
+                      <section
+                        key={group.category}
+                        aria-labelledby={headingId}
+                        data-qa="help-article-group"
+                      >
+                        <h2 id={headingId} className="type-section-title text-ink-primary">
+                          {group.category}
+                        </h2>
+                        <ul className="mt-4 space-y-2.5" data-qa="help-articles-list">
+                          {group.articles.map((article) => (
+                            <li key={article.slug}>
+                              <Link
+                                to={`/help/${article.slug}`}
+                                className="inline-block py-0.5 type-body text-ink-primary underline underline-offset-4 hover:text-brand"
+                                data-qa="help-article-link"
+                              >
+                                {article.title}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
               )}
             </div>
           </div>

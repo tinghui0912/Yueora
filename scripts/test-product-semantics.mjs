@@ -21,8 +21,8 @@ import {
   getRecentlyPracticed,
   getFromRepertoire,
 } from '../src/lib/practiceStats.js';
-import { helpArticles, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
-import { searchHelpArticles } from '../src/lib/help.js';
+import { helpArticles, helpCategories, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
+import { getHelpArticleGroups, searchHelpArticles } from '../src/lib/help.js';
 import {
   CONTACT_CATEGORIES,
   resolveLegacyContactCategory,
@@ -678,23 +678,26 @@ console.log('--- Simplified Help Center Architecture & Search Semantics ---');
 const mockDataCode = fs.readFileSync('src/lib/mockData.js', 'utf8');
 const helpLibCode = fs.readFileSync('src/lib/help.js', 'utf8');
 const slugSet = new Set(helpArticles.map((a) => a.slug));
-const allUnified = helpArticles.every(
+const categoryGroups = getHelpArticleGroups(helpCategories, helpArticles);
+const allCategorizedUnified = helpArticles.every(
   (a) =>
     !('type' in a) &&
-    !('category' in a) &&
+    typeof a.category === 'string' &&
+    helpCategories.includes(a.category) &&
     Array.isArray(a.sections) &&
     a.sections.length > 0 &&
     (a.related || []).every((rel) => slugSet.has(rel))
 );
 assert(
   helpArticles.length === 40 &&
-  !mockDataCode.includes('export const helpCategories') &&
+  helpCategories.length === 7 &&
+  categoryGroups.length === 7 &&
+  categoryGroups.reduce((sum, g) => sum + g.articles.length, 0) === 40 &&
+  mockDataCode.includes('export const helpCategories') &&
   !helpLibCode.includes('HELP_CONTENT_TYPES') &&
   !helpLibCode.includes('getHelpContentType') &&
-  !helpLibCode.includes('getHelpArticleGroups') &&
-  !helpLibCode.includes('getPopulatedHelpCategories') &&
-  allUnified,
-  'All 40 Help articles use unified sections schema cleanly without legacy category/type taxonomy or helpCategories'
+  allCategorizedUnified,
+  'All 40 Help articles belong to the 7 helpCategories using unified sections schema cleanly without legacy type badges'
 );
 
 const bodyKeywordHits = searchHelpArticles(helpArticles, 'MediaRecorder');
@@ -765,11 +768,12 @@ assert(
   helpCode.includes('How can we help?') &&
   helpCode.includes('id="help-search"') &&
   helpCode.includes('Search for a question or problem...') &&
-  helpCode.includes('All Articles') &&
+  helpCode.includes('getHelpArticleGroups') &&
+  helpCode.includes('helpCategories') &&
+  helpCode.includes('help-article-group') &&
   !helpCode.includes('Popular Questions') &&
   !helpCode.includes('Browse by Topic') &&
   !helpCode.includes('FilterTabs') &&
-  !helpCode.includes('helpCategories') &&
   !helpCode.includes('help-topic-card') &&
   !helpCode.includes('getHelpContentTypeMeta') &&
   helpCode.includes('No articles found.') &&
@@ -782,14 +786,15 @@ assert(
   !helpArticleCode.includes('getHelpContentType') &&
   !helpArticleCode.includes("contentType === 'faq'") &&
   !helpArticleCode.includes("contentType === 'troubleshooting'") &&
-  !helpArticleCode.includes('Was this helpful?') &&
-  !helpArticleCode.includes('noted for this session') &&
-  !helpArticleCode.includes('ThumbsUp') &&
+  helpArticleCode.includes('Was this helpful?') &&
+  helpArticleCode.includes('noted for this session') &&
+  helpArticleCode.includes('ThumbsUp') &&
+  helpArticleCode.includes('ThumbsDown') &&
+  !helpArticleCode.includes('help-article-contact') &&
+  !helpArticleCode.includes('help-article-escalation') &&
   helpArticleCode.includes('On this page') &&
-  helpArticleCode.includes('Related Articles') &&
-  helpArticleCode.includes('/contact?') &&
-  helpArticleCode.includes('Contact Us'),
-  'Help.jsx (flat All Articles + Search-first, zero categories/types) and HelpArticle.jsx (unified section renderer, no type branches or fake feedback, Contact Us escalation) match architecture'
+  helpArticleCode.includes('Related Articles'),
+  'Help.jsx (Search-first + clean category-grouped link index, zero Topic Cards/FilterTabs/type badges) and HelpArticle.jsx (unified section renderer, session-scoped Was this helpful? without Contact Us CTA) match architecture'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
