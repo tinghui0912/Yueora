@@ -4,8 +4,6 @@ import {
   ChevronRight,
   ThumbsUp,
   ThumbsDown,
-  LifeBuoy,
-  MessageSquare,
   CheckCircle2,
   AlertCircle,
   Info,
@@ -96,13 +94,6 @@ export default function HelpArticle() {
             ...(hasNotes ? [{ id: 'section-notes', label: 'Good to know' }] : []),
           ];
   const showToc = tocSections.length >= 3;
-
-  const escalationIntro =
-    contentType === 'troubleshooting'
-      ? 'If these steps did not resolve the issue, reach out with what happened.'
-      : contentType === 'faq'
-        ? 'Need clarification for your account or score? Our support team can help.'
-        : 'If this guide did not solve your question, contact our support team.';
 
   const articleMainColumn = (
     <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
@@ -315,51 +306,6 @@ export default function HelpArticle() {
               <span>No</span>
             </Button>
           </div>
-        </div>
-
-        <Separator className="my-5" />
-
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="min-w-0">
-            <p className="type-body-small font-medium text-ink-primary">Found an error in this article?</p>
-            <p className="mt-0.5 type-metadata text-ink-secondary">
-              Suggest a correction or wording improvement without signing in.
-            </p>
-          </div>
-          <Button intent="quiet" size="sm" asChild className="shrink-0 self-start sm:self-auto">
-            <Link
-              to={`/feedback?type=doc_correction&sourceUrl=${encodeURIComponent(`/help/${article.slug}`)}&pageTitle=${encodeURIComponent(article.title)}`}
-              data-qa="help-article-send-feedback"
-            >
-              <MessageSquare aria-hidden="true" />
-              <span>Send feedback</span>
-            </Link>
-          </Button>
-        </div>
-
-        <Separator className="my-5" />
-
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-          <div className="min-w-0">
-            <p className="type-subsection text-ink-primary">Still need help?</p>
-            <p className="mt-0.5 type-body-small text-ink-secondary">
-              {escalationIntro}
-            </p>
-          </div>
-          <Button
-            intent="secondary"
-            size="sm"
-            className="shrink-0 self-start sm:self-auto"
-            asChild
-          >
-            <Link
-              to={`/support/new?subject=${encodeURIComponent(article.title)}`}
-              data-qa="help-article-contact"
-            >
-              <LifeBuoy aria-hidden="true" />
-              <span>Contact Support</span>
-            </Link>
-          </Button>
         </div>
       </Surface>
     </div>

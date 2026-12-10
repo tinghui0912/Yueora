@@ -833,18 +833,19 @@ assert(
   helpArticleCode.includes('On this page') &&
   helpArticleCode.includes('Related articles') &&
   helpArticleCode.includes('Was this helpful?') &&
-  helpArticleCode.includes('Found an error in this article?') &&
-  helpArticleCode.includes('/feedback?') &&
-  helpArticleCode.includes('sourceUrl=') &&
-  helpArticleCode.includes('pageTitle=') &&
+  !helpArticleCode.includes('Found an error in this article?') &&
+  !helpArticleCode.includes('/feedback?') &&
+  !helpArticleCode.includes('help-article-send-feedback') &&
+  !helpArticleCode.includes('Send feedback') &&
   helpArticleCode.includes('Possible causes') &&
   helpArticleCode.includes('How to fix it') &&
   !helpArticleCode.includes('help-ts-escalation') &&
   !helpArticleCode.includes('Report a problem') &&
   !helpArticleCode.includes('<ContactSupportDialog') &&
-  (helpArticleCode.match(/Contact Support/g) || []).length === 1 &&
+  !helpArticleCode.includes('help-article-contact') &&
+  !helpArticleCode.includes('Contact Support') &&
   helpArticleCode.includes('noted for this session'),
-  'Help.jsx (Search-first / Question-first / Answer-first without Topic Cards) and HelpArticle.jsx (direct /help breadcrumb, long-guide ToC, distinct Feedback vs single Contact Support) match Phase 6 IA'
+  'Help.jsx (Search-first / Question-first / Answer-first without Topic Cards) and HelpArticle.jsx (direct /help breadcrumb, long-guide ToC, Was this helpful without Send feedback or Contact Support) match Phase 6 IA'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');

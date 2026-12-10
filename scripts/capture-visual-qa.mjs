@@ -4030,30 +4030,31 @@ async function verifyPageStructure(client, baseUrl) {
   }
 
   await navigateAndWait(`${baseUrl}/help/add-first-score`);
-  const guideDetail = await ev(`(() => ({
-    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
-    typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
-    hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
-    stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
-    contactBtnCount: document.querySelectorAll('[data-qa="help-article-contact"]').length,
-    feedbackHref: document.querySelector('[data-qa="help-article-send-feedback"]')?.getAttribute('href') || '',
-  }))()`);
+  const guideDetail = await ev(`(() => {
+    const pageEl = document.querySelector('[data-qa="help-article-page"]');
+    const pageText = pageEl?.textContent || '';
+    return {
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
+      hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
+      stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
+      contactBtnCount: document.querySelectorAll('[data-qa="help-article-contact"]').length,
+      feedbackBtnCount: document.querySelectorAll('[data-qa="help-article-send-feedback"]').length,
+      hasSendFeedbackText: pageText.includes('Send feedback'),
+      hasContactSupportText: pageText.includes('Contact Support'),
+    };
+  })()`);
   if (
     !guideDetail.hasHelpShell ||
     guideDetail.typeBadge !== 'Guide' ||
     !guideDetail.hasPrereqs ||
     guideDetail.stepCount < 3 ||
-    guideDetail.contactBtnCount !== 1 ||
-    !guideDetail.feedbackHref.includes('/feedback?') ||
-    !guideDetail.feedbackHref.includes('sourceUrl=') ||
-    !guideDetail.feedbackHref.includes('pageTitle=')
+    guideDetail.contactBtnCount !== 0 ||
+    guideDetail.feedbackBtnCount !== 0 ||
+    guideDetail.hasSendFeedbackText ||
+    guideDetail.hasContactSupportText
   ) {
     throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
-  }
-  await ev(`document.querySelector('[data-qa="help-article-send-feedback"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 250));
-  if (!(await ev(`window.location.pathname === '/feedback' && Boolean(document.querySelector('[data-qa="feedback-source-context"]'))`))) {
-    throw new Error('HelpArticle -> Send feedback did not auto-attach sourceUrl & pageTitle onto /feedback');
   }
   console.log('  ✓ Search-first / Question-first / Answer-first Help Center, Quick Answers, Direct Directory, Legacy ?topic Redirect, Auth UserAccountMenu & Article pages verified.');
 
