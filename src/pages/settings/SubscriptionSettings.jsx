@@ -3,14 +3,6 @@ import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, ArrowUpRight, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Progress } from '@/components/ui/progress';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
@@ -18,7 +10,6 @@ import { Notice } from '@/components/patterns/Notice';
 import SettingsSection from '@/components/patterns/SettingsSection';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
-import { getBillingCapabilities } from '@/lib/billingService';
 import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { resolveDevSubscriptionPreview } from '@/lib/prototypeBilling';
 import {
@@ -69,18 +60,15 @@ export default function SubscriptionSettings() {
   const scores = usePrototypeStore((s) => s.scores);
   const imports = usePrototypeStore((s) => s.imports);
   const cancelPrototypePendingChange = usePrototypeStore((s) => s.cancelPrototypePendingChange);
-  const cancelSubscription = usePrototypeStore((s) => s.cancelSubscription);
   const resumeSubscription = usePrototypeStore((s) => s.resumeSubscription);
 
   const [previewOverridden, setPreviewOverridden] = useState(false);
-  const [cancelDialogOpen, setCancelDialogOpen] = useState(false);
 
   const previewInfo = resolveDevSubscriptionPreview(storeSubscription);
   const activePreview = import.meta.env.DEV && previewInfo.isPreview && !previewOverridden;
   const effectiveSubscription = activePreview ? previewInfo.subscription : storeSubscription;
   const isLoading = activePreview ? previewInfo.isLoading : false;
   const norm = normalizeSubscription(effectiveSubscription, plans, { isLoading });
-  const capabilities = getBillingCapabilities();
 
   const effectivePlan = norm.planId ? (plans[norm.planId] || plans.free) : null;
   const effectiveUsage = getEffectiveScoreUsage(scores, imports);
@@ -307,30 +295,6 @@ export default function SubscriptionSettings() {
                 </Notice>
               )}
 
-              {(norm.status === 'active' || norm.status === 'trialing') && isPaidTier && (
-                <Surface padding="md" tone="canvas" data-qa="subscription-cancellation-card">
-                  <div className="flex flex-wrap items-center justify-between gap-4">
-                    <div className="space-y-1">
-                      <p className="type-body-small font-medium text-ink-primary">
-                        Subscription renewal
-                      </p>
-                      <p className="type-metadata text-ink-secondary">
-                        Cancel recurring renewal anytime. Paid access remains active until the end of your current period.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      intent="secondary"
-                      size="sm"
-                      onClick={() => setCancelDialogOpen(true)}
-                      data-qa="subscription-cancel-button"
-                    >
-                      Cancel subscription
-                    </Button>
-                  </div>
-                </Surface>
-              )}
-
               {(norm.status === 'past_due' || norm.status === 'unpaid') && (
                 <Notice tone="danger" padding="sm" data-qa="subscription-lifecycle-notice">
                   <div className="flex flex-wrap items-center justify-between gap-3">
@@ -372,13 +336,6 @@ export default function SubscriptionSettings() {
                   </p>
                 </Notice>
               )}
-
-              {!capabilities.stripeEnabled &&
-                norm.status !== 'free' && (
-                  <p className="type-metadata text-ink-tertiary">
-                    Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.
-                  </p>
-                )}
             </div>
           )}
         </SettingsSection>
@@ -471,44 +428,6 @@ export default function SubscriptionSettings() {
             </div>
           </SettingsSection>
         )}
-
-        <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>
-          <DialogContent className="max-w-md" data-qa="subscription-cancel-dialog">
-            <DialogHeader>
-              <DialogTitle>Cancel subscription?</DialogTitle>
-              <DialogDescription>
-                Your {effectivePlan?.name || 'paid'} features will remain active until{' '}
-                {norm.renewal || 'the end of your current billing period'}, and your subscription will not renew after that date.
-              </DialogDescription>
-            </DialogHeader>
-            <DialogFooter>
-              <Button
-                type="button"
-                intent="secondary"
-                size="md"
-                onClick={() => setCancelDialogOpen(false)}
-                data-qa="subscription-keep-button"
-              >
-                Keep subscription
-              </Button>
-              <Button
-                type="button"
-                intent="danger"
-                size="md"
-                onClick={() => {
-                  cancelSubscription({
-                    baselineSubscription: activePreview ? effectiveSubscription : undefined,
-                  });
-                  if (activePreview) setPreviewOverridden(true);
-                  setCancelDialogOpen(false);
-                }}
-                data-qa="subscription-confirm-cancel-button"
-              >
-                Cancel subscription
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
       </div>
     </Surface>
   );

@@ -193,11 +193,13 @@ assert(editorCode.includes('value="score"') && editorCode.includes('value="origi
 assert(editorCode.includes("useState('score')"), 'Editor preserves default view="score"');
 assert(editorCode.includes('<EditorToolButton') && editorCode.includes('<EditorInspector'), 'Editor preserves EditorToolButton & EditorInspector independently');
 
-// 6.5 PreferencesSettings preserves Compact SegmentedControl + existing Switch/Slider/NativeSelect
+// 6.5 PreferencesSettings uses compact Settings Field/NativeSelect controls for Practice Mode, Input source, Performance Recording, and Language (without copying setup OptionGroup or removed Score display)
 const prefsCode = fs.readFileSync('src/pages/settings/PreferencesSettings.jsx', 'utf8');
-assert(prefsCode.includes('size="compact"'), 'PreferencesSettings uses Compact SegmentedControl for Page fit');
-assert(prefsCode.includes('value="width"') && prefsCode.includes('value="page"'), 'PreferencesSettings preserves width/page Page fit options');
-assert(prefsCode.includes('<Switch') && prefsCode.includes('<Slider') && prefsCode.includes('<NativeSelect'), 'PreferencesSettings preserves Switch, Slider, and NativeSelect controls');
+const practiceOptionsCode = fs.readFileSync('src/lib/practiceOptions.js', 'utf8');
+assert(!prefsCode.includes('Score display') && !prefsCode.includes('SegmentedControl') && !prefsCode.includes('OptionGroup'), 'PreferencesSettings removes Score display and avoids verbatim PracticeSetup OptionGroup copy');
+assert(!prefsCode.includes('Metronome') && !prefsCode.includes('Count-in') && !prefsCode.includes('Auto-scroll') && !prefsCode.includes('Default tempo'), 'PreferencesSettings replaces legacy toggles/tempo with Practice Mode, Input source, and Performance recording defaults');
+assert(!practiceOptionsCode.includes('No input') && !practiceOptionsCode.includes("value: 'none'"), 'PracticeSetup and PreferencesSettings omit No input from input source options');
+assert(prefsCode.includes('PRACTICE_MODES') && prefsCode.includes('PERFORMANCE_RECORDINGS') && prefsCode.includes('<Field') && prefsCode.includes('<NativeSelect'), 'PreferencesSettings renders Field + NativeSelect controls for Practice defaults and Language');
 
 // 6.6 Settings navigation, Imports, Help, Notifications keep own patterns
 const settingsCode = fs.readFileSync('src/pages/Settings.jsx', 'utf8');
@@ -1048,9 +1050,9 @@ assert(
   subscriptionSettingsCode.includes('subscription-pending-plan-name') &&
   subscriptionSettingsCode.includes('Cancel scheduled change') &&
   subscriptionSettingsCode.includes('cancelPrototypePendingChange') &&
-  subscriptionSettingsCode.includes('Cancel subscription') &&
+  !subscriptionSettingsCode.includes('Cancel subscription') &&
+  !subscriptionSettingsCode.includes('Subscription renewal') &&
   subscriptionSettingsCode.includes('Resume subscription') &&
-  subscriptionSettingsCode.includes('cancelSubscription') &&
   subscriptionSettingsCode.includes('resumeSubscription') &&
   !subscriptionSettingsCode.includes('Need receipts, invoices, or payment method settings?') &&
   !subscriptionSettingsCode.includes('Manage billing') &&
@@ -1117,7 +1119,10 @@ assert(
         billingSrc.includes('billing-cancel-subscription-button') &&
         billingSrc.includes('Cancel subscription') &&
         billingSrc.includes('billing-cancel-dialog') &&
-        billingSrc.includes('billing-resume-subscription-button')
+        billingSrc.includes('billing-resume-subscription-button') &&
+        !subscriptionSettingsCode.includes('Subscription renewal') &&
+        !subscriptionSettingsCode.includes('subscription-cancellation-card') &&
+        !subscriptionSettingsCode.includes('Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.')
       );
     })(),
     'BrandHomeLink auth-aware navigation across all shells, ExternalShell invite headerMode, preserved invite returnTo, Switch to CTA preservation, and Subscription/Billing editable info, payment method, upgrade & cancel lifecycle controls hold cleanly'

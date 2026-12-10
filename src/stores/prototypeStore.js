@@ -267,12 +267,9 @@ const checkoutSeed = {
 };
 
 const preferencesSeed = {
-  metronome: true,
-  countIn: true,
-  autoScroll: true,
-  notationSize: 70,
-  tempo: 90,
-  pageFit: 'width',
+  practiceMode: 'follow',
+  inputSource: 'microphone',
+  performanceRecording: 'off',
   appearance: 'system',
   language: 'English',
 };

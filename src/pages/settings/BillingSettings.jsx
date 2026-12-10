@@ -376,7 +376,126 @@ export default function BillingSettings() {
             </div>
           </SettingsSection>
 
-          {/* 1. Billing Information */}
+          {/* 1. Billing History / Invoices */}
+          <SettingsSection
+            title="Billing history"
+            desc="Invoices, receipts, and past transaction records."
+          >
+            <div data-qa="billing-invoices-section">
+              {loading ? (
+                <Surface padding="md" tone="canvas">
+                  <div className="flex items-center gap-2 type-body-small text-ink-secondary">
+                    <Loader2 className="icon-xs animate-spin text-ink-tertiary" />
+                    <span>Loading invoices…</span>
+                  </div>
+                </Surface>
+              ) : invoicesResult?.status === 'error' ? (
+                <Notice tone="danger" padding="sm" data-qa="billing-invoices-error">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <span className="type-body-small">{invoicesResult.error}</span>
+                    <Button intent="secondary" size="sm" onClick={loadBillingData}>
+                      Retry
+                    </Button>
+                  </div>
+                </Notice>
+              ) : invoices.length === 0 ? (
+                <Surface divided padding="none" border="none" tone="panel" radius="none" data-qa="billing-invoices-empty">
+                  <div className="flex items-center gap-3 py-3">
+                    <Receipt className="icon-sm text-ink-tertiary shrink-0" />
+                    <div>
+                      <p className="type-body-small font-medium text-ink-primary">
+                        No billing activity yet.
+                      </p>
+                      <p className="type-metadata text-ink-secondary">
+                        Completed invoices and receipts will appear here once billing is active.
+                      </p>
+                    </div>
+                  </div>
+                </Surface>
+              ) : (
+                <Surface divided padding="none" border="none" tone="panel" radius="none" data-qa="billing-invoices-list">
+                  {invoices.map((inv) => {
+                    const statusBadge = invoiceBadgeProps(inv.status);
+                    const isPaid = String(inv.status || '').trim().toLowerCase() === 'paid';
+                    return (
+                      <InteractiveRow
+                        key={inv.id}
+                        className="grid grid-cols-1 gap-2 py-3 type-body-small sm:grid-cols-12 sm:items-center sm:gap-3"
+                        data-qa="billing-invoice-row"
+                      >
+                        <div className="min-w-0 sm:col-span-4">
+                          <span className="font-medium text-ink-primary truncate block">
+                            {inv.description}
+                          </span>
+                        </div>
+
+                        <div className="text-ink-secondary sm:col-span-2">
+                          {inv.date}
+                        </div>
+
+                        <div className="sm:col-span-2">
+                          <Badge variant={statusBadge.variant}>
+                            {statusBadge.label}
+                          </Badge>
+                        </div>
+
+                        <div className="text-ink-primary sm:col-span-2">
+                          {inv.amount}
+                        </div>
+
+                        <div className="flex items-center justify-end gap-2 sm:col-span-2">
+                          {inv.invoicePdfUrl ? (
+                            <Button intent="subtle" size="xs" asChild>
+                              <a
+                                href={inv.invoicePdfUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <Download />
+                                <span>Receipt</span>
+                              </a>
+                            </Button>
+                          ) : inv.hostedInvoiceUrl ? (
+                            <Button intent="subtle" size="xs" asChild>
+                              <a
+                                href={inv.hostedInvoiceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                <ExternalLink />
+                                <span>View invoice</span>
+                              </a>
+                            </Button>
+                          ) : isPaid ? (
+                            <Button
+                              type="button"
+                              intent="subtle"
+                              size="xs"
+                              onClick={() => setSelectedInvoice(inv)}
+                              data-qa={`billing-invoice-receipt-${inv.id}`}
+                            >
+                              View receipt
+                            </Button>
+                          ) : null}
+
+                          <IconButton
+                            icon={ChevronRight}
+                            label={`View details for ${inv.description} (${inv.date})`}
+                            tone="quiet"
+                            size="xs"
+                            onClick={() => setSelectedInvoice(inv)}
+                            data-qa={`billing-invoice-open-${inv.id}`}
+                          />
+                        </div>
+                      </InteractiveRow>
+                    );
+                  })}
+                </Surface>
+              )}
+            </div>
+          </SettingsSection>
+
+          {/* 2. Billing Information */}
           <SettingsSection
             title="Billing information"
             desc="Contact email, billing name, and address used for invoices and receipts."
@@ -435,7 +554,7 @@ export default function BillingSettings() {
             </div>
           </SettingsSection>
 
-          {/* 2. Payment Methods */}
+          {/* 3. Payment Methods */}
           <SettingsSection
             title="Payment methods"
             desc="Manage your saved payment methods for upcoming renewals."
@@ -542,125 +661,6 @@ export default function BillingSettings() {
               )}
             </div>
           </SettingsSection>
-
-        {/* 3. Billing History / Invoices */}
-        <SettingsSection
-          title="Billing history"
-          desc="Invoices, receipts, and past transaction records."
-        >
-          <div data-qa="billing-invoices-section">
-            {loading ? (
-              <Surface padding="md" tone="canvas">
-                <div className="flex items-center gap-2 type-body-small text-ink-secondary">
-                  <Loader2 className="icon-xs animate-spin text-ink-tertiary" />
-                  <span>Loading invoices…</span>
-                </div>
-              </Surface>
-            ) : invoicesResult?.status === 'error' ? (
-              <Notice tone="danger" padding="sm" data-qa="billing-invoices-error">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <span className="type-body-small">{invoicesResult.error}</span>
-                  <Button intent="secondary" size="sm" onClick={loadBillingData}>
-                    Retry
-                  </Button>
-                </div>
-              </Notice>
-            ) : invoices.length === 0 ? (
-              <Surface divided padding="none" border="none" tone="panel" radius="none" data-qa="billing-invoices-empty">
-                <div className="flex items-center gap-3 py-3">
-                  <Receipt className="icon-sm text-ink-tertiary shrink-0" />
-                  <div>
-                    <p className="type-body-small font-medium text-ink-primary">
-                      No billing activity yet.
-                    </p>
-                    <p className="type-metadata text-ink-secondary">
-                      Completed invoices and receipts will appear here once billing is active.
-                    </p>
-                  </div>
-                </div>
-              </Surface>
-            ) : (
-              <Surface divided padding="none" border="none" tone="panel" radius="none" data-qa="billing-invoices-list">
-                {invoices.map((inv) => {
-                  const statusBadge = invoiceBadgeProps(inv.status);
-                  const isPaid = String(inv.status || '').trim().toLowerCase() === 'paid';
-                  return (
-                    <InteractiveRow
-                      key={inv.id}
-                      className="grid grid-cols-1 gap-2 py-3 type-body-small sm:grid-cols-12 sm:items-center sm:gap-3"
-                      data-qa="billing-invoice-row"
-                    >
-                      <div className="min-w-0 sm:col-span-4">
-                        <span className="font-medium text-ink-primary truncate block">
-                          {inv.description}
-                        </span>
-                      </div>
-
-                      <div className="text-ink-secondary sm:col-span-2">
-                        {inv.date}
-                      </div>
-
-                      <div className="sm:col-span-2">
-                        <Badge variant={statusBadge.variant}>
-                          {statusBadge.label}
-                        </Badge>
-                      </div>
-
-                      <div className="text-ink-primary sm:col-span-2">
-                        {inv.amount}
-                      </div>
-
-                      <div className="flex items-center justify-end gap-2 sm:col-span-2">
-                        {inv.invoicePdfUrl ? (
-                          <Button intent="subtle" size="xs" asChild>
-                            <a
-                              href={inv.invoicePdfUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <Download />
-                              <span>Receipt</span>
-                            </a>
-                          </Button>
-                        ) : inv.hostedInvoiceUrl ? (
-                          <Button intent="subtle" size="xs" asChild>
-                            <a
-                              href={inv.hostedInvoiceUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <ExternalLink />
-                              <span>View invoice</span>
-                            </a>
-                          </Button>
-                        ) : isPaid ? (
-                          <Button
-                            type="button"
-                            intent="subtle"
-                            size="xs"
-                            onClick={() => setSelectedInvoice(inv)}
-                            data-qa={`billing-invoice-receipt-${inv.id}`}
-                          >
-                            View receipt
-                          </Button>
-                        ) : null}
-
-                        <IconButton
-                          icon={ChevronRight}
-                          label={`View details for ${inv.description} (${inv.date})`}
-                          tone="quiet"
-                          size="xs"
-                          onClick={() => setSelectedInvoice(inv)}
-                          data-qa={`billing-invoice-open-${inv.id}`}
-                        />
-                      </div>
-                    </InteractiveRow>
-                  );
-                })}
-              </Surface>
-            )}
-          </div>
-        </SettingsSection>
 
         {norm.status === 'cancel_at_period_end' && (
           <SettingsSection

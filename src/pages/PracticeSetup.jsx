@@ -9,29 +9,12 @@ import { Surface } from '@/components/patterns/Surface';
 import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { PRODUCT_CAPABILITIES } from '@/lib/productCapabilities';
-
-const MODES = [
-  {
-    value: 'follow',
-    label: 'Follow notes',
-    description: 'Yueora waits for each note or chord before moving on.',
-  },
-  { value: 'performance', label: 'Performance', description: 'Play through continuously at the chosen tempo.' },
-];
-const FOLLOW_INPUTS = [
-  { value: 'microphone', label: 'Microphone', description: 'Acoustic listening for played notes.' },
-  { value: 'midi', label: 'MIDI', description: 'Reads note events from a connected keyboard.' },
-];
-const PERFORMANCE_INPUTS = [
-  { value: 'none', label: 'No input', description: 'Play without recording. Nothing is listened to.' },
-  { value: 'microphone', label: 'Microphone', description: 'Captures acoustic audio for performance recording.' },
-  { value: 'midi', label: 'MIDI', description: 'Reads connected keyboard events for recording.' },
-];
-const RECORDINGS = [
-  { value: 'off', label: 'Off', description: 'Just play. Nothing is recorded.' },
-  { value: 'audio', label: 'Audio', description: 'Keep an audio recording of this performance.' },
-  { value: 'video', label: 'Video', description: 'Keep video and audio so you can watch it back.' },
-];
+import {
+  FOLLOW_INPUTS,
+  PERFORMANCE_INPUTS,
+  PERFORMANCE_RECORDINGS,
+  PRACTICE_MODES,
+} from '@/lib/practiceOptions';
 
 /**
  * Practice setup / preflight.
@@ -48,11 +31,16 @@ export default function PracticeSetup() {
 
   const score = usePrototypeStore((s) => s.scores.find((sc) => sc.id === scoreId));
   const preflight = usePrototypeStore((s) => s.preflight) || {};
+  const prefs = usePrototypeStore((s) => s.preferences) || {};
   const setPreflight = usePrototypeStore((s) => s.setPreflight);
 
-  const [mode, setMode] = useState('follow');
-  const [input, setInput] = useState('microphone');
-  const [recording, setRecording] = useState('off');
+  const initialMode = prefs.practiceMode === 'performance' ? 'performance' : 'follow';
+  const initialInput = prefs.inputSource === 'midi' ? 'midi' : 'microphone';
+  const initialRecording = prefs.performanceRecording || 'off';
+
+  const [mode, setMode] = useState(initialMode);
+  const [input, setInput] = useState(initialInput);
+  const [recording, setRecording] = useState(initialRecording);
 
   const [micStatus, setMicStatus] = useState(preflight.micGranted ? 'ready' : 'not-tested');
   const [midiStatus, setMidiStatus] = useState(preflight.midiConnected ? 'connected' : 'no-device');
@@ -68,11 +56,6 @@ export default function PracticeSetup() {
   const needsCamera = mode === 'performance' && recording === 'video';
   const needsMic = needsRecognition || needsRecordingMic;
   const inputOptions = mode === 'follow' ? FOLLOW_INPUTS : PERFORMANCE_INPUTS;
-
-  // Follow notes cannot run without an input; Performance may run with none.
-  useEffect(() => {
-    if (mode === 'follow' && input === 'none') setInput('microphone');
-  }, [mode, input]);
 
   // The recognition model is prepared for interactive score following.
   useEffect(() => {
@@ -208,7 +191,7 @@ export default function PracticeSetup() {
 
       <section className="mt-6">
         <h2 className="type-caption text-ink-tertiary">1. Practice Mode</h2>
-        <OptionGroup ariaLabel="Practice mode" value={mode} onChange={setMode} options={MODES} />
+        <OptionGroup ariaLabel="Practice mode" value={mode} onChange={setMode} options={PRACTICE_MODES} />
       </section>
 
       <section className="mt-6">
@@ -227,7 +210,7 @@ export default function PracticeSetup() {
             <h2 className="type-caption text-ink-tertiary">3. Performance Recording</h2>
             <span className="type-metadata text-ink-tertiary">Private by default</span>
           </div>
-          <OptionGroup ariaLabel="Recording" value={recording} onChange={setRecording} options={RECORDINGS} />
+          <OptionGroup ariaLabel="Recording" value={recording} onChange={setRecording} options={PERFORMANCE_RECORDINGS} />
         </section>
       )}
 

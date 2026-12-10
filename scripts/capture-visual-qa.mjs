@@ -2368,9 +2368,9 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  ✓ Performances Page Semantics: Group view switch (SegmentedControl), FilterTabs media filter, no persistent border-b divider verified.`);
 
   // 9. SegmentedControl Regular & EmptyState Computed Styles (Numis Estimation Parity)
-  const readSegmentedControlMetrics = async () => {
+  const readSegmentedControlMetrics = async (selector = '[data-qa="segmented-control"]') => {
     return await ev(`(() => {
-      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const sc = document.querySelector(${JSON.stringify(selector)});
       if (!sc) return null;
       const scCs = window.getComputedStyle(sc);
       const items = Array.from(sc.querySelectorAll('[data-qa="segmented-control-item"]'));
@@ -2731,31 +2731,31 @@ async function verifyComputedStyles(client, baseUrl) {
   }
   console.log(`  ✓ SegmentedControl Compact (/library): container=${librarySc.height}px, item=${librarySc.active.height}px, icon=${librarySc.active.svgWidth}x${librarySc.active.svgHeight}`);
 
-  // 10d. /settings/preferences?demo=true -> Compact SegmentedControl (labeled: 32px height, 24px item, 12px/4px padding, 12px/500 font) + capture crop
-  await navigateForStyles('/settings/preferences?demo=true');
-  const prefSc = await readSegmentedControlMetrics();
-  if (!prefSc || prefSc.dataSize !== 'compact' || prefSc.height < 30 || prefSc.height > 34) {
-    throw new Error(`/settings/preferences SegmentedControl Compact parity failed: ${JSON.stringify(prefSc)}`);
+  // 10d. /design-system -> Compact SegmentedControl specimen (labeled: 32px height, 24px item, 12px/4px padding, 12px/500 font) + capture crop
+  await navigateForStyles('/design-system');
+  const compactSc = await readSegmentedControlMetrics('[data-qa="design-system-segmented-compact"]');
+  if (!compactSc || compactSc.dataSize !== 'compact' || compactSc.height < 30 || compactSc.height > 34) {
+    throw new Error(`/design-system SegmentedControl Compact parity failed: ${JSON.stringify(compactSc)}`);
   }
   if (
-    prefSc.active.height < 22 ||
-    prefSc.active.height > 26 ||
-    prefSc.active.paddingLeft !== 12 ||
-    prefSc.active.paddingRight !== 12 ||
-    prefSc.active.paddingTop !== 4 ||
-    prefSc.active.paddingBottom !== 4 ||
-    prefSc.active.fontSize !== 12 ||
-    prefSc.active.fontWeight !== 500 ||
-    prefSc.active.borderRadius !== 10 ||
-    prefSc.active.transitionDuration !== '0.15s' ||
-    !prefSc.active.backgroundColor.includes('253, 253, 252') ||
-    !prefSc.active.boxShadow ||
-    prefSc.active.boxShadow === 'none'
+    compactSc.active.height < 22 ||
+    compactSc.active.height > 26 ||
+    compactSc.active.paddingLeft !== 12 ||
+    compactSc.active.paddingRight !== 12 ||
+    compactSc.active.paddingTop !== 4 ||
+    compactSc.active.paddingBottom !== 4 ||
+    compactSc.active.fontSize !== 12 ||
+    compactSc.active.fontWeight !== 500 ||
+    compactSc.active.borderRadius !== 10 ||
+    compactSc.active.transitionDuration !== '0.15s' ||
+    !compactSc.active.backgroundColor.includes('253, 253, 252') ||
+    !compactSc.active.boxShadow ||
+    compactSc.active.boxShadow === 'none'
   ) {
-    throw new Error(`/settings/preferences SegmentedControl Compact item parity failed: ${JSON.stringify(prefSc.active)}`);
+    throw new Error(`/design-system SegmentedControl Compact item parity failed: ${JSON.stringify(compactSc.active)}`);
   }
   const compactCropRect = await ev(`(() => {
-    const el = document.querySelector('[data-qa="segmented-control"]');
+    const el = document.querySelector('[data-qa="design-system-segmented-compact"]');
     if (!el) return null;
     const r = el.getBoundingClientRect();
     return { x: Math.max(0, r.left - 16), y: Math.max(0, r.top - 16), width: r.width + 32, height: r.height + 32 };
@@ -2767,7 +2767,7 @@ async function verifyComputedStyles(client, baseUrl) {
     });
     fs.writeFileSync(path.join(OUT_DIR, 'crop-segmented-control-compact.png'), Buffer.from(compactData, 'base64'));
   }
-  console.log(`  ✓ SegmentedControl Compact (/settings/preferences): container=${prefSc.height}px, item=${prefSc.active.height}px, padding=${prefSc.active.paddingLeft}px/${prefSc.active.paddingTop}px, font=${prefSc.active.fontSize}px/${prefSc.active.fontWeight}, transition=${prefSc.active.transitionDuration}`);
+  console.log(`  ✓ SegmentedControl Compact (/design-system): container=${compactSc.height}px, item=${compactSc.active.height}px, padding=${compactSc.active.paddingLeft}px/${compactSc.active.paddingTop}px, font=${compactSc.active.fontSize}px/${compactSc.active.fontWeight}, transition=${compactSc.active.transitionDuration}`);
 
   console.log(`✅ All computed style assertions passed.\n`);
 }
@@ -4511,25 +4511,33 @@ async function verifyPageStructure(client, baseUrl) {
     status: document.querySelector('[data-qa="subscription-settings-page"]')?.getAttribute('data-subscription-status'),
     pendingPlanName: document.querySelector('[data-qa="subscription-pending-plan-name"]')?.textContent?.trim(),
     hasCancelScheduled: Boolean(document.querySelector('[data-qa="subscription-cancel-pending-button"]')),
-    hasCancelSub: Boolean(document.querySelector('[data-qa="subscription-cancel-button"]')),
+    hasCancelCard: Boolean(document.querySelector('[data-qa="subscription-cancellation-card"]')) || (document.body?.innerText || '').includes('Subscription renewal'),
+    hasPortalCopy: (document.body?.innerText || '').includes('Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.'),
   })`);
   if (
     s11cSwitchFreeCheck.status !== 'active' ||
     s11cSwitchFreeCheck.pendingPlanName !== 'Free' ||
     !s11cSwitchFreeCheck.hasCancelScheduled ||
-    !s11cSwitchFreeCheck.hasCancelSub
+    s11cSwitchFreeCheck.hasCancelCard ||
+    s11cSwitchFreeCheck.hasPortalCopy
   ) {
-    throw new Error(`Scenario 11c Switch to Free must schedule Free while keeping Active status & Cancel subscription separate: ${JSON.stringify(s11cSwitchFreeCheck)}`);
+    throw new Error(`Scenario 11c Switch to Free / removed Subscription renewal card check failed: ${JSON.stringify(s11cSwitchFreeCheck)}`);
   }
 
-  // Separate Cancel subscription flow -> Confirm dialog -> Ending soon + Resume subscription -> Resume back to Active
-  await ev(`document.querySelector('[data-qa="subscription-cancel-button"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 200));
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="subscription-cancel-dialog"]'))`))) {
-    throw new Error('Scenario 11c clicking Cancel subscription did not open confirmation dialog');
+  // Separate Cancel subscription flow on /settings/billing -> Confirm dialog -> Ending soon + Resume subscription -> Resume back to Active
+  await navigateAndWait(`${baseUrl}/settings/billing?demo=true`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="billing-cancel-subscription-button"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
   }
-  await ev(`document.querySelector('[data-qa="subscription-confirm-cancel-button"]')?.click()`);
+  await ev(`document.querySelector('[data-qa="billing-cancel-subscription-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="billing-cancel-dialog"]'))`))) {
+    throw new Error('Scenario 11c clicking Cancel subscription on /settings/billing did not open confirmation dialog');
+  }
+  await ev(`document.querySelector('[data-qa="billing-confirm-cancel-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await navigateAndWait(`${baseUrl}/settings/subscription?demo=true`);
   const s11cCancelled = await ev(`({
     status: document.querySelector('[data-qa="subscription-settings-page"]')?.getAttribute('data-subscription-status'),
     badge: document.querySelector('[data-qa="subscription-status-badge"]')?.textContent?.trim(),
@@ -5667,14 +5675,37 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error(`${target.name} missing Regular SegmentedControl or had horizontal overflow`);
     assertionDescription = 'Editor renders Regular SegmentedControl with zero horizontal overflow';
-  } else if (target.name === 'settings-preferences-mobile') {
+  } else if (target.name === 'settings-preferences' || target.name === 'settings-preferences-mobile') {
     const check = await ev(`(() => {
-      const sc = document.querySelector('[data-qa="segmented-control"]');
+      const text = document.body?.innerText || '';
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
-      return !!sc && sc.getAttribute('data-size') === 'compact' && noOverflow;
+      return Boolean(
+        document.querySelector('[data-qa="pref-practice-mode"]') &&
+        document.querySelector('[data-qa="pref-input-source"]') &&
+        document.querySelector('[data-qa="pref-performance-recording"]') &&
+        text.includes('Practice defaults') &&
+        text.includes('Practice mode') &&
+        text.includes('Input source') &&
+        text.includes('Performance recording') &&
+        text.includes('Language') &&
+        !text.includes('Score display') &&
+        !text.includes('Default tempo') &&
+        !text.includes('No input') &&
+        !document.querySelector('[role="radiogroup"]') &&
+        noOverflow
+      );
     })()`);
-    if (!check) throw new Error('settings-preferences-mobile missing Compact SegmentedControl or had horizontal overflow');
-    assertionDescription = 'Preferences settings mobile renders Compact SegmentedControl with zero horizontal overflow';
+    if (!check) throw new Error(`${target.name} missing Practice mode / Input source / Performance recording selects, rendered removed/verbatim setup blocks, or had horizontal overflow`);
+    assertionDescription = 'Preferences settings renders Settings Field/NativeSelect controls for Practice mode, Input source, Performance recording, and Language cleanly';
+  } else if (target.name === 'setup-desktop' || target.name === 'setup-mobile') {
+    const check = await ev(`(() => {
+      const text = document.body?.innerText || '';
+      const lower = text.toLowerCase();
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      return lower.includes('practice mode') && text.includes('Microphone') && text.includes('MIDI') && !lower.includes('no input') && noOverflow;
+    })()`);
+    if (!check) throw new Error(`${target.name} unexpectedly rendered No input or overflowed`);
+    assertionDescription = 'PracticeSetup renders Practice Mode and Microphone/MIDI input options without No input';
   } else if (target.name === 'checkout') {
     const check = await ev(`(() => {
       const page = document.querySelector('[data-qa="payment-page"]');
@@ -5723,7 +5754,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const card = document.querySelector('[data-qa="subscription-plan-card"]');
       const bars = document.querySelector('[data-qa="subscription-usage-bars"]');
       const hasPlansEntry = Boolean(document.querySelector('[data-qa="subscription-compare-plans"][href="/plans"], [data-qa="subscription-choose-plan"][href="/plans"]'));
-      const noManageSubBtn = !document.querySelector('[data-qa="subscription-manage-button"]') && !document.querySelector('[data-qa="subscription-to-billing-link"]') && !(document.body?.innerText || '').includes('Manage subscription') && !(document.body?.innerText || '').includes('Need receipts, invoices, or payment method settings?');
+      const noManageSubBtn = !document.querySelector('[data-qa="subscription-manage-button"]') && !document.querySelector('[data-qa="subscription-to-billing-link"]') && !document.querySelector('[data-qa="subscription-cancellation-card"]') && !document.querySelector('[data-qa="subscription-cancel-button"]') && !(document.body?.innerText || '').includes('Manage subscription') && !(document.body?.innerText || '').includes('Need receipts, invoices, or payment method settings?') && !(document.body?.innerText || '').includes('Subscription renewal') && !(document.body?.innerText || '').includes('Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.');
       const cancelPendingOk = ${target.name === 'settings-subscription-cancelling'}
         ? Boolean(document.querySelector('[data-qa="subscription-lifecycle-notice"]')) && Boolean(document.querySelector('[data-qa="subscription-resume-button"]'))
         : true;
@@ -5822,6 +5853,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const defaultBadge = document.querySelector('[data-qa="billing-pm-default-badge"]');
       const cancelBtn = document.querySelector('[data-qa="billing-cancel-subscription-button"]');
       const overview = document.querySelector('[data-qa="billing-overview-section"]');
+      const paymentMethodSection = document.querySelector('[data-qa="billing-payment-method-section"]');
       const invoices = document.querySelector('[data-qa="billing-invoices-section"]');
       const invoiceList = document.querySelector('[data-qa="billing-invoices-list"]');
       const invoiceRows = document.querySelectorAll('[data-qa="billing-invoice-row"]');
@@ -5833,10 +5865,14 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         !(document.body?.innerText || '').includes('Billing portal');
       const ordered = Boolean(
         planSummary &&
+        invoices &&
         overview &&
+        paymentMethodSection &&
         cancelBtn &&
-        (planSummary.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        (overview.compareDocumentPosition(cancelBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
+        (planSummary.compareDocumentPosition(invoices) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (invoices.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (overview.compareDocumentPosition(paymentMethodSection) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (paymentMethodSection.compareDocumentPosition(cancelBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
       );
       return Boolean(
         page &&
