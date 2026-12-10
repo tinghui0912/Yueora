@@ -13,6 +13,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   buildPlanCatalog,
+  checkoutPath,
   determinePlanTransition,
   formatPrice,
   intervalNoun,
@@ -114,7 +115,7 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
   if (transition.actionType === 'upgrade') {
     return {
       label: transition.ctaLabel,
-      to: '/plans',
+      to: checkoutPath(item.planId, interval),
       secondaryNote: null,
       intent: item.planId === 'plus' || normSub.planId === 'plus' ? 'primary' : 'secondary',
       disabled: false,
@@ -125,7 +126,7 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
   if (transition.actionType === 'switch' || transition.actionType === 'choose') {
     return {
       label: transition.ctaLabel,
-      to: '/plans',
+      to: checkoutPath(item.planId, interval),
       secondaryNote: null,
       intent: 'secondary',
       disabled: false,
@@ -134,11 +135,11 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
   }
 
   return {
-    label: 'View plans',
-    to: '/plans',
+    label: transition.ctaLabel,
+    to: null,
     secondaryNote: null,
     intent: 'secondary',
-    disabled: false,
+    disabled: true,
     qa: `pricing-auth-cta-${item.planId}`,
   };
 }

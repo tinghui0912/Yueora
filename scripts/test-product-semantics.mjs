@@ -769,6 +769,7 @@ const supportRequestsCode = fs.readFileSync('src/pages/SupportRequests.jsx', 'ut
 const supportDetailCode = fs.readFileSync('src/pages/SupportRequestDetail.jsx', 'utf8');
 const supportAccessCode = fs.readFileSync('src/pages/SupportAccessHelp.jsx', 'utf8');
 const plansPageCode = fs.readFileSync('src/pages/Plans.jsx', 'utf8');
+const checkoutPageCode = fs.readFileSync('src/pages/Checkout.jsx', 'utf8');
 const landingPageCode = fs.readFileSync('src/pages/Landing.jsx', 'utf8');
 const pricingPageCode = fs.readFileSync('src/pages/Pricing.jsx', 'utf8');
 const settingsPageCode = fs.readFileSync('src/pages/Settings.jsx', 'utf8');
@@ -1005,21 +1006,26 @@ assert(
   pricingPageCode.includes('Are refunds available?') &&
   pricingPageCode.includes('PlanComparisonTable') &&
   pricingPageCode.includes('determinePlanTransition') &&
-  pricingPageCode.includes('/plans') &&
-  !pricingPageCode.includes('checkoutPath(') &&
+  pricingPageCode.includes('checkoutPath(') &&
+  !pricingPageCode.includes("to: '/plans'") &&
   !pricingPageCode.includes('Downgrade to Free') &&
   !pricingPageCode.includes('Review change details in Plans.') &&
   !pricingPageCode.includes('View your plan') &&
   plansPageCode.includes('size="wide"') &&
   plansPageCode.includes('Choose your plan') &&
-  plansPageCode.includes('Continue to checkout') &&
-  plansPageCode.includes('getPlanChangeQuote') &&
+  plansPageCode.includes('checkoutPath(') &&
+  !plansPageCode.includes('Review plan change') &&
+  !plansPageCode.includes('plans-change-summary') &&
+  !plansPageCode.includes('getPlanChangeQuote') &&
   !plansPageCode.includes('Downgrade to Free') &&
   !plansPageCode.includes('Compare plans') &&
   !plansPageCode.includes('Select a tier to review changes before continuing.') &&
   !plansPageCode.includes('plans-current-summary') &&
-  !plansPageCode.includes('plans-to-billing-link'),
-  'Landing (preview + product FAQs), Public Pricing (comparison + Pricing FAQs -> /plans), and In-app Plans (confirmation + Checkout handoff) maintain strict separation'
+  !plansPageCode.includes('plans-to-billing-link') &&
+  checkoutPageCode.includes('getPlanChangeQuote') &&
+  checkoutPageCode.includes('requestSubscriptionChange') &&
+  checkoutPageCode.includes('createCheckoutSession'),
+  'Landing (preview + product FAQs), Public Pricing (direct Checkout CTA when signed in), In-app Plans (direct Checkout navigation without inline Review card), and Checkout (new & subscriber switch) maintain clean flow'
 );
 
 assert(

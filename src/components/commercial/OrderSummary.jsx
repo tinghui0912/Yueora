@@ -52,7 +52,9 @@ export default function OrderSummary({ plan, interval, className = '' }) {
           <li>{plan.sharing} sharing</li>
         </ul>
         <p className="mt-3 type-metadata text-ink-tertiary">
-          {plan.name} features would begin immediately and the subscription would renew every {intervalNoun(interval)}.
+          {price === 0
+            ? `${plan.name} tier applies with no recurring billing.`
+            : `${plan.name} features would begin immediately and the subscription would renew every ${intervalNoun(interval)}.`}
         </p>
       </div>
     </div>

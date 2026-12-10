@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ArrowUpRight, Check, Loader2 } from 'lucide-react';
+import { Check, Loader2 } from 'lucide-react';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
 import { Surface } from '@/components/patterns/Surface';
@@ -15,16 +15,10 @@ import {
   checkoutPath,
   determinePlanTransition,
   formatPrice,
-  intervalLabel,
   intervalNoun,
   monthlyEquivalent,
   yearlySavingPercent,
 } from '@/lib/commercial';
-import {
-  getBillingCapabilities,
-  getPlanChangeQuote,
-  requestSubscriptionChange,
-} from '@/lib/billingService';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
 
 function resolveDevPreviewSubscription(rawSubscription) {
@@ -168,104 +162,10 @@ export default function Plans() {
     resolveDevPreviewSubscription(storeSubscription);
   const norm = normalizeSubscription(effectiveSubscription, plans, { isLoading });
   const catalog = useMemo(() => buildPlanCatalog(plans), [plans]);
-  const capabilities = getBillingCapabilities();
 
   const [yearly, setYearly] = useState(norm.billingInterval === 'yearly');
-  const [selectedPlanId, setSelectedPlanId] = useState(null);
-  const [quoteLoading, setQuoteLoading] = useState(false);
-  const [quoteResult, setQuoteResult] = useState(null);
-  const [changeSubmitting, setChangeSubmitting] = useState(false);
-  const [changeNotice, setChangeNotice] = useState('');
-
   const targetInterval = yearly ? 'yearly' : 'monthly';
-  const currentCatalogItem = norm.planId
-    ? catalog.find((item) => item.planId === norm.planId) || null
-    : null;
-
-  const selectedTarget = selectedPlanId
-    ? catalog.find((item) => item.planId === selectedPlanId) || null
-    : null;
-  const selectedTransition = selectedTarget
-    ? determinePlanTransition(selectedTarget.planId, targetInterval, norm, catalog)
-    : null;
-
-  useEffect(() => {
-    if (!selectedTarget || !selectedTransition?.canTransition) {
-      setQuoteResult(null);
-      setQuoteLoading(false);
-      return undefined;
-    }
-
-    let active = true;
-    setQuoteLoading(true);
-    setChangeNotice('');
-    getPlanChangeQuote(selectedTarget.planId, targetInterval)
-      .then((res) => {
-        if (!active) return;
-        setQuoteResult(res);
-      })
-      .catch(() => {
-        if (!active) return;
-        setQuoteResult({
-          ok: false,
-          configured: capabilities.configured,
-          status: 'error',
-          error: 'Unable to retrieve pricing quote right now.',
-          data: null,
-        });
-      })
-      .finally(() => {
-        if (active) setQuoteLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [selectedPlanId, selectedTransition?.canTransition, targetInterval, capabilities.configured]);
-
-  const handleSelectPlan = (item) => {
-    setSelectedPlanId(item.planId);
-    setChangeNotice('');
-  };
-
-  const handleConfirmPlanChange = async () => {
-    if (!selectedTarget || changeSubmitting) return;
-    setChangeNotice('');
-    setChangeSubmitting(true);
-    try {
-      const res = await requestSubscriptionChange(selectedTarget.planId, targetInterval);
-      if (res.ok) {
-        setChangeNotice(
-          res.data?.message ||
-            `Subscription update requested for Yueora ${selectedTarget.name}. Status updates once confirmed by Stripe.`
-        );
-      } else {
-        setChangeNotice(
-          res.error ||
-            'Plan changes require connected server-side Stripe billing. No changes were applied.'
-        );
-      }
-    } catch {
-      setChangeNotice('Unable to process subscription change right now. Please try again.');
-    } finally {
-      setChangeSubmitting(false);
-    }
-  };
-
   const saving = yearlySavingPercent(plans?.plus || plans?.pro);
-
-  const currentPeriodAmount =
-    currentCatalogItem && currentCatalogItem.availability === 'available'
-      ? currentCatalogItem.price[targetInterval]
-      : null;
-  const targetPeriodAmount =
-    selectedTarget && selectedTarget.availability === 'available'
-      ? selectedTarget.price[targetInterval]
-      : null;
-  const priceDelta =
-    currentPeriodAmount !== null && targetPeriodAmount !== null
-      ? targetPeriodAmount - currentPeriodAmount
-      : null;
 
   return (
     <AppPage size="wide" className="space-y-8" data-qa="plans-page">
@@ -294,142 +194,6 @@ export default function Plans() {
         </Notice>
       )}
 
-      {/* A. Plan Change Summary & Confirmation */}
-      {selectedTarget && selectedTransition?.canTransition && (
-        <Surface padding="md" border="brand" tone="panel" data-qa="plans-change-summary">
-          <div className="space-y-4">
-            <div className="flex flex-wrap items-start justify-between gap-3">
-              <div>
-                <p className="type-caption text-brand">Review plan change</p>
-                <h2 className="mt-0.5 type-section-title text-ink-primary">
-                  {currentCatalogItem ? `${currentCatalogItem.name} → ${selectedTarget.name}` : selectedTarget.name}
-                </h2>
-              </div>
-              <Button intent="quiet" size="sm" onClick={() => setSelectedPlanId(null)}>
-                Back to plans
-              </Button>
-            </div>
-
-            <Separator />
-
-            <dl className="grid gap-3 type-body-small sm:grid-cols-2 lg:grid-cols-4">
-              <div>
-                <dt className="type-caption text-ink-tertiary">New plan</dt>
-                <dd className="mt-0.5 font-medium text-ink-primary">Yueora {selectedTarget.name}</dd>
-              </div>
-              <div>
-                <dt className="type-caption text-ink-tertiary">Billing interval</dt>
-                <dd className="mt-0.5 text-ink-primary">
-                  {selectedTarget.planId === 'free' ? 'None' : intervalLabel(targetInterval)}
-                </dd>
-              </div>
-              <div>
-                <dt className="type-caption text-ink-tertiary">Plan rate</dt>
-                <dd className="mt-0.5 text-ink-primary">
-                  {selectedTarget.availability === 'available'
-                    ? selectedTarget.planId === 'free'
-                      ? '$0'
-                      : `${formatPrice(targetPeriodAmount)} / ${intervalNoun(targetInterval)}`
-                    : 'Unavailable'}
-                </dd>
-              </div>
-              <div>
-                <dt className="type-caption text-ink-tertiary">Price difference</dt>
-                <dd className="mt-0.5 text-ink-primary">
-                  {priceDelta === null
-                    ? 'Confirmed at checkout'
-                    : priceDelta === 0
-                      ? '$0 change'
-                      : `${priceDelta > 0 ? '+' : '-'}${formatPrice(Math.abs(priceDelta))} / ${intervalNoun(targetInterval)}`}
-                </dd>
-              </div>
-            </dl>
-
-            {quoteLoading ? (
-              <div className="flex items-center gap-2 type-metadata text-ink-secondary">
-                <Loader2 className="icon-xs animate-spin" />
-                <span>Checking server billing quote…</span>
-              </div>
-            ) : quoteResult?.ok && quoteResult.data ? (
-              <Surface padding="sm" tone="canvas" data-qa="plans-quote-live">
-                <dl className="grid gap-3 type-metadata sm:grid-cols-3">
-                  <div>
-                    <dt className="type-caption text-ink-tertiary">Estimated due now</dt>
-                    <dd className="mt-0.5 text-ink-primary font-medium">
-                      {quoteResult.data.immediateCharge || 'Confirmed at checkout'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="type-caption text-ink-tertiary">Applicable taxes</dt>
-                    <dd className="mt-0.5 text-ink-primary">
-                      {quoteResult.data.applicableTaxes || 'Calculated at checkout'}
-                    </dd>
-                  </div>
-                  <div>
-                    <dt className="type-caption text-ink-tertiary">Effective timing</dt>
-                    <dd className="mt-0.5 text-ink-primary">
-                      {quoteResult.data.effectiveTiming || 'Confirmed by billing service'}
-                    </dd>
-                  </div>
-                </dl>
-              </Surface>
-            ) : (
-              <Notice tone="neutral" padding="sm" data-qa="plans-quote-unconfigured">
-                <p className="type-metadata text-ink-secondary">
-                  {quoteResult?.error ||
-                    'Exact proration, applicable taxes, and effective timing (immediate vs. next billing cycle) will be confirmed once Stripe billing is connected.'}
-                </p>
-              </Notice>
-            )}
-
-            {changeNotice && (
-              <Notice tone="neutral" padding="sm" data-qa="plans-change-notice">
-                <p className="type-metadata text-ink-secondary">{changeNotice}</p>
-              </Notice>
-            )}
-
-            <div className="flex flex-wrap items-center gap-3 pt-1">
-              {selectedTransition.requiresCheckout ? (
-                <Button intent="primary" size="md" asChild>
-                  <Link
-                    to={checkoutPath(selectedTarget.planId, targetInterval)}
-                    data-qa="plans-continue-checkout"
-                  >
-                    <span>Continue to checkout</span>
-                    <ArrowRight className="icon-xs" />
-                  </Link>
-                </Button>
-              ) : (
-                <Button
-                  intent="primary"
-                  size="md"
-                  onClick={handleConfirmPlanChange}
-                  disabled={changeSubmitting}
-                  data-qa="plans-confirm-change-button"
-                >
-                  {changeSubmitting ? (
-                    <>
-                      <Loader2 className="icon-xs animate-spin" />
-                      <span>Submitting request…</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>{selectedTransition.ctaLabel}</span>
-                      <ArrowUpRight className="icon-xs" />
-                    </>
-                  )}
-                </Button>
-              )}
-
-              <Button intent="secondary" size="md" onClick={() => setSelectedPlanId(null)}>
-                Cancel
-              </Button>
-            </div>
-          </div>
-        </Surface>
-      )}
-
-      {/* B. Plan Selection Catalog */}
       <section className="space-y-5" aria-label="Available plans">
         <div className="flex flex-wrap items-center justify-end gap-4">
           <SegmentedControl
@@ -449,16 +213,14 @@ export default function Plans() {
         <div className="grid grid-cols-1 gap-5 md:grid-cols-3" data-qa="plans-catalog-grid">
           {catalog.map((item) => {
             const transition = determinePlanTransition(item.planId, targetInterval, norm, catalog);
-            const isSelected = selectedPlanId === item.planId;
             const periodPrice = item.availability === 'available' ? item.price[targetInterval] : null;
-            const isHighlighted = transition.isCurrent || isSelected;
 
             return (
               <Surface
                 key={item.planId}
                 tone="panel"
                 padding="md"
-                border={isHighlighted ? 'brand' : 'subtle'}
+                border={transition.isCurrent ? 'brand' : 'subtle'}
                 className="flex flex-col justify-between gap-6"
                 data-qa={`plan-card-${item.planId}`}
               >
@@ -514,7 +276,7 @@ export default function Plans() {
                 </div>
 
                 <div>
-                  {transition.isCurrent ? (
+                  {transition.isCurrent || !transition.canTransition ? (
                     <Button
                       intent="secondary"
                       size="md"
@@ -522,7 +284,7 @@ export default function Plans() {
                       className="w-full"
                       data-qa={`plan-card-cta-${item.planId}`}
                     >
-                      Current plan
+                      {transition.ctaLabel}
                     </Button>
                   ) : (
                     <Button
@@ -532,12 +294,15 @@ export default function Plans() {
                           : 'secondary'
                       }
                       size="md"
-                      disabled={!transition.canTransition}
-                      onClick={() => handleSelectPlan(item)}
+                      asChild
                       className="w-full"
-                      data-qa={`plan-card-cta-${item.planId}`}
                     >
-                      {transition.ctaLabel}
+                      <Link
+                        to={checkoutPath(item.planId, targetInterval)}
+                        data-qa={`plan-card-cta-${item.planId}`}
+                      >
+                        {transition.ctaLabel}
+                      </Link>
                     </Button>
                   )}
                 </div>

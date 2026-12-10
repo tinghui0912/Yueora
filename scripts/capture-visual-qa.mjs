@@ -314,6 +314,7 @@ const TARGETS = [
   { name: 'plans-change-confirm', category: 'Interaction', path: '/plans?state=free&demo=true', w: 1440, h: 900, isInteraction: 'plans-change-confirm' },
   { name: 'plans-mobile', category: 'DEV Demo', path: '/plans?state=free&demo=true', w: 390, h: 844 },
   { name: 'pricing-auth', category: 'DEV Demo', path: '/pricing?demo=true', w: 1440, h: 900 },
+  { name: 'pricing-auth-to-checkout', category: 'Interaction', path: '/pricing?demo=true', w: 1440, h: 900, isInteraction: 'pricing-auth-to-checkout' },
   { name: 'pricing-mobile', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'settings-billing', category: 'DEV Demo', path: '/settings/billing?demo=true', w: 1440, h: 900 },
   { name: 'settings-billing-sample', category: 'DEV Demo', path: '/settings/billing?fixture=sample&demo=true', w: 1440, h: 900 },
@@ -4732,14 +4733,24 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       assertionDescription = 'Help Center Search empty state ("No articles found") captured';
     } else if (target.isInteraction === 'plans-change-confirm') {
       await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
-      for (let i = 0; i < 20; i++) {
-        if (await ev(`Boolean(document.querySelector('[data-qa="plans-quote-unconfigured"]') || document.querySelector('[data-qa="plans-quote-live"]'))`)) break;
+      for (let i = 0; i < 30; i++) {
+        if (await ev(`window.location.pathname === '/checkout' && Boolean(document.querySelector('[data-qa="checkout-page"]'))`)) break;
         await new Promise((r) => setTimeout(r, 100));
       }
-      if (!(await ev(`Boolean(document.querySelector('[data-qa="plans-change-summary"]') && document.querySelector('[data-qa="plans-continue-checkout"]') && (document.querySelector('[data-qa="plans-quote-unconfigured"]') || document.querySelector('[data-qa="plans-quote-live"]')) && !document.body.innerText.includes('Checking server billing quote'))`))) {
-        throw new Error('plans-change-confirm failed to resolve quote or open confirmation summary cleanly');
+      if (!(await ev(`window.location.pathname === '/checkout' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="checkout-page"]')) && !document.querySelector('[data-qa="plans-change-summary"]')`))) {
+        throw new Error('plans-change-confirm failed to navigate directly from /plans to /checkout without Review plan change card');
       }
-      assertionDescription = 'In-app Plans plan-change confirmation summary rendered prior to Checkout';
+      assertionDescription = 'Selecting a plan in /plans navigates directly to /checkout?plan=plus (no Review plan change card)';
+    } else if (target.isInteraction === 'pricing-auth-to-checkout') {
+      await ev(`document.querySelector('[data-qa="pricing-auth-cta-plus"]')?.click()`);
+      for (let i = 0; i < 30; i++) {
+        if (await ev(`window.location.pathname === '/checkout' && Boolean(document.querySelector('[data-qa="checkout-page"]'))`)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (!(await ev(`window.location.pathname === '/checkout' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="checkout-page"]')) && (document.querySelector('[data-qa="checkout-page"] h1')?.textContent || '').includes('Switch to Plus')`))) {
+        throw new Error('pricing-auth-to-checkout failed to navigate directly from signed-in /pricing to /checkout');
+      }
+      assertionDescription = 'Switching a plan on signed-in /pricing navigates directly to /checkout?plan=plus';
     } else if (target.isInteraction === 'checkout-free-unconfigured') {
       await ev(`(() => {
         const raw = window.localStorage.getItem('yueora-prototype');
@@ -4910,35 +4921,46 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
       const page = document.querySelector('[data-qa="plans-page"]');
       const wideMatch = Boolean(page && page.className.includes('max-w-page-wide'));
+      const noInlineReview = !document.querySelector('[data-qa="plans-change-summary"]') && !bodyText.includes('Review plan change');
       const transitionCheck = targetName === 'plans-pro'
         ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
+           document.querySelector('[data-qa="plan-card-cta-free"]')?.getAttribute('href') === '/checkout?plan=free&interval=monthly' &&
            document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Switch to Plus' &&
+           document.querySelector('[data-qa="plan-card-cta-plus"]')?.getAttribute('href') === '/checkout?plan=plus&interval=monthly' &&
            document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Current plan')
         : targetName === 'plans-plus'
           ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
-             document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro')
+             document.querySelector('[data-qa="plan-card-cta-free"]')?.getAttribute('href') === '/checkout?plan=free&interval=monthly' &&
+             document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro' &&
+             document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') === '/checkout?plan=pro&interval=monthly')
           : targetName === 'plans-free'
             ? (document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Upgrade to Plus' &&
-               document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro')
+               document.querySelector('[data-qa="plan-card-cta-plus"]')?.getAttribute('href') === '/checkout?plan=plus&interval=monthly' &&
+               document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro' &&
+               document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') === '/checkout?plan=pro&interval=monthly')
             : true;
-      return noOverflow && noCurrentSummary && noBillingButton && noCompareCopy && wideMatch && transitionCheck && Boolean(grid);
+      return noOverflow && noCurrentSummary && noBillingButton && noCompareCopy && noInlineReview && wideMatch && transitionCheck && Boolean(grid);
     })()`);
-    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, transition CTA labels, or had horizontal overflow`);
-    assertionDescription = `Displays wide-layout ${target.name} cleanly with Upgrade to / Switch to CTAs`;
+    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, transition CTA labels/checkout hrefs, or had horizontal overflow`);
+    assertionDescription = `Displays wide-layout ${target.name} cleanly with direct /checkout transition CTAs`;
   } else if (target.name === 'pricing-auth') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
       const bodyText = document.body?.innerText || '';
       const noHelperNote = !bodyText.includes('Review change details in Plans.') && !bodyText.includes('View your plan');
-      const freeCta = document.querySelector('[data-qa="pricing-auth-cta-free"]')?.textContent?.trim();
-      const plusCta = document.querySelector('[data-qa="pricing-auth-cta-plus"]')?.textContent?.trim();
+      const freeBtn = document.querySelector('[data-qa="pricing-auth-cta-free"]');
+      const plusBtn = document.querySelector('[data-qa="pricing-auth-cta-plus"]');
+      const freeCta = freeBtn?.textContent?.trim();
+      const plusCta = plusBtn?.textContent?.trim();
+      const freeHref = freeBtn?.getAttribute('href');
+      const plusHref = plusBtn?.getAttribute('href');
       const proBtn = document.querySelector('[data-qa="pricing-current-plan-pro"]');
       const proCta = proBtn?.textContent?.trim();
       const proDisabled = Boolean(proBtn && proBtn.hasAttribute('disabled'));
-      return noOverflow && noHelperNote && freeCta === 'Switch to Free' && plusCta === 'Switch to Plus' && proCta === 'Current plan' && proDisabled;
+      return noOverflow && noHelperNote && freeCta === 'Switch to Free' && freeHref === '/checkout?plan=free&interval=monthly' && plusCta === 'Switch to Plus' && plusHref === '/checkout?plan=plus&interval=monthly' && proCta === 'Current plan' && proDisabled;
     })()`);
-    if (!check) throw new Error('pricing-auth failed signed-in Pro transition CTA assertions (Switch to Free / Switch to Plus / Current plan disabled)');
-    assertionDescription = 'Signed-in Pro Pricing page displays Switch to Free, Switch to Plus, and disabled Current plan cleanly';
+    if (!check) throw new Error('pricing-auth failed signed-in Pro transition CTA assertions (direct /checkout links & Switch to Free / Switch to Plus / Current plan disabled)');
+    assertionDescription = 'Signed-in Pro Pricing page links Switch to Free & Switch to Plus directly to /checkout';
   } else if (target.name === 'pricing-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
