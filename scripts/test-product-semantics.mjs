@@ -799,7 +799,8 @@ assert(
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
 const prototypeStoreCode = fs.readFileSync('src/stores/prototypeStore.js', 'utf8');
-const checkoutShellCode = fs.readFileSync('src/components/commercial/CheckoutShell.jsx', 'utf8');
+const commercialFlowShellCode = fs.readFileSync('src/components/commercial/CommercialFlowShell.jsx', 'utf8');
+const sidebarCodeForNav = fs.readFileSync('src/components/app-shell/Sidebar.jsx', 'utf8');
 
 const helpFooterMarkup = helpFooterCode.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
 
@@ -832,10 +833,19 @@ assert(
   !userAccountMenuCode.includes('Manage subscription') &&
   !userAccountMenuCode.includes('Plan &amp; Billing') &&
   userAccountMenuCode.includes('account-menu-subscription-link') &&
-  checkoutShellCode.includes('to="/plans"') &&
-  checkoutShellCode.includes('to="/help"') &&
-  checkoutShellCode.includes('to="/contact"') &&
-  checkoutShellCode.includes('Contact Us') &&
+  !fs.existsSync('src/components/commercial/CheckoutShell.jsx') &&
+  fs.existsSync('src/lib/commercialNavigation.js') &&
+  commercialFlowShellCode.includes("mode = 'selection'") &&
+  commercialFlowShellCode.includes("mode === 'selection'") &&
+  commercialFlowShellCode.includes('getSafeCommercialReturnTo') &&
+  (commercialFlowShellCode.includes('aria-label="Close plan selection"') || commercialFlowShellCode.includes('label="Close plan selection"')) &&
+  commercialFlowShellCode.includes('Back to plans') &&
+  commercialFlowShellCode.includes('to="/help"') &&
+  commercialFlowShellCode.includes('to="/contact"') &&
+  commercialFlowShellCode.includes('Contact Us') &&
+  appCode.includes('<CommercialFlowShell mode="selection"') &&
+  appCode.includes('<CommercialFlowShell mode="checkout"') &&
+  !appCode.includes('CheckoutShell') &&
   !appCode.includes('SupportDialogProvider') &&
   !appCode.includes('SupportRequests') &&
   !appCode.includes('SupportRequestDetail') &&
@@ -850,7 +860,8 @@ assert(
   appCode.includes('path="/support/access"') &&
   appCode.includes('path="/support/requests"') &&
   appCode.includes('path="subscription" element={<SubscriptionSettings') &&
-  appCode.includes('path="plan" element={<Navigate to="/plans"') &&
+  appCode.includes('path="plan" element={<LegacyPlanRedirect') &&
+  appCode.includes('LegacyPaymentRedirect') &&
   settingsPageCode.includes('/settings/subscription') &&
   !settingsPageCode.includes('/settings/plan') &&
   subscriptionSettingsCode.includes('to="/plans"') &&
@@ -869,7 +880,7 @@ assert(
   !appShellCode.includes('GlobalHelpMenu') &&
   !appShellCode.includes('mobile-help-menu-trigger') &&
   !appShellCode.includes('ContactSupportDialog'),
-  'Global Shell menus, UserAccountMenu flat links, CheckoutShell, Plans/Contact routes, and obsolete Support/Feedback removals are consistent'
+  'Global Shell menus, UserAccountMenu flat links, CommercialFlowShell (selection + checkout), Plans/Contact routes, and obsolete Support/Feedback removals are consistent'
 );
 
 // -----------------------------------------------------------------------------
@@ -985,7 +996,8 @@ assert(
   !pricingPageCode.includes('Ready to review your options?') &&
   !pricingPageCode.includes('Start your repertoire calmly') &&
   !pricingPageCode.includes('pricing-final-') &&
-  plansPageCode.includes('size="wide"') &&
+  !plansPageCode.includes('<AppPage') &&
+  !plansPageCode.includes('<PageHeader') &&
   plansPageCode.includes('Choose your plan') &&
   plansPageCode.includes('PlanChangeConfirmationModal') &&
   plansPageCode.includes('plans-current-summary') &&
@@ -1007,7 +1019,7 @@ assert(
   checkoutPageCode.includes('Contact information') &&
   checkoutPageCode.includes('Billing information') &&
   checkoutPageCode.includes('Payment method') &&
-  checkoutPageCode.includes('Prototype checkout. No real payment will be processed.') &&
+  checkoutPageCode.includes('Prototype checkout. Demo only — no real payment will be processed.') &&
   checkoutPageCode.includes('Complete demo purchase') &&
   checkoutPageCode.includes('/payment/cancelled') &&
   checkoutPageCode.includes('applyPrototypePurchase') &&
@@ -1020,8 +1032,15 @@ assert(
   checkoutCancelledPageCode.includes('/practice') &&
   subscriptionSettingsCode.includes('subscription-pending-notice') &&
   subscriptionSettingsCode.includes('Cancel scheduled change') &&
-  subscriptionSettingsCode.includes('cancelPrototypePendingChange'),
-  'Hybrid Subscription & Checkout UX (Flow A /payment, Flow B PlanChangeConfirmationModal in /plans, scheduled pending changes in SubscriptionSettings, signed-in /pricing routing to /plans, prototype checkout result pages) matches architecture'
+  subscriptionSettingsCode.includes('cancelPrototypePendingChange') &&
+  sidebarCodeForNav.includes('returnTo') &&
+  userAccountMenuCode.includes('returnTo') &&
+  subscriptionSettingsCode.includes('returnTo') &&
+  pricingPageCode.includes("returnTo: '/pricing'") &&
+  checkoutPageCode.includes('returnTo') &&
+  checkoutCancelledPageCode.includes('preservedReturnTo') &&
+  commercialFlowShellCode.includes('getSafeCommercialReturnTo'),
+  'Hybrid Subscription & Checkout UX (Flow A /payment in CommercialFlowShell checkout mode, Flow B PlanChangeConfirmationModal in full-screen /plans CommercialFlowShell selection mode, returnTo state propagation, scheduled pending changes in SubscriptionSettings) matches architecture'
 );
 
 assert(

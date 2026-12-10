@@ -276,7 +276,11 @@ export default function Pricing() {
                         </Button>
                       ) : (
                         <Button asChild intent={cta.intent} size="xl" className="w-full">
-                          <Link to={cta.to} data-qa={cta.qa}>
+                          <Link
+                            to={cta.to}
+                            state={isAuthenticated ? { returnTo: '/pricing' } : undefined}
+                            data-qa={cta.qa}
+                          >
                             <span>{cta.label}</span>
                           </Link>
                         </Button>

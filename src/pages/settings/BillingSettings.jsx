@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   AlertCircle,
   CreditCard,
@@ -23,6 +23,7 @@ import {
   getBillingOverview,
   getInvoices,
 } from '@/lib/billingService';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 
 function resolveDevBillingFixture() {
   if (!import.meta.env.DEV || typeof window === 'undefined') {
@@ -126,6 +127,8 @@ function invoiceBadgeProps(status) {
 }
 
 export default function BillingSettings() {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const account = usePrototypeStore((s) => s.account);
   const capabilities = getBillingCapabilities();
 
@@ -416,7 +419,7 @@ export default function BillingSettings() {
                     </div>
                   </div>
                   <Button intent="secondary" size="sm" asChild>
-                    <Link to="/plans" data-qa="billing-explore-plans">
+                    <Link to="/plans" state={{ returnTo }} data-qa="billing-explore-plans">
                       Explore plans
                     </Link>
                   </Button>

@@ -51,6 +51,9 @@ export default function Checkout() {
   const submittingRef = useRef(false);
 
   const search = location.search || (typeof window !== 'undefined' ? window.location.search : '');
+  const preservedReturnTo =
+    typeof location.state?.returnTo === 'string' ? location.state.returnTo : null;
+  const returnToState = preservedReturnTo ? { returnTo: preservedReturnTo } : undefined;
   const params = new URLSearchParams(search || '');
   const requestedPlanId = params.get('plan') || '';
   const requestedInterval = params.get('interval') || 'monthly';
@@ -92,7 +95,7 @@ export default function Checkout() {
         description={reason || 'That plan could not be found.'}
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/plans">View plans</Link>
+            <Link to="/plans" state={returnToState}>View plans</Link>
           </Button>
         }
       />
@@ -113,7 +116,7 @@ export default function Checkout() {
         }
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/plans">View plans</Link>
+            <Link to="/plans" state={returnToState}>View plans</Link>
           </Button>
         }
       />
@@ -146,7 +149,7 @@ export default function Checkout() {
         return;
       }
 
-      navigate('/payment/success');
+      navigate('/payment/success', { state: returnToState });
     } catch {
       setPaymentError('Unable to complete demo purchase. Please try again.');
       setProcessing(false);
@@ -299,7 +302,7 @@ export default function Checkout() {
 
               <Notice tone="muted" padding="sm" data-qa="payment-prototype-notice">
                 <p className="type-body-small text-ink-primary">
-                  Prototype checkout. No real payment will be processed.
+                  Prototype checkout. Demo only — no real payment will be processed.
                 </p>
               </Notice>
             </section>
@@ -349,7 +352,11 @@ export default function Checkout() {
               disabled={processing}
               className="w-full"
             >
-              <Link to="/payment/cancelled" data-qa="payment-cancel-button">
+              <Link
+                to="/payment/cancelled"
+                state={returnToState}
+                data-qa="payment-cancel-button"
+              >
                 Cancel
               </Link>
             </Button>

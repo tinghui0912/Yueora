@@ -3924,10 +3924,10 @@ async function verifyPageStructure(client, baseUrl) {
   // Scenarios 1-9: End-to-end Hybrid Subscription & Checkout Browser Verification
   const savedProtoBeforeHybrid = await ev(`window.localStorage.getItem('yueora-prototype')`);
 
-  // Scenario 1: Free -> Plus Monthly via /payment
+  // Scenario 1: Free -> Plus Monthly via /payment inside CommercialFlowShell
   await navigateAndWait(`${baseUrl}/plans?state=free&demo=true`);
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="authenticated-shell"]')) && Boolean(document.querySelector('[data-qa="desktop-sidebar"]')) && Boolean(document.querySelector('[data-qa="plans-current-summary"]'))`))) {
-    throw new Error('Scenario 1: /plans must remain in AppShell with sidebar and Current Subscription Summary');
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]')) && !document.querySelector('[data-qa="authenticated-shell"]') && !document.querySelector('[data-qa="desktop-sidebar"]') && !document.querySelector('[data-qa="mobile-header"]') && document.querySelector('[data-qa="commercial-close-button"]')?.getAttribute('aria-label') === 'Close plan selection' && Boolean(document.querySelector('[data-qa="plans-current-summary"]'))`))) {
+    throw new Error('Scenario 1: /plans must render inside full-screen CommercialFlowShell (selection mode) without AppShell Sidebar or Mobile Header and with Close plan selection button');
   }
   await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
   for (let i = 0; i < 30; i++) {
@@ -3936,9 +3936,9 @@ async function verifyPageStructure(client, baseUrl) {
   }
   const s1RouteDebug = await ev(`({
     href: window.location.href,
-    hasCheckoutShell: Boolean(document.querySelector('[data-qa="checkout-shell"]')),
+    hasCheckoutShell: Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="checkout"]')),
     hasPaymentPage: Boolean(document.querySelector('[data-qa="payment-page"]')),
-    hasPrototypeNotice: (document.body?.innerText || '').includes('Prototype checkout. No real payment will be processed.'),
+    hasPrototypeNotice: (document.body?.innerText || '').includes('Prototype checkout. Demo only — no real payment will be processed.'),
     bodyPreview: (document.body?.innerText || '').slice(0, 300),
   })`);
   if (
@@ -3947,7 +3947,7 @@ async function verifyPageStructure(client, baseUrl) {
     !s1RouteDebug.hasPaymentPage ||
     !s1RouteDebug.hasPrototypeNotice
   ) {
-    throw new Error(`Scenario 1: Free -> Plus did not route to /payment inside CheckoutShell: ${JSON.stringify(s1RouteDebug)}`);
+    throw new Error(`Scenario 1: Free -> Plus did not route to /payment inside CommercialFlowShell checkout mode: ${JSON.stringify(s1RouteDebug)}`);
   }
   await ev(`document.querySelector('[data-qa="payment-subscribe-button"]')?.click()`);
   for (let i = 0; i < 30; i++) {
@@ -4131,13 +4131,159 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Scenario 9 failed to reject /payment?plan=free');
   }
 
+  // Scenario 10: CommercialFlowShell returnTo propagation, Close replacement semantics, and Mobile 320px/390px responsiveness
+  // 10a: Direct entry to /plans (without prior returnTo) -> Close falls back cleanly to /practice
+  await navigateAndWait(`${baseUrl}/plans?demo=true`);
+  await ev(`document.querySelector('[data-qa="commercial-close-button"]')?.click()`);
+  for (let i = 0; i < 20; i++) {
+    if ((await ev(`window.location.pathname`)) === '/practice') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if ((await ev(`window.location.pathname`)) !== '/practice') {
+    throw new Error(`Scenario 10a: Direct /plans close should fall back to /practice, got ${await ev('window.location.pathname')}`);
+  }
+
+  // 10b: /library -> Sidebar plan CTA -> /plans -> Close returns to /library
+  await navigateAndWait(`${baseUrl}/library?demo=true`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="sidebar-subscription-action"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const s10bDebugBefore = await ev(`({
+    path: window.location.pathname,
+    hasSidebar: Boolean(document.querySelector('[data-qa="desktop-sidebar"]')),
+    collapsed: document.querySelector('[data-qa="desktop-sidebar"]')?.getAttribute('data-collapsed'),
+    subAreaText: document.querySelector('[data-qa="sidebar-subscription-area"]')?.innerText || '',
+    actionHref: document.querySelector('[data-qa="sidebar-subscription-action"]')?.getAttribute('href') || null,
+  })`);
+  await ev(`document.querySelector('[data-qa="sidebar-subscription-action"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!(await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]'))`))) {
+    throw new Error(`Scenario 10b: Sidebar CTA failed to open /plans in CommercialFlowShell selection mode: ${JSON.stringify(s10bDebugBefore)}`);
+  }
+  await ev(`document.querySelector('[data-qa="commercial-close-button"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if ((await ev(`window.location.pathname`)) === '/library') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if ((await ev(`window.location.pathname`)) !== '/library') {
+    throw new Error(`Scenario 10b: Close from /plans opened from /library returned to ${await ev('window.location.pathname')}`);
+  }
+
+  // 10c: /practice/history -> UserAccountMenu -> /plans -> Close returns to /practice/history
+  await navigateAndWait(`${baseUrl}/practice/history?demo=true`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const s10cAcctCoords = await ev(`(() => {
+    const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!s10cAcctCoords) throw new Error('Scenario 10c: Missing desktop-account-trigger');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: s10cAcctCoords.x, y: s10cAcctCoords.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: s10cAcctCoords.x, y: s10cAcctCoords.y, button: 'left', clickCount: 1 });
+  for (let i = 0; i < 20; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]'))`))) {
+    throw new Error(`Scenario 10c: Missing account-menu-subscription-link in account menu: ${await ev('document.querySelector(\'[data-qa="account-menu-content"]\')?.innerText || ""')}`);
+  }
+  await ev(`document.querySelector('[data-qa="account-menu-subscription-link"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ev(`document.querySelector('[data-qa="commercial-close-button"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if ((await ev(`window.location.pathname`)) === '/practice/history') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if ((await ev(`window.location.pathname`)) !== '/practice/history') {
+    throw new Error(`Scenario 10c: Close from /plans opened via UserAccountMenu on /practice/history returned to ${await ev('window.location.pathname')}`);
+  }
+
+  // 10d: /settings/subscription -> /plans -> /payment -> Back to plans -> Close returns to /settings/subscription
+  await navigateAndWait(`${baseUrl}/settings/subscription?state=free&demo=true`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="subscription-compare-plans"], a[href="/plans"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ev(`(document.querySelector('[data-qa="subscription-compare-plans"]') || document.querySelector('a[href="/plans"]'))?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="plan-card-cta-plus"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`window.location.pathname === '/payment' && Boolean(document.querySelector('[data-qa="checkout-back-to-plans"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ev(`document.querySelector('[data-qa="checkout-back-to-plans"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-close-button"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ev(`document.querySelector('[data-qa="commercial-close-button"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if ((await ev(`window.location.pathname`)) === '/settings/subscription') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if ((await ev(`window.location.pathname`)) !== '/settings/subscription') {
+    throw new Error(`Scenario 10d: Round-trip /settings/subscription -> /plans -> /payment -> Back to plans -> Close returned to ${await ev('window.location.pathname')}`);
+  }
+
+  // 10e: /pricing (signed-in) -> /plans?plan=... -> Close returns to /pricing
+  await navigateAndWait(`${baseUrl}/pricing?demo=true`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="pricing-auth-cta-pro"], [data-qa="pricing-auth-cta-plus"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  await ev(`(document.querySelector('[data-qa="pricing-auth-cta-pro"]') || document.querySelector('[data-qa="pricing-auth-cta-plus"]'))?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if (!(await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]'))`))) {
+    throw new Error('Scenario 10e: /pricing CTA did not navigate to /plans inside CommercialFlowShell selection mode');
+  }
+  await ev(`document.querySelector('[data-qa="commercial-close-button"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if ((await ev(`window.location.pathname`)) === '/pricing') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if ((await ev(`window.location.pathname`)) !== '/pricing') {
+    throw new Error(`Scenario 10e: Close from /plans opened from /pricing returned to ${await ev('window.location.pathname')}`);
+  }
+
+  // 10f: Small mobile 320x568 viewport check on /plans selection mode (zero horizontal overflow & Close button visible)
+  await S('Emulation.setDeviceMetricsOverride', { width: 320, height: 568, deviceScaleFactor: 2, mobile: true });
+  await navigateAndWait(`${baseUrl}/plans?state=plus&demo=true`);
+  const s10fCheck = await ev(`(() => {
+    const closeBtn = document.querySelector('[data-qa="commercial-close-button"]');
+    const rect = closeBtn ? closeBtn.getBoundingClientRect() : null;
+    return {
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+      hasSelectionMode: Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]')),
+      closeVisible: Boolean(rect && rect.width >= 32 && rect.height >= 32 && rect.right <= window.innerWidth + 1 && rect.top >= 0),
+    };
+  })()`);
+  await S('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  if (!s10fCheck.noOverflow || !s10fCheck.hasSelectionMode || !s10fCheck.closeVisible) {
+    throw new Error(`Scenario 10f (320x568 /plans) check failed: ${JSON.stringify(s10fCheck)}`);
+  }
+
   // Restore prototype store cleanly after hybrid checkout interactive tests
   await ev(`(() => {
     const raw = ${JSON.stringify(savedProtoBeforeHybrid)};
     if (raw) window.localStorage.setItem('yueora-prototype', raw);
     else window.localStorage.removeItem('yueora-prototype');
   })()`);
-  console.log('  ✓ Scenarios 1-9 Hybrid Subscription & Checkout Browser QA passed.');
+  console.log('  ✓ Scenarios 1-10 Hybrid Subscription, CommercialFlowShell & returnTo Browser QA passed.');
 
   // Verify PublicFooter 4-column IA and Legal consolidation (/legal/acceptable-use redirect -> /legal/terms#acceptable-use)
   await navigateAndWait(`${baseUrl}/`);
@@ -5048,7 +5194,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       if (!(await ev(`window.location.pathname === '/payment' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="payment-page"]'))`))) {
         throw new Error('plans-change-confirm failed to navigate from Free /plans to /payment');
       }
-      assertionDescription = 'Selecting Plus on Free /plans navigates to /payment?plan=plus in CheckoutShell';
+      assertionDescription = 'Selecting Plus on Free /plans navigates to /payment?plan=plus in CommercialFlowShell';
     } else if (target.isInteraction === 'plans-upgrade-modal') {
       await ev(`document.querySelector('[data-qa="plan-card-cta-pro"]')?.click()`);
       await new Promise((r) => setTimeout(r, 250));
@@ -5062,7 +5208,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         if (await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="plan-change-modal"]'))`)) break;
         await new Promise((r) => setTimeout(r, 100));
       }
-      if (!(await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="authenticated-shell"]')) && Boolean(document.querySelector('[data-qa="plan-change-modal"]'))`))) {
+      if (!(await ev(`window.location.pathname === '/plans' && Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]')) && Boolean(document.querySelector('[data-qa="plan-change-modal"]'))`))) {
         throw new Error('pricing-auth-to-checkout failed to route signed-in /pricing plan switch through /plans Confirmation Modal');
       }
       assertionDescription = 'Switching a plan on signed-in /pricing routes through /plans Confirmation Modal';
@@ -5214,12 +5360,13 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const subscribeBtn = document.querySelector('[data-qa="payment-subscribe-button"]');
       const cancelBtn = document.querySelector('[data-qa="payment-cancel-button"]');
       return Boolean(page) &&
+        Boolean(document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="checkout"]')) &&
         Boolean(document.querySelector('[data-qa="payment-contact-info"]')) &&
         Boolean(document.querySelector('[data-qa="payment-billing-info"]')) &&
         Boolean(document.querySelector('[data-qa="payment-method-section"]')) &&
         Boolean(document.querySelector('[data-qa="payment-card-placeholders"]')) &&
         disabledInputs &&
-        text.includes('Prototype checkout. No real payment will be processed.') &&
+        text.includes('Prototype checkout. Demo only — no real payment will be processed.') &&
         Boolean(subscribeBtn) &&
         subscribeBtn.textContent?.trim() === 'Complete demo purchase' &&
         !subscribeBtn.hasAttribute('disabled') &&
@@ -5273,7 +5420,13 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const hasCurrentSummary = Boolean(document.querySelector('[data-qa="plans-current-summary"]'));
       const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
       const page = document.querySelector('[data-qa="plans-page"]');
-      const wideMatch = Boolean(page && page.className.includes('max-w-page-wide'));
+      const selectionShell = Boolean(
+        document.querySelector('[data-qa="commercial-flow-shell"][data-commercial-mode="selection"]') &&
+        !document.querySelector('[data-qa="desktop-sidebar"]') &&
+        !document.querySelector('[data-qa="mobile-header"]') &&
+        !document.querySelector('footer') &&
+        document.querySelector('[data-qa="commercial-close-button"]')?.getAttribute('aria-label') === 'Close plan selection'
+      );
       const transitionCheck = targetName === 'plans-pro'
         ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
            document.querySelector('[data-qa="plan-card-cta-free"]')?.tagName === 'BUTTON' &&
@@ -5291,10 +5444,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
                document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro' &&
                (document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') || '').startsWith('/payment?plan=pro&interval=monthly'))
             : true;
-      return noOverflow && hasCurrentSummary && wideMatch && transitionCheck && Boolean(grid);
+      return noOverflow && hasCurrentSummary && selectionShell && transitionCheck && Boolean(grid);
     })()`);
-    if (!check) throw new Error(`${target.name} failed Plans Current Summary, wide layout, hybrid modal/checkout CTA routing, or had horizontal overflow`);
-    assertionDescription = `Displays wide-layout ${target.name} with Current Subscription Summary and Hybrid Checkout/Modal CTAs`;
+    if (!check) throw new Error(`${target.name} failed Plans Current Summary, CommercialFlowShell selection isolation, hybrid modal/checkout CTA routing, or had horizontal overflow`);
+    assertionDescription = `Displays ${target.name} inside full-screen CommercialFlowShell selection mode with Current Subscription Summary and Hybrid Checkout/Modal CTAs`;
   } else if (target.name === 'pricing-auth') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;

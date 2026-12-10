@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, History, Play, RotateCcw, Wand2, Lock } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { usePracticeRuntime } from '@/stores/practiceRuntime';
 import { canDownloadRecording } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { generateNotes } from '@/lib/mockData';
 import { fmtClock, measureWindowStart } from '@/lib/practiceUtils';
 import { downloadBlob, extensionFor, slugify, uploadRecording } from '@/lib/media';
@@ -30,6 +31,8 @@ import { useToast } from '@/components/ui/use-toast';
  */
 export default function PracticeSummary() {
   const { activityId } = useParams();
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const { toast } = useToast();
   const report = usePracticeRuntime((s) => s.report);
   const clearReport = usePracticeRuntime((s) => s.clearReport);
@@ -309,7 +312,7 @@ export default function PracticeSummary() {
               Not now
             </Button>
             <Button asChild onClick={() => setDownloadUpgradeModal(false)}>
-              <Link to={checkoutPath('pro', 'monthly')}>
+              <Link to={checkoutPath('pro', 'monthly')} state={{ returnTo }}>
                 Upgrade to Pro · $6 / mo
               </Link>
             </Button>

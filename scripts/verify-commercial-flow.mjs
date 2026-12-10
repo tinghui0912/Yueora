@@ -1,6 +1,10 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  getCurrentInternalLocation,
+  getSafeCommercialReturnTo,
+} from '../src/lib/commercialNavigation.js';
 import { plans } from '../src/lib/mockData.js';
 import {
   readCheckoutQuery,
@@ -517,7 +521,7 @@ console.log('  ✓ Repertoire quota reservation & import quota invariants verifi
 
 // Group 11. Production-Sensitive Customer Copy Audit Across All Shells, Help & Pages
 const filesToCheck = [
-  'src/components/commercial/CheckoutShell.jsx',
+  'src/components/commercial/CommercialFlowShell.jsx',
   'src/lib/mockData.js',
   'src/pages/PracticeSetup.jsx',
   'src/pages/Pricing.jsx',
@@ -664,4 +668,37 @@ assert.strictEqual(stateWithMfa.account.securityActivity[0].title, 'Authenticato
 
 console.log('  ✓ Prototype state consistency & security activity verification passed.');
 
-console.log('✅ Commercial verifier passed all 12 assertion groups successfully.');
+// Group 13. Commercial Flow ReturnTo Validation & Internal Location Helpers
+assert.strictEqual(
+  getCurrentInternalLocation({ pathname: '/library', search: '?folder=f1', hash: '#top' }),
+  '/library?folder=f1#top'
+);
+assert.strictEqual(
+  getCurrentInternalLocation({ pathname: '', search: '', hash: '' }),
+  '/practice'
+);
+assert.strictEqual(getSafeCommercialReturnTo('/library?folder=f1#top'), '/library?folder=f1#top');
+assert.strictEqual(getSafeCommercialReturnTo('/practice/history?range=30d'), '/practice/history?range=30d');
+assert.strictEqual(getSafeCommercialReturnTo('/settings/subscription'), '/settings/subscription');
+assert.strictEqual(getSafeCommercialReturnTo('/pricing?interval=yearly'), '/pricing?interval=yearly');
+assert.strictEqual(getSafeCommercialReturnTo('/'), '/');
+assert.strictEqual(getSafeCommercialReturnTo(null, '/practice'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('', '/practice'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('https://evil.example/phish'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('http://localhost:3000/library'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('javascript:alert(1)'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('//evil.example/library'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/\\evil.example/library'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/%2f/evil.example'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/%5cevil.example'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/plans'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/plans?plan=pro'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/payment?plan=plus'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/payment/success'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/checkout'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/settings/plan'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('relative/path'), '/practice');
+
+console.log('  ✓ CommercialFlowShell returnTo sanitizer & loop-prevention checks passed.');
+
+console.log('✅ Commercial verifier passed all 13 assertion groups successfully.');

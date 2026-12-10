@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Copy, Check, Send, Link2, MoreHorizontal, RefreshCw, Ban, Clock } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { canInviteEditors } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,8 @@ function defaultSharingData(score) {
 }
 
 export default function SharingDialog({ score, open, onOpenChange }) {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const { toast } = useToast();
   const storeSharing = usePrototypeStore((s) => (score ? s.sharing[score.id] : null));
   const sharing = storeSharing || (score ? defaultSharingData(score) : null);
@@ -348,7 +351,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
               Maybe later
             </Button>
             <Button asChild onClick={() => setShowUpgradeModal(false)}>
-              <Link to={checkoutPath('plus', 'monthly')}>
+              <Link to={checkoutPath('plus', 'monthly')} state={{ returnTo }}>
                 Upgrade to Plus · $3 / mo
               </Link>
             </Button>

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, CheckCircle2 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
@@ -9,9 +9,13 @@ import { Notice } from '@/components/patterns/Notice';
 import StateMessage from '@/components/patterns/StateMessage';
 
 export default function CheckoutSuccess() {
+  const location = useLocation();
   const plans = usePrototypeStore((s) => s.plans);
   const subscription = usePrototypeStore((s) => s.subscription);
   const checkout = usePrototypeStore((s) => s.checkout);
+  const preservedReturnTo =
+    typeof location.state?.returnTo === 'string' ? location.state.returnTo : null;
+  const returnToState = preservedReturnTo ? { returnTo: preservedReturnTo } : undefined;
 
   const norm = normalizeSubscription(subscription, plans);
   const completedPlanId = checkout?.planId;
@@ -30,7 +34,7 @@ export default function CheckoutSuccess() {
         description="Complete a prototype checkout from Plans to preview subscription activation. Your current plan has not been changed."
         secondaryAction={
           <Button intent="secondary" size="md" asChild>
-            <Link to="/plans">View plans</Link>
+            <Link to="/plans" state={returnToState}>View plans</Link>
           </Button>
         }
         primaryAction={
@@ -86,7 +90,7 @@ export default function CheckoutSuccess() {
 
       <div className="flex flex-wrap gap-3">
         <Button intent="primary" size="md" asChild>
-          <Link to="/plans" data-qa="checkout-success-plans-link">
+          <Link to="/plans" state={returnToState} data-qa="checkout-success-plans-link">
             View Plans
           </Link>
         </Button>

@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { CheckCheck, Bell } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { Button } from '@/components/ui/button';
 import AppPage from '@/components/patterns/AppPage';
 import PageHeader from '@/components/patterns/PageHeader';
@@ -26,7 +27,15 @@ const filters = [
 ];
 
 export default function Notifications() {
+  const location = useLocation();
   const navigate = useNavigate();
+  const handleNotificationNavigate = (href) => {
+    if (href === '/plans' || href?.startsWith('/plans?')) {
+      navigate(href, { state: { returnTo: getCurrentInternalLocation(location) } });
+      return;
+    }
+    navigate(href);
+  };
   const items = usePrototypeStore((s) => s.notifications);
   const markRead = usePrototypeStore((s) => s.markNotificationRead);
   const markAllRead = usePrototypeStore((s) => s.markAllNotificationsRead);
@@ -92,7 +101,7 @@ export default function Notifications() {
               label="Today"
               items={groups.today}
               onOpen={(id) => markRead(id)}
-              navigate={navigate}
+              navigate={handleNotificationNavigate}
             />
           )}
           {groups.earlier.length > 0 && (
@@ -100,7 +109,7 @@ export default function Notifications() {
               label="Earlier"
               items={groups.earlier}
               onOpen={(id) => markRead(id)}
-              navigate={navigate}
+              navigate={handleNotificationNavigate}
             />
           )}
         </div>

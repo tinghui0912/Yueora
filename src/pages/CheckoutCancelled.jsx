@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Info } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import StateMessage from '@/components/patterns/StateMessage';
@@ -8,6 +8,11 @@ import StateMessage from '@/components/patterns/StateMessage';
  * existing subscription.
  */
 export default function CheckoutCancelled() {
+  const location = useLocation();
+  const preservedReturnTo =
+    typeof location.state?.returnTo === 'string' ? location.state.returnTo : null;
+  const returnToState = preservedReturnTo ? { returnTo: preservedReturnTo } : undefined;
+
   return (
     <div className="mx-auto max-w-xl" data-qa="checkout-cancelled-page">
       <StateMessage
@@ -23,7 +28,7 @@ export default function CheckoutCancelled() {
         }
         primaryAction={
           <Button intent="primary" size="md" asChild>
-            <Link to="/plans" data-qa="checkout-cancelled-plans-link">
+            <Link to="/plans" state={returnToState} data-qa="checkout-cancelled-plans-link">
               Back to Plans
             </Link>
           </Button>

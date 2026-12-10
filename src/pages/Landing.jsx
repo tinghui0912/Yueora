@@ -637,7 +637,10 @@ export default function Landing() {
                       size="xl"
                       className="w-full"
                     >
-                      <Link to={previewDestination}>
+                      <Link
+                        to={previewDestination}
+                        state={isAuthenticated ? { returnTo: '/' } : undefined}
+                      >
                         {isAuthenticated ? `View ${item.name} in Plans` : 'Explore all plans'}
                       </Link>
                     </Button>

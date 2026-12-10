@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useLocation, useNavigate, Link } from 'react-router-dom';
 import {
   Upload,
   Camera,
@@ -16,6 +16,7 @@ import {
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { getScoreQuota, getImportQuota, getStorageQuota, getEffectiveScoreUsage } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import {
   SOURCE_FILE_RULES,
   formatFileSize,
@@ -49,6 +50,8 @@ const sources = [
 ];
 
 export default function AddScore() {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const navigate = useNavigate();
   const createImport = usePrototypeStore((s) => s.createImport);
   const addInteractiveScore = usePrototypeStore((s) => s.addInteractiveScore);
@@ -363,7 +366,7 @@ export default function AddScore() {
                 </div>
                 <div className="flex gap-2 pt-1">
                   <Button intent="primary" size="sm" asChild>
-                    <Link to={checkoutPath('plus', 'monthly')}>Upgrade to Plus</Link>
+                    <Link to={checkoutPath('plus', 'monthly')} state={{ returnTo }}>Upgrade to Plus</Link>
                   </Button>
                   <Button intent="secondary" size="sm" asChild>
                     <Link to="/library">Manage Repertoire</Link>
@@ -387,7 +390,7 @@ export default function AddScore() {
                 </div>
                 <div className="flex gap-2 pt-1">
                   <Button intent="primary" size="sm" asChild>
-                    <Link to={checkoutPath('plus', 'monthly')}>Upgrade to continue importing</Link>
+                    <Link to={checkoutPath('plus', 'monthly')} state={{ returnTo }}>Upgrade to continue importing</Link>
                   </Button>
                 </div>
               </Surface>

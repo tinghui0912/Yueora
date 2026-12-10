@@ -1,7 +1,8 @@
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { canUsePracticeInsights } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { dayLabel, minutesLabel } from '@/lib/practiceUtils';
 import { practiceFourWeeks, getSortedCompletedPracticeActivities } from '@/lib/practiceStats';
 import { getPermissions } from '@/lib/permissions';
@@ -23,6 +24,8 @@ import { Sparkles, BarChart2, Calendar, Music } from 'lucide-react';
  * Enforces commercial entitlement matrix: Free gets upgrade preview ("Available with Plus").
  */
 export default function PracticeProgress() {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const subscription = usePrototypeStore((s) => s.subscription);
   const scores = usePrototypeStore((s) => s.scores) || [];
   const activities = getSortedCompletedPracticeActivities(usePrototypeStore((s) => s.practiceActivities) || []);
@@ -83,7 +86,7 @@ export default function PracticeProgress() {
 
             <div className="mt-6 flex flex-wrap gap-3">
               <Button intent="primary" asChild>
-                <Link to={checkoutPath('plus', 'monthly')}>
+                <Link to={checkoutPath('plus', 'monthly')} state={{ returnTo }}>
                   Upgrade to Plus · $3 / mo
                 </Link>
               </Button>

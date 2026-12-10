@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Bell, CheckCheck } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import {
   filterNotificationsForRecipient,
   formatNotificationBadge,
@@ -41,6 +42,7 @@ export default function NotificationsPopover({
   tooltipLabel = undefined,
 }) {
   const [open, setOpen] = useState(false);
+  const location = useLocation();
   const navigate = useNavigate();
   const items = usePrototypeStore((s) => s.notifications) || [];
   const markRead = usePrototypeStore((s) => s.markNotificationRead);
@@ -124,6 +126,10 @@ export default function NotificationsPopover({
                     onOpen={(id) => markRead(id)}
                     onNavigate={(href) => {
                       setOpen(false);
+                      if (href === '/plans' || href.startsWith('/plans?')) {
+                        navigate(href, { state: { returnTo: getCurrentInternalLocation(location) } });
+                        return;
+                      }
                       navigate(href);
                     }}
                   />

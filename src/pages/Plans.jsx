@@ -1,8 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { CalendarClock, Check, Loader2 } from 'lucide-react';
-import AppPage from '@/components/patterns/AppPage';
-import PageHeader from '@/components/patterns/PageHeader';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { Badge } from '@/components/ui/badge';
@@ -99,6 +97,9 @@ export default function Plans() {
 
   const [modalTarget, setModalTarget] = useState(null); // { planId, interval }
   const [modalOpen, setModalOpen] = useState(false);
+  const preservedReturnTo =
+    typeof location.state?.returnTo === 'string' ? location.state.returnTo : null;
+  const returnToState = preservedReturnTo ? { returnTo: preservedReturnTo } : undefined;
 
   useEffect(() => {
     if (!queryTargetPlan || !norm.isAvailable) return;
@@ -121,7 +122,10 @@ export default function Plans() {
       cleaned.delete('plan');
       cleaned.delete('interval');
       const nextSearch = cleaned.toString();
-      navigate(`/plans${nextSearch ? `?${nextSearch}` : ''}`, { replace: true });
+      navigate(`/plans${nextSearch ? `?${nextSearch}` : ''}`, {
+        replace: true,
+        state: location.state,
+      });
     }
   }, [queryTargetPlan, queryInterval, norm, catalog, location.search, navigate]);
 
@@ -198,11 +202,13 @@ export default function Plans() {
   };
 
   return (
-    <AppPage size="wide" className="space-y-8" data-qa="plans-page">
-      <PageHeader
-        title="Choose your plan"
-        description="Find the right plan for your musical journey."
-      />
+    <div className="space-y-8" data-qa="plans-page">
+      <header className="mx-auto max-w-2xl text-center space-y-2">
+        <h1 className="type-page-title text-ink-primary">Choose your plan</h1>
+        <p className="type-body text-ink-secondary">
+          Find the right plan for your musical journey.
+        </p>
+      </header>
 
       {norm.status === 'loading' && (
         <Surface padding="md" tone="panel" data-qa="plans-loading-state">
@@ -276,7 +282,7 @@ export default function Plans() {
       )}
 
       <section className="space-y-5" aria-label="Available plans">
-        <div className="flex flex-wrap items-center justify-end gap-4">
+        <div className="flex flex-wrap items-center justify-center gap-4">
           <SegmentedControl
             value={targetInterval}
             onValueChange={(val) => setYearly(val === 'yearly')}
@@ -312,7 +318,7 @@ export default function Plans() {
                 tone="panel"
                 padding="md"
                 border={route.isCurrent ? 'brand' : 'subtle'}
-                className="flex flex-col justify-between gap-6"
+                className="h-full flex flex-col justify-between gap-6"
                 data-qa={`plan-card-${item.planId}`}
               >
                 <div>
@@ -402,6 +408,7 @@ export default function Plans() {
                           activePreview ? previewInfo.previewStateParam : null,
                           previewInfo.previewPmNone
                         )}
+                        state={returnToState}
                         data-qa={`plan-card-cta-${item.planId}`}
                       >
                         {route.ctaLabel}
@@ -450,12 +457,13 @@ export default function Plans() {
                     modalTarget.interval,
                     activePreview ? previewInfo.previewStateParam : null,
                     previewInfo.previewPmNone
-                  )
+                  ),
+                  { state: returnToState }
                 );
               }
             : undefined
         }
       />
-    </AppPage>
+    </div>
   );
 }

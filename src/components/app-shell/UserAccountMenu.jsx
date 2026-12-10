@@ -1,4 +1,4 @@
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
   CreditCard,
@@ -28,6 +28,7 @@ import {
   getSubscriptionAction,
   getSidebarSubscriptionSummary,
 } from '@/lib/commercialEntitlements';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 
 /**
  * UserAccountMenu — Unified Avatar dropdown shared across Desktop Sidebar,
@@ -70,6 +71,8 @@ export default function UserAccountMenu({
   testId = 'account-menu-trigger',
   signOutTestId = 'signout-button',
 }) {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const storeSubscription = usePrototypeStore((s) => s.subscription);
   const storePlans = usePrototypeStore((s) => s.plans);
 
@@ -187,6 +190,7 @@ export default function UserAccountMenu({
               <DropdownMenuItem asChild>
                 <NavLink
                   to={subscriptionAction.to}
+                  state={subscriptionAction.to === '/plans' ? { returnTo } : undefined}
                   data-qa="account-menu-subscription-link"
                   className="flex items-center gap-2 cursor-pointer"
                 >

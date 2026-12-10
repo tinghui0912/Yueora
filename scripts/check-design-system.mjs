@@ -771,6 +771,7 @@ function verifyLandmarkStructure(issues = []) {
   const appShellPath = path.resolve('src/components/app-shell/AppShell.jsx');
   const publicShellPath = path.resolve('src/components/public/PublicShell.jsx');
   const helpShellPath = path.resolve('src/components/help/HelpCenterShell.jsx');
+  const commercialFlowShellPath = path.resolve('src/components/commercial/CommercialFlowShell.jsx');
   const appPagePath = path.resolve('src/components/patterns/AppPage.jsx');
 
   if (fs.existsSync(appShellPath)) {
@@ -805,6 +806,18 @@ function verifyLandmarkStructure(issues = []) {
         line: 1,
         matched: 'Missing <main>',
         message: 'HelpCenterShell must own the document <main> landmark for Help Center routes.',
+      });
+    }
+  }
+
+  if (fs.existsSync(commercialFlowShellPath)) {
+    const code = fs.readFileSync(commercialFlowShellPath, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    if (!/<main\b/.test(code)) {
+      issues.push({
+        file: 'src/components/commercial/CommercialFlowShell.jsx',
+        line: 1,
+        matched: 'Missing <main>',
+        message: 'CommercialFlowShell must own the document <main> landmark for /plans and /payment routes.',
       });
     }
   }
@@ -1372,12 +1385,6 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
     'src/pages/PracticeProgress.jsx',
     'src/pages/PracticeSummary.jsx',
     'src/pages/Settings.jsx',
-    'src/pages/Plans.jsx',
-    'src/pages/Feedback.jsx',
-    'src/pages/SupportNew.jsx',
-    'src/pages/SupportRequests.jsx',
-    'src/pages/SupportRequestDetail.jsx',
-    'src/pages/SupportAccessHelp.jsx',
     'src/pages/Help.jsx',
     'src/pages/Pricing.jsx',
     'src/pages/About.jsx',

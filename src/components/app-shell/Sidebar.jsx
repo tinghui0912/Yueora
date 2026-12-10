@@ -4,6 +4,7 @@ import Logo from '@/components/brand/Logo';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
 import { getActiveWorkspace } from '@/lib/navigation';
 import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Button } from '@/components/ui/button';
@@ -35,8 +36,10 @@ export default function Sidebar({
   onOpenSearch = undefined,
   subscriptionLoading = false,
 }) {
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
   const activeWorkspace = getActiveWorkspace(pathname);
+  const returnTo = getCurrentInternalLocation(location);
   const { user, isAuthenticated, logout } = useAuth();
   const account = usePrototypeStore((s) => s.account);
   const subscription = usePrototypeStore((s) => s.subscription);
@@ -250,6 +253,7 @@ export default function Sidebar({
                 {subSummary.actionLabel && (
                   <Link
                     to={subSummary.actionTo}
+                    state={subSummary.actionTo === '/plans' ? { returnTo } : undefined}
                     data-qa="sidebar-subscription-action"
                     className="mt-2 inline-flex items-center type-metadata font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
                   >

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { AlertCircle, ArrowUpRight, CalendarClock, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -11,6 +11,7 @@ import SettingsSection from '@/components/patterns/SettingsSection';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
 import { getBillingCapabilities } from '@/lib/billingService';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { resolveDevSubscriptionPreview } from '@/lib/prototypeBilling';
 import {
   canDownloadRecording,
@@ -53,6 +54,8 @@ function statusBadgeProps(status) {
 }
 
 export default function SubscriptionSettings() {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const storeSubscription = usePrototypeStore((s) => s.subscription);
   const plans = usePrototypeStore((s) => s.plans);
   const scores = usePrototypeStore((s) => s.scores);
@@ -129,7 +132,7 @@ export default function SubscriptionSettings() {
               </p>
               <div className="mt-3">
                 <Button intent="secondary" size="sm" asChild>
-                  <Link to="/plans" data-qa="subscription-compare-plans">
+                  <Link to="/plans" state={{ returnTo }} data-qa="subscription-compare-plans">
                     View plans
                   </Link>
                 </Button>
@@ -182,7 +185,7 @@ export default function SubscriptionSettings() {
                   <div className="flex flex-wrap items-center gap-2">
                     {norm.status === 'free' && (
                       <Button intent="primary" size="sm" asChild>
-                        <Link to="/plans" data-qa="subscription-compare-plans">
+                        <Link to="/plans" state={{ returnTo }} data-qa="subscription-compare-plans">
                           Explore plans
                         </Link>
                       </Button>
@@ -190,7 +193,7 @@ export default function SubscriptionSettings() {
 
                     {(norm.status === 'canceled' || norm.status === 'incomplete_expired') && (
                       <Button intent="primary" size="sm" asChild>
-                        <Link to="/plans" data-qa="subscription-choose-plan">
+                        <Link to="/plans" state={{ returnTo }} data-qa="subscription-choose-plan">
                           Choose a plan
                         </Link>
                       </Button>
@@ -200,7 +203,7 @@ export default function SubscriptionSettings() {
                       norm.status !== 'canceled' &&
                       norm.status !== 'incomplete_expired' && (
                         <Button intent="secondary" size="sm" asChild>
-                          <Link to="/plans" data-qa="subscription-compare-plans">
+                          <Link to="/plans" state={{ returnTo }} data-qa="subscription-compare-plans">
                             Change plan
                           </Link>
                         </Button>
@@ -361,6 +364,7 @@ export default function SubscriptionSettings() {
                     </p>
                     <Link
                       to="/plans"
+                      state={{ returnTo }}
                       data-qa="subscription-usage-plans-link"
                       className="inline-flex items-center gap-1 type-metadata font-medium text-brand"
                     >

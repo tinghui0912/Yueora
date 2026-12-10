@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, MoreHorizontal, Trash2, Wand2, Lock } from 'lucide-react';
 import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import { canDownloadRecording } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { signedUrlFor, slugify, downloadBlob } from '@/lib/media';
 import { fmtClock, visibilityLabel } from '@/lib/practiceUtils';
 import SyncPlayback from '@/components/performances/SyncPlayback';
@@ -33,6 +34,8 @@ const fullDate = (iso) => {
 
 export default function PerformanceDetail() {
   const { performanceId } = useParams();
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -279,7 +282,7 @@ export default function PerformanceDetail() {
               Not now
             </Button>
             <Button asChild onClick={() => setDownloadUpgradeModal(false)}>
-              <Link to={checkoutPath('pro', 'monthly')}>
+              <Link to={checkoutPath('pro', 'monthly')} state={{ returnTo }}>
                 Upgrade to Pro · $6 / mo
               </Link>
             </Button>

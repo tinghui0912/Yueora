@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import {
   Search,
   Plus,
@@ -18,6 +18,7 @@ import {
   User,
 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { minutesLabel, dayLabel } from '@/lib/practiceUtils';
 import { cn } from '@/lib/utils';
 import {
@@ -49,6 +50,7 @@ const commands = [
 export default function SearchPalette({ open, onOpenChange }) {
   const [q, setQ] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
+  const location = useLocation();
   const navigate = useNavigate();
 
   const scores = usePrototypeStore((s) => s.scores);
@@ -150,6 +152,10 @@ export default function SearchPalette({ open, onOpenChange }) {
     onOpenChange(false);
     setQ('');
     setActiveIndex(0);
+    if (path === '/plans' || path.startsWith('/plans?')) {
+      navigate(path, { state: { returnTo: getCurrentInternalLocation(location) } });
+      return;
+    }
     navigate(path);
   };
 

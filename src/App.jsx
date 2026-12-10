@@ -64,15 +64,20 @@ const BillingSettings = lazy(() => import('@/pages/settings/BillingSettings'));
 const PrivacySettings = lazy(() => import('@/pages/settings/PrivacySettings'));
 
 // Commercial code-split
-import CheckoutShell from '@/components/commercial/CheckoutShell';
+import CommercialFlowShell from '@/components/commercial/CommercialFlowShell';
 const Checkout = lazy(() => import('@/pages/Checkout'));
 const CheckoutSuccess = lazy(() => import('@/pages/CheckoutSuccess'));
 const CheckoutCancelled = lazy(() => import('@/pages/CheckoutCancelled'));
 const Mfa = lazy(() => import('@/pages/Mfa'));
 
 function LegacyPaymentRedirect({ to }) {
-  const { search } = useLocation();
-  return <Navigate to={`${to}${search || ''}`} replace />;
+  const { search, state } = useLocation();
+  return <Navigate to={`${to}${search || ''}`} state={state} replace />;
+}
+
+function LegacyPlanRedirect() {
+  const { state } = useLocation();
+  return <Navigate to="/plans" state={state} replace />;
 }
 
 function LegacyContactRedirect({ defaultCategory = '' }) {
@@ -166,7 +171,6 @@ const AuthenticatedApp = () => {
             <Route path="/practice/progress" element={<PracticeProgress />} />
             <Route path="/performances" element={<Performances />} />
             <Route path="/performances/:performanceId" element={<PerformanceDetail />} />
-            <Route path="/plans" element={<Plans />} />
             <Route path="/notifications" element={<Notifications />} />
             {import.meta.env.DEV && (
               <Route path="/design-system" element={<DesignSystemPreview />} />
@@ -179,9 +183,24 @@ const AuthenticatedApp = () => {
               <Route path="notifications" element={<NotificationSettings />} />
               <Route path="subscription" element={<SubscriptionSettings />} />
               <Route path="billing" element={<BillingSettings />} />
-              <Route path="plan" element={<Navigate to="/plans" replace />} />
+              <Route path="plan" element={<LegacyPlanRedirect />} />
               <Route path="privacy" element={<PrivacySettings />} />
             </Route>
+          </Route>
+
+          {/* Commercial Flow: Plan Selection */}
+          <Route element={<CommercialFlowShell mode="selection" />}>
+            <Route path="/plans" element={<Plans />} />
+          </Route>
+
+          {/* Commercial Flow: Checkout */}
+          <Route element={<CommercialFlowShell mode="checkout" />}>
+            <Route path="/payment" element={<Checkout />} />
+            <Route path="/payment/success" element={<CheckoutSuccess />} />
+            <Route path="/payment/cancelled" element={<CheckoutCancelled />} />
+            <Route path="/checkout" element={<LegacyPaymentRedirect to="/payment" />} />
+            <Route path="/checkout/success" element={<LegacyPaymentRedirect to="/payment/success" />} />
+            <Route path="/checkout/cancelled" element={<LegacyPaymentRedirect to="/payment/cancelled" />} />
           </Route>
 
           {/* Full-screen workspaces */}
@@ -192,16 +211,6 @@ const AuthenticatedApp = () => {
 
           {/* Multi-factor Authentication */}
           <Route path="/mfa" element={<Mfa />} />
-
-          {/* Payment — focused shell, no app chrome */}
-          <Route element={<CheckoutShell />}>
-            <Route path="/payment" element={<Checkout />} />
-            <Route path="/payment/success" element={<CheckoutSuccess />} />
-            <Route path="/payment/cancelled" element={<CheckoutCancelled />} />
-            <Route path="/checkout" element={<LegacyPaymentRedirect to="/payment" />} />
-            <Route path="/checkout/success" element={<LegacyPaymentRedirect to="/payment/success" />} />
-            <Route path="/checkout/cancelled" element={<LegacyPaymentRedirect to="/payment/cancelled" />} />
-          </Route>
         </Route>
 
         <Route path="*" element={<PageNotFound />} />
