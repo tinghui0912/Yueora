@@ -167,11 +167,6 @@ export default function SubscriptionSettings() {
                         'Subscription interval pending confirmation'
                       )}
                     </p>
-                    {norm.status === 'active' && norm.renewal && (
-                      <p className="type-metadata text-ink-tertiary" data-qa="subscription-renewal-date">
-                        Next renewal: {norm.renewal}
-                      </p>
-                    )}
                     {norm.status === 'trialing' && norm.trialEndsAt && (
                       <p className="type-metadata text-ink-tertiary" data-qa="subscription-trial-date">
                         Trial ends: {norm.trialEndsAt}
@@ -206,7 +201,7 @@ export default function SubscriptionSettings() {
                       norm.status !== 'incomplete_expired' && (
                         <Button intent="secondary" size="sm" asChild>
                           <Link to="/plans" state={{ returnTo }} data-qa="subscription-compare-plans">
-                            Change plan
+                            View plan
                           </Link>
                         </Button>
                       )}

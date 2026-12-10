@@ -1122,7 +1122,10 @@ assert(
         billingSrc.includes('billing-resume-subscription-button') &&
         !subscriptionSettingsCode.includes('Subscription renewal') &&
         !subscriptionSettingsCode.includes('subscription-cancellation-card') &&
-        !subscriptionSettingsCode.includes('Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.')
+        !subscriptionSettingsCode.includes('Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.') &&
+        subscriptionSettingsCode.includes('View plan') &&
+        !subscriptionSettingsCode.includes('Change plan') &&
+        !subscriptionSettingsCode.includes('Next renewal:')
       );
     })(),
     'BrandHomeLink auth-aware navigation across all shells, ExternalShell invite headerMode, preserved invite returnTo, Switch to CTA preservation, and Subscription/Billing editable info, payment method, upgrade & cancel lifecycle controls hold cleanly'
