@@ -4544,6 +4544,62 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Scenario 11c Resume subscription failed to restore active status');
   }
 
+  // 11d: /settings/billing editable billing information, Add payment method dialog, and Cancel subscription dialog
+  await navigateAndWait(`${baseUrl}/settings/billing?demo=true`);
+  for (let i = 0; i < 30; i++) {
+    if (await ev(`Boolean(document.querySelector('[data-qa="billing-info-edit-button"]') && document.querySelector('[data-qa="billing-add-payment-method-button"]'))`)) break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  const initialPmCount = await ev(`document.querySelectorAll('[data-qa="billing-payment-method-row"]').length`);
+  await ev(`document.querySelector('[data-qa="billing-info-edit-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="billing-info-dialog"]'))`))) {
+    throw new Error('Scenario 11d clicking Edit on Billing information did not open billing-info-dialog');
+  }
+  await ev(`(() => {
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+    const emailEl = document.querySelector('[data-qa="billing-edit-email-input"]');
+    const nameEl = document.querySelector('[data-qa="billing-edit-name-input"]');
+    setter.call(emailEl, 'clara.schumann@example.com');
+    emailEl.dispatchEvent(new Event('input', { bubbles: true }));
+    setter.call(nameEl, 'Clara Schumann');
+    nameEl.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await ev(`document.querySelector('[data-qa="billing-edit-save-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const savedBillingCheck = await ev(`({
+    dialogClosed: !document.querySelector('[data-qa="billing-info-dialog"]'),
+    emailText: document.querySelector('[data-qa="billing-info-email"]')?.textContent || '',
+    nameText: document.querySelector('[data-qa="billing-info-name"]')?.textContent || '',
+  })`);
+  if (!savedBillingCheck.dialogClosed || !savedBillingCheck.emailText.includes('clara.schumann@example.com') || !savedBillingCheck.nameText.includes('Clara Schumann')) {
+    throw new Error(`Scenario 11d Edit billing info failed to persist: ${JSON.stringify(savedBillingCheck)}`);
+  }
+
+  await ev(`document.querySelector('[data-qa="billing-add-payment-method-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const addPmCheck = await ev(`({
+    open: Boolean(document.querySelector('[data-qa="billing-add-pm-dialog"]')),
+    allDisabled: Array.from(document.querySelectorAll('[data-qa="billing-add-pm-dialog"] input')).every((el) => el.hasAttribute('disabled')),
+  })`);
+  if (!addPmCheck.open || !addPmCheck.allDisabled) {
+    throw new Error(`Scenario 11d Billing Add payment method dialog failed: ${JSON.stringify(addPmCheck)}`);
+  }
+  await ev(`document.querySelector('[data-qa="billing-add-pm-continue"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const afterAddPmCount = await ev(`document.querySelectorAll('[data-qa="billing-payment-method-row"]').length`);
+  if (afterAddPmCount !== initialPmCount + 1) {
+    throw new Error(`Scenario 11d expected payment method count ${initialPmCount + 1}, got ${afterAddPmCount}`);
+  }
+
+  await ev(`document.querySelector('[data-qa="billing-cancel-subscription-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="billing-cancel-dialog"]'))`))) {
+    throw new Error('Scenario 11d clicking Cancel subscription on Billing did not open billing-cancel-dialog');
+  }
+  await ev(`document.querySelector('[data-qa="billing-keep-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+
   // Restore prototype store cleanly after Scenario 11
   await ev(`(() => {
     const raw = ${JSON.stringify(savedProtoBeforeHybrid)};
@@ -5753,9 +5809,61 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error(`${target.name} missing unified Contact Us form, email prefill, mobile overflow, or header link`);
     assertionDescription = `${target.name} renders unified Contact Us form inside HelpCenterShell cleanly`;
   } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
-    const check = await ev(`Boolean(document.querySelector('[data-qa="billing-overview-section"]') && document.querySelector('[data-qa="billing-invoices-section"]') && !document.querySelector('[data-qa="billing-portal-section"]') && !document.querySelector('[data-qa="billing-portal-button"]') && !(document.body?.innerText || '').includes('Billing portal'))`);
-    if (!check) throw new Error(`${target.name} missing billing overview/invoices or unexpectedly rendered removed Billing portal section`);
-    assertionDescription = 'Displays Billing settings overview, payment summary, invoices, and no Billing portal section';
+    const check = await ev(`(() => {
+      const page = document.querySelector('[data-qa="billing-settings-page"]');
+      const planSummary = document.querySelector('[data-qa="billing-plan-summary"]');
+      const upgradeBtn = document.querySelector('[data-qa="billing-upgrade-plan-button"]');
+      const editBtn = document.querySelector('[data-qa="billing-info-edit-button"]');
+      const infoEmail = document.querySelector('[data-qa="billing-info-email"]');
+      const infoName = document.querySelector('[data-qa="billing-info-name"]');
+      const infoAddr = document.querySelector('[data-qa="billing-info-address"]');
+      const addPmBtn = document.querySelector('[data-qa="billing-add-payment-method-button"]');
+      const pmRows = document.querySelectorAll('[data-qa="billing-payment-method-row"]');
+      const defaultBadge = document.querySelector('[data-qa="billing-pm-default-badge"]');
+      const cancelBtn = document.querySelector('[data-qa="billing-cancel-subscription-button"]');
+      const overview = document.querySelector('[data-qa="billing-overview-section"]');
+      const invoices = document.querySelector('[data-qa="billing-invoices-section"]');
+      const invoiceList = document.querySelector('[data-qa="billing-invoices-list"]');
+      const invoiceRows = document.querySelectorAll('[data-qa="billing-invoice-row"]');
+      const sampleInvoicesOk = ${target.name === 'settings-billing-sample'}
+        ? Boolean(invoiceList && invoiceRows.length >= 2 && document.querySelector('[data-qa="billing-invoice-receipt-in_sample_paid"]') && document.querySelector('[data-qa="billing-invoice-open-in_sample_void"]'))
+        : true;
+      const noPortal = !document.querySelector('[data-qa="billing-portal-section"]') &&
+        !document.querySelector('[data-qa="billing-portal-button"]') &&
+        !(document.body?.innerText || '').includes('Billing portal');
+      const ordered = Boolean(
+        planSummary &&
+        overview &&
+        cancelBtn &&
+        (planSummary.compareDocumentPosition(overview) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        (overview.compareDocumentPosition(cancelBtn) & Node.DOCUMENT_POSITION_FOLLOWING)
+      );
+      return Boolean(
+        page &&
+        planSummary &&
+        upgradeBtn &&
+        (upgradeBtn.textContent || '').includes('Upgrade plan') &&
+        (upgradeBtn.getAttribute('href') || '').includes('/plans') &&
+        editBtn &&
+        (editBtn.textContent || '').includes('Edit') &&
+        infoEmail &&
+        infoName &&
+        infoAddr &&
+        addPmBtn &&
+        (addPmBtn.textContent || '').includes('Add payment method') &&
+        pmRows.length >= 1 &&
+        defaultBadge &&
+        cancelBtn &&
+        (cancelBtn.textContent || '').includes('Cancel subscription') &&
+        overview &&
+        invoices &&
+        sampleInvoicesOk &&
+        noPortal &&
+        ordered
+      );
+    })()`);
+    if (!check) throw new Error(`${target.name} missing editable billing info, payment method + Add payment method, top Upgrade plan, bottom Cancel subscription, or invoices`);
+    assertionDescription = 'Displays top Upgrade plan, editable Billing information, Payment methods (+ Add payment method & Default), invoices, and bottom Cancel subscription';
   } else if (target.name === 'mfa-manage') {
     let mfaReady = false;
     for (let i = 0; i < 40; i++) {

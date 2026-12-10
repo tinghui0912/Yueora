@@ -310,134 +310,167 @@ export default function PlanChangeConfirmationModal({
         </DialogContent>
       </Dialog>
 
-      <Dialog open={addPaymentOpen} onOpenChange={setAddPaymentOpen}>
-        <DialogContent className="max-w-lg" data-qa="plan-modal-add-pm-dialog">
-          <div className="space-y-5">
-            <DialogHeader>
-              <DialogTitle>Add payment method</DialogTitle>
-              <DialogDescription>
-                Preview only — no real card details are collected or stored in this prototype.
-              </DialogDescription>
-            </DialogHeader>
+      <AddPaymentMethodDialog
+        open={addPaymentOpen}
+        onOpenChange={setAddPaymentOpen}
+      />
+    </>
+  );
+}
 
-            <div className="space-y-4">
-              <div className="grid grid-cols-2 gap-3" data-qa="plan-modal-add-pm-wallets">
-                <Button
-                  type="button"
-                  intent="secondary"
-                  size="md"
-                  disabled
-                  className="w-full"
-                >
-                  Apple Pay
-                </Button>
-                <Button
-                  type="button"
-                  intent="secondary"
-                  size="md"
-                  disabled
-                  className="w-full"
-                >
-                  Google Pay
-                </Button>
-              </div>
+/**
+ * Reusable Add Payment Method dialog shared across Plan switching and Billing settings.
+ * Preview inputs stay disabled to guarantee prototype zero-card-collection invariants.
+ */
+export function AddPaymentMethodDialog({
+  open,
+  onOpenChange,
+  onContinue = undefined,
+  billingProfile = null,
+  dialogDataQa = 'plan-modal-add-pm-dialog',
+  walletsDataQa = 'plan-modal-add-pm-wallets',
+  formDataQa = 'plan-modal-add-pm-form',
+  continueDataQa = 'plan-modal-add-pm-continue',
+  inputIdPrefix = 'modal-preview',
+}) {
+  const fullNameValue = billingProfile?.name || 'Alex Morgan';
+  const countryValue = billingProfile?.country || 'United States (Sample)';
+  const addressValue = billingProfile?.addressLine || 'Sample billing address (preview)';
 
-              <div className="flex items-center gap-3">
-                <Separator className="flex-1" />
-                <span className="type-caption text-ink-tertiary">or</span>
-                <Separator className="flex-1" />
-              </div>
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-lg" data-qa={dialogDataQa}>
+        <div className="space-y-5">
+          <DialogHeader>
+            <DialogTitle>Add payment method</DialogTitle>
+            <DialogDescription>
+              Preview only — no real card details are collected or stored in this prototype.
+            </DialogDescription>
+          </DialogHeader>
 
-              <div className="flex items-center gap-1.5 type-metadata text-ink-secondary">
-                <Lock className="icon-xs shrink-0 text-ink-tertiary" />
-                <span>Card preview placeholders (disabled in prototype)</span>
-              </div>
-
-              <div className="grid gap-3 sm:grid-cols-2" data-qa="plan-modal-add-pm-form">
-                <div className="sm:col-span-2">
-                  <Field label="Card number (preview)" htmlFor="modal-preview-pan">
-                    <Input
-                      id="modal-preview-pan"
-                      disabled
-                      readOnly
-                      tabIndex={-1}
-                      value="Sample placeholder — disabled in prototype"
-                      aria-label="Card number placeholder (disabled in prototype)"
-                    />
-                  </Field>
-                </div>
-                <Field label="Expiration (preview)" htmlFor="modal-preview-exp">
-                  <Input
-                    id="modal-preview-exp"
-                    disabled
-                    readOnly
-                    tabIndex={-1}
-                    value="MM / YY"
-                    aria-label="Expiration date placeholder (disabled in prototype)"
-                  />
-                </Field>
-                <Field label="CVC (preview)" htmlFor="modal-preview-sec">
-                  <Input
-                    id="modal-preview-sec"
-                    disabled
-                    readOnly
-                    tabIndex={-1}
-                    value="3-digit code"
-                    aria-label="Security code placeholder (disabled in prototype)"
-                  />
-                </Field>
-              </div>
-
-              <div className="space-y-3 pt-1">
-                <p className="type-body-small font-medium text-ink-primary">Billing address</p>
-                <Field label="Full name" htmlFor="modal-preview-name">
-                  <Input
-                    id="modal-preview-name"
-                    disabled
-                    readOnly
-                    tabIndex={-1}
-                    value="Alex Morgan"
-                    aria-label="Billing full name (sample)"
-                  />
-                </Field>
-                <Field label="Country or region" htmlFor="modal-preview-country">
-                  <Input
-                    id="modal-preview-country"
-                    disabled
-                    readOnly
-                    tabIndex={-1}
-                    value="United States (Sample)"
-                    aria-label="Billing country or region (sample)"
-                  />
-                </Field>
-                <Field label="Address" htmlFor="modal-preview-address">
-                  <Input
-                    id="modal-preview-address"
-                    disabled
-                    readOnly
-                    tabIndex={-1}
-                    value="Sample billing address (preview)"
-                    aria-label="Billing street address placeholder (disabled in prototype)"
-                  />
-                </Field>
-              </div>
-            </div>
-
-            <DialogFooter>
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-3" data-qa={walletsDataQa}>
               <Button
                 type="button"
-                intent="primary"
+                intent="secondary"
                 size="md"
+                disabled
                 className="w-full"
-                onClick={() => setAddPaymentOpen(false)}
-                data-qa="plan-modal-add-pm-continue"
               >
-                Continue
+                Apple Pay
               </Button>
-            </DialogFooter>
+              <Button
+                type="button"
+                intent="secondary"
+                size="md"
+                disabled
+                className="w-full"
+              >
+                Google Pay
+              </Button>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <Separator className="flex-1" />
+              <span className="type-caption text-ink-tertiary">or</span>
+              <Separator className="flex-1" />
+            </div>
+
+            <div className="flex items-center gap-1.5 type-metadata text-ink-secondary">
+              <Lock className="icon-xs shrink-0 text-ink-tertiary" />
+              <span>Card preview placeholders (disabled in prototype)</span>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2" data-qa={formDataQa}>
+              <div className="sm:col-span-2">
+                <Field label="Card number (preview)" htmlFor={`${inputIdPrefix}-pan`}>
+                  <Input
+                    id={`${inputIdPrefix}-pan`}
+                    disabled
+                    readOnly
+                    tabIndex={-1}
+                    value="Sample placeholder — disabled in prototype"
+                    aria-label="Card number placeholder (disabled in prototype)"
+                  />
+                </Field>
+              </div>
+              <Field label="Expiration (preview)" htmlFor={`${inputIdPrefix}-exp`}>
+                <Input
+                  id={`${inputIdPrefix}-exp`}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  value="MM / YY"
+                  aria-label="Expiration date placeholder (disabled in prototype)"
+                />
+              </Field>
+              <Field label="CVC (preview)" htmlFor={`${inputIdPrefix}-sec`}>
+                <Input
+                  id={`${inputIdPrefix}-sec`}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  value="3-digit code"
+                  aria-label="Security code placeholder (disabled in prototype)"
+                />
+              </Field>
+            </div>
+
+            <div className="space-y-3 pt-1">
+              <p className="type-body-small font-medium text-ink-primary">Billing address</p>
+              <Field label="Full name" htmlFor={`${inputIdPrefix}-name`}>
+                <Input
+                  id={`${inputIdPrefix}-name`}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  value={fullNameValue}
+                  aria-label="Billing full name (sample)"
+                />
+              </Field>
+              <Field label="Country or region" htmlFor={`${inputIdPrefix}-country`}>
+                <Input
+                  id={`${inputIdPrefix}-country`}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  value={countryValue}
+                  aria-label="Billing country or region (sample)"
+                />
+              </Field>
+              <Field label="Address" htmlFor={`${inputIdPrefix}-address`}>
+                <Input
+                  id={`${inputIdPrefix}-address`}
+                  disabled
+                  readOnly
+                  tabIndex={-1}
+                  value={addressValue}
+                  aria-label="Billing street address placeholder (disabled in prototype)"
+                />
+              </Field>
+            </div>
           </div>
-        </DialogContent>
-      </Dialog>
-    </>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              intent="primary"
+              size="md"
+              className="w-full"
+              onClick={() => {
+                if (typeof onContinue === 'function') {
+                  onContinue();
+                } else {
+                  onOpenChange(false);
+                }
+              }}
+              data-qa={continueDataQa}
+            >
+              Continue
+            </Button>
+          </DialogFooter>
+        </div>
+      </DialogContent>
+    </Dialog>
   );
 }

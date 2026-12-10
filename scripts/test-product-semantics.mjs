@@ -1099,8 +1099,28 @@ assert(
     commercialCode.includes('Switch to ${targetEntry.name}') &&
     prototypeStoreCode.includes('cancelSubscription') &&
     prototypeStoreCode.includes('resumeSubscription') &&
-    !fs.readFileSync('src/pages/settings/BillingSettings.jsx', 'utf8').includes('Cancel subscription'),
-    'BrandHomeLink auth-aware navigation across all shells, ExternalShell invite headerMode, preserved invite returnTo, Switch to CTA preservation, and separate Subscription Management lifecycle controls hold cleanly'
+    prototypeStoreCode.includes('updateBillingProfile') &&
+    prototypeStoreCode.includes('addPrototypePaymentMethod') &&
+    prototypeStoreCode.includes('setDefaultPrototypePaymentMethod') &&
+    prototypeStoreCode.includes('removePrototypePaymentMethod') &&
+    (() => {
+      const billingSrc = fs.readFileSync('src/pages/settings/BillingSettings.jsx', 'utf8');
+      return (
+        billingSrc.includes('billing-upgrade-plan-button') &&
+        billingSrc.includes('Upgrade plan') &&
+        billingSrc.includes('to="/plans"') &&
+        billingSrc.includes('billing-info-edit-button') &&
+        billingSrc.includes('billing-info-dialog') &&
+        billingSrc.includes('billing-add-payment-method-button') &&
+        billingSrc.includes('AddPaymentMethodDialog') &&
+        billingSrc.includes('billing-pm-default-badge') &&
+        billingSrc.includes('billing-cancel-subscription-button') &&
+        billingSrc.includes('Cancel subscription') &&
+        billingSrc.includes('billing-cancel-dialog') &&
+        billingSrc.includes('billing-resume-subscription-button')
+      );
+    })(),
+    'BrandHomeLink auth-aware navigation across all shells, ExternalShell invite headerMode, preserved invite returnTo, Switch to CTA preservation, and Subscription/Billing editable info, payment method, upgrade & cancel lifecycle controls hold cleanly'
   );
 }
 

@@ -195,6 +195,13 @@ const accountSeed = {
   avatar: null,
   displayName: 'Alex Morgan',
   email: 'you@example.com',
+  billingEmail: 'you@example.com',
+  billingName: 'Alex Morgan',
+  billingAddress: {
+    line1: '350 Fifth Avenue',
+    cityStatePostal: 'New York, NY 10118',
+    country: 'United States',
+  },
   provider: 'email',
   emailVerified: true,
   pendingEmail: null,
@@ -227,6 +234,25 @@ const subscriptionSeed = {
   payment: null,
   usage: { scores: 8, imports: 14, storage: '1.2 GB' },
 };
+
+const paymentMethodsSeed = [
+  {
+    id: 'pm-sample-mastercard',
+    brand: 'Mastercard',
+    last4: '7555',
+    expMonth: '08',
+    expYear: '2028',
+    isDefault: true,
+    isPrototype: true,
+  },
+];
+
+const SAMPLE_ADDITIONAL_PAYMENT_METHODS = [
+  { brand: 'Visa', last4: '1881', expMonth: '09', expYear: '2029' },
+  { brand: 'American Express', last4: '0005', expMonth: '11', expYear: '2029' },
+  { brand: 'Mastercard', last4: '8210', expMonth: '04', expYear: '2030' },
+  { brand: 'Discover', last4: '9424', expMonth: '07', expYear: '2030' },
+];
 
 // The result of the last completed demo checkout. Empty means nothing has been
 // purchased in this prototype yet — the success page validates against it.
@@ -334,6 +360,7 @@ export const usePrototypeStore = create(
       revokedShareTokens: [],
       notifications: clone(seedNotifications),
       subscription: clone(subscriptionSeed),
+      paymentMethods: clone(paymentMethodsSeed),
       billingHistory: clone(seedBillingHistory),
       checkout: clone(checkoutSeed),
       account: clone(accountSeed),
@@ -1632,6 +1659,72 @@ export const usePrototypeStore = create(
       // ---- Account actions ----
       setAvatar: (avatar) => set((st) => ({ account: { ...st.account, avatar } })),
       setDisplayName: (displayName) => set((st) => ({ account: { ...st.account, displayName } })),
+      updateBillingProfile: ({ billingEmail, billingName, billingAddress }) =>
+        set((st) => ({
+          account: {
+            ...st.account,
+            billingEmail:
+              typeof billingEmail === 'string' ? billingEmail.trim() : st.account.billingEmail,
+            billingName:
+              typeof billingName === 'string' ? billingName.trim() : st.account.billingName,
+            billingAddress: billingAddress
+              ? {
+                  line1: String(billingAddress.line1 ?? '').trim(),
+                  cityStatePostal: String(billingAddress.cityStatePostal ?? '').trim(),
+                  country: String(billingAddress.country ?? '').trim(),
+                }
+              : st.account.billingAddress,
+          },
+        })),
+      addPrototypePaymentMethod: () => {
+        const st = get();
+        const current = Array.isArray(st.paymentMethods)
+          ? st.paymentMethods
+          : clone(paymentMethodsSeed);
+        const nextSample =
+          SAMPLE_ADDITIONAL_PAYMENT_METHODS.find(
+            (candidate) =>
+              !current.some(
+                (pm) => pm.brand === candidate.brand && pm.last4 === candidate.last4
+              )
+          ) || {
+            brand: 'Visa',
+            last4: String(1000 + ((current.length * 137 + 881) % 9000)).slice(-4),
+            expMonth: '09',
+            expYear: '2029',
+          };
+        const newMethod = {
+          id: `pm-sample-${Date.now()}-${current.length + 1}`,
+          ...nextSample,
+          isDefault: current.length === 0,
+          isPrototype: true,
+        };
+        set({ paymentMethods: [...current, newMethod] });
+        return { ok: true, paymentMethod: newMethod };
+      },
+      setDefaultPrototypePaymentMethod: (id) =>
+        set((st) => {
+          const current = Array.isArray(st.paymentMethods)
+            ? st.paymentMethods
+            : clone(paymentMethodsSeed);
+          return {
+            paymentMethods: current.map((pm) => ({
+              ...pm,
+              isDefault: pm.id === id,
+            })),
+          };
+        }),
+      removePrototypePaymentMethod: (id) =>
+        set((st) => {
+          const current = Array.isArray(st.paymentMethods)
+            ? st.paymentMethods
+            : clone(paymentMethodsSeed);
+          const remaining = current.filter((pm) => pm.id !== id);
+          if (remaining.length > 0 && !remaining.some((pm) => pm.isDefault)) {
+            remaining[0] = { ...remaining[0], isDefault: true };
+          }
+          return { paymentMethods: remaining };
+        }),
       updateEmail: (email) => set((st) => ({ account: { ...st.account, email } })),
       setPendingEmail: (pendingEmail) => set((st) => ({ account: { ...st.account, pendingEmail } })),
       confirmPendingEmail: () =>
@@ -1767,6 +1860,7 @@ export const usePrototypeStore = create(
           revokedShareTokens: [],
           notifications: clone(seedNotifications),
           subscription: clone(subscriptionSeed),
+          paymentMethods: clone(paymentMethodsSeed),
           billingHistory: clone(seedBillingHistory),
       checkout: clone(checkoutSeed),
           account: clone(accountSeed),
