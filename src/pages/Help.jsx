@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, LifeBuoy, Search, X } from 'lucide-react';
+import { ChevronRight, Search, X } from 'lucide-react';
 import { helpArticles, helpCategories } from '@/lib/mockData';
 import { getHelpArticleGroups, searchHelpArticles } from '@/lib/help';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
@@ -215,11 +215,6 @@ export default function Help() {
                         >
                           Clear search
                         </Button>
-                        <Button intent="primary" size="sm" asChild>
-                          <Link to="/contact" data-qa="help-empty-contact-link">
-                            Contact Us
-                          </Link>
-                        </Button>
                       </div>
                     </Surface>
                   )}
@@ -258,26 +253,6 @@ export default function Help() {
                   })}
                 </div>
               )}
-            </div>
-          </div>
-        </MarketingSection>
-
-        {/* 3. Single Contact Us Escalation */}
-        <MarketingSection tone="panel" border="t" className="py-12 md:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-            <div className="mx-auto flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="type-section-title text-ink-primary">Still need help?</h2>
-                <p className="mt-1 type-body text-ink-secondary">
-                  Can&apos;t find what you&apos;re looking for? Our team is here to help.
-                </p>
-              </div>
-              <Button intent="primary" size="md" asChild className="shrink-0 self-start sm:self-auto">
-                <Link to="/contact" data-qa="help-contact-us">
-                  <LifeBuoy aria-hidden="true" />
-                  <span>Contact Us</span>
-                </Link>
-              </Button>
             </div>
           </div>
         </MarketingSection>

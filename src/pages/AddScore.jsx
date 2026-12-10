@@ -324,9 +324,7 @@ export default function AddScore() {
 
   return (
     <AppPage size="form">
-      <BackLink to="/library" label="Back to Repertoire" />
-
-      <PageHeader title="Add a score" className="mt-4" />
+      <PageHeader title="Add a score" />
 
       <Stepper
         current={step}
@@ -334,6 +332,16 @@ export default function AddScore() {
         onStepClick={(s) => s < step && setStep(s)}
         className="mt-6"
       />
+
+      {step >= 2 && step <= 4 && (
+        <BackLink
+          onClick={() => setStep((current) => Math.max(1, current - 1))}
+          label="Back"
+          aria-label="Go to previous step"
+          className="mt-4"
+          data-qa="add-score-workflow-back"
+        />
+      )}
 
       {/* Real hidden file input shared across file sources */}
       <input
@@ -347,7 +355,7 @@ export default function AddScore() {
         data-qa="add-score-file-input"
       />
 
-      <div className="mt-8">
+      <div className="mt-6">
         {/* Step 1 — Choose Source */}
         {step === 1 && (
           <div className="space-y-6">
@@ -720,10 +728,7 @@ export default function AddScore() {
             )}
 
             <Separator />
-            <div className="flex items-center justify-between pt-4">
-              <Button intent="secondary" onClick={() => setStep(1)}>
-                Back
-              </Button>
+            <div className="flex justify-end pt-4">
               <Button intent="primary" onClick={() => setStep(3)} disabled={files.length === 0}>
                 Continue
               </Button>
@@ -807,10 +812,7 @@ export default function AddScore() {
             </div>
 
             <Separator />
-            <div className="flex items-center justify-between pt-4">
-              <Button intent="secondary" onClick={() => setStep(2)}>
-                Back
-              </Button>
+            <div className="flex justify-end pt-4">
               <Button intent="primary" onClick={() => setStep(4)}>
                 Review &amp; confirm
               </Button>
@@ -871,10 +873,7 @@ export default function AddScore() {
             </Surface>
 
             <Separator />
-            <div className="flex items-center justify-between pt-4">
-              <Button intent="secondary" onClick={() => setStep(3)}>
-                Back
-              </Button>
+            <div className="flex justify-end pt-4">
               <Button
                 intent="primary"
                 onClick={handleSubmitScore}

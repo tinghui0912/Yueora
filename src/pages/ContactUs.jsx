@@ -96,7 +96,7 @@ export default function ContactUs() {
 
   if (submitted) {
     return (
-      <HelpCenterShell>
+      <HelpCenterShell showContactCta={false}>
         <AppPage size="form" className="py-12 md:py-16" data-qa="contact-us-page">
           <Surface padding="lg" tone="panel" className="space-y-4" data-qa="contact-us-confirmation">
             <div className="flex items-start gap-3">
@@ -124,7 +124,7 @@ export default function ContactUs() {
   }
 
   return (
-    <HelpCenterShell>
+    <HelpCenterShell showContactCta={false}>
       <AppPage size="form" className="py-10 md:py-14 space-y-6" data-qa="contact-us-page">
         <header className="space-y-2">
           <h1 className="type-page-title text-ink-primary">Contact Us</h1>

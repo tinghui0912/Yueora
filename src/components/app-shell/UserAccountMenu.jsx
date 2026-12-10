@@ -50,6 +50,7 @@ import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
  *   align?: 'center' | 'start' | 'end',
  *   touchMobile?: boolean,
  *   tooltipLabel?: string,
+ *   hideContactUs?: boolean,
  *   testId?: string,
  *   signOutTestId?: string,
  * }} props
@@ -68,6 +69,7 @@ export default function UserAccountMenu({
   align = 'end',
   touchMobile = false,
   tooltipLabel = undefined,
+  hideContactUs = false,
   testId = 'account-menu-trigger',
   signOutTestId = 'signout-button',
 }) {
@@ -230,16 +232,18 @@ export default function UserAccountMenu({
           </Link>
         </DropdownMenuItem>
 
-        <DropdownMenuItem asChild>
-          <Link
-            to="/contact"
-            data-qa="account-menu-contact-link"
-            className="flex items-center gap-2 cursor-pointer"
-          >
-            <MessageSquare className="icon-xs" />
-            <span>Contact Us</span>
-          </Link>
-        </DropdownMenuItem>
+        {!hideContactUs && (
+          <DropdownMenuItem asChild>
+            <Link
+              to="/contact"
+              data-qa="account-menu-contact-link"
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <MessageSquare className="icon-xs" />
+              <span>Contact Us</span>
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         {authed && (
           <DropdownMenuItem

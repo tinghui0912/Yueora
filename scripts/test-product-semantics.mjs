@@ -605,9 +605,13 @@ assert(
   addScoreHeader &&
   !addScoreHeader.includes('/imports') &&
   !addScoreHeader.includes('Imports') &&
+  !addScoreCode.includes('label="Back to Repertoire"') &&
+  addScoreCode.includes('data-qa="add-score-workflow-back"') &&
+  /step >= 2 && step <= 4/.test(addScoreCode) &&
+  /Back to Repertoire/.test(addScoreCode) &&
   /navigate\(createdImportId \? `\/imports\/\$\{createdImportId\}` : '\/imports'\)/.test(addScoreCode) &&
   addScoreCode.includes('View import'),
-  'AddScore keeps clean PageHeader without generic Imports link and routes View import directly to createdImportId'
+  'AddScore keeps clean PageHeader without top page BackLink, renders workflow Back below Stepper for steps 2-4, preserves completion actions, and routes View import directly to createdImportId'
 );
 assert(libCode.includes('Start with something you love.') && libCode.includes('Trash is empty') && libCode.includes('LibraryEmptyState'), 'Repertoire genuine empty state preserves contextual Add score CTA and Trash distinction');
 assert(
@@ -742,20 +746,28 @@ assert(
   !helpCode.includes('PublicShell') &&
   helpArticleCode.includes('<HelpCenterShell') &&
   !helpArticleCode.includes('PublicShell') &&
-  contactUsPageCode.includes('<HelpCenterShell') &&
+  contactUsPageCode.includes('<HelpCenterShell showContactCta={false}') &&
   !contactUsPageCode.includes('<AppShell') &&
   !contactUsPageCode.includes('PublicShell') &&
   helpShellCode.includes('<HelpCenterHeader') &&
   helpShellCode.includes('<HelpCenterFooter') &&
   helpShellCode.includes('<main') &&
+  helpShellCode.includes('Still need help?') &&
+  helpShellCode.includes('help-contact-us') &&
+  helpShellCode.includes('to="/contact"') &&
   helpHeaderCode.includes('UserAccountMenu') &&
+  helpHeaderCode.includes('hideContactUs') &&
   helpHeaderCode.includes('/help#help-search') &&
-  helpHeaderCode.includes('to="/contact"') &&
-  helpHeaderCode.includes('Contact Us') &&
+  !helpHeaderCode.includes('help-header-contact-link') &&
+  !helpHeaderCode.includes('to="/contact"') &&
+  !/>Contact Us</.test(helpHeaderCode) &&
   !helpHeaderCode.includes('The Lifecycle') &&
   !helpHeaderCode.includes('Pricing') &&
-  helpFooterCode.includes('to="/contact"') &&
-  helpFooterCode.includes('Contact Us') &&
+  userAccountMenuCode.includes('hideContactUs = false') &&
+  userAccountMenuCode.includes('!hideContactUs') &&
+  !helpFooterCode.includes('help-footer-contact-link') &&
+  !helpFooterCode.includes('to="/contact"') &&
+  !/>Contact Us</.test(helpFooterCode) &&
   helpFooterCode.includes('/legal/privacy') &&
   helpFooterCode.includes('/legal/terms') &&
   !helpFooterCode.includes('/feedback') &&
@@ -763,7 +775,7 @@ assert(
   !helpFooterCode.includes('Bring the music that already matters') &&
   publicShellCode.includes('<PublicHeader') &&
   publicShellCode.includes('<PublicFooter'),
-  'Help Center, HelpArticle, and Contact Us share HelpCenterShell decoupled from PublicShell with unified Contact Us navigation'
+  'Help Center, HelpArticle, and Contact Us share HelpCenterShell decoupled from PublicShell with single shared Still need help? Contact Us CTA'
 );
 
 assert(
@@ -780,9 +792,9 @@ assert(
   !helpCode.includes('getHelpContentTypeMeta') &&
   helpCode.includes('No articles found.') &&
   helpCode.includes('Clear search') &&
-  helpCode.includes('Still need help?') &&
-  helpCode.includes('to="/contact"') &&
-  helpCode.includes('Contact Us') &&
+  !helpCode.includes('help-empty-contact-link') &&
+  !helpCode.includes('Still need help?') &&
+  !helpCode.includes('help-contact-us') &&
   !helpCode.includes('/support/new') &&
   !helpCode.includes('<ContactSupportDialog') &&
   !helpArticleCode.includes('getHelpContentType') &&
@@ -796,7 +808,7 @@ assert(
   !helpArticleCode.includes('help-article-escalation') &&
   helpArticleCode.includes('On this page') &&
   helpArticleCode.includes('Related Articles'),
-  'Help.jsx (Search-first + clean category-grouped link index, zero Topic Cards/FilterTabs/type badges) and HelpArticle.jsx (unified section renderer, session-scoped Was this helpful? without Contact Us CTA) match architecture'
+  'Help.jsx (Search-first + clean category-grouped link index, single shared CTA in HelpCenterShell, zero Topic Cards/FilterTabs/type badges) and HelpArticle.jsx (unified section renderer, session-scoped Was this helpful? without body Contact Us CTA) match architecture'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');

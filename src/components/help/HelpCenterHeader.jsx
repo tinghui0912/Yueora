@@ -8,10 +8,9 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 
 /**
- * HelpCenterHeader — Shared Help Center and Contact Us top navigation.
- * Shows Yueora / Help Center identifier, optional Search Help on subpages,
- * Contact Us for both signed-in and guest visitors across desktop and mobile,
- * and UserAccountMenu or Sign in.
+ * HelpCenterHeader — Shared Help Center top navigation.
+ * Shows Yueora / Help Center identifier, optional Search Help on article subpages,
+ * Back to Yueora, and UserAccountMenu (with Contact Us hidden) or Sign in.
  */
 export default function HelpCenterHeader() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -53,7 +52,7 @@ export default function HelpCenterHeader() {
           </Link>
         </div>
 
-        {/* Right: Search Help entry (on article subpages) + Contact Us (all users) + Back to Yueora / Sign in + Account Menu */}
+        {/* Right: Search Help entry (on article subpages) + Back to Yueora / Sign in + Account Menu */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {showSearchEntry && (
             <Link
@@ -66,14 +65,6 @@ export default function HelpCenterHeader() {
               <span className="hidden sm:inline">Search Help</span>
             </Link>
           )}
-
-          <Link
-            to="/contact"
-            data-qa="help-header-contact-link"
-            className="inline-flex min-h-control-xl md:min-h-control-sm items-center whitespace-nowrap rounded-full px-2 sm:px-2.5 py-1.5 type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-          >
-            Contact Us
-          </Link>
 
           {isAuthenticated ? (
             <>
@@ -90,6 +81,7 @@ export default function HelpCenterHeader() {
                 isAuthenticated={isAuthenticated}
                 logout={logout}
                 touchMobile
+                hideContactUs
                 testId="help-account-trigger"
                 signOutTestId="help-signout-button"
               />

@@ -3619,8 +3619,9 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelpAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
       hasHelpLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
       footerHasManifesto: footerText.includes('Bring the music that already matters'),
-      footerHasLinks: footerText.includes('Contact Us') && footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Send Feedback') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
+      footerHasLinks: !footerText.includes('Contact Us') && footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Send Feedback') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
       hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
+      contactLinkCount: document.querySelectorAll('a[href="/contact"]').length,
       h1,
       searchPlaceholder: searchInput?.getAttribute('placeholder') || '',
       containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
@@ -3648,7 +3649,8 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.hasMarketingHamburger ||
     helpHomeLoggedOut.hasHelpAccountTrigger ||
     !helpHomeLoggedOut.hasHelpLoginLink ||
-    !helpHomeLoggedOut.hasHeaderContactLink ||
+    helpHomeLoggedOut.hasHeaderContactLink ||
+    helpHomeLoggedOut.contactLinkCount !== 1 ||
     helpHomeLoggedOut.footerHasManifesto ||
     !helpHomeLoggedOut.footerHasLinks ||
     helpHomeLoggedOut.h1 !== 'How can we help?' ||
@@ -3772,9 +3774,9 @@ async function verifyPageStructure(client, baseUrl) {
   })()`);
   await new Promise((r) => setTimeout(r, 150));
   const helpEmptyText = await ev(`document.querySelector('[data-qa="help-search-empty"]')?.innerText || ''`);
-  const helpEmptyContactHref = await ev(`document.querySelector('[data-qa="help-empty-contact-link"]')?.getAttribute('href')`);
-  if (!helpEmptyText.includes('No articles found.') || helpEmptyContactHref !== '/contact') {
-    throw new Error(`Help search empty state / Contact Us link check failed: ${helpEmptyText}`);
+  const helpEmptyContactCount = await ev(`document.querySelectorAll('[data-qa="help-empty-contact-link"]').length`);
+  if (!helpEmptyText.includes('No articles found.') || helpEmptyContactCount !== 0) {
+    throw new Error(`Help search empty state check failed: ${helpEmptyText} (${helpEmptyContactCount})`);
   }
   await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
   await new Promise((r) => setTimeout(r, 150));
@@ -3794,7 +3796,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (
     !helpAuthDesktop.hasHelpShell ||
     !helpAuthDesktop.hasAccountTrigger ||
-    !helpAuthDesktop.hasHeaderContactLink ||
+    helpAuthDesktop.hasHeaderContactLink ||
     !helpAuthDesktop.hasOpenYueora ||
     helpAuthDesktop.hasLoginLink
   ) {
@@ -3819,13 +3821,13 @@ async function verifyPageStructure(client, baseUrl) {
   if (
     !helpMenuSubCheck.hasSettingsLink ||
     !helpMenuSubCheck.hasHelpLink ||
-    !helpMenuSubCheck.hasContactLink ||
+    helpMenuSubCheck.hasContactLink ||
     helpMenuSubCheck.hasSubTrigger ||
     helpMenuSubCheck.hasSubLink ||
     acctMenuText.includes('Your plan') ||
     acctMenuText.includes('Help & Support') ||
     !acctMenuText.includes('Help Center') ||
-    !acctMenuText.includes('Contact Us') ||
+    acctMenuText.includes('Contact Us') ||
     !acctMenuText.includes('Sign out')
   ) {
     throw new Error(`HelpCenter UserAccountMenu flat links check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
@@ -4772,6 +4774,8 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && text.includes('Was this helpful?'),
       hasHelpfulBtns: Boolean(document.querySelector('[data-qa="help-feedback-yes"]')) && Boolean(document.querySelector('[data-qa="help-feedback-no"]')),
       hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-contact"]')) || Boolean(document.querySelector('[data-qa="help-article-escalation"]')),
+      hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
+      totalContactLinks: document.querySelectorAll('a[href="/contact"]').length,
       hasProblem: Boolean(document.getElementById('section-problem')),
       hasCauses: Boolean(document.getElementById('section-possible-causes')),
       hasFixes: Boolean(document.getElementById('section-how-to-fix-it')),
@@ -4789,6 +4793,8 @@ async function verifyPageStructure(client, baseUrl) {
     !tsDetail.hasHelpfulSection ||
     !tsDetail.hasHelpfulBtns ||
     tsDetail.hasArticleContactBtn ||
+    !tsDetail.hasSharedContactCta ||
+    tsDetail.totalContactLinks !== 1 ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
     !tsDetail.hasFixes ||
@@ -4844,6 +4850,8 @@ async function verifyPageStructure(client, baseUrl) {
       hasSendFeedbackText: pageText.includes('Send feedback'),
       hasContactSupportText: pageText.includes('Contact Support'),
       hasContactUsInBody: pageText.includes('Contact Us'),
+      hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
+      totalContactLinks: document.querySelectorAll('a[href="/contact"]').length,
     };
   })()`);
   if (
@@ -4855,7 +4863,9 @@ async function verifyPageStructure(client, baseUrl) {
     guideDetail.contactBtnCount !== 0 ||
     guideDetail.hasSendFeedbackText ||
     guideDetail.hasContactSupportText ||
-    guideDetail.hasContactUsInBody
+    guideDetail.hasContactUsInBody ||
+    !guideDetail.hasSharedContactCta ||
+    guideDetail.totalContactLinks !== 1
   ) {
     throw new Error(`Unified HelpArticle detail check failed on add-first-score: ${JSON.stringify(guideDetail)}`);
   }
@@ -5835,7 +5845,8 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
       const emailVal = document.querySelector('#contact-email')?.value || '';
       const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
-      return noOverflow && hasForm && hasContactHdr && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
+      const hasContactCta = Boolean(document.querySelector('[data-qa="help-contact-us"]'));
+      return noOverflow && hasForm && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
     if (!check) throw new Error(`${target.name} missing unified Contact Us form, email prefill, mobile overflow, or header link`);
     assertionDescription = `${target.name} renders unified Contact Us form inside HelpCenterShell cleanly`;
@@ -5936,13 +5947,39 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     }
     assertionDescription = 'Displays two-factor authentication management view';
   } else if (target.name === 'add-score-camera') {
-    const check = await ev(`document.body.innerText.includes('Capture') || document.body.innerText.includes('camera') || document.body.innerText.includes('photo')`);
-    if (!check) throw new Error('add-score-camera missing capture score page state');
-    assertionDescription = 'Displays camera score capture interface';
+    const check = await ev(`(() => {
+      const text = document.body.innerText || '';
+      const backBtn = document.querySelector('[data-qa="add-score-workflow-back"]');
+      const stepper = document.querySelector('nav[aria-label="Step progress"]');
+      const topBackToRep = Array.from(document.querySelectorAll('a, button')).some((el) => el.textContent?.trim() === 'Back to Repertoire');
+      const belowStepper = Boolean(stepper && backBtn && (stepper.compareDocumentPosition(backBtn) & Node.DOCUMENT_POSITION_FOLLOWING));
+      const noBottomBack = Array.from(document.querySelectorAll('button')).filter((el) => el.textContent?.trim() === 'Back').length <= 1;
+      return (text.includes('Capture') || text.includes('camera') || text.includes('photo')) && Boolean(backBtn) && belowStepper && !topBackToRep && noBottomBack;
+    })()`);
+    if (!check) throw new Error('add-score-camera missing workflow Back below Stepper or still has top Back to Repertoire / duplicate Back');
+    await ev(`document.querySelector('[data-qa="add-score-workflow-back"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const step1Check = await ev(`(() => {
+      const noWorkflowBack = !document.querySelector('[data-qa="add-score-workflow-back"]');
+      const text = document.body.innerText || '';
+      const isStep1 = text.includes('How would you like to add it?') || text.includes('Monthly imports');
+      return noWorkflowBack && isStep1;
+    })()`);
+    if (!step1Check) throw new Error('add-score-camera clicking workflow Back did not return cleanly to Step 1 without Back button');
+    await ev(`Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Take photos'))?.click()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const backToStep2 = await ev(`Boolean(document.querySelector('[data-qa="add-score-workflow-back"]'))`);
+    if (!backToStep2) throw new Error('add-score-camera failed to re-enter Step 2 after clicking Camera source');
+    assertionDescription = 'Displays camera score capture interface with workflow Back below Stepper returning cleanly to Step 1';
   } else if (target.name === 'add-score-musicxml') {
-    const check = await ev(`document.body.innerText.includes('MusicXML') || document.body.innerText.includes('Digital score')`);
-    if (!check) throw new Error('add-score-musicxml missing MusicXML verification state');
-    assertionDescription = 'Displays MusicXML digital score verification state';
+    const check = await ev(`(() => {
+      const text = document.body.innerText || '';
+      const backBtn = document.querySelector('[data-qa="add-score-workflow-back"]');
+      const topBackToRep = Array.from(document.querySelectorAll('a, button')).some((el) => el.textContent?.trim() === 'Back to Repertoire');
+      return (text.includes('MusicXML') || text.includes('Digital score')) && Boolean(backBtn) && !topBackToRep;
+    })()`);
+    if (!check) throw new Error('add-score-musicxml missing MusicXML verification state or workflow Back');
+    assertionDescription = 'Displays MusicXML digital score verification state with workflow Back below Stepper';
   } else if (target.name === 'score-card-focus') {
     const check = await ev(`(() => {
       const link = document.querySelector('[data-qa="score-card-link"]');
