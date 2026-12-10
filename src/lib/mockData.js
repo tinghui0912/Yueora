@@ -469,6 +469,8 @@ export const helpArticles = [
     title: 'Which file formats are supported?',
     updated: 'Dec 2, 2026',
     excerpt: 'PDF, PNG/JPG images, camera photos, and MusicXML (.musicxml, .xml, .mxl) up to 50 MB.',
+    shortAnswer:
+      'Yueora accepts PDF (.pdf), PNG and JPG/JPEG image scans (.png, .jpg, .jpeg), live camera photos, and digital MusicXML files (.musicxml, .xml, .mxl) under 50 MB each. MusicXML imports directly into interactive notation, while PDFs and images run optical recognition in Imports.',
     keywords: ['formats', 'file size', '50 mb', 'pdf', 'png', 'jpg', 'jpeg', 'musicxml', 'xml', 'mxl'],
     body: [
       'Yueora accepts PDF (.pdf), PNG and JPG/JPEG image scans (.png, .jpg, .jpeg), live camera photos, and digital MusicXML files (.musicxml, .xml, .mxl). Each file must be non-empty and under 50 MB.',
@@ -919,6 +921,8 @@ export const helpArticles = [
     title: 'Free, Plus, and Pro plan limits and upgrades',
     updated: 'Nov 11, 2026',
     excerpt: 'Compare score caps, monthly import allowances, storage quotas, and sharing.',
+    shortAnswer:
+      'Free includes 5 scores, 10 imports per month, and 500 MB storage. Plus ($3/month or $30/year) expands capacity to 30 scores, 50 monthly imports, 3 GB storage, edit sharing, and Progress & insights; Pro ($6/month or $60/year) offers unlimited scores and imports, 10 GB storage, and recording downloads.',
     keywords: ['plans', 'pricing', 'free', 'plus', 'pro', 'limits', 'storage', 'quota'],
     body: [
       'Free includes 5 scores, 10 imports per month, 500 MB storage, view-only sharing, and acoustic practice sessions.',

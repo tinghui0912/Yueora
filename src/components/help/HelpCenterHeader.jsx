@@ -34,7 +34,12 @@ export default function HelpCenterHeader() {
             data-qa="help-header-brand-link"
             className="inline-flex min-h-control-xl md:min-h-control-md shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
-            <Logo variant="full" size="md" />
+            <span className="sm:hidden">
+              <Logo variant="mark" size="md" />
+            </span>
+            <span className="hidden sm:inline">
+              <Logo variant="full" size="md" />
+            </span>
           </Link>
           <span className="type-body-small text-ink-tertiary select-none" aria-hidden="true">
             /

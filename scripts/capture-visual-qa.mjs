@@ -275,7 +275,11 @@ const TARGETS = [
   { name: 'help-768', category: 'Public', path: '/help', w: 768, h: 900 },
   { name: 'help-390', category: 'Public', path: '/help', w: 390, h: 844 },
   { name: 'help-320', category: 'Public', path: '/help', w: 320, h: 568 },
-  { name: 'help-article-1440', category: 'Public', path: '/help/change-plan', w: 1440, h: 900 },
+  { name: 'help-search-results', category: 'Interaction', path: '/help', w: 1440, h: 900, isInteraction: 'help-search-results' },
+  { name: 'help-search-empty', category: 'Interaction', path: '/help', w: 1440, h: 900, isInteraction: 'help-search-empty' },
+  { name: 'help-article-1440', category: 'Public', path: '/help/recognition-failure', w: 1440, h: 900 },
+  { name: 'help-article-guide-1440', category: 'Public', path: '/help/add-first-score', w: 1440, h: 900 },
+  { name: 'help-article-faq-1440', category: 'Public', path: '/help/supported-formats', w: 1440, h: 900 },
   { name: 'help-article-390', category: 'Public', path: '/help/change-plan', w: 390, h: 844 },
   { name: 'help-article-320', category: 'Public', path: '/help/recognition-failure', w: 320, h: 568 },
   { name: 'login-desktop', category: 'Public', path: '/login', w: 1440, h: 900 },
@@ -3597,13 +3601,14 @@ async function verifyPageStructure(client, baseUrl) {
   await navigateAndWait(`${baseUrl}/help`);
   const helpHomeLoggedOut = await ev(`(() => {
     const h1 = document.querySelector('h1')?.textContent?.trim();
-    const pageContainer = document.querySelector('[data-qa="help-center-page"]');
-    const popularLinks = Array.from(document.querySelectorAll('[data-qa="help-popular-link"]'));
+    const pageContainer = document.querySelector('[data-qa="help-all-articles"]');
+    const searchInput = document.querySelector('#help-search-input');
     const topicCards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
-    const cardTop0 = topicCards[0] ? Math.round(topicCards[0].getBoundingClientRect().top) : 0;
-    const firstRowCols = topicCards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - cardTop0) < 15).length;
+    const directoryGroups = Array.from(document.querySelectorAll('[data-qa="help-article-group"]'));
+    const directoryLinks = Array.from(document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]'));
     const headerText = document.querySelector('[data-qa="help-center-header"]')?.innerText || '';
     const footerText = document.querySelector('[data-qa="help-center-footer"]')?.innerText || '';
+    const bodyText = document.body?.innerText || '';
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
       hasHelpHeader: Boolean(document.querySelector('[data-qa="help-center-header"]')),
@@ -3618,20 +3623,16 @@ async function verifyPageStructure(client, baseUrl) {
       footerHasManifesto: footerText.includes('Bring the music that already matters'),
       footerHasLinks: footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
       h1,
+      searchPlaceholder: searchInput?.getAttribute('placeholder') || '',
       containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
-      popularCount: popularLinks.length,
-      topicCards: topicCards.map((c) => ({
-        topic: c.getAttribute('data-topic'),
-        countText: c.querySelector('[data-qa="help-topic-card-count"]')?.textContent?.trim() || '',
-      })),
-      firstRowCols,
+      hasPopularSection: Boolean(document.querySelector('[data-qa="help-popular-questions"]')) || bodyText.includes('Popular Questions'),
+      topicCardCount: topicCards.length,
+      hasBrowseByTopicCopy: bodyText.includes('Browse by Topic'),
+      groupCount: directoryGroups.length,
+      directoryCount: directoryLinks.length,
       hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-support"]')),
     };
   })()`);
-  const totalCardArticles = helpHomeLoggedOut.topicCards.reduce(
-    (sum, item) => sum + (parseInt(item.countText, 10) || 0),
-    0
-  );
   if (
     !helpHomeLoggedOut.hasHelpShell ||
     !helpHomeLoggedOut.hasHelpHeader ||
@@ -3645,12 +3646,14 @@ async function verifyPageStructure(client, baseUrl) {
     !helpHomeLoggedOut.hasHelpLoginLink ||
     helpHomeLoggedOut.footerHasManifesto ||
     !helpHomeLoggedOut.footerHasLinks ||
-    helpHomeLoggedOut.h1 !== 'Help Center' ||
+    helpHomeLoggedOut.h1 !== 'How can we help?' ||
+    helpHomeLoggedOut.searchPlaceholder !== 'Search for a question or problem...' ||
     helpHomeLoggedOut.containerWidth < 900 ||
-    helpHomeLoggedOut.popularCount !== 5 ||
-    helpHomeLoggedOut.topicCards.length !== 7 ||
-    helpHomeLoggedOut.firstRowCols !== 3 ||
-    totalCardArticles !== 40 ||
+    helpHomeLoggedOut.hasPopularSection ||
+    helpHomeLoggedOut.topicCardCount !== 0 ||
+    helpHomeLoggedOut.hasBrowseByTopicCopy ||
+    helpHomeLoggedOut.groupCount !== 7 ||
+    helpHomeLoggedOut.directoryCount !== 40 ||
     !helpHomeLoggedOut.hasContactBtn
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
@@ -3701,27 +3704,28 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Anonymous Feedback ?fixture=ready submission did not render confirmation card');
   }
 
-  await navigateAndWait(`${baseUrl}/help`);
-
-  // Click Topic Card ("Troubleshooting") -> navigates cleanly via ?topic= and supports All topics return
-  await ev(`document.querySelector('[data-qa="help-topic-card"][data-topic="Troubleshooting"] a')?.click()`);
-  await new Promise((r) => setTimeout(r, 250));
-  const tsTopicState = await ev(`({
-    search: window.location.search,
-    heading: document.querySelector('#help-selected-topic-heading')?.textContent?.trim(),
-    articles: Array.from(document.querySelectorAll('[data-qa="help-topic-articles"] [data-qa="help-article-link"]')).map((a) => a.innerText),
-    hasAllTopicsBack: Boolean(document.querySelector('[data-qa="help-back-all-topics"]')),
+  // Verify in-place FilterTabs narrowing without Topic navigation AND legacy ?topic= redirect compatibility
+  await navigateAndWait(`${baseUrl}/help?topic=Troubleshooting`);
+  await new Promise((r) => setTimeout(r, 200));
+  const legacyTopicState = await ev(`({
+    href: window.location.pathname + window.location.search,
+    activeCategory: document.querySelector('[data-qa="help-filter-category"][data-active="true"]')?.getAttribute('data-category'),
+    groupCount: document.querySelectorAll('[data-qa="help-article-group"]').length,
+    articleCount: document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]').length,
   })`);
   if (
-    !tsTopicState.search.includes('Troubleshooting') ||
-    tsTopicState.heading !== 'Troubleshooting' ||
-    tsTopicState.articles.length < 4 ||
-    !tsTopicState.hasAllTopicsBack
+    legacyTopicState.href !== '/help' ||
+    legacyTopicState.activeCategory !== 'Troubleshooting' ||
+    legacyTopicState.groupCount !== 1 ||
+    legacyTopicState.articleCount < 4
   ) {
-    throw new Error(`Help Troubleshooting topic drilldown check failed: ${JSON.stringify(tsTopicState)}`);
+    throw new Error(`Legacy /help?topic=Troubleshooting redirect/in-place filter check failed: ${JSON.stringify(legacyTopicState)}`);
   }
-  await ev(`document.querySelector('[data-qa="help-back-all-topics"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 200));
+  await ev(`document.querySelector('[data-qa="help-filter-all"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 150));
+  if ((await ev(`document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]').length`)) !== 40) {
+    throw new Error('Help All articles filter tab failed to restore full 40-article directory');
+  }
 
   // Test global search across categories/types using body/file-size keyword ("50 MB") + empty state recovery
   await ev(`(() => {
@@ -3747,13 +3751,13 @@ async function verifyPageStructure(client, baseUrl) {
   })()`);
   await new Promise((r) => setTimeout(r, 150));
   const helpEmptyText = await ev(`document.querySelector('[data-qa="help-search-empty"]')?.innerText || ''`);
-  if (!helpEmptyText.includes('No articles found') || !helpEmptyText.includes('Try different keywords or browse topics below.')) {
+  if (!helpEmptyText.includes('No articles found') || !helpEmptyText.includes('Try different keywords or clear your search to browse all articles.')) {
     throw new Error(`Help search empty state check failed: ${helpEmptyText}`);
   }
   await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
   await new Promise((r) => setTimeout(r, 150));
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-topic-grid"]'))`))) {
-    throw new Error('Help clear search button failed to restore Popular Questions & 7 Topic Cards');
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-all-articles-list"]')) && !document.querySelector('[data-qa="help-popular-questions"]')`))) {
+    throw new Error('Help clear search button failed to restore All Help Articles cleanly');
   }
 
   // Test authenticated UserAccountMenu inside HelpCenterHeader (/help?demo=true) + Sign out
@@ -3969,10 +3973,13 @@ async function verifyPageStructure(client, baseUrl) {
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
   const tsDetail = await ev(`(() => {
     const pageEl = document.querySelector('[data-qa="help-article-page"]');
+    const breadcrumbLinks = Array.from(document.querySelectorAll('[data-qa="help-article-breadcrumb"] a')).map((a) => a.getAttribute('href'));
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
       articleWidth: pageEl ? Math.round(pageEl.getBoundingClientRect().width) : 0,
       hasHeaderSearchLink: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      breadcrumbLinks,
+      hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
       typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
       hasProblem: Boolean(document.querySelector('[data-qa="help-ts-problem"]')),
       hasCauses: Boolean(document.querySelector('[data-qa="help-ts-causes"]')),
@@ -3984,6 +3991,9 @@ async function verifyPageStructure(client, baseUrl) {
     !tsDetail.hasHelpShell ||
     tsDetail.articleWidth > 760 ||
     !tsDetail.hasHeaderSearchLink ||
+    tsDetail.breadcrumbLinks.length !== 1 ||
+    tsDetail.breadcrumbLinks[0] !== '/help' ||
+    !tsDetail.hasToc ||
     tsDetail.typeBadge !== 'Troubleshooting' ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
@@ -4014,6 +4024,11 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`Search Help header entry navigation/focus failed: ${JSON.stringify(searchJump)}`);
   }
 
+  await navigateAndWait(`${baseUrl}/help/supported-formats`);
+  if (await ev(`Boolean(document.querySelector('[data-qa="help-article-toc"]'))`)) {
+    throw new Error('Short FAQ HelpArticle (/help/supported-formats) must NOT render long-guide Table of Contents');
+  }
+
   await navigateAndWait(`${baseUrl}/help/add-first-score`);
   const guideDetail = await ev(`(() => ({
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
@@ -4040,7 +4055,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (!(await ev(`window.location.pathname === '/feedback' && Boolean(document.querySelector('[data-qa="feedback-source-context"]'))`))) {
     throw new Error('HelpArticle -> Send feedback did not auto-attach sourceUrl & pageTitle onto /feedback');
   }
-  console.log('  ✓ HelpCenterShell Independence, 7 Topic Cards, ContactSupportDialog Native Validation, Search Entry, Auth UserAccountMenu & AppShell Help menu verified.');
+  console.log('  ✓ Search-first / Question-first / Answer-first Help Center, Quick Answers, Direct Directory, Legacy ?topic Redirect, Auth UserAccountMenu & Article pages verified.');
 
   // 4. Mobile Navigation & Header Feature Reachability (390px)
   await S('Emulation.setDeviceMetricsOverride', {
@@ -4204,18 +4219,16 @@ async function verifyPageStructure(client, baseUrl) {
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')),
     hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
-    firstRowCols: (() => {
-      const cards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
-      const t0 = cards[0] ? Math.round(cards[0].getBoundingClientRect().top) : 0;
-      return cards.filter((c) => Math.abs(Math.round(c.getBoundingClientRect().top) - t0) < 15).length;
-    })(),
+    hasAllArticlesList: Boolean(document.querySelector('[data-qa="help-all-articles-list"]')),
+    topicCardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
   })`);
   if (
     mobHelpNav.path !== '/help' ||
     !mobHelpNav.hasHelpShell ||
     mobHelpNav.hasMarketingHamburger ||
     !mobHelpNav.hasLoginLink ||
-    mobHelpNav.firstRowCols !== 1
+    !mobHelpNav.hasAllArticlesList ||
+    mobHelpNav.topicCardCount !== 0
   ) {
     throw new Error(`PublicMobileMenu -> HelpCenterShell navigation check failed: ${JSON.stringify(mobHelpNav)}`);
   }
@@ -4238,9 +4251,9 @@ async function verifyPageStructure(client, baseUrl) {
   const help320 = await ev(`({
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
-    cardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
+    articleCount: document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]').length,
   })`);
-  if (help320.overflow || !help320.hasHelpShell || help320.cardCount !== 7) {
+  if (help320.overflow || !help320.hasHelpShell || help320.articleCount !== 40) {
     throw new Error(`320px Help Center check failed: ${JSON.stringify(help320)}`);
   }
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
@@ -4690,6 +4703,32 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         throw new Error(`sidebar-free-plan state mismatch: ${JSON.stringify(freeCheck)}`);
       }
       assertionDescription = 'Free Plan Sidebar subscription area ("Free plan" + "Explore plans") captured';
+    } else if (target.isInteraction === 'help-search-results') {
+      await ev(`(() => {
+        const input = document.querySelector('#help-search-input');
+        if (!input) return;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '50 MB');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await new Promise((r) => setTimeout(r, 150));
+      if (!(await ev(`document.querySelectorAll('[data-qa="help-search-results"] [data-qa="help-article-link"]').length >= 2`))) {
+        throw new Error('help-search-results failed to render matching articles');
+      }
+      assertionDescription = 'Help Center Search-first results view rendered direct article links';
+    } else if (target.isInteraction === 'help-search-empty') {
+      await ev(`(() => {
+        const input = document.querySelector('#help-search-input');
+        if (!input) return;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, 'zzznonexistentquery');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await new Promise((r) => setTimeout(r, 150));
+      if (!(await ev(`Boolean(document.querySelector('[data-qa="help-search-empty"]'))`))) {
+        throw new Error('help-search-empty failed to render empty state');
+      }
+      assertionDescription = 'Help Center Search empty state ("No articles found") captured';
     } else if (target.isInteraction === 'plans-change-confirm') {
       await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
       for (let i = 0; i < 20; i++) {
@@ -4856,7 +4895,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error(`${target.name} missing plan card, usage bars, or /plans entry link`);
     assertionDescription = 'Displays Subscription settings with plan card, usage limits, and direct entry to /plans';
   } else if (target.name === 'plans-free' || target.name === 'plans-plus' || target.name === 'plans-pro' || target.name === 'plans-cancelling' || target.name === 'plans-mobile') {
+    for (let i = 0; i < 40; i++) {
+      if (await ev(`Boolean(document.querySelector('[data-qa="plans-catalog-grid"]'))`)) break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
     const check = await ev(`(() => {
+      const targetName = ${JSON.stringify(target.name)};
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
       const noCurrentSummary = !document.querySelector('[data-qa="plans-current-summary"]');
       const noBillingButton = !document.querySelector('[data-qa="plans-to-billing-link"]');
@@ -4865,14 +4909,14 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const grid = document.querySelector('[data-qa="plans-catalog-grid"]');
       const page = document.querySelector('[data-qa="plans-page"]');
       const wideMatch = Boolean(page && page.className.includes('max-w-page-wide'));
-      const transitionCheck = target.name === 'plans-pro'
+      const transitionCheck = targetName === 'plans-pro'
         ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
            document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Switch to Plus' &&
            document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Current plan')
-        : target.name === 'plans-plus'
+        : targetName === 'plans-plus'
           ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
              document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro')
-          : target.name === 'plans-free'
+          : targetName === 'plans-free'
             ? (document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Upgrade to Plus' &&
                document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro')
             : true;

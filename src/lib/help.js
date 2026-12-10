@@ -1,5 +1,5 @@
 /**
- * Help Center taxonomy, content-type metadata, curated Popular Questions,
+ * Help Center taxonomy, content-type metadata, grouped article directory,
  * and multi-field client-side search utilities.
  *
  * Guides first -> FAQ as support -> Troubleshooting for issue resolution.
@@ -33,14 +33,6 @@ export const HELP_TOPIC_DESCRIPTIONS = {
   Troubleshooting: 'Diagnose scan failures, file uploads, audio/MIDI, and links.',
 };
 
-export const HELP_POPULAR_QUESTIONS = [
-  { slug: 'add-first-score', question: 'How do I add my first score?' },
-  { slug: 'supported-formats', question: 'Which file formats are supported?' },
-  { slug: 'recognition-failure', question: 'Why did my score recognition fail?' },
-  { slug: 'practice-setup', question: 'How do I start a practice session?' },
-  { slug: 'saving-a-performance', question: 'How can I preserve a performance?' },
-];
-
 export function getHelpContentType(article) {
   const candidate = article?.type;
   return HELP_CONTENT_TYPES[candidate] ? candidate : 'guide';
@@ -66,40 +58,18 @@ export function getPopulatedHelpCategories(categories = [], articles = []) {
   return (categories || []).filter((c) => populated.has(c));
 }
 
-export function getTopicCardsData(categories = [], articles = []) {
-  const counts = new Map();
-  for (const a of articles || []) {
-    if (!a?.category) continue;
-    counts.set(a.category, (counts.get(a.category) || 0) + 1);
-  }
-  return (categories || [])
-    .filter((topic) => (counts.get(topic) || 0) > 0)
-    .map((topic) => ({
-      topic,
-      description: HELP_TOPIC_DESCRIPTIONS[topic] || '',
-      count: counts.get(topic) || 0,
-    }));
-}
-
 export function getTopicArticles(articles = [], topic) {
   return sortHelpArticlesForBrowsing(
     (articles || []).filter((a) => a && a.category === topic)
   );
 }
 
-export function getPopularQuestions(articles = []) {
-  const bySlug = new Map((articles || []).filter(Boolean).map((a) => [a.slug, a]));
-  return HELP_POPULAR_QUESTIONS
-    .map((entry) => {
-      const article = bySlug.get(entry.slug);
-      if (!article) return null;
-      return {
-        ...entry,
-        article,
-        type: getHelpContentType(article),
-      };
-    })
-    .filter(Boolean);
+export function getHelpArticleGroups(categories = [], articles = []) {
+  return getPopulatedHelpCategories(categories, articles).map((category) => ({
+    category,
+    description: HELP_TOPIC_DESCRIPTIONS[category] || '',
+    articles: getTopicArticles(articles, category),
+  }));
 }
 
 function stepText(item) {
@@ -112,10 +82,12 @@ function buildSearchFields(article) {
   const typeMeta = getHelpContentTypeMeta(article);
   const title = String(article?.title || '').toLowerCase();
   const excerpt = String(article?.excerpt || '').toLowerCase();
+  const shortAnswer = String(article?.shortAnswer || '').toLowerCase();
   const category = String(article?.category || '').toLowerCase();
   const keywords = (article?.keywords || []).join(' ').toLowerCase();
   const typeText = `${typeMeta.id} ${typeMeta.label}`.toLowerCase();
   const detailParts = [
+    shortAnswer,
     ...(article?.body || []),
     ...(article?.prerequisites || []),
     ...(article?.steps || []).map(stepText),

@@ -26,10 +26,9 @@ import {
   HELP_CONTENT_TYPES,
   HELP_TOPIC_DESCRIPTIONS,
   getHelpContentType,
-  getPopularQuestions,
+  getHelpArticleGroups,
   getPopulatedHelpCategories,
   getTopicArticles,
-  getTopicCardsData,
   searchHelpArticles,
 } from '../src/lib/help.js';
 import {
@@ -229,11 +228,12 @@ const reviewCode = fs.readFileSync('src/pages/RecognitionReview.jsx', 'utf8');
 assert(settingsCode.includes('<NavLink') && !settingsCode.includes('SegmentedControl'), 'Settings keeps route NavLink navigation outside SegmentedControl');
 assert(importsCode.includes('<FilterTabs') && !importsCode.includes('SegmentedControl'), 'Imports retains FilterTabs independently');
 assert(
-  helpCode.includes('getTopicCardsData') &&
-  helpCode.includes('StretchedSurfaceLink') &&
-  helpCode.includes('size="standard"') &&
+  helpCode.includes('FilterTabs') &&
+  !helpCode.includes('getTopicCardsData') &&
+  !helpCode.includes('StretchedSurfaceLink') &&
+  helpCode.includes('size="full"') &&
   !helpCode.includes('SegmentedControl'),
-  'Help Center uses standard AppPage width and 7 independent Topic Cards instead of FilterTabs or SegmentedControl'
+  'Help Center uses full-bleed band layout and in-place FilterTabs instead of Topic Cards or SegmentedControl'
 );
 assert(notifCode.includes('<FilterTabs') && !notifCode.includes('SegmentedControl'), 'Notifications retains FilterTabs independently');
 assert(reviewCode.includes('<Tabs') && !reviewCode.includes('SegmentedControl'), 'RecognitionReview keeps Radix Tabs mobile view toggle');
@@ -734,12 +734,10 @@ assert(
   'Help Center follows Guides-first proportion with focused FAQs as supporting content'
 );
 
-const popular = getPopularQuestions(helpArticles);
 assert(
-  popular.length >= 3 &&
-  popular.length <= 5 &&
-  popular.every((q) => Boolean(q.article) && slugSet.has(q.slug)),
-  'Curated Popular Questions exposes 3-5 real, non-fabricated article links across key user journeys'
+  helpArticles.length === 40 &&
+  helpCategories.length === 7,
+  'Help Center inventory maintains all 40 articles across 7 categories cleanly'
 );
 
 const importsSorted = getTopicArticles(helpArticles, 'Imports & Recognition');
@@ -782,14 +780,14 @@ const publicFooterCode = fs.readFileSync('src/components/public/PublicFooter.jsx
 const userAccountMenuCode = fs.readFileSync('src/components/app-shell/UserAccountMenu.jsx', 'utf8');
 const searchPaletteCode = fs.readFileSync('src/components/app-shell/SearchPalette.jsx', 'utf8');
 
-const topicCards = getTopicCardsData(helpCategories, helpArticles);
-const summedCounts = topicCards.reduce((sum, c) => sum + c.count, 0);
+const articleGroups = getHelpArticleGroups(helpCategories, helpArticles);
+const groupedCount = articleGroups.reduce((sum, g) => sum + g.articles.length, 0);
 assert(
-  topicCards.length === 7 &&
-  topicCards.every((c) => Boolean(c.description) && HELP_TOPIC_DESCRIPTIONS[c.topic] === c.description && c.count > 0) &&
-  summedCounts === helpArticles.length &&
+  articleGroups.length === 7 &&
+  articleGroups.every((g) => Boolean(HELP_TOPIC_DESCRIPTIONS[g.category]) && g.articles.length > 0) &&
+  groupedCount === helpArticles.length &&
   helpArticles.length === 40,
-  'Topic Cards compute accurate dynamic article counts across all 7 topics totaling all 40 Help articles'
+  'All Help Articles directory groups all 40 articles across 7 internal categories cleanly'
 );
 
 assert(
@@ -815,19 +813,24 @@ assert(
 );
 
 assert(
-  helpCode.includes('Help Center') &&
+  helpCode.includes('How can we help?') &&
   helpCode.includes('id="help-search"') &&
-  helpCode.includes('Popular Questions') &&
-  helpCode.includes('Browse by Topic') &&
+  helpCode.includes('Search for a question or problem...') &&
+  !helpCode.includes('Popular Questions') &&
+  !helpCode.includes('HelpQuickAnswers') &&
+  helpCode.includes('All Help Articles') &&
+  helpCode.includes('All articles') &&
+  !helpCode.includes('Browse by Topic') &&
+  !helpCode.includes('help-topic-card') &&
   helpCode.includes('No articles found') &&
-  helpCode.includes('Try different keywords or browse topics below.') &&
-  helpCode.includes("Can&apos;t find what you&apos;re looking for?") &&
-  helpCode.includes('Our support team is here to help.') &&
+  helpCode.includes('Try different keywords or clear your search to browse all articles.') &&
+  helpCode.includes('Still need help?') &&
+  helpCode.includes("Can&apos;t find what you&apos;re looking for? Our support team is here to help.") &&
   helpCode.includes('/support/new') &&
-  helpCode.includes('/feedback') &&
-  helpCode.includes('All topics') &&
   !helpCode.includes('<ContactSupportDialog') &&
   helpArticleCode.includes('size="form"') &&
+  !helpArticleCode.includes('/help?topic=') &&
+  helpArticleCode.includes('On this page') &&
   helpArticleCode.includes('Related articles') &&
   helpArticleCode.includes('Was this helpful?') &&
   helpArticleCode.includes('Found an error in this article?') &&
@@ -841,7 +844,7 @@ assert(
   !helpArticleCode.includes('<ContactSupportDialog') &&
   (helpArticleCode.match(/Contact Support/g) || []).length === 1 &&
   helpArticleCode.includes('noted for this session'),
-  'Help.jsx and HelpArticle.jsx separate Help, anonymous article feedback, and a single Support Ticket CTA without ContactSupportDialog or Report a problem'
+  'Help.jsx (Search-first / Question-first / Answer-first without Topic Cards) and HelpArticle.jsx (direct /help breadcrumb, long-guide ToC, distinct Feedback vs single Contact Support) match Phase 6 IA'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
