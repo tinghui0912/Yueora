@@ -73,7 +73,7 @@ const pricingFaqs = [
   },
   {
     q: 'Are refunds available?',
-    a: 'Refund eligibility depends on final commercial policy and billing region. When server billing is active, you can submit a Refund request with your invoice details via Support (/support/new).',
+    a: 'Refund eligibility depends on final commercial policy and billing region. When server billing is active, you can reach out with your invoice details via Contact Us (/contact).',
   },
 ];
 

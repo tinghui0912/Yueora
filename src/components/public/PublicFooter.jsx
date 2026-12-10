@@ -93,20 +93,11 @@ export default function PublicFooter() {
                 </li>
                 <li>
                   <Link
-                    to="/support/new"
-                    data-qa="public-footer-support-link"
+                    to="/contact"
+                    data-qa="public-footer-contact-link"
                     className="hover:text-ink-primary transition-colors"
                   >
-                    Contact Support
-                  </Link>
-                </li>
-                <li>
-                  <Link
-                    to="/feedback"
-                    data-qa="public-footer-feedback-link"
-                    className="hover:text-ink-primary transition-colors"
-                  >
-                    Send Feedback
+                    Contact Us
                   </Link>
                 </li>
               </ul>

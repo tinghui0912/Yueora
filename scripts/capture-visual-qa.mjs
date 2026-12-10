@@ -320,14 +320,9 @@ const TARGETS = [
   { name: 'pricing-mobile', category: 'Public', path: '/pricing', w: 390, h: 844 },
   { name: 'settings-billing', category: 'DEV Demo', path: '/settings/billing?demo=true', w: 1440, h: 900 },
   { name: 'settings-billing-sample', category: 'DEV Demo', path: '/settings/billing?fixture=sample&demo=true', w: 1440, h: 900 },
-  { name: 'feedback-guest', category: 'Public', path: '/feedback', w: 1440, h: 900 },
-  { name: 'feedback-auth', category: 'DEV Demo', path: '/feedback?demo=true&sourceUrl=%2Fhelp%2Fadd-first-score&pageTitle=Add%20your%20first%20score', w: 1440, h: 900 },
-  { name: 'support-gate-guest', category: 'Public', path: '/support/new', w: 1440, h: 900 },
-  { name: 'support-access-guest', category: 'Public', path: '/support/access', w: 1440, h: 900 },
-  { name: 'support-new', category: 'DEV Demo', path: '/support/new?demo=true', w: 1440, h: 900 },
-  { name: 'support-requests', category: 'DEV Demo', path: '/support/requests?fixture=sample&demo=true', w: 1440, h: 900 },
-  { name: 'support-request-detail', category: 'DEV Demo', path: '/support/requests/SUP-1041?fixture=sample&demo=true', w: 1440, h: 900 },
-  { name: 'support-mobile', category: 'DEV Demo', path: '/support/new?demo=true', w: 390, h: 844 },
+  { name: 'contact-guest', category: 'Public', path: '/contact', w: 1440, h: 900 },
+  { name: 'contact-auth', category: 'DEV Demo', path: '/contact?demo=true&sourceUrl=%2Fhelp%2Fadd-first-score&pageTitle=Add%20your%20first%20score', w: 1440, h: 900 },
+  { name: 'contact-mobile', category: 'Public', path: '/contact', w: 390, h: 844 },
   { name: 'settings-preferences', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 1440, h: 900 },
   { name: 'settings-privacy', category: 'DEV Demo', path: '/settings/privacy?demo=true', w: 1440, h: 900 },
   { name: 'mfa-manage', category: 'DEV Demo', path: '/mfa?demo=true&manage=true', w: 1440, h: 900 },
@@ -359,7 +354,6 @@ const TARGETS = [
   { name: 'sidebar-collapsed', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'sidebar-collapsed' },
   { name: 'desktop-search-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'desktop-search-open' },
   { name: 'desktop-account-menu-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'desktop-account-menu-open' },
-  { name: 'help-submenu-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'help-submenu-open' },
   { name: 'notifications-popover-open', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'notifications-popover-open' },
   { name: 'sidebar-free-plan', category: 'Interaction', path: '/practice?demo=true', w: 1440, h: 900, isInteraction: 'sidebar-free-plan' },
 ];
@@ -3604,11 +3598,10 @@ async function verifyPageStructure(client, baseUrl) {
   await navigateAndWait(`${baseUrl}/help`);
   const helpHomeLoggedOut = await ev(`(() => {
     const h1 = document.querySelector('h1')?.textContent?.trim();
-    const pageContainer = document.querySelector('[data-qa="help-all-articles"]');
+    const pageContainer = document.querySelector('[data-qa="help-center-page"] .max-w-7xl');
+    const directoryContainer = document.querySelector('[data-qa="help-articles-directory"]');
     const searchInput = document.querySelector('#help-search-input');
     const topicCards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));
-    const directoryGroups = Array.from(document.querySelectorAll('[data-qa="help-article-group"]'));
-    const directoryLinks = Array.from(document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]'));
     const headerText = document.querySelector('[data-qa="help-center-header"]')?.innerText || '';
     const footerText = document.querySelector('[data-qa="help-center-footer"]')?.innerText || '';
     const bodyText = document.body?.innerText || '';
@@ -3624,16 +3617,21 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelpAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
       hasHelpLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
       footerHasManifesto: footerText.includes('Bring the music that already matters'),
-      footerHasLinks: footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
+      footerHasLinks: footerText.includes('Contact Us') && footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Send Feedback') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
+      hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
       h1,
       searchPlaceholder: searchInput?.getAttribute('placeholder') || '',
       containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
+      directoryWidth: directoryContainer ? Math.round(directoryContainer.getBoundingClientRect().width) : 0,
       hasPopularSection: Boolean(document.querySelector('[data-qa="help-popular-questions"]')) || bodyText.includes('Popular Questions'),
       topicCardCount: topicCards.length,
       hasBrowseByTopicCopy: bodyText.includes('Browse by Topic'),
-      groupCount: directoryGroups.length,
-      directoryCount: directoryLinks.length,
-      hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-support"]')),
+      hasFilterTabs: Boolean(document.querySelector('[data-qa="help-filter-all"], [data-qa="help-filter-category"]')),
+      hasTypeBadges: Array.from(document.querySelectorAll('[data-qa="help-articles-list"] a span')).some((el) => /^(FAQ|Troubleshooting|Guide)$/i.test(el.textContent?.trim() || '')),
+      badgeElCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-type"]').length,
+      directoryCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
+      articlesCountText: document.querySelector('[data-qa="help-articles-count"]')?.textContent?.trim() || '',
+      hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
     };
   })()`);
   if (
@@ -3647,90 +3645,106 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.hasMarketingHamburger ||
     helpHomeLoggedOut.hasHelpAccountTrigger ||
     !helpHomeLoggedOut.hasHelpLoginLink ||
+    !helpHomeLoggedOut.hasHeaderContactLink ||
     helpHomeLoggedOut.footerHasManifesto ||
     !helpHomeLoggedOut.footerHasLinks ||
     helpHomeLoggedOut.h1 !== 'How can we help?' ||
     helpHomeLoggedOut.searchPlaceholder !== 'Search for a question or problem...' ||
     helpHomeLoggedOut.containerWidth < 900 ||
+    helpHomeLoggedOut.directoryWidth < 600 ||
     helpHomeLoggedOut.hasPopularSection ||
     helpHomeLoggedOut.topicCardCount !== 0 ||
     helpHomeLoggedOut.hasBrowseByTopicCopy ||
-    helpHomeLoggedOut.groupCount !== 7 ||
+    helpHomeLoggedOut.hasFilterTabs ||
+    helpHomeLoggedOut.hasTypeBadges ||
+    helpHomeLoggedOut.badgeElCount !== 0 ||
     helpHomeLoggedOut.directoryCount !== 40 ||
+    helpHomeLoggedOut.articlesCountText !== '40 articles' ||
     !helpHomeLoggedOut.hasContactBtn
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
 
-  // Verify Contact Support CTA navigates cleanly to /support/new (showing sign-in gate + guest recovery link when unauthenticated)
-  await ev(`document.querySelector('[data-qa="help-contact-support"]')?.click()`);
+  // Verify Contact Us CTA navigates cleanly to /contact with zero login wall for guests across all 6 categories
+  await ev(`document.querySelector('[data-qa="help-contact-us"]')?.click()`);
   await new Promise((r) => setTimeout(r, 300));
-  const guestSupportGate = await ev(`({
-    path: window.location.pathname,
-    hasGate: Boolean(document.querySelector('[data-qa="support-gate-page"]')),
-    hasLoginCta: Boolean(document.querySelector('[data-qa="support-gate-login"]')),
-    hasRecoveryCta: Boolean(document.querySelector('[data-qa="support-gate-access-help"]')),
-  })`);
-  if (guestSupportGate.path !== '/support/new' || !guestSupportGate.hasGate || !guestSupportGate.hasLoginCta || !guestSupportGate.hasRecoveryCta) {
-    throw new Error(`Guest Help -> /support/new triage gate check failed: ${JSON.stringify(guestSupportGate)}`);
-  }
-
-  // Test anonymous Feedback form validation & truthful submission under ?fixture=ready
-  await navigateAndWait(`${baseUrl}/feedback?fixture=ready`);
-  const feedbackValidation = await ev(`(() => {
-    const form = document.querySelector('[data-qa="feedback-form"]');
-    const descEl = document.querySelector('#feedback-description');
-    const emailEl = document.querySelector('#feedback-email');
-    const submitBtn = document.querySelector('[data-qa="feedback-submit-button"]');
-    if (!form || !descEl || !emailEl || !submitBtn) return { missing: true };
-    const setVal = (el, val) => {
-      const proto = el.tagName === 'TEXTAREA' ? window.HTMLTextAreaElement.prototype : window.HTMLInputElement.prototype;
-      Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, val);
-      el.dispatchEvent(new Event('input', { bubbles: true }));
+  const guestContactState = await ev(`(() => {
+    const options = Array.from(document.querySelectorAll('[data-qa="contact-category-select"] option')).map((o) => o.value).filter(Boolean);
+    const hasGate = Boolean(document.querySelector('[data-qa="support-gate-page"]'));
+    return {
+      path: window.location.pathname,
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      hasForm: Boolean(document.querySelector('[data-qa="contact-us-form"]')),
+      hasGate,
+      optionsCount: options.length,
+      hasSubmitBtn: document.querySelector('[data-qa="contact-submit-button"]')?.textContent?.trim(),
     };
-    setVal(descEl, '');
-    setVal(emailEl, '');
-    const emptyInvalid = !form.checkValidity();
-    setVal(descEl, 'Good feedback note');
-    setVal(emailEl, 'bad-email');
-    const badEmailInvalid = !emailEl.validity.valid;
-    setVal(emailEl, '');
-    const blankEmailValid = form.checkValidity();
-    return { missing: false, emptyInvalid, badEmailInvalid, blankEmailValid };
   })()`);
-  if (feedbackValidation.missing || !feedbackValidation.emptyInvalid || !feedbackValidation.badEmailInvalid || !feedbackValidation.blankEmailValid) {
-    throw new Error(`Feedback form HTML5 validation check failed: ${JSON.stringify(feedbackValidation)}`);
-  }
-  await ev(`document.querySelector('[data-qa="feedback-submit-button"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 250));
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="feedback-success-card"]'))`))) {
-    throw new Error('Anonymous Feedback ?fixture=ready submission did not render confirmation card');
+  if (
+    guestContactState.path !== '/contact' ||
+    !guestContactState.hasHelpShell ||
+    !guestContactState.hasForm ||
+    guestContactState.hasGate ||
+    guestContactState.optionsCount !== 6 ||
+    guestContactState.hasSubmitBtn !== 'Send Message'
+  ) {
+    throw new Error(`Guest Help -> /contact open form check failed: ${JSON.stringify(guestContactState)}`);
   }
 
-  // Verify in-place FilterTabs narrowing without Topic navigation AND legacy ?topic= redirect compatibility
+  // Verify validation, input retention, and unconfigured fail-closed notice on /contact
+  await ev(`(() => {
+    const emailEl = document.querySelector('#contact-email');
+    const msgEl = document.querySelector('#contact-message');
+    if (emailEl) {
+      Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set.call(emailEl, 'bad-email');
+      emailEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (msgEl) {
+      Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value').set.call(msgEl, 'Help with sign-in');
+      msgEl.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    document.querySelector('[data-qa="contact-submit-button"]')?.click();
+  })()`);
+  await new Promise((r) => setTimeout(r, 150));
+  const contactErrState = await ev(`({
+    hasErr: Boolean(document.querySelector('[data-qa="contact-error-notice"]')),
+    hasSuccess: Boolean(document.querySelector('[data-qa="contact-us-confirmation"]')),
+    keptMsg: document.querySelector('#contact-message')?.value,
+  })`);
+  if (!contactErrState.hasErr || contactErrState.hasSuccess || contactErrState.keptMsg !== 'Help with sign-in') {
+    throw new Error(`Guest /contact validation/fail-closed check failed: ${JSON.stringify(contactErrState)}`);
+  }
+
+  // Verify legacy /support/new, /feedback, /support/access, /support/requests redirects -> /contact
+  await navigateAndWait(`${baseUrl}/support/new?category=payment_failures&subject=Invoice`);
+  if ((await ev(`window.location.pathname + window.location.search`)) !== '/contact?category=subscription_billing&subject=Invoice') {
+    throw new Error('Legacy /support/new redirect failed to remap category cleanly onto /contact');
+  }
+  await navigateAndWait(`${baseUrl}/feedback?type=suggestion`);
+  if ((await ev(`window.location.pathname + window.location.search`)) !== '/contact?category=product_feedback') {
+    throw new Error('Legacy /feedback redirect failed to remap type cleanly onto /contact');
+  }
+  await navigateAndWait(`${baseUrl}/support/access`);
+  if ((await ev(`window.location.pathname + window.location.search`)) !== '/contact?category=account_signin') {
+    throw new Error('Legacy /support/access redirect failed onto /contact?category=account_signin');
+  }
+  await navigateAndWait(`${baseUrl}/support/requests`);
+  if ((await ev(`window.location.pathname`)) !== '/contact') {
+    throw new Error('Legacy /support/requests redirect failed onto /contact');
+  }
+
+  // Verify legacy /help?topic=Troubleshooting redirects cleanly to /help flat 40-article list
   await navigateAndWait(`${baseUrl}/help?topic=Troubleshooting`);
   await new Promise((r) => setTimeout(r, 200));
   const legacyTopicState = await ev(`({
     href: window.location.pathname + window.location.search,
-    activeCategory: document.querySelector('[data-qa="help-filter-category"][data-active="true"]')?.getAttribute('data-category'),
-    groupCount: document.querySelectorAll('[data-qa="help-article-group"]').length,
-    articleCount: document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]').length,
+    articleCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
   })`);
-  if (
-    legacyTopicState.href !== '/help' ||
-    legacyTopicState.activeCategory !== 'Troubleshooting' ||
-    legacyTopicState.groupCount !== 1 ||
-    legacyTopicState.articleCount < 4
-  ) {
-    throw new Error(`Legacy /help?topic=Troubleshooting redirect/in-place filter check failed: ${JSON.stringify(legacyTopicState)}`);
-  }
-  await ev(`document.querySelector('[data-qa="help-filter-all"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 150));
-  if ((await ev(`document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]').length`)) !== 40) {
-    throw new Error('Help All articles filter tab failed to restore full 40-article directory');
+  if (legacyTopicState.href !== '/help' || legacyTopicState.articleCount !== 40) {
+    throw new Error(`Legacy /help?topic=Troubleshooting flat directory check failed: ${JSON.stringify(legacyTopicState)}`);
   }
 
-  // Test global search across categories/types using body/file-size keyword ("50 MB") + empty state recovery
+  // Test full-text search across article sections ("50 MB") + empty state recovery
   await ev(`(() => {
     const input = document.querySelector('#help-search-input');
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
@@ -3738,12 +3752,11 @@ async function verifyPageStructure(client, baseUrl) {
     input.dispatchEvent(new Event('input', { bubbles: true }));
   })()`);
   await new Promise((r) => setTimeout(r, 150));
-  const helpSearchHits = await ev(`(() => ({
-    summary: document.querySelector('[data-qa="help-search-summary"]')?.textContent?.trim(),
+  const helpSearchHits = await ev(`({
     hrefs: Array.from(document.querySelectorAll('[data-qa="help-search-results"] [data-qa="help-article-link"]')).map((a) => a.getAttribute('href')),
-  }))()`);
+  })`);
   if (!helpSearchHits.hrefs.includes('/help/supported-formats') || !helpSearchHits.hrefs.includes('/help/import-upload-issues')) {
-    throw new Error(`Help global multi-type search check failed: ${JSON.stringify(helpSearchHits)}`);
+    throw new Error(`Help global search check failed: ${JSON.stringify(helpSearchHits)}`);
   }
 
   await ev(`(() => {
@@ -3754,24 +3767,32 @@ async function verifyPageStructure(client, baseUrl) {
   })()`);
   await new Promise((r) => setTimeout(r, 150));
   const helpEmptyText = await ev(`document.querySelector('[data-qa="help-search-empty"]')?.innerText || ''`);
-  if (!helpEmptyText.includes('No articles found') || !helpEmptyText.includes('Try different keywords or clear your search to browse all articles.')) {
-    throw new Error(`Help search empty state check failed: ${helpEmptyText}`);
+  const helpEmptyContactHref = await ev(`document.querySelector('[data-qa="help-empty-contact-link"]')?.getAttribute('href')`);
+  if (!helpEmptyText.includes('No articles found.') || helpEmptyContactHref !== '/contact') {
+    throw new Error(`Help search empty state / Contact Us link check failed: ${helpEmptyText}`);
   }
   await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
   await new Promise((r) => setTimeout(r, 150));
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="help-all-articles-list"]')) && !document.querySelector('[data-qa="help-popular-questions"]')`))) {
-    throw new Error('Help clear search button failed to restore All Help Articles cleanly');
+  if ((await ev(`document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length`)) !== 40) {
+    throw new Error('Help clear search button failed to restore full 40-article list');
   }
 
-  // Test authenticated UserAccountMenu inside HelpCenterHeader (/help?demo=true) + Sign out
+  // Test authenticated HelpCenterHeader & UserAccountMenu (/help?demo=true) + Sign out
   await navigateAndWait(`${baseUrl}/help?demo=true`);
   const helpAuthDesktop = await ev(`(() => ({
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+    hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
     hasOpenYueora: Boolean(document.querySelector('[data-qa="help-header-open-yueora"]')),
     hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
   }))()`);
-  if (!helpAuthDesktop.hasHelpShell || !helpAuthDesktop.hasAccountTrigger || !helpAuthDesktop.hasOpenYueora || helpAuthDesktop.hasLoginLink) {
+  if (
+    !helpAuthDesktop.hasHelpShell ||
+    !helpAuthDesktop.hasAccountTrigger ||
+    !helpAuthDesktop.hasHeaderContactLink ||
+    !helpAuthDesktop.hasOpenYueora ||
+    helpAuthDesktop.hasLoginLink
+  ) {
     throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
   }
   const acctTriggerCenter = await ev(`(() => {
@@ -3785,10 +3806,24 @@ async function verifyPageStructure(client, baseUrl) {
   const acctMenuText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
   const helpMenuSubCheck = await ev(`({
     hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
+    hasHelpLink: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
+    hasContactLink: Boolean(document.querySelector('[data-qa="account-menu-contact-link"]')),
+    hasSubTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
     hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
   })`);
-  if (!helpMenuSubCheck.hasSettingsLink || helpMenuSubCheck.hasSubLink || acctMenuText.includes('Your plan') || !acctMenuText.includes('Settings') || !acctMenuText.includes('Help & Support') || !acctMenuText.includes('Sign out')) {
-    throw new Error(`HelpCenter UserAccountMenu items check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
+  if (
+    !helpMenuSubCheck.hasSettingsLink ||
+    !helpMenuSubCheck.hasHelpLink ||
+    !helpMenuSubCheck.hasContactLink ||
+    helpMenuSubCheck.hasSubTrigger ||
+    helpMenuSubCheck.hasSubLink ||
+    acctMenuText.includes('Your plan') ||
+    acctMenuText.includes('Help & Support') ||
+    !acctMenuText.includes('Help Center') ||
+    !acctMenuText.includes('Contact Us') ||
+    !acctMenuText.includes('Sign out')
+  ) {
+    throw new Error(`HelpCenter UserAccountMenu flat links check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
   }
   await ev(`document.querySelector('[data-qa="help-signout-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
@@ -3800,7 +3835,7 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`HelpCenter UserAccountMenu logout check failed: ${JSON.stringify(postLogoutState)}`);
   }
 
-  // Test Authenticated Phase 4 Sidebar-first AppShell (Search, Account + Help Submenu + Contact Support, Notifications, Collapse/Expand)
+  // Test Authenticated Phase 4 Sidebar-first AppShell (Search, flat Account Menu -> Contact Us, Notifications, Collapse/Expand)
   await navigateAndWait(`${baseUrl}/library?demo=true`);
 
   // 1) Sidebar Global Search trigger + Cmd/Ctrl+K
@@ -3819,7 +3854,7 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await new Promise((r) => setTimeout(r, 300));
 
-  // 2) Sidebar Account Menu -> Unified Subscription Action + Help & Support submenu -> Contact Support dialog
+  // 2) Sidebar Account Menu -> Flat Help Center & Contact Us navigation
   const desktopAcctCenter = await ev(`(() => {
     const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
@@ -3832,7 +3867,9 @@ async function verifyPageStructure(client, baseUrl) {
     text: document.querySelector('[data-qa="account-menu-content"]')?.innerText || '',
     hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
     hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
-    hasHelpTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
+    hasHelpLink: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
+    hasContactLink: Boolean(document.querySelector('[data-qa="account-menu-contact-link"]')),
+    hasSubTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
     triggerEmail: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="account-trigger-email"]')?.innerText?.trim() || '',
     sidebarPlanText: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="sidebar-subscription-area"]')?.innerText || '',
   })`);
@@ -3843,31 +3880,16 @@ async function verifyPageStructure(client, baseUrl) {
     desktopAcctMenuState.text.includes('Your plan') ||
     !desktopAcctMenuState.triggerEmail.includes('@') ||
     desktopAcctMenuState.sidebarPlanText.includes('Monthly billing') ||
-    !desktopAcctMenuState.hasHelpTrigger
+    !desktopAcctMenuState.hasHelpLink ||
+    !desktopAcctMenuState.hasContactLink ||
+    desktopAcctMenuState.hasSubTrigger
   ) {
-    throw new Error(`AppShell Sidebar Account dropdown or footer summary check failed: ${JSON.stringify(desktopAcctMenuState)}`);
+    throw new Error(`AppShell Sidebar Account dropdown flat links check failed: ${JSON.stringify(desktopAcctMenuState)}`);
   }
-  const helpSubCoords = await ev(`(() => {
-    const r = document.querySelector('[data-qa="account-menu-help-trigger"]')?.getBoundingClientRect();
-    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
-  })()`);
-  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: helpSubCoords.x, y: helpSubCoords.y });
-  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
-  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
-  await new Promise((r) => setTimeout(r, 250));
-  const subMenuState = await ev(`({
-    hasHelpCenter: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
-    hasContactSupport: Boolean(document.querySelector('[data-qa="account-menu-contact-support"]')),
-    hasSupportRequests: Boolean(document.querySelector('[data-qa="account-menu-support-requests"]')),
-    hasSendFeedback: Boolean(document.querySelector('[data-qa="account-menu-send-feedback"]')),
-  })`);
-  if (!subMenuState.hasHelpCenter || !subMenuState.hasContactSupport || !subMenuState.hasSupportRequests || !subMenuState.hasSendFeedback) {
-    throw new Error(`Account Menu Help & Support submenu failed: ${JSON.stringify(subMenuState)}`);
-  }
-  await ev(`document.querySelector('[data-qa="account-menu-contact-support"]')?.click()`);
+  await ev(`document.querySelector('[data-qa="account-menu-contact-link"]')?.click()`);
   await new Promise((r) => setTimeout(r, 300));
-  if (!(await ev(`window.location.pathname === '/support/new' && Boolean(document.querySelector('[data-qa="support-new-form"]'))`))) {
-    throw new Error('Account Menu -> Help & Support -> Contact Support failed to navigate to /support/new');
+  if (!(await ev(`window.location.pathname === '/contact' && Boolean(document.querySelector('[data-qa="contact-us-form"]')) && (document.querySelector('#contact-email')?.value || '').includes('@')`))) {
+    throw new Error('Account Menu -> Contact Us failed to navigate to /contact with prefilled email');
   }
 
   // Test legacy Settings redirects & SupportRequestDetail unauthorized boundary
@@ -3889,9 +3911,9 @@ async function verifyPageStructure(client, baseUrl) {
   if ((await ev(`window.location.pathname`)) !== '/plans') {
     throw new Error('/settings/subscription Plans entry CTA must navigate to /plans');
   }
-  await navigateAndWait(`${baseUrl}/support/requests/SUP-999?fixture=unauthorized&demo=true`);
-  if (!(await ev(`Boolean(document.querySelector('[data-qa="support-detail-forbidden"]'))`))) {
-    throw new Error('Unauthorized support request detail check did not render access restricted message');
+  await navigateAndWait(`${baseUrl}/plans?demo=true`);
+  if ((await ev(`window.location.pathname`)) !== '/plans') {
+    throw new Error('/plans did not render');
   }
 
   // Verify PublicFooter 4-column IA and Legal consolidation (/legal/acceptable-use redirect -> /legal/terms#acceptable-use)
@@ -3907,7 +3929,7 @@ async function verifyPageStructure(client, baseUrl) {
       aboutCount: hrefs.filter((h) => h === '/about').length,
       hasAcceptableUse: text.includes('Acceptable Use') || hrefs.includes('/legal/acceptable-use'),
       hasCopyrightLink: text.includes('Copyright & Takedown') && hrefs.includes('/legal/copyright'),
-      hasSupportLinks: hrefs.includes('/help') && hrefs.includes('/support/new') && hrefs.includes('/feedback'),
+      hasSupportLinks: hrefs.includes('/help') && hrefs.includes('/contact') && !hrefs.includes('/support/new') && !hrefs.includes('/feedback'),
     };
   })()`);
   if (
@@ -3938,7 +3960,7 @@ async function verifyPageStructure(client, baseUrl) {
   const copyrightCheck = await ev(`(() => ({
     h1: document.querySelector('main h1')?.textContent?.trim(),
     hasHonestNotice: Boolean(document.querySelector('[data-qa="copyright-takedown-notice"]')),
-    hasContactLink: document.querySelector('[data-qa="copyright-contact-support"]')?.getAttribute('href')?.startsWith('/support/new'),
+    hasContactLink: document.querySelector('[data-qa="copyright-contact-support"]')?.getAttribute('href')?.startsWith('/contact'),
     hasFakeRequestBtn: (document.body?.innerText || '').includes('Submit a takedown request') || (document.body?.innerText || '').includes('Request received'),
   }))()`);
   if (
@@ -4034,22 +4056,25 @@ async function verifyPageStructure(client, baseUrl) {
   await new Promise((r) => setTimeout(r, 300));
   await ev(`window.localStorage.removeItem('yueora_sidebar_collapsed')`);
 
-  // Verify Guide (/help/add-first-score) & Troubleshooting (/help/recognition-failure) detail rendering + Search Help entry -> /help#help-search focus
+  // Verify unified article detail rendering (/help/recognition-failure & /help/supported-formats & /help/add-first-score)
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
   const tsDetail = await ev(`(() => {
     const pageEl = document.querySelector('[data-qa="help-article-page"]');
     const breadcrumbLinks = Array.from(document.querySelectorAll('[data-qa="help-article-breadcrumb"] a')).map((a) => a.getAttribute('href'));
+    const text = pageEl?.innerText || '';
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
       articleWidth: pageEl ? Math.round(pageEl.getBoundingClientRect().width) : 0,
       hasHeaderSearchLink: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
       breadcrumbLinks,
       hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
-      typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
-      hasProblem: Boolean(document.querySelector('[data-qa="help-ts-problem"]')),
-      hasCauses: Boolean(document.querySelector('[data-qa="help-ts-causes"]')),
-      hasFixes: Boolean(document.querySelector('[data-qa="help-ts-fixes"]')),
+      hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
+      hasFakeFeedback: text.includes('Was this helpful?'),
+      hasProblem: Boolean(document.getElementById('section-problem')),
+      hasCauses: Boolean(document.getElementById('section-possible-causes')),
+      hasFixes: Boolean(document.getElementById('section-how-to-fix-it')),
       relatedCount: document.querySelectorAll('[data-qa="help-related-link"]').length,
+      contactHref: document.querySelector('[data-qa="help-article-contact"]')?.getAttribute('href') || '',
     };
   })()`);
   if (
@@ -4059,22 +4084,15 @@ async function verifyPageStructure(client, baseUrl) {
     tsDetail.breadcrumbLinks.length !== 1 ||
     tsDetail.breadcrumbLinks[0] !== '/help' ||
     !tsDetail.hasToc ||
-    tsDetail.typeBadge !== 'Troubleshooting' ||
+    tsDetail.hasTypeBadge ||
+    tsDetail.hasFakeFeedback ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
     !tsDetail.hasFixes ||
-    tsDetail.relatedCount === 0
+    tsDetail.relatedCount === 0 ||
+    !tsDetail.contactHref.startsWith('/contact?')
   ) {
-    throw new Error(`Troubleshooting HelpArticle detail check failed: ${JSON.stringify(tsDetail)}`);
-  }
-  await ev(`document.querySelector('[data-qa="help-feedback-yes"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 100));
-  const feedbackState = await ev(`({
-    pressed: document.querySelector('[data-qa="help-feedback-yes"]')?.getAttribute('aria-pressed'),
-    status: document.querySelector('[data-qa="help-feedback-status"]')?.textContent?.trim(),
-  })`);
-  if (feedbackState.pressed !== 'true' || !feedbackState.status?.includes('noted for this session')) {
-    throw new Error(`HelpArticle feedback interaction failed: ${JSON.stringify(feedbackState)}`);
+    throw new Error(`Unified HelpArticle detail check failed on recognition-failure: ${JSON.stringify(tsDetail)}`);
   }
 
   // Click Search Help header link from article page -> returns to /help#help-search and focuses search input
@@ -4090,8 +4108,13 @@ async function verifyPageStructure(client, baseUrl) {
   }
 
   await navigateAndWait(`${baseUrl}/help/supported-formats`);
-  if (await ev(`Boolean(document.querySelector('[data-qa="help-article-toc"]'))`)) {
-    throw new Error('Short FAQ HelpArticle (/help/supported-formats) must NOT render long-guide Table of Contents');
+  const faqUnified = await ev(`({
+    hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
+    hasSummary: Boolean(document.querySelector('[data-qa="help-article-summary"]')),
+    hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
+  })`);
+  if (faqUnified.hasToc || !faqUnified.hasSummary || faqUnified.hasTypeBadge) {
+    throw new Error(`Short HelpArticle (/help/supported-formats) unified check failed: ${JSON.stringify(faqUnified)}`);
   }
 
   await navigateAndWait(`${baseUrl}/help/add-first-score`);
@@ -4100,28 +4123,28 @@ async function verifyPageStructure(client, baseUrl) {
     const pageText = pageEl?.textContent || '';
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
-      typeBadge: document.querySelector('[data-qa="help-article-type"]')?.textContent?.trim(),
-      hasPrereqs: Boolean(document.querySelector('[data-qa="help-guide-prerequisites"]')),
-      stepCount: document.querySelectorAll('[data-qa="help-guide-steps"] li').length,
+      hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
+      hasPrereqs: Boolean(document.getElementById('section-before-you-start')),
+      stepCount: document.querySelectorAll('#section-steps li').length,
       contactBtnCount: document.querySelectorAll('[data-qa="help-article-contact"]').length,
-      feedbackBtnCount: document.querySelectorAll('[data-qa="help-article-send-feedback"]').length,
+      contactHref: document.querySelector('[data-qa="help-article-contact"]')?.getAttribute('href') || '',
       hasSendFeedbackText: pageText.includes('Send feedback'),
       hasContactSupportText: pageText.includes('Contact Support'),
     };
   })()`);
   if (
     !guideDetail.hasHelpShell ||
-    guideDetail.typeBadge !== 'Guide' ||
+    guideDetail.hasTypeBadge ||
     !guideDetail.hasPrereqs ||
     guideDetail.stepCount < 3 ||
-    guideDetail.contactBtnCount !== 0 ||
-    guideDetail.feedbackBtnCount !== 0 ||
+    guideDetail.contactBtnCount !== 1 ||
+    !guideDetail.contactHref.startsWith('/contact?') ||
     guideDetail.hasSendFeedbackText ||
     guideDetail.hasContactSupportText
   ) {
-    throw new Error(`Guide HelpArticle detail check failed: ${JSON.stringify(guideDetail)}`);
+    throw new Error(`Unified HelpArticle detail check failed on add-first-score: ${JSON.stringify(guideDetail)}`);
   }
-  console.log('  ✓ Search-first / Question-first / Answer-first Help Center, Quick Answers, Direct Directory, Legacy ?topic Redirect, Auth UserAccountMenu & Article pages verified.');
+  console.log('  ✓ Simplified Search-first / Flat Directory Help Center, Unified HelpArticle, Flat UserAccountMenu & Unified Contact Us verified.');
 
   // 4. Mobile Navigation & Header Feature Reachability (390px)
   await S('Emulation.setDeviceMetricsOverride', {
@@ -4231,15 +4254,17 @@ async function verifyPageStructure(client, baseUrl) {
         hasSubLink: !!document.querySelector('[data-qa="account-menu-subscription-link"]'),
         hasYourPlan: text.includes('Your plan'),
         hasHelpTrigger: !!document.querySelector('[data-qa="account-menu-help-trigger"]'),
+        hasHelpLink: !!document.querySelector('[data-qa="account-menu-help-link"]'),
+        hasContactLink: !!document.querySelector('[data-qa="account-menu-contact-link"]'),
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`);
 
-    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || !menuItems.hasHelpTrigger || !menuItems.hasSignout || menuItems.overflow) {
+    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || menuItems.hasHelpTrigger || !menuItems.hasHelpLink || !menuItems.hasContactLink || !menuItems.hasSignout || menuItems.overflow) {
       throw new Error(`Mobile account menu check failed: ${JSON.stringify(menuItems)}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Help submenu/Sign out, zero Your plan), zero standalone Help button.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Help Center/Contact Us/Sign out, zero Your plan), zero standalone Help button.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -4285,7 +4310,7 @@ async function verifyPageStructure(client, baseUrl) {
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')),
     hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
-    hasAllArticlesList: Boolean(document.querySelector('[data-qa="help-all-articles-list"]')),
+    hasAllArticlesList: Boolean(document.querySelector('[data-qa="help-articles-list"]')),
     topicCardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
   })`);
   if (
@@ -4317,7 +4342,7 @@ async function verifyPageStructure(client, baseUrl) {
   const help320 = await ev(`({
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
-    articleCount: document.querySelectorAll('[data-qa="help-all-articles-list"] [data-qa="help-article-link"]').length,
+    articleCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
   })`);
   if (help320.overflow || !help320.hasHelpShell || help320.articleCount !== 40) {
     throw new Error(`320px Help Center check failed: ${JSON.stringify(help320)}`);
@@ -4698,35 +4723,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       })()`))) {
         throw new Error('desktop-account-menu-open dropdown failed or unexpectedly rendered Your plan / extra separators / red signout');
       }
-      assertionDescription = 'Desktop Sidebar Account Menu opened with Settings, Help & Support submenu, and Sign out (no Your plan)';
-    } else if (target.isInteraction === 'help-submenu-open') {
-      const acctCoords = await ev(`(() => {
-        const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]');
-        if (!btn) return null;
-        const r = btn.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      })()`);
-      if (acctCoords) {
-        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: acctCoords.x, y: acctCoords.y, button: 'left', clickCount: 1 });
-        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: acctCoords.x, y: acctCoords.y, button: 'left', clickCount: 1 });
-        await new Promise((r) => setTimeout(r, 250));
-      }
-      const helpSubCoords = await ev(`(() => {
-        const sub = document.querySelector('[data-qa="account-menu-help-trigger"]');
-        if (!sub) return null;
-        const r = sub.getBoundingClientRect();
-        return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
-      })()`);
-      if (helpSubCoords) {
-        await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: helpSubCoords.x, y: helpSubCoords.y });
-        await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
-        await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: helpSubCoords.x, y: helpSubCoords.y, button: 'left', clickCount: 1 });
-        await new Promise((r) => setTimeout(r, 350));
-      }
-      if (!(await ev(`Boolean(document.querySelector('[data-qa="account-menu-help-link"]') && document.querySelector('[data-qa="account-menu-contact-support"]') && document.querySelector('[data-qa="account-menu-support-requests"]') && document.querySelector('[data-qa="account-menu-send-feedback"]'))`))) {
-        throw new Error('help-submenu-open submenu failed to open');
-      }
-      assertionDescription = 'Help & Support submenu opened with Help Center, Contact Support, My support requests, and Send Feedback';
+      assertionDescription = 'Desktop Sidebar Account Menu opened with flat Settings, Help Center, Contact Us, and Sign out (no Your plan / submenu)';
     } else if (target.isInteraction === 'notifications-popover-open') {
       const coords = await ev(`(() => {
         const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]');
@@ -5046,37 +5043,17 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('pricing-mobile missing Pricing FAQ section or had horizontal overflow');
     assertionDescription = 'Mobile Public Pricing renders catalog, comparison, Pricing FAQ, and zero horizontal overflow';
-  } else if (target.name === 'feedback-guest' || target.name === 'feedback-auth') {
-    const check = await ev(`(() => {
-      const hasForm = Boolean(document.querySelector('[data-qa="feedback-page"]') && document.querySelector('[data-qa="feedback-form"]'));
-      const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
-      return hasForm && (${target.name === 'feedback-guest'} ? isGuest : true);
-    })()`);
-    if (!check) throw new Error(`${target.name} missing Feedback form or guest/auth state mismatch`);
-    assertionDescription = `${target.name} renders anonymous-capable Feedback form inside HelpCenterShell`;
-  } else if (target.name === 'support-gate-guest') {
-    const check = await ev(`Boolean(document.querySelector('[data-qa="support-gate-page"]') && document.querySelector('[data-qa="support-gate-login"]') && document.querySelector('[data-qa="support-gate-access-help"]'))`);
-    if (!check) throw new Error('support-gate-guest did not render Guest Sign-in Triage Gate and Access Help link');
-    assertionDescription = 'support-gate-guest renders guest Sign-in gate and /support/access recovery fallback';
-  } else if (target.name === 'support-access-guest') {
-    const check = await ev(`Boolean(document.querySelector('[data-qa="support-access-page"]') && document.querySelector('[data-qa="support-access-form"]'))`);
-    if (!check) throw new Error('support-access-guest missing recovery form');
-    assertionDescription = 'support-access-guest renders account access recovery form without exposing private data';
-  } else if (target.name === 'support-new' || target.name === 'support-mobile') {
+  } else if (target.name === 'contact-guest' || target.name === 'contact-auth' || target.name === 'contact-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
-      return noOverflow && Boolean(document.querySelector('[data-qa="support-new-form"]') && document.querySelector('[data-qa="support-context-preview"]'));
+      const hasForm = Boolean(document.querySelector('[data-qa="contact-us-page"]') && document.querySelector('[data-qa="contact-us-form"]'));
+      const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
+      const emailVal = document.querySelector('#contact-email')?.value || '';
+      const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
+      return noOverflow && hasForm && hasContactHdr && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
-    if (!check) throw new Error(`${target.name} missing Support form/context or had horizontal overflow`);
-    assertionDescription = `${target.name} renders Support request intake and context preview`;
-  } else if (target.name === 'support-requests') {
-    const check = await ev(`document.querySelectorAll('[data-qa^="support-ticket-row-"]').length >= 3`);
-    if (!check) throw new Error('support-requests sample fixture rows missing');
-    assertionDescription = 'My Support Requests renders ticket list with status filter tabs';
-  } else if (target.name === 'support-request-detail') {
-    const check = await ev(`Boolean(document.querySelector('[data-qa="support-detail-header"]') && document.querySelector('[data-qa="support-detail-messages"]') && document.querySelector('[data-qa="support-reply-form"]'))`);
-    if (!check) throw new Error('support-request-detail missing ticket header, messages, or reply form');
-    assertionDescription = 'Support Request Detail renders server status, conversation history, and reply composer';
+    if (!check) throw new Error(`${target.name} missing unified Contact Us form, email prefill, mobile overflow, or header link`);
+    assertionDescription = `${target.name} renders unified Contact Us form inside HelpCenterShell cleanly`;
   } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
     const check = await ev(`Boolean(document.querySelector('[data-qa="billing-overview-section"]') && document.querySelector('[data-qa="billing-invoices-section"]') && !document.querySelector('[data-qa="billing-portal-section"]') && !document.querySelector('[data-qa="billing-portal-button"]') && !(document.body?.innerText || '').includes('Billing portal'))`);
     if (!check) throw new Error(`${target.name} missing billing overview/invoices or unexpectedly rendered removed Billing portal section`);

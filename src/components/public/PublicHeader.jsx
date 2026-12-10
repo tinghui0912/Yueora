@@ -155,7 +155,6 @@ export default function PublicHeader() {
                   </Button>
                 </span>
                 <UserAccountMenu
-                  context="public"
                   isAuthenticated={isAuthenticated}
                   user={user}
                   account={account}

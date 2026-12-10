@@ -2,10 +2,7 @@ import { Link, NavLink } from 'react-router-dom';
 import {
   Settings as SettingsIcon,
   CreditCard,
-  HelpCircle,
-  LifeBuoy,
   BookOpen,
-  Inbox,
   MessageSquare,
   LogOut,
   LogIn,
@@ -19,9 +16,6 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubTrigger,
-  DropdownMenuSubContent,
 } from '@/components/ui/dropdown-menu';
 import {
   Tooltip,
@@ -38,8 +32,8 @@ import {
 /**
  * UserAccountMenu — Unified Avatar dropdown shared across Desktop Sidebar,
  * Mobile Header, PublicHeader, and HelpCenterHeader.
- * Hosts account identity & real plan status, unified Plan & Settings routes,
- * context-aware Help & Support submenu (Help Center, Contact Support, Requests, Feedback), and auth action.
+ * Hosts account identity & plan status, subscription/settings links,
+ * direct Help Center and Contact Us links for both signed-in users and guests, and session action.
  *
  * @param {{
  *   user?: { full_name?: string, email?: string } | null,
@@ -48,7 +42,6 @@ import {
  *   plans?: Record<string, any> | null,
  *   subscriptionLoading?: boolean,
  *   isAuthenticated?: boolean,
- *   context?: 'app' | 'public' | 'help',
  *   logout?: () => void,
  *   variant?: 'avatar' | 'sidebar',
  *   collapsed?: boolean,
@@ -67,7 +60,6 @@ export default function UserAccountMenu({
   plans: plansProp = undefined,
   subscriptionLoading = false,
   isAuthenticated: isAuthenticatedProp = undefined,
-  context = 'app',
   logout,
   variant = 'avatar',
   collapsed = false,
@@ -146,152 +138,116 @@ export default function UserAccountMenu({
     );
 
   return (
-    <>
-      <DropdownMenu>
-        {tooltipLabel ? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <span className="inline-flex shrink-0">{triggerEl}</span>
-            </TooltipTrigger>
-            <TooltipContent side="right">{tooltipLabel}</TooltipContent>
-          </Tooltip>
-        ) : (
-          triggerEl
-        )}
+    <DropdownMenu>
+      {tooltipLabel ? (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <span className="inline-flex shrink-0">{triggerEl}</span>
+          </TooltipTrigger>
+          <TooltipContent side="right">{tooltipLabel}</TooltipContent>
+        </Tooltip>
+      ) : (
+        triggerEl
+      )}
 
-        <DropdownMenuContent
-          side={side}
-          align={align}
-          className="w-60 max-w-[calc(100vw-1rem)]"
-          data-qa="account-menu-content"
-        >
-          <DropdownMenuLabel className="font-normal">
-            <div className="flex items-center gap-2.5">
-              <Avatar className="h-8 w-8 shrink-0">
-                <AvatarFallback className="bg-brand type-body-small font-semibold text-brand-foreground">
-                  {initials}
-                </AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="type-body-small font-semibold text-ink-primary truncate">
-                  {displayName}
-                </p>
-                <p className="type-metadata text-ink-tertiary truncate">{email}</p>
-              </div>
+      <DropdownMenuContent
+        side={side}
+        align={align}
+        className="w-60 max-w-[calc(100vw-1rem)]"
+        data-qa="account-menu-content"
+      >
+        <DropdownMenuLabel className="font-normal">
+          <div className="flex items-center gap-2.5">
+            <Avatar className="h-8 w-8 shrink-0">
+              <AvatarFallback className="bg-brand type-body-small font-semibold text-brand-foreground">
+                {initials}
+              </AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="type-body-small font-semibold text-ink-primary truncate">
+                {displayName}
+              </p>
+              <p className="type-metadata text-ink-tertiary truncate">{email}</p>
             </div>
-            {authed && (
-              <div className="mt-2">
-                <Badge variant="secondary" shape="pill" data-qa="account-menu-plan-badge">
-                  {subSummary.planLabel}
-                </Badge>
-              </div>
-            )}
-          </DropdownMenuLabel>
+          </div>
+          {authed && (
+            <div className="mt-2">
+              <Badge variant="secondary" shape="pill" data-qa="account-menu-plan-badge">
+                {subSummary.planLabel}
+              </Badge>
+            </div>
+          )}
+        </DropdownMenuLabel>
 
-          <DropdownMenuSeparator className="bg-line-subtle" />
+        <DropdownMenuSeparator className="bg-line-subtle" />
 
-          {authed ? (
-            <>
-              {subscriptionAction.label && subscriptionAction.to && (
-                <DropdownMenuItem asChild>
-                  <NavLink
-                    to={subscriptionAction.to}
-                    data-qa="account-menu-subscription-link"
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <CreditCard className="icon-xs" />
-                    <span>{subscriptionAction.label}</span>
-                  </NavLink>
-                </DropdownMenuItem>
-              )}
+        {authed ? (
+          <>
+            {subscriptionAction.label && subscriptionAction.to && (
               <DropdownMenuItem asChild>
                 <NavLink
-                  to="/settings/account"
-                  data-qa="account-menu-settings-link"
+                  to={subscriptionAction.to}
+                  data-qa="account-menu-subscription-link"
                   className="flex items-center gap-2 cursor-pointer"
                 >
-                  <SettingsIcon className="icon-xs" />
-                  <span>Settings</span>
+                  <CreditCard className="icon-xs" />
+                  <span>{subscriptionAction.label}</span>
                 </NavLink>
               </DropdownMenuItem>
-            </>
-          ) : (
+            )}
             <DropdownMenuItem asChild>
-              <Link to="/login" className="flex items-center gap-2 cursor-pointer">
-                <LogIn className="icon-xs" />
-                <span>Log in</span>
-              </Link>
+              <NavLink
+                to="/settings/account"
+                data-qa="account-menu-settings-link"
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <SettingsIcon className="icon-xs" />
+                <span>Settings</span>
+              </NavLink>
             </DropdownMenuItem>
-          )}
+          </>
+        ) : (
+          <DropdownMenuItem asChild>
+            <Link to="/login" className="flex items-center gap-2 cursor-pointer">
+              <LogIn className="icon-xs" />
+              <span>Log in</span>
+            </Link>
+          </DropdownMenuItem>
+        )}
 
-          <DropdownMenuSub>
-            <DropdownMenuSubTrigger
-              data-qa="account-menu-help-trigger"
-              className="cursor-pointer"
-            >
-              <HelpCircle className="icon-xs" />
-              <span>Help &amp; Support</span>
-            </DropdownMenuSubTrigger>
-            <DropdownMenuSubContent className="w-52 max-w-[calc(100vw-1rem)]">
-              {context !== 'help' && (
-                <DropdownMenuItem asChild>
-                  <Link
-                    to="/help"
-                    data-qa="account-menu-help-link"
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <BookOpen className="icon-xs" />
-                    <span>Help Center</span>
-                  </Link>
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/support/new"
-                  data-qa="account-menu-contact-support"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <LifeBuoy className="icon-xs" />
-                  <span>Contact Support</span>
-                </Link>
-              </DropdownMenuItem>
-              {authed && (
-                <DropdownMenuItem asChild>
-                  <Link
-                    to="/support/requests"
-                    data-qa="account-menu-support-requests"
-                    className="flex items-center gap-2 cursor-pointer"
-                  >
-                    <Inbox className="icon-xs" />
-                    <span>My support requests</span>
-                  </Link>
-                </DropdownMenuItem>
-              )}
-              <DropdownMenuItem asChild>
-                <Link
-                  to="/feedback"
-                  data-qa="account-menu-send-feedback"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <MessageSquare className="icon-xs" />
-                  <span>Send Feedback</span>
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuSubContent>
-          </DropdownMenuSub>
+        <DropdownMenuItem asChild>
+          <Link
+            to="/help"
+            data-qa="account-menu-help-link"
+            className="flex items-center gap-2 cursor-pointer"
+          >
+            <BookOpen className="icon-xs" />
+            <span>Help Center</span>
+          </Link>
+        </DropdownMenuItem>
 
-          {authed && (
-            <DropdownMenuItem
-              onClick={logout}
-              data-qa={signOutTestId}
-              className="cursor-pointer"
-            >
-              <LogOut className="icon-xs" />
-              <span>Sign out</span>
-            </DropdownMenuItem>
-          )}
-        </DropdownMenuContent>
-      </DropdownMenu>
-    </>
+        <DropdownMenuItem asChild>
+          <Link
+            to="/contact"
+            data-qa="account-menu-contact-link"
+            className="flex items-center gap-2 cursor-pointer"
+          >
+            <MessageSquare className="icon-xs" />
+            <span>Contact Us</span>
+          </Link>
+        </DropdownMenuItem>
+
+        {authed && (
+          <DropdownMenuItem
+            onClick={logout}
+            data-qa={signOutTestId}
+            className="cursor-pointer"
+          >
+            <LogOut className="icon-xs" />
+            <span>Sign out</span>
+          </DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

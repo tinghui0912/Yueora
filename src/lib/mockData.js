@@ -263,910 +263,1627 @@ export const currentPlan = {
 export const billingHistory = [];
 
 // ---------- Help articles ----------
-export const helpCategories = [
-  'Getting Started',
-  'Repertoire',
-  'Imports & Recognition',
-  'Practice',
-  'Preserved Takes',
-  'Account & Billing',
-  'Troubleshooting',
-];
-
 export const helpArticles = [
   {
-    slug: 'add-first-score',
-    category: 'Getting Started',
-    type: 'guide',
-    title: 'Add your first score',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Bring in a PDF, sheet photos, or MusicXML and add it to your Repertoire.',
-    keywords: ['first score', 'add score', 'upload', 'pdf', 'camera', 'png', 'jpg', 'musicxml', 'import'],
-    prerequisites: [
-      'A PDF, PNG/JPG page photos, camera access, or a MusicXML (.musicxml, .xml, .mxl) file under 50 MB.',
-      'Available score and monthly import allowance on your current plan.',
+    "slug": "add-first-score",
+    "title": "Add your first score",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Bring in a PDF, sheet photos, or MusicXML and add it to your Repertoire.",
+    "keywords": [
+      "first score",
+      "add score",
+      "upload",
+      "pdf",
+      "camera",
+      "png",
+      "jpg",
+      "musicxml",
+      "import"
     ],
-    body: [
-      'Yueora is built around the music you actually want to play. Every workspace flow starts by bringing a score into your Repertoire.',
-    ],
-    steps: [
+    "sections": [
       {
-        title: 'Open Add score',
-        detail: 'Select + Add score in the top bar on desktop, tap the central + button on mobile, or select Add your first score on an empty Practice or Repertoire screen.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Yueora is built around the music you actually want to play. Every workspace flow starts by bringing a score into your Repertoire."
+        ]
       },
       {
-        title: 'Choose your source',
-        detail: 'Pick Upload PDF, Upload images (PNG or JPG), Take photos with your device camera, or Import MusicXML (.musicxml, .xml, .mxl).',
+        "id": "before-you-start",
+        "heading": "Before you start",
+        "bullets": [
+          "A PDF, PNG/JPG page photos, camera access, or a MusicXML (.musicxml, .xml, .mxl) file under 50 MB.",
+          "Available score and monthly import allowance on your current plan."
+        ]
       },
       {
-        title: 'Add files and score details',
-        detail: 'Select files up to 50 MB each, verify page order for multi-file image imports, and fill in title, composer, instrument, and optional folder.',
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Open Add score",
+            "detail": "Select + Add score in the top bar on desktop, tap the central + button on mobile, or select Add your first score on an empty Practice or Repertoire screen."
+          },
+          {
+            "title": "Choose your source",
+            "detail": "Pick Upload PDF, Upload images (PNG or JPG), Take photos with your device camera, or Import MusicXML (.musicxml, .xml, .mxl)."
+          },
+          {
+            "title": "Add files and score details",
+            "detail": "Select files up to 50 MB each, verify page order for multi-file image imports, and fill in title, composer, instrument, and optional folder."
+          },
+          {
+            "title": "Follow processing in Imports or open right away",
+            "detail": "MusicXML imports validate immediately into interactive notation. PDF, image, and camera scans run optical recognition in Imports so you can leave the page and return when ready to review."
+          }
+        ]
       },
       {
-        title: 'Follow processing in Imports or open right away',
-        detail: 'MusicXML imports validate immediately into interactive notation. PDF, image, and camera scans run optical recognition in Imports so you can leave the page and return when ready to review.',
-      },
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Multi-page PDFs split into pages automatically during recognition.",
+          "Importing a PDF, image batch, or MusicXML score counts as one monthly import on your plan."
+        ]
+      }
     ],
-    notes: [
-      'Multi-page PDFs split into pages automatically during recognition.',
-      'Importing a PDF, image batch, or MusicXML score counts as one monthly import on your plan.',
-    ],
-    related: ['supported-formats', 'queue-and-review', 'yueora-workflow'],
+    "related": [
+      "supported-formats",
+      "queue-and-review",
+      "yueora-workflow"
+    ]
   },
   {
-    slug: 'tour-practice',
-    category: 'Getting Started',
-    type: 'guide',
-    title: 'A quick tour of Practice',
-    updated: 'Sep 1, 2026',
-    excerpt: 'Practice grows with you — from starting your first piece to reflecting on sessions.',
-    keywords: ['practice', 'recently practiced', 'weekly rhythm', 'from your repertoire', 'history', 'progress'],
-    body: [
-      'Practice asks a simple question: what do you feel like playing today?',
-      'Before your first completed session, Practice surfaces playable pieces from your Repertoire so you can jump straight in. Once you have completed practice history, you’ll see Recently Practiced, your weekly overview, 7-day rhythm, and Progress & insights — offered as reflection, never a task.',
-      'Even if a piece is later removed from your Repertoire, your practice history stays visible as a private record. There are no streaks to protect and no overdue items.',
+    "slug": "tour-practice",
+    "title": "A quick tour of Practice",
+    "updated": "Sep 1, 2026",
+    "excerpt": "Practice grows with you — from starting your first piece to reflecting on sessions.",
+    "keywords": [
+      "practice",
+      "recently practiced",
+      "weekly rhythm",
+      "from your repertoire",
+      "history",
+      "progress"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Start before your first session',
-        detail: 'If you have playable scores in Repertoire, Practice shows From your Repertoire with up to four recent pieces ready to launch.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Practice asks a simple question: what do you feel like playing today?",
+          "Before your first completed session, Practice surfaces playable pieces from your Repertoire so you can jump straight in. Once you have completed practice history, you’ll see Recently Practiced, your weekly overview, 7-day rhythm, and Progress & insights — offered as reflection, never a task.",
+          "Even if a piece is later removed from your Repertoire, your practice history stays visible as a private record. There are no streaks to protect and no overdue items."
+        ]
       },
       {
-        title: 'Track your 7-day rhythm',
-        detail: 'Once you finish your first session, Practice unlocks four 7-day metrics, Recently Practiced with Practice history in its header, and Weekly Rhythm with Progress & insights in its header.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Start before your first session",
+            "detail": "If you have playable scores in Repertoire, Practice shows From your Repertoire with up to four recent pieces ready to launch."
+          },
+          {
+            "title": "Track your 7-day rhythm",
+            "detail": "Once you finish your first session, Practice unlocks four 7-day metrics, Recently Practiced with Practice history in its header, and Weekly Rhythm with Progress & insights in its header."
+          }
+        ]
+      }
     ],
-    related: ['practice-setup', 'practice-summary', 'yueora-workflow'],
+    "related": [
+      "practice-setup",
+      "practice-summary",
+      "yueora-workflow"
+    ]
   },
   {
-    slug: 'yueora-workflow',
-    category: 'Getting Started',
-    type: 'guide',
-    title: 'Understanding the Yueora workflow',
-    updated: 'Dec 2, 2026',
-    excerpt: 'How Imports, Repertoire, Practice, and Preserved Takes connect from first upload to saved recordings.',
-    keywords: ['workflow', 'overview', 'repertoire', 'practice', 'preserved takes', 'navigation'],
-    body: [
-      'Yueora keeps three calm workspaces in the main navigation — Practice, Repertoire, and Preserved Takes — alongside the global Add score action.',
+    "slug": "yueora-workflow",
+    "title": "Understanding the Yueora workflow",
+    "updated": "Dec 2, 2026",
+    "excerpt": "How Imports, Repertoire, Practice, and Preserved Takes connect from first upload to saved recordings.",
+    "keywords": [
+      "workflow",
+      "overview",
+      "repertoire",
+      "practice",
+      "preserved takes",
+      "navigation"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Import and review',
-        detail: 'Bring in PDF, image scans, camera photos, or MusicXML through Add score. Check optical scans side by side in Imports & Recognition before saving.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Yueora keeps three calm workspaces in the main navigation — Practice, Repertoire, and Preserved Takes — alongside the global Add score action."
+        ]
       },
       {
-        title: 'Organize your Repertoire',
-        detail: 'Group scores with folders, star favorites, review Shared with me items, and open any score detail page to start a session or manage sharing.',
-      },
-      {
-        title: 'Practice calmly and optionally keep takes',
-        detail: 'Set tempo, range, metronome, or optional audio/video recording in Practice Setup. Session time flows into Practice history and Progress & insights; recordings you choose to keep are saved in Preserved Takes.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Import and review",
+            "detail": "Bring in PDF, image scans, camera photos, or MusicXML through Add score. Check optical scans side by side in Imports & Recognition before saving."
+          },
+          {
+            "title": "Organize your Repertoire",
+            "detail": "Group scores with folders, star favorites, review Shared with me items, and open any score detail page to start a session or manage sharing."
+          },
+          {
+            "title": "Practice calmly and optionally keep takes",
+            "detail": "Set tempo, range, metronome, or optional audio/video recording in Practice Setup. Session time flows into Practice history and Progress & insights; recordings you choose to keep are saved in Preserved Takes."
+          }
+        ]
+      }
     ],
-    related: ['add-first-score', 'tour-practice', 'organize-library'],
+    "related": [
+      "add-first-score",
+      "tour-practice",
+      "organize-library"
+    ]
   },
   {
-    slug: 'organize-library',
-    category: 'Repertoire',
-    type: 'guide',
-    title: 'Managing and organizing your Repertoire',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Use views, folders, favorites, and selection mode to keep your music tidy.',
-    keywords: ['repertoire', 'folders', 'favorites', 'grid', 'list', 'select', 'search', 'filter'],
-    body: [
-      'Your Repertoire brings together scores you imported, scores shared directly with you, and public shared scores you chose to save.',
+    "slug": "organize-library",
+    "title": "Managing and organizing your Repertoire",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Use views, folders, favorites, and selection mode to keep your music tidy.",
+    "keywords": [
+      "repertoire",
+      "folders",
+      "favorites",
+      "grid",
+      "list",
+      "select",
+      "search",
+      "filter"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Filter by ownership and Favorites',
-        detail: 'Use the filter tabs across All music, Mine, Shared with me, Saved, Favorites, and Trash, and switch between Grid and List layouts in the toolbar.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Your Repertoire brings together scores you imported, scores shared directly with you, and public shared scores you chose to save."
+        ]
       },
       {
-        title: 'Group pieces into Folders',
-        detail: 'Open the Folders menu in the Repertoire toolbar to create, rename, or delete folders, or filter by a specific folder. Deleting a folder keeps every score inside your Repertoire.',
-      },
-      {
-        title: 'Use Favorites and Select mode',
-        detail: 'Star pieces for quick access in Favorites, or choose Select to batch-favorite, move scores between folders, remove saved items, or move owned scores to Trash.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Filter by ownership and Favorites",
+            "detail": "Use the filter tabs across All music, Mine, Shared with me, Saved, Favorites, and Trash, and switch between Grid and List layouts in the toolbar."
+          },
+          {
+            "title": "Group pieces into Folders",
+            "detail": "Open the Folders menu in the Repertoire toolbar to create, rename, or delete folders, or filter by a specific folder. Deleting a folder keeps every score inside your Repertoire."
+          },
+          {
+            "title": "Use Favorites and Select mode",
+            "detail": "Star pieces for quick access in Favorites, or choose Select to batch-favorite, move scores between folders, remove saved items, or move owned scores to Trash."
+          }
+        ]
+      }
     ],
-    related: ['trash-and-restore', 'sharing-basics', 'shared-score-access'],
+    "related": [
+      "trash-and-restore",
+      "sharing-basics",
+      "shared-score-access"
+    ]
   },
   {
-    slug: 'trash-and-restore',
-    category: 'Repertoire',
-    type: 'faq',
-    title: 'What happens when I remove or trash a score?',
-    updated: 'Aug 25, 2026',
-    excerpt: 'Owned scores move to Trash cleanly, while shared and saved scores leave your list.',
-    keywords: ['trash', 'delete', 'restore', 'remove', 'saved', 'shared', 'history'],
-    body: [
-      'When you delete a score you own, it moves to the Trash tab in Repertoire. From Trash you can restore it back to your library or delete it permanently.',
-      'Shared scores use Leave and Saved scores use Remove from repertoire instead — they remove the item from your list without touching the owner’s original score or moving it to Trash.',
-      'Removing a score does not erase your past Practice history or Progress records. Historical sessions remain visible with their saved title snapshot marked as Removed.',
+    "slug": "trash-and-restore",
+    "title": "What happens when I remove or trash a score?",
+    "updated": "Aug 25, 2026",
+    "excerpt": "Owned scores move to Trash cleanly, while shared and saved scores leave your list.",
+    "keywords": [
+      "trash",
+      "delete",
+      "restore",
+      "remove",
+      "saved",
+      "shared",
+      "history"
     ],
-    related: ['organize-library', 'practice-summary'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "When you delete a score you own, it moves to the Trash tab in Repertoire. From Trash you can restore it back to your library or delete it permanently.",
+          "Shared scores use Leave and Saved scores use Remove from repertoire instead — they remove the item from your list without touching the owner’s original score or moving it to Trash.",
+          "Removing a score does not erase your past Practice history or Progress records. Historical sessions remain visible with their saved title snapshot marked as Removed."
+        ]
+      }
+    ],
+    "related": [
+      "organize-library",
+      "practice-summary"
+    ]
   },
   {
-    slug: 'sharing-basics',
-    category: 'Repertoire',
-    type: 'guide',
-    title: 'Sharing a score and choosing permissions',
-    updated: 'Nov 18, 2026',
-    excerpt: 'Invite people by email, or turn on a link with the permissions you choose.',
-    keywords: ['share', 'permissions', 'collaborate', 'email invite', 'general access', 'link'],
-    body: [
-      'Sharing on a score has two independent layers: named People invitations and General access links.',
+    "slug": "sharing-basics",
+    "title": "Sharing a score and choosing permissions",
+    "updated": "Nov 18, 2026",
+    "excerpt": "Invite people by email, or turn on a link with the permissions you choose.",
+    "keywords": [
+      "share",
+      "permissions",
+      "collaborate",
+      "email invite",
+      "general access",
+      "link"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Open the score’s Share dialog',
-        detail: 'From Repertoire or a score’s detail page, open Share to manage People and General access.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Sharing on a score has two independent layers: named People invitations and General access links."
+        ]
       },
       {
-        title: 'Invite specific people by email',
-        detail: 'Enter an email address and pick a permission level. On Free, sharing supports view-only access; Plus and Pro add collaborative editing permissions. Pending invites remain marked Pending until accepted.',
-      },
-      {
-        title: 'Configure General access (optional)',
-        detail: 'Turn on a shareable link and choose whether recipients can view, practice, download, or when the link expires. You can change permissions or revoke a link anytime.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Open the score’s Share dialog",
+            "detail": "From Repertoire or a score’s detail page, open Share to manage People and General access."
+          },
+          {
+            "title": "Invite specific people by email",
+            "detail": "Enter an email address and pick a permission level. On Free, sharing supports view-only access; Plus and Pro add collaborative editing permissions. Pending invites remain marked Pending until accepted."
+          },
+          {
+            "title": "Configure General access (optional)",
+            "detail": "Turn on a shareable link and choose whether recipients can view, practice, download, or when the link expires. You can change permissions or revoke a link anytime."
+          }
+        ]
+      }
     ],
-    related: ['invite-accept', 'shared-score-access', 'shared-link-not-working'],
+    "related": [
+      "invite-accept",
+      "shared-score-access",
+      "shared-link-not-working"
+    ]
   },
   {
-    slug: 'invite-accept',
-    category: 'Repertoire',
-    type: 'faq',
-    title: 'Accepting a score invitation',
-    updated: 'Aug 20, 2026',
-    excerpt: 'Invitations are tied to an email — sign in with the matching account to accept.',
-    keywords: ['invite', 'invitation', 'email', 'accept', 'decline', 'switch account'],
-    body: [
-      'An invitation is sent to a specific email address. To accept it, sign in to Yueora using that exact account.',
-      'If you open the invite while signed in under another email, Yueora will prompt you to switch accounts before accepting. You can also choose to decline an invitation at any time.',
+    "slug": "invite-accept",
+    "title": "Accepting a score invitation",
+    "updated": "Aug 20, 2026",
+    "excerpt": "Invitations are tied to an email — sign in with the matching account to accept.",
+    "keywords": [
+      "invite",
+      "invitation",
+      "email",
+      "accept",
+      "decline",
+      "switch account"
     ],
-    related: ['sharing-basics', 'shared-link-not-working'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "An invitation is sent to a specific email address. To accept it, sign in to Yueora using that exact account.",
+          "If you open the invite while signed in under another email, Yueora will prompt you to switch accounts before accepting. You can also choose to decline an invitation at any time."
+        ]
+      }
+    ],
+    "related": [
+      "sharing-basics",
+      "shared-link-not-working"
+    ]
   },
   {
-    slug: 'shared-score-access',
-    category: 'Repertoire',
-    type: 'faq',
-    title: 'Opening a shared link and saving a score',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Public links let visitors view, and eligible scores can be saved into your Repertoire.',
-    keywords: ['shared link', 'public link', 'saved badge', 'save to repertoire', 'permissions'],
-    body: [
-      'A shared score link opens a view of the score using whatever permissions the owner enabled — viewing, practicing, or downloading.',
-      'When signed in, you can choose Save to Repertoire to keep a copy reference under your Saved view in Repertoire. Scores shared directly or saved keep subtle Saved or Shared provenance labels so you always know where a piece came from.',
+    "slug": "shared-score-access",
+    "title": "Opening a shared link and saving a score",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Public links let visitors view, and eligible scores can be saved into your Repertoire.",
+    "keywords": [
+      "shared link",
+      "public link",
+      "saved badge",
+      "save to repertoire",
+      "permissions"
     ],
-    related: ['sharing-basics', 'organize-library', 'shared-link-not-working'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "A shared score link opens a view of the score using whatever permissions the owner enabled — viewing, practicing, or downloading.",
+          "When signed in, you can choose Save to Repertoire to keep a copy reference under your Saved view in Repertoire. Scores shared directly or saved keep subtle Saved or Shared provenance labels so you always know where a piece came from."
+        ]
+      }
+    ],
+    "related": [
+      "sharing-basics",
+      "organize-library",
+      "shared-link-not-working"
+    ]
   },
   {
-    slug: 'supported-formats',
-    category: 'Imports & Recognition',
-    type: 'faq',
-    title: 'Which file formats are supported?',
-    updated: 'Dec 2, 2026',
-    excerpt: 'PDF, PNG/JPG images, camera photos, and MusicXML (.musicxml, .xml, .mxl) up to 50 MB.',
-    shortAnswer:
-      'Yueora accepts PDF (.pdf), PNG and JPG/JPEG image scans (.png, .jpg, .jpeg), live camera photos, and digital MusicXML files (.musicxml, .xml, .mxl) under 50 MB each. MusicXML imports directly into interactive notation, while PDFs and images run optical recognition in Imports.',
-    keywords: ['formats', 'file size', '50 mb', 'pdf', 'png', 'jpg', 'jpeg', 'musicxml', 'xml', 'mxl'],
-    body: [
-      'Yueora accepts PDF (.pdf), PNG and JPG/JPEG image scans (.png, .jpg, .jpeg), live camera photos, and digital MusicXML files (.musicxml, .xml, .mxl). Each file must be non-empty and under 50 MB.',
-      'Multi-page PDFs split into individual pages automatically, and you can select multiple image files in order before starting an import.',
-      'Digital MusicXML imports bypass optical recognition and validate straight into interactive notation. PDF, image, and camera imports go through optical recognition in Imports.',
+    "slug": "supported-formats",
+    "title": "Which file formats are supported?",
+    "updated": "Dec 2, 2026",
+    "excerpt": "PDF, PNG/JPG images, camera photos, and MusicXML (.musicxml, .xml, .mxl) up to 50 MB.",
+    "keywords": [
+      "formats",
+      "file size",
+      "50 mb",
+      "pdf",
+      "png",
+      "jpg",
+      "jpeg",
+      "musicxml",
+      "xml",
+      "mxl"
     ],
-    related: ['add-first-score', 'queue-and-review', 'import-upload-issues'],
+    "summary": "Yueora accepts PDF (.pdf), PNG and JPG/JPEG image scans (.png, .jpg, .jpeg), live camera photos, and digital MusicXML files (.musicxml, .xml, .mxl) under 50 MB each. MusicXML imports directly into interactive notation, while PDFs and images run optical recognition in Imports.",
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Yueora accepts PDF (.pdf), PNG and JPG/JPEG image scans (.png, .jpg, .jpeg), live camera photos, and digital MusicXML files (.musicxml, .xml, .mxl). Each file must be non-empty and under 50 MB.",
+          "Multi-page PDFs split into individual pages automatically, and you can select multiple image files in order before starting an import.",
+          "Digital MusicXML imports bypass optical recognition and validate straight into interactive notation. PDF, image, and camera imports go through optical recognition in Imports."
+        ]
+      }
+    ],
+    "related": [
+      "add-first-score",
+      "queue-and-review",
+      "import-upload-issues"
+    ]
   },
   {
-    slug: 'queue-and-review',
-    category: 'Imports & Recognition',
-    type: 'guide',
-    title: 'Understanding Imports and review states',
-    updated: 'Nov 18, 2026',
-    excerpt: 'Track score processing stages from upload through review and interactive readiness.',
-    keywords: ['imports', 'processing', 'needs review', 'completed', 'failed', 'states'],
-    body: [
-      'Every PDF, image, or camera upload passes through Imports so Yueora can process staves, measure lines, clefs, and notes in the background without blocking your workspace.',
+    "slug": "queue-and-review",
+    "title": "Understanding Imports and review states",
+    "updated": "Nov 18, 2026",
+    "excerpt": "Track score processing stages from upload through review and interactive readiness.",
+    "keywords": [
+      "imports",
+      "processing",
+      "needs review",
+      "completed",
+      "failed",
+      "states"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Processing',
-        detail: 'Optical analysis is running on your uploaded pages. You can navigate away and check Imports later.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Every PDF, image, or camera upload passes through Imports so Yueora can process staves, measure lines, clefs, and notes in the background without blocking your workspace."
+        ]
       },
       {
-        title: 'Needs review',
-        detail: 'Recognition finished with specific measures flagged for a quick side-by-side look before the score enters Repertoire.',
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Processing",
+            "detail": "Optical analysis is running on your uploaded pages. You can navigate away and check Imports later."
+          },
+          {
+            "title": "Needs review",
+            "detail": "Recognition finished with specific measures flagged for a quick side-by-side look before the score enters Repertoire."
+          },
+          {
+            "title": "Completed or Failed",
+            "detail": "Completed imports are ready in Repertoire. Failed imports include the failure reason and let you replace the source file or retry."
+          }
+        ]
       },
       {
-        title: 'Completed or Failed',
-        detail: 'Completed imports are ready in Repertoire. Failed imports include the failure reason and let you replace the source file or retry.',
-      },
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Digital MusicXML files skip optical recognition and open directly as playable Repertoire scores."
+        ]
+      }
     ],
-    notes: [
-      'Digital MusicXML files skip optical recognition and open directly as playable Repertoire scores.',
-    ],
-    related: ['review-recognition', 'recognition-failure', 'import-upload-issues'],
+    "related": [
+      "review-recognition",
+      "recognition-failure",
+      "import-upload-issues"
+    ]
   },
   {
-    slug: 'review-recognition',
-    category: 'Imports & Recognition',
-    type: 'guide',
-    title: 'Reviewing recognition results',
-    updated: 'Aug 30, 2026',
-    excerpt: 'Compare the original scan beside recognized notation before you practice.',
-    keywords: ['review recognition', 'flagged measures', 'side by side', 'confirm'],
-    body: [
-      'Review and editing serve different purposes: Review confirms that the overall recognized score matches your original scan before saving it cleanly.',
+    "slug": "review-recognition",
+    "title": "Reviewing recognition results",
+    "updated": "Aug 30, 2026",
+    "excerpt": "Compare the original scan beside recognized notation before you practice.",
+    "keywords": [
+      "review recognition",
+      "flagged measures",
+      "side by side",
+      "confirm"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Open Needs review from Imports',
-        detail: 'Select Review recognition on an item flagged with potential uncertainties.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Review and editing serve different purposes: Review confirms that the overall recognized score matches your original scan before saving it cleanly."
+        ]
       },
       {
-        title: 'Inspect flagged spots',
-        detail: 'Each listed issue highlights the corresponding measure alongside your original page image.',
-      },
-      {
-        title: 'Confirm or jump to Editor',
-        detail: 'Confirm when the notation looks good to finalize your score, or open the Editor to correct specific notes.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Open Needs review from Imports",
+            "detail": "Select Review recognition on an item flagged with potential uncertainties."
+          },
+          {
+            "title": "Inspect flagged spots",
+            "detail": "Each listed issue highlights the corresponding measure alongside your original page image."
+          },
+          {
+            "title": "Confirm or jump to Editor",
+            "detail": "Confirm when the notation looks good to finalize your score, or open the Editor to correct specific notes."
+          }
+        ]
+      }
     ],
-    related: ['queue-and-review', 'fix-recognition-errors', 'editor-basics'],
+    "related": [
+      "queue-and-review",
+      "fix-recognition-errors",
+      "editor-basics"
+    ]
   },
   {
-    slug: 'fix-recognition-errors',
-    category: 'Imports & Recognition',
-    type: 'guide',
-    title: 'Fixing recognition errors in the Editor',
-    updated: 'Aug 30, 2026',
-    excerpt: 'Switch between Score, Original, and Split views and adjust individual notes.',
-    keywords: ['fix errors', 'editor', 'split view', 'notes', 'corrections'],
-    body: [
-      'If recognized measures need manual touch-ups after review, use the built-in Score Editor designed for quick musical corrections.',
+    "slug": "fix-recognition-errors",
+    "title": "Fixing recognition errors in the Editor",
+    "updated": "Aug 30, 2026",
+    "excerpt": "Switch between Score, Original, and Split views and adjust individual notes.",
+    "keywords": [
+      "fix errors",
+      "editor",
+      "split view",
+      "notes",
+      "corrections"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Switch viewing modes',
-        detail: 'Use the top mode switcher in the Editor to view Score only, Original scan, or Split side-by-side.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "If recognized measures need manual touch-ups after review, use the built-in Score Editor designed for quick musical corrections."
+        ]
       },
       {
-        title: 'Select and adjust notes',
-        detail: 'Pick a note on the canvas and adjust its pitch, duration, stem direction, fingering, ties, slurs, or rests from the inspector.',
-      },
-      {
-        title: 'Save your updates',
-        detail: 'Use undo and redo freely, then save to keep your corrected notation in Repertoire.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Switch viewing modes",
+            "detail": "Use the top mode switcher in the Editor to view Score only, Original scan, or Split side-by-side."
+          },
+          {
+            "title": "Select and adjust notes",
+            "detail": "Pick a note on the canvas and adjust its pitch, duration, stem direction, fingering, ties, slurs, or rests from the inspector."
+          },
+          {
+            "title": "Save your updates",
+            "detail": "Use undo and redo freely, then save to keep your corrected notation in Repertoire."
+          }
+        ]
+      }
     ],
-    related: ['review-recognition', 'editor-basics', 'recognition-failure'],
+    "related": [
+      "review-recognition",
+      "editor-basics",
+      "recognition-failure"
+    ]
   },
   {
-    slug: 'editor-basics',
-    category: 'Imports & Recognition',
-    type: 'guide',
-    title: 'Editor basics',
-    updated: 'Aug 30, 2026',
-    excerpt: 'Select, add, and correct notes, articulations, and fingerings on the score canvas.',
-    keywords: ['editor', 'pitch', 'duration', 'stem', 'fingering', 'ties', 'slurs', 'undo'],
-    body: [
-      'The editor opens full-screen with a left tool rail, the score canvas, and an inspector for the currently selected note.',
-      'Select any note to adjust pitch, duration, stem orientation, or fingering. You can also insert rests, ties, and slurs and use undo/redo as you refine a passage.',
+    "slug": "editor-basics",
+    "title": "Editor basics",
+    "updated": "Aug 30, 2026",
+    "excerpt": "Select, add, and correct notes, articulations, and fingerings on the score canvas.",
+    "keywords": [
+      "editor",
+      "pitch",
+      "duration",
+      "stem",
+      "fingering",
+      "ties",
+      "slurs",
+      "undo"
     ],
-    related: ['fix-recognition-errors', 'review-recognition'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "The editor opens full-screen with a left tool rail, the score canvas, and an inspector for the currently selected note.",
+          "Select any note to adjust pitch, duration, stem orientation, or fingering. You can also insert rests, ties, and slurs and use undo/redo as you refine a passage."
+        ]
+      }
+    ],
+    "related": [
+      "fix-recognition-errors",
+      "review-recognition"
+    ]
   },
   {
-    slug: 'practice-setup',
-    category: 'Practice',
-    type: 'guide',
-    title: 'Starting and setting up a practice session',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Choose mode, input source, range, tempo, metronome, and optional recording before you play.',
-    keywords: ['practice setup', 'start session', 'follow notes', 'performance mode', 'tempo', 'metronome', 'count-in'],
-    body: [
-      'Before music begins, Practice Setup gathers technical choices — mode, input readiness, tempo, range, and recording — so pressing Start keeps your session distraction-free.',
+    "slug": "practice-setup",
+    "title": "Starting and setting up a practice session",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Choose mode, input source, range, tempo, metronome, and optional recording before you play.",
+    "keywords": [
+      "practice setup",
+      "start session",
+      "follow notes",
+      "performance mode",
+      "tempo",
+      "metronome",
+      "count-in"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Launch Setup from any playable score',
-        detail: 'Select Practice on a score in Repertoire, Recently Practiced, or Score Detail to open Practice Setup.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Before music begins, Practice Setup gathers technical choices — mode, input readiness, tempo, range, and recording — so pressing Start keeps your session distraction-free."
+        ]
       },
       {
-        title: 'Choose Mode and Audio & Note Input',
-        detail: 'Pick Follow notes or Performance mode, then choose Microphone, MIDI, or (in Performance mode) No input. Run the Microphone, MIDI, or Camera readiness checks if your setup uses them.',
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Launch Setup from any playable score",
+            "detail": "Select Practice on a score in Repertoire, Recently Practiced, or Score Detail to open Practice Setup."
+          },
+          {
+            "title": "Choose Mode and Audio & Note Input",
+            "detail": "Pick Follow notes or Performance mode, then choose Microphone, MIDI, or (in Performance mode) No input. Run the Microphone, MIDI, or Camera readiness checks if your setup uses them."
+          },
+          {
+            "title": "Optional: pick a measure range, tempo, and recording",
+            "detail": "Slow playback tempo without changing the score itself, toggle metronome and count-in, and optionally choose Audio or Video recording in Performance mode."
+          },
+          {
+            "title": "Press Start to begin",
+            "detail": "Navigate through the score during the session and finish anytime to view your session summary."
+          }
+        ]
       },
       {
-        title: 'Optional: pick a measure range, tempo, and recording',
-        detail: 'Slow playback tempo without changing the score itself, toggle metronome and count-in, and optionally choose Audio or Video recording in Performance mode.',
-      },
-      {
-        title: 'Press Start to begin',
-        detail: 'Navigate through the score during the session and finish anytime to view your session summary.',
-      },
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Session audio and video recording uses your browser’s MediaRecorder API and remains private until you choose Preserve take after finishing."
+        ]
+      }
     ],
-    notes: [
-      'Session audio and video recording uses your browser’s MediaRecorder API and remains private until you choose Preserve take after finishing.',
-    ],
-    related: ['practice-input-devices', 'saving-a-performance', 'tour-practice'],
+    "related": [
+      "practice-input-devices",
+      "saving-a-performance",
+      "tour-practice"
+    ]
   },
   {
-    slug: 'practice-input-devices',
-    category: 'Practice',
-    type: 'faq',
-    title: 'How do Microphone and MIDI inputs work?',
-    updated: 'Dec 2, 2026',
-    excerpt: 'What Yueora checks today for browser Microphone, Camera, and Web MIDI readiness.',
-    keywords: ['microphone', 'midi', 'camera', 'audio input', 'web midi', 'permissions', 'follow notes'],
-    body: [
-      'In Practice Setup, Audio and Video recording captures acoustic audio or video cleanly through your browser once you grant microphone and camera access.',
-      'Web MIDI detects connected MIDI keyboards in browsers that support the Web MIDI API when you click Detect devices.',
-      'Live microphone and MIDI note-by-note score matching is currently still being developed — Performance mode with No input, Microphone recording, or Video recording works without requiring note-matching hardware.',
+    "slug": "practice-input-devices",
+    "title": "How do Microphone and MIDI inputs work?",
+    "updated": "Dec 2, 2026",
+    "excerpt": "What Yueora checks today for browser Microphone, Camera, and Web MIDI readiness.",
+    "keywords": [
+      "microphone",
+      "midi",
+      "camera",
+      "audio input",
+      "web midi",
+      "permissions",
+      "follow notes"
     ],
-    related: ['practice-setup', 'audio-camera-input-issues', 'midi-device-issues'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "In Practice Setup, Audio and Video recording captures acoustic audio or video cleanly through your browser once you grant microphone and camera access.",
+          "Web MIDI detects connected MIDI keyboards in browsers that support the Web MIDI API when you click Detect devices.",
+          "Live microphone and MIDI note-by-note score matching is currently still being developed — Performance mode with No input, Microphone recording, or Video recording works without requiring note-matching hardware."
+        ]
+      }
+    ],
+    "related": [
+      "practice-setup",
+      "audio-camera-input-issues",
+      "midi-device-issues"
+    ]
   },
   {
-    slug: 'practice-feedback',
-    category: 'Practice',
-    type: 'faq',
-    title: 'Does Yueora grade my playing during Practice?',
-    updated: 'Sep 2, 2026',
-    excerpt: 'No scores, percentages, or streak pressure — just calm session awareness.',
-    keywords: ['feedback', 'grading', 'accuracy', 'streaks', 'score'],
-    body: [
-      'No. Yueora intentionally avoids numeric grades, percentage scores, overdue badges, or streak counters.',
-      'After finishing a session, the practice summary leads with a brief human reflection along with the duration, tempo, and measure range you chose — plus a local recording preview if you chose to record.',
+    "slug": "practice-feedback",
+    "title": "Does Yueora grade my playing during Practice?",
+    "updated": "Sep 2, 2026",
+    "excerpt": "No scores, percentages, or streak pressure — just calm session awareness.",
+    "keywords": [
+      "feedback",
+      "grading",
+      "accuracy",
+      "streaks",
+      "score"
     ],
-    related: ['practice-setup', 'practice-summary'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "No. Yueora intentionally avoids numeric grades, percentage scores, overdue badges, or streak counters.",
+          "After finishing a session, the practice summary leads with a brief human reflection along with the duration, tempo, and measure range you chose — plus a local recording preview if you chose to record."
+        ]
+      }
+    ],
+    "related": [
+      "practice-setup",
+      "practice-summary"
+    ]
   },
   {
-    slug: 'practice-summary',
-    category: 'Practice',
-    type: 'guide',
-    title: 'Practice history, Weekly Rhythm, and Progress & insights',
-    updated: 'Dec 2, 2026',
-    excerpt: 'How your 7-day rhythm, private session log, and 4-week insights work together.',
-    keywords: ['practice summary', 'practice history', 'weekly rhythm', 'progress', 'insights', '4 weeks', '28 days'],
-    body: [
-      'Completed practice sessions flow quietly into two places depending on whether you want a quick check-in or multi-week reflection.',
+    "slug": "practice-summary",
+    "title": "Practice history, Weekly Rhythm, and Progress & insights",
+    "updated": "Dec 2, 2026",
+    "excerpt": "How your 7-day rhythm, private session log, and 4-week insights work together.",
+    "keywords": [
+      "practice summary",
+      "practice history",
+      "weekly rhythm",
+      "progress",
+      "insights",
+      "4 weeks",
+      "28 days"
     ],
-    steps: [
+    "sections": [
       {
-        title: '7-day overview & Practice history',
-        detail: 'Practice displays your last 7 days across four stat cards and Weekly Rhythm, with a Practice history link in the Recently Practiced header showing your chronological log.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Completed practice sessions flow quietly into two places depending on whether you want a quick check-in or multi-week reflection."
+        ]
       },
       {
-        title: '4-week trends in Progress & insights (Plus & Pro)',
-        detail: 'Select Progress & insights from the Weekly Rhythm header to view cumulative time, total sessions, four consecutive 7-day weekly bars covering 28 days, and Pieces you return to.',
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "7-day overview & Practice history",
+            "detail": "Practice displays your last 7 days across four stat cards and Weekly Rhythm, with a Practice history link in the Recently Practiced header showing your chronological log."
+          },
+          {
+            "title": "4-week trends in Progress & insights (Plus & Pro)",
+            "detail": "Select Progress & insights from the Weekly Rhythm header to view cumulative time, total sessions, four consecutive 7-day weekly bars covering 28 days, and Pieces you return to."
+          }
+        ]
       },
+      {
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Practice history is always private and contains no audio/video media. Even if you delete a score from Repertoire later, its past sessions remain intact."
+        ]
+      }
     ],
-    notes: [
-      'Practice history is always private and contains no audio/video media. Even if you delete a score from Repertoire later, its past sessions remain intact.',
-    ],
-    related: ['tour-practice', 'history-vs-performances', 'practice-suggestions'],
+    "related": [
+      "tour-practice",
+      "history-vs-performances",
+      "practice-suggestions"
+    ]
   },
   {
-    slug: 'practice-suggestions',
-    category: 'Practice',
-    type: 'guide',
-    title: 'Practice suggestions and notification settings',
-    updated: 'Nov 18, 2026',
-    excerpt: 'Gentle, pressure-free invitations that respect your cadence and peace of mind.',
-    keywords: ['suggestions', 'notifications', 'reminders', 'settings', 'frequency'],
-    body: [
-      'Yueora does not use streak counters, urgency notifications, or punitive reminders. We believe musical practice is a personal sanctuary, not a chore.',
+    "slug": "practice-suggestions",
+    "title": "Practice suggestions and notification settings",
+    "updated": "Nov 18, 2026",
+    "excerpt": "Gentle, pressure-free invitations that respect your cadence and peace of mind.",
+    "keywords": [
+      "suggestions",
+      "notifications",
+      "reminders",
+      "settings",
+      "frequency"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Open Notification settings',
-        detail: 'Go to Settings → Notifications from your account menu.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Yueora does not use streak counters, urgency notifications, or punitive reminders. We believe musical practice is a personal sanctuary, not a chore."
+        ]
       },
       {
-        title: 'Pick your preferred cadence',
-        detail: 'Set practice suggestions to Off, Occasionally, or Weekly, and choose a comfortable window (Morning, Afternoon, or Evening).',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Open Notification settings",
+            "detail": "Go to Settings → Notifications from your account menu."
+          },
+          {
+            "title": "Pick your preferred cadence",
+            "detail": "Set practice suggestions to Off, Occasionally, or Weekly, and choose a comfortable window (Morning, Afternoon, or Evening)."
+          }
+        ]
+      }
     ],
-    related: ['tour-practice', 'practice-setup'],
+    "related": [
+      "tour-practice",
+      "practice-setup"
+    ]
   },
   {
-    slug: 'saving-a-performance',
-    category: 'Preserved Takes',
-    type: 'guide',
-    title: 'Recording and preserving a take',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Choose to record in Setup, then choose to keep the take from your session summary.',
-    keywords: ['preserve take', 'record', 'audio', 'video', 'save performance', 'preserved takes'],
-    body: [
-      'Recording is a choice you make in Practice Setup, and saving is a second intentional choice afterwards. Finishing a session never uploads a recording automatically.',
+    "slug": "saving-a-performance",
+    "title": "Recording and preserving a take",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Choose to record in Setup, then choose to keep the take from your session summary.",
+    "keywords": [
+      "preserve take",
+      "record",
+      "audio",
+      "video",
+      "save performance",
+      "preserved takes"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Enable Audio or Video in Practice Setup',
-        detail: 'Select Performance mode and set Recording to Audio or Video, then check microphone/camera readiness.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Recording is a choice you make in Practice Setup, and saving is a second intentional choice afterwards. Finishing a session never uploads a recording automatically."
+        ]
       },
       {
-        title: 'Preserve from your session summary',
-        detail: 'After finishing the session, select Preserve take on the practice report to store it privately in Preserved Takes alongside its score link, duration, date, and measure range.',
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Enable Audio or Video in Practice Setup",
+            "detail": "Select Performance mode and set Recording to Audio or Video, then check microphone/camera readiness."
+          },
+          {
+            "title": "Preserve from your session summary",
+            "detail": "After finishing the session, select Preserve take on the practice report to store it privately in Preserved Takes alongside its score link, duration, date, and measure range."
+          }
+        ]
       },
+      {
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "If saving fails, an error stays visible on the report so you can retry or download before leaving."
+        ]
+      }
     ],
-    notes: [
-      'If saving fails, an error stays visible on the report so you can retry or download before leaving.',
-    ],
-    related: ['downloading-a-recording', 'sharing-a-performance', 'history-vs-performances'],
+    "related": [
+      "downloading-a-recording",
+      "sharing-a-performance",
+      "history-vs-performances"
+    ]
   },
   {
-    slug: 'downloading-a-recording',
-    category: 'Preserved Takes',
-    type: 'faq',
-    title: 'Downloading an original recording',
-    updated: 'Nov 18, 2026',
-    excerpt: 'Keep a copy of the original audio or video captured in your session.',
-    keywords: ['download', 'original recording', 'pro plan', 'export'],
-    body: [
-      'With Pro, you can download the original audio or video file from any saved item in Preserved Takes. Open the take and select Download to save the original capture directly.',
-      'On Free and Plus plans, saved takes can still be replayed and shared inside Yueora, while original recording downloads are unlocked with Pro. Before saving a take, you can also download from the open practice report right after a session.',
+    "slug": "downloading-a-recording",
+    "title": "Downloading an original recording",
+    "updated": "Nov 18, 2026",
+    "excerpt": "Keep a copy of the original audio or video captured in your session.",
+    "keywords": [
+      "download",
+      "original recording",
+      "pro plan",
+      "export"
     ],
-    related: ['saving-a-performance', 'composite-share-video', 'plan-limits-upgrades'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "With Pro, you can download the original audio or video file from any saved item in Preserved Takes. Open the take and select Download to save the original capture directly.",
+          "On Free and Plus plans, saved takes can still be replayed and shared inside Yueora, while original recording downloads are unlocked with Pro. Before saving a take, you can also download from the open practice report right after a session."
+        ]
+      }
+    ],
+    "related": [
+      "saving-a-performance",
+      "composite-share-video",
+      "plan-limits-upgrades"
+    ]
   },
   {
-    slug: 'sharing-a-performance',
-    category: 'Preserved Takes',
-    type: 'guide',
-    title: 'Sharing a preserved take',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Share a recording privately without sharing the underlying score or history.',
-    keywords: ['share take', 'preserved take', 'private', 'permissions'],
-    body: [
-      'Preserved Takes are private by default and shared independently of your sheet music Repertoire.',
+    "slug": "sharing-a-performance",
+    "title": "Sharing a preserved take",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Share a recording privately without sharing the underlying score or history.",
+    "keywords": [
+      "share take",
+      "preserved take",
+      "private",
+      "permissions"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Open the take and select Share',
-        detail: 'Navigate to the preserved take from Preserved Takes and open its Share panel.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Preserved Takes are private by default and shared independently of your sheet music Repertoire."
+        ]
       },
       {
-        title: 'Grant access to chosen people',
-        detail: 'Add trusted listeners and choose Watch or Watch & Comment permissions. Recipients cannot view your score, other takes, or practice log.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Open the take and select Share",
+            "detail": "Navigate to the preserved take from Preserved Takes and open its Share panel."
+          },
+          {
+            "title": "Grant access to chosen people",
+            "detail": "Add trusted listeners and choose Watch or Watch & Comment permissions. Recipients cannot view your score, other takes, or practice log."
+          }
+        ]
+      }
     ],
-    related: ['managing-performance-access', 'sharing-basics', 'performance-comments'],
+    "related": [
+      "managing-performance-access",
+      "sharing-basics",
+      "performance-comments"
+    ]
   },
   {
-    slug: 'managing-performance-access',
-    category: 'Preserved Takes',
-    type: 'faq',
-    title: 'Managing or revoking access to a shared take',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Review who can watch, toggle commenting, or switch a take back to Private.',
-    keywords: ['revoke', 'private', 'comments permission', 'watch permission'],
-    body: [
-      'The sharing panel on any preserved take shows everyone currently granted access. Switching the take back to Private removes everyone immediately.',
-      'Watching and commenting are separate grants, so you can allow listening without comments or disable comments for everyone while keeping existing comments visible.',
+    "slug": "managing-performance-access",
+    "title": "Managing or revoking access to a shared take",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Review who can watch, toggle commenting, or switch a take back to Private.",
+    "keywords": [
+      "revoke",
+      "private",
+      "comments permission",
+      "watch permission"
     ],
-    related: ['sharing-a-performance', 'performance-comments'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "The sharing panel on any preserved take shows everyone currently granted access. Switching the take back to Private removes everyone immediately.",
+          "Watching and commenting are separate grants, so you can allow listening without comments or disable comments for everyone while keeping existing comments visible."
+        ]
+      }
+    ],
+    "related": [
+      "sharing-a-performance",
+      "performance-comments"
+    ]
   },
   {
-    slug: 'composite-share-video',
-    category: 'Preserved Takes',
-    type: 'guide',
-    title: 'Making a share video beside the score',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Render a local video pairing your saved recording with measure-by-measure notation.',
-    keywords: ['share video', 'export video', 'layout', 'side by side', 'overlay'],
-    body: [
-      'From any preserved take, Make share video combines your saved recording with its score right in your browser.',
+    "slug": "composite-share-video",
+    "title": "Making a share video beside the score",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Render a local video pairing your saved recording with measure-by-measure notation.",
+    "keywords": [
+      "share video",
+      "export video",
+      "layout",
+      "side by side",
+      "overlay"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Choose layout and aspect ratio',
-        detail: 'Select Make share video, then pick landscape or portrait and side-by-side or overlay layout (for audio takes, the score serves as the visual track).',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "From any preserved take, Make share video combines your saved recording with its score right in your browser."
+        ]
       },
       {
-        title: 'Build, preview, and download',
-        detail: 'Keep the window open while rendering (typically similar in length to the recording), then preview and save the finished file to your device.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Choose layout and aspect ratio",
+            "detail": "Select Make share video, then pick landscape or portrait and side-by-side or overlay layout (for audio takes, the score serves as the visual track)."
+          },
+          {
+            "title": "Build, preview, and download",
+            "detail": "Keep the window open while rendering (typically similar in length to the recording), then preview and save the finished file to your device."
+          }
+        ]
+      }
     ],
-    related: ['why-share-videos-stay-local', 'saving-a-performance'],
+    "related": [
+      "why-share-videos-stay-local",
+      "saving-a-performance"
+    ]
   },
   {
-    slug: 'why-share-videos-stay-local',
-    category: 'Preserved Takes',
-    type: 'faq',
-    title: 'Why share videos stay on your device',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Rendered share videos are device exports and never count toward Yueora storage.',
-    keywords: ['share video', 'storage quota', 'local export'],
-    body: [
-      'A share video is generated locally inside your browser purely as an export to download and share outside Yueora.',
-      'It is never uploaded to Yueora, does not appear as a second copy in Preserved Takes, and uses zero cloud storage quota.',
+    "slug": "why-share-videos-stay-local",
+    "title": "Why share videos stay on your device",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Rendered share videos are device exports and never count toward Yueora storage.",
+    "keywords": [
+      "share video",
+      "storage quota",
+      "local export"
     ],
-    related: ['composite-share-video', 'downloading-a-recording'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "A share video is generated locally inside your browser purely as an export to download and share outside Yueora.",
+          "It is never uploaded to Yueora, does not appear as a second copy in Preserved Takes, and uses zero cloud storage quota."
+        ]
+      }
+    ],
+    "related": [
+      "composite-share-video",
+      "downloading-a-recording"
+    ]
   },
   {
-    slug: 'performance-comments',
-    category: 'Preserved Takes',
-    type: 'guide',
-    title: 'Comments and replies on a take',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Keep short conversations attached directly to a specific preserved take.',
-    keywords: ['comments', 'replies', 'feedback', 'take discussion'],
-    body: [
-      'Comments belong to an individual preserved take rather than your sheet music, and only appear to people granted access to that take.',
-      'Authorized participants can write comments, reply in thread, edit their own comments, or delete comments they wrote.',
+    "slug": "performance-comments",
+    "title": "Comments and replies on a take",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Keep short conversations attached directly to a specific preserved take.",
+    "keywords": [
+      "comments",
+      "replies",
+      "feedback",
+      "take discussion"
     ],
-    related: ['managing-comments', 'managing-performance-access'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Comments belong to an individual preserved take rather than your sheet music, and only appear to people granted access to that take.",
+          "Authorized participants can write comments, reply in thread, edit their own comments, or delete comments they wrote."
+        ]
+      }
+    ],
+    "related": [
+      "managing-comments",
+      "managing-performance-access"
+    ]
   },
   {
-    slug: 'managing-comments',
-    category: 'Preserved Takes',
-    type: 'faq',
-    title: 'Managing or disabling comments on a take',
-    updated: 'Nov 7, 2026',
-    excerpt: 'As take owner, remove comments or turn off new replies anytime.',
-    keywords: ['delete comments', 'disable comments', 'moderation', 'owner'],
-    body: [
-      'As owner of a preserved take, you can delete any comment or reply on it, or switch commenting off inside the sharing panel.',
-      'Turning commenting off keeps existing discussion readable to permitted viewers while closing new replies until turned back on.',
+    "slug": "managing-comments",
+    "title": "Managing or disabling comments on a take",
+    "updated": "Nov 7, 2026",
+    "excerpt": "As take owner, remove comments or turn off new replies anytime.",
+    "keywords": [
+      "delete comments",
+      "disable comments",
+      "moderation",
+      "owner"
     ],
-    related: ['performance-comments', 'sharing-a-performance'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "As owner of a preserved take, you can delete any comment or reply on it, or switch commenting off inside the sharing panel.",
+          "Turning commenting off keeps existing discussion readable to permitted viewers while closing new replies until turned back on."
+        ]
+      }
+    ],
+    "related": [
+      "performance-comments",
+      "sharing-a-performance"
+    ]
   },
   {
-    slug: 'history-vs-performances',
-    category: 'Preserved Takes',
-    type: 'faq',
-    title: 'Practice history vs Preserved Takes',
-    updated: 'Nov 7, 2026',
-    excerpt: 'Practice history is your private session log; Preserved Takes holds saved recordings.',
-    keywords: ['difference', 'practice history', 'preserved takes', 'privacy'],
-    body: [
-      'Practice history logs which piece you played, when, and for how long — it stays completely private, holds no audio or video, and is never shareable.',
-      'Preserved Takes stores recordings you explicitly chose to keep from Performance sessions so you can replay, download (Pro), generate share videos, or share selectively.',
+    "slug": "history-vs-performances",
+    "title": "Practice history vs Preserved Takes",
+    "updated": "Nov 7, 2026",
+    "excerpt": "Practice history is your private session log; Preserved Takes holds saved recordings.",
+    "keywords": [
+      "difference",
+      "practice history",
+      "preserved takes",
+      "privacy"
     ],
-    related: ['saving-a-performance', 'practice-summary'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Practice history logs which piece you played, when, and for how long — it stays completely private, holds no audio or video, and is never shareable.",
+          "Preserved Takes stores recordings you explicitly chose to keep from Performance sessions so you can replay, download (Pro), generate share videos, or share selectively."
+        ]
+      }
+    ],
+    "related": [
+      "saving-a-performance",
+      "practice-summary"
+    ]
   },
   {
-    slug: 'account-password-email',
-    category: 'Account & Billing',
-    type: 'guide',
-    title: 'Managing your account email and password',
-    updated: 'Nov 11, 2026',
-    excerpt: 'Update your display profile, verify email changes, or update your password.',
-    keywords: ['account', 'email', 'password', 'profile', 'google oauth', 'settings'],
-    body: [
-      'Profile identity and login credentials live under Settings → Account and Settings → Security.',
+    "slug": "account-password-email",
+    "title": "Managing your account email and password",
+    "updated": "Nov 11, 2026",
+    "excerpt": "Update your display profile, verify email changes, or update your password.",
+    "keywords": [
+      "account",
+      "email",
+      "password",
+      "profile",
+      "google oauth",
+      "settings"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Update display name or email',
-        detail: 'Open Settings → Account to update your display profile. Changing your email triggers a confirmation link to verify the new address before switching.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Profile identity and login credentials live under Settings → Account and Settings → Security."
+        ]
       },
       {
-        title: 'Change password or Google sign-in',
-        detail: 'Visit Settings → Security to set a new password (minimum 8 characters). Accounts connected through Google sign-in manage credentials through Google.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Update display name or email",
+            "detail": "Open Settings → Account to update your display profile. Changing your email triggers a confirmation link to verify the new address before switching."
+          },
+          {
+            "title": "Change password or Google sign-in",
+            "detail": "Visit Settings → Security to set a new password (minimum 8 characters). Accounts connected through Google sign-in manage credentials through Google."
+          }
+        ]
+      }
     ],
-    related: ['two-factor-auth', 'active-sessions'],
+    "related": [
+      "two-factor-auth",
+      "active-sessions"
+    ]
   },
   {
-    slug: 'two-factor-auth',
-    category: 'Account & Billing',
-    type: 'guide',
-    title: 'Setting up two-factor authentication (MFA)',
-    updated: 'Nov 11, 2026',
-    excerpt: 'Protect your music archive with authenticator app or SMS codes.',
-    keywords: ['mfa', 'two-factor', '2fa', 'authenticator', 'sms', 'security'],
-    body: [
-      'Two-factor authentication adds a verification step whenever someone signs in from an unfamiliar device or browser.',
+    "slug": "two-factor-auth",
+    "title": "Setting up two-factor authentication (MFA)",
+    "updated": "Nov 11, 2026",
+    "excerpt": "Protect your music archive with authenticator app or SMS codes.",
+    "keywords": [
+      "mfa",
+      "two-factor",
+      "2fa",
+      "authenticator",
+      "sms",
+      "security"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Open Security settings',
-        detail: 'Navigate to Settings → Security and choose Manage MFA.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Two-factor authentication adds a verification step whenever someone signs in from an unfamiliar device or browser."
+        ]
       },
       {
-        title: 'Enroll authenticator app or SMS',
-        detail: 'Scan the setup key in an authenticator app or verify your phone number for text codes, then confirm the 6-digit code.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Open Security settings",
+            "detail": "Navigate to Settings → Security and choose Manage MFA."
+          },
+          {
+            "title": "Enroll authenticator app or SMS",
+            "detail": "Scan the setup key in an authenticator app or verify your phone number for text codes, then confirm the 6-digit code."
+          }
+        ]
+      }
     ],
-    related: ['account-password-email', 'active-sessions'],
+    "related": [
+      "account-password-email",
+      "active-sessions"
+    ]
   },
   {
-    slug: 'active-sessions',
-    category: 'Account & Billing',
-    type: 'guide',
-    title: 'Managing active sessions and unfamiliar devices',
-    updated: 'Nov 11, 2026',
-    excerpt: 'Review signed-in browsers and revoke old sessions in one click.',
-    keywords: ['sessions', 'devices', 'sign out', 'security'],
-    body: [
-      'The Active Sessions list in Settings → Security displays the browsers and locations currently signed in to your account.',
+    "slug": "active-sessions",
+    "title": "Managing active sessions and unfamiliar devices",
+    "updated": "Nov 11, 2026",
+    "excerpt": "Review signed-in browsers and revoke old sessions in one click.",
+    "keywords": [
+      "sessions",
+      "devices",
+      "sign out",
+      "security"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Check unrecognized devices',
-        detail: 'Inspect device names and locations, marking your current session clearly.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "The Active Sessions list in Settings → Security displays the browsers and locations currently signed in to your account."
+        ]
       },
       {
-        title: 'Sign out specific or all other sessions',
-        detail: 'Use Sign out next to any individual device or click Sign out all other sessions to sign out everywhere else immediately.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Check unrecognized devices",
+            "detail": "Inspect device names and locations, marking your current session clearly."
+          },
+          {
+            "title": "Sign out specific or all other sessions",
+            "detail": "Use Sign out next to any individual device or click Sign out all other sessions to sign out everywhere else immediately."
+          }
+        ]
+      }
     ],
-    related: ['account-password-email', 'two-factor-auth'],
+    "related": [
+      "account-password-email",
+      "two-factor-auth"
+    ]
   },
   {
-    slug: 'plan-limits-upgrades',
-    category: 'Account & Billing',
-    type: 'faq',
-    title: 'Free, Plus, and Pro plan limits and upgrades',
-    updated: 'Nov 11, 2026',
-    excerpt: 'Compare score caps, monthly import allowances, storage quotas, and sharing.',
-    shortAnswer:
-      'Free includes 5 scores, 10 imports per month, and 500 MB storage. Plus ($3/month or $30/year) expands capacity to 30 scores, 50 monthly imports, 3 GB storage, edit sharing, and Progress & insights; Pro ($6/month or $60/year) offers unlimited scores and imports, 10 GB storage, and recording downloads.',
-    keywords: ['plans', 'pricing', 'free', 'plus', 'pro', 'limits', 'storage', 'quota'],
-    body: [
-      'Free includes 5 scores, 10 imports per month, 500 MB storage, view-only sharing, and acoustic practice sessions.',
-      'Plus ($3/month or $30/year) expands your Repertoire to 30 scores, 50 monthly imports, 3 GB storage, collaborative edit sharing, and Progress & insights.',
-      'Pro ($6/month or $60/year) unlocks unlimited scores, unlimited imports, 10 GB storage, collaborative sharing, Progress & insights, and original recording downloads in Preserved Takes.',
+    "slug": "plan-limits-upgrades",
+    "title": "Free, Plus, and Pro plan limits and upgrades",
+    "updated": "Nov 11, 2026",
+    "excerpt": "Compare score caps, monthly import allowances, storage quotas, and sharing.",
+    "keywords": [
+      "plans",
+      "pricing",
+      "free",
+      "plus",
+      "pro",
+      "limits",
+      "storage",
+      "quota"
     ],
-    related: ['change-plan', 'payment-and-receipts'],
+    "summary": "Free includes 5 scores, 10 imports per month, and 500 MB storage. Plus ($3/month or $30/year) expands capacity to 30 scores, 50 monthly imports, 3 GB storage, edit sharing, and Progress & insights; Pro ($6/month or $60/year) offers unlimited scores and imports, 10 GB storage, and recording downloads.",
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Free includes 5 scores, 10 imports per month, 500 MB storage, view-only sharing, and acoustic practice sessions.",
+          "Plus ($3/month or $30/year) expands your Repertoire to 30 scores, 50 monthly imports, 3 GB storage, collaborative edit sharing, and Progress & insights.",
+          "Pro ($6/month or $60/year) unlocks unlimited scores, unlimited imports, 10 GB storage, collaborative sharing, Progress & insights, and original recording downloads in Preserved Takes."
+        ]
+      }
+    ],
+    "related": [
+      "change-plan",
+      "payment-and-receipts"
+    ]
   },
   {
-    slug: 'change-plan',
-    category: 'Account & Billing',
-    type: 'guide',
-    title: 'Change your plan',
-    updated: 'Nov 8, 2026',
-    excerpt: 'Upgrade from pricing, and downgrade, cancel, or resume in Plan & billing.',
-    keywords: ['upgrade', 'downgrade', 'cancel subscription', 'resume plan', 'billing'],
-    body: [
-      'Free includes a smaller repertoire and import allowance. Plus expands your repertoire and monthly imports while adding practice insights and collaborative sharing. Pro provides unlimited repertoire and imports with 10 GB storage and recording downloads.',
+    "slug": "change-plan",
+    "title": "Change your plan",
+    "updated": "Nov 8, 2026",
+    "excerpt": "Upgrade from pricing, and downgrade, cancel, or resume in Plan & billing.",
+    "keywords": [
+      "upgrade",
+      "downgrade",
+      "cancel subscription",
+      "resume plan",
+      "billing"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Upgrade to Plus or Pro',
-        detail: 'Pick your tier and billing interval on Pricing or in Settings → Plan & billing, review terms in checkout, and confirm to apply your new limits.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Free includes a smaller repertoire and import allowance. Plus expands your repertoire and monthly imports while adding practice insights and collaborative sharing. Pro provides unlimited repertoire and imports with 10 GB storage and recording downloads."
+        ]
       },
       {
-        title: 'Downgrade, cancel, or resume',
-        detail: 'Manage active subscriptions inside Settings → Plan & billing. Cancelling keeps paid access active through the end of the current paid period, and you can resume anytime before renewal ends.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Upgrade to Plus or Pro",
+            "detail": "Pick your tier and billing interval on Pricing or in Settings → Plan & billing, review terms in checkout, and confirm to apply your new limits."
+          },
+          {
+            "title": "Downgrade, cancel, or resume",
+            "detail": "Manage active subscriptions inside Settings → Plan & billing. Cancelling keeps paid access active through the end of the current paid period, and you can resume anytime before renewal ends."
+          }
+        ]
+      }
     ],
-    related: ['plan-limits-upgrades', 'billing-history'],
+    "related": [
+      "plan-limits-upgrades",
+      "billing-history"
+    ]
   },
   {
-    slug: 'payment-and-receipts',
-    category: 'Account & Billing',
-    type: 'guide',
-    title: 'Payment methods and billing receipts',
-    updated: 'Nov 11, 2026',
-    excerpt: 'Update your card and download itemized subscription receipts.',
-    keywords: ['payment', 'card', 'receipts', 'invoices', 'billing'],
-    body: [
-      'Subscription billing details live in Settings → Plan & billing.',
+    "slug": "payment-and-receipts",
+    "title": "Payment methods and billing receipts",
+    "updated": "Nov 11, 2026",
+    "excerpt": "Update your card and download itemized subscription receipts.",
+    "keywords": [
+      "payment",
+      "card",
+      "receipts",
+      "invoices",
+      "billing"
     ],
-    steps: [
+    "sections": [
       {
-        title: 'Review or update payment method',
-        detail: 'Check your current card on file and choose Change payment method when updating card details.',
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Subscription billing details live in Settings → Plan & billing."
+        ]
       },
       {
-        title: 'Download itemized receipts',
-        detail: 'Select View receipt next to any entry in Billing history to inspect or save an invoice record.',
-      },
+        "id": "steps",
+        "heading": "Steps",
+        "steps": [
+          {
+            "title": "Review or update payment method",
+            "detail": "Check your current card on file and choose Change payment method when updating card details."
+          },
+          {
+            "title": "Download itemized receipts",
+            "detail": "Select View receipt next to any entry in Billing history to inspect or save an invoice record."
+          }
+        ]
+      }
     ],
-    related: ['change-plan', 'billing-history'],
+    "related": [
+      "change-plan",
+      "billing-history"
+    ]
   },
   {
-    slug: 'billing-history',
-    category: 'Account & Billing',
-    type: 'faq',
-    title: 'Billing history and invoices',
-    updated: 'Nov 8, 2026',
-    excerpt: 'Where to review past charges and open itemized receipts.',
-    keywords: ['billing history', 'receipt', 'invoice', 'charges'],
-    body: [
-      'Your Billing history table in Settings → Plan & billing records every renewal date, plan tier, charge amount, and invoice number (such as YUE-2026-11).',
-      'Select View receipt on any row to view or print an itemized receipt showing your account name, email, and payment method.',
+    "slug": "billing-history",
+    "title": "Billing history and invoices",
+    "updated": "Nov 8, 2026",
+    "excerpt": "Where to review past charges and open itemized receipts.",
+    "keywords": [
+      "billing history",
+      "receipt",
+      "invoice",
+      "charges"
     ],
-    related: ['change-plan', 'payment-and-receipts'],
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "Your Billing history table in Settings → Plan & billing records every renewal date, plan tier, charge amount, and invoice number (such as YUE-2026-11).",
+          "Select View receipt on any row to view or print an itemized receipt showing your account name, email, and payment method."
+        ]
+      }
+    ],
+    "related": [
+      "change-plan",
+      "payment-and-receipts"
+    ]
   },
   {
-    slug: 'export-data',
-    category: 'Account & Billing',
-    type: 'guide',
-    title: 'Exporting your data or deleting your account',
-    updated: 'Aug 22, 2026',
-    excerpt: 'Download an archive of your data, or permanently delete your account.',
-    keywords: ['export', 'privacy', 'delete account', 'gdpr', 'data'],
-    body: [
-      'In Settings → Data & Privacy you can download everything Yueora holds for your account or initiate permanent account deletion.',
+    "slug": "export-data",
+    "title": "Exporting your data or deleting your account",
+    "updated": "Aug 22, 2026",
+    "excerpt": "Download an archive of your data, or permanently delete your account.",
+    "keywords": [
+      "export",
+      "privacy",
+      "delete account",
+      "gdpr",
+      "data"
     ],
-    notes: [
-      'Deleting your account cannot be undone and requires typing a confirmation phrase.',
+    "sections": [
+      {
+        "id": "overview",
+        "heading": "Overview",
+        "paragraphs": [
+          "In Settings → Data & Privacy you can download everything Yueora holds for your account or initiate permanent account deletion."
+        ]
+      },
+      {
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Deleting your account cannot be undone and requires typing a confirmation phrase."
+        ]
+      }
     ],
-    related: ['change-plan'],
+    "related": [
+      "change-plan"
+    ]
   },
   {
-    slug: 'recognition-failure',
-    category: 'Troubleshooting',
-    type: 'troubleshooting',
-    title: 'Score recognition failed or looks incomplete',
-    updated: 'Dec 2, 2026',
-    excerpt: 'How to diagnose low contrast, glare, cropped staves, or skewed scan pages.',
-    keywords: ['recognition failed', 'optical recognition', 'glare', 'skewed', 'low contrast', 'imports'],
-    problem: 'A PDF, PNG/JPG scan, or camera photo shows Failed in Imports, or recognized staves and notes appear missing or misaligned.',
-    causes: [
-      'Low contrast, heavy shadows across the page, or camera glare obscuring staff lines and noteheads.',
-      'Skewed perspective or cropped page margins cutting off clefs or measure lines.',
-      'Unusually dense handwritten annotations overlapping printed notation.',
+    "slug": "recognition-failure",
+    "title": "Score recognition failed or looks incomplete",
+    "updated": "Dec 2, 2026",
+    "excerpt": "How to diagnose low contrast, glare, cropped staves, or skewed scan pages.",
+    "keywords": [
+      "recognition failed",
+      "optical recognition",
+      "glare",
+      "skewed",
+      "low contrast",
+      "imports"
     ],
-    fixes: [
+    "sections": [
       {
-        title: 'Check the failure reason in Imports',
-        detail: 'Open Imports and read the specific status note on the failed item to see which page or scan condition failed.',
+        "id": "problem",
+        "heading": "Problem",
+        "paragraphs": [
+          "A PDF, PNG/JPG scan, or camera photo shows Failed in Imports, or recognized staves and notes appear missing or misaligned."
+        ]
       },
       {
-        title: 'Retake or re-scan under flat, even lighting',
-        detail: 'Place the music flat with all four corners inside the camera frame, avoid harsh overhead glare, and re-upload.',
+        "id": "possible-causes",
+        "heading": "Possible causes",
+        "bullets": [
+          "Low contrast, heavy shadows across the page, or camera glare obscuring staff lines and noteheads.",
+          "Skewed perspective or cropped page margins cutting off clefs or measure lines.",
+          "Unusually dense handwritten annotations overlapping printed notation."
+        ]
       },
       {
-        title: 'Prefer a clean PDF or MusicXML when available',
-        detail: 'High-resolution multi-page PDFs or digital MusicXML (.musicxml, .xml, .mxl) files avoid optical scan distortion altogether.',
-      },
-      {
-        title: 'Touch up small misreads in Editor',
-        detail: 'If most of the score recognized cleanly, open Review recognition or the Editor to correct isolated measures.',
-      },
+        "id": "how-to-fix-it",
+        "heading": "How to fix it",
+        "steps": [
+          {
+            "title": "Check the failure reason in Imports",
+            "detail": "Open Imports and read the specific status note on the failed item to see which page or scan condition failed."
+          },
+          {
+            "title": "Retake or re-scan under flat, even lighting",
+            "detail": "Place the music flat with all four corners inside the camera frame, avoid harsh overhead glare, and re-upload."
+          },
+          {
+            "title": "Prefer a clean PDF or MusicXML when available",
+            "detail": "High-resolution multi-page PDFs or digital MusicXML (.musicxml, .xml, .mxl) files avoid optical scan distortion altogether."
+          },
+          {
+            "title": "Touch up small misreads in Editor",
+            "detail": "If most of the score recognized cleanly, open Review recognition or the Editor to correct isolated measures."
+          }
+        ]
+      }
     ],
-    related: ['supported-formats', 'queue-and-review', 'fix-recognition-errors'],
+    "related": [
+      "supported-formats",
+      "queue-and-review",
+      "fix-recognition-errors"
+    ]
   },
   {
-    slug: 'import-upload-issues',
-    category: 'Troubleshooting',
-    type: 'troubleshooting',
-    title: 'File won’t upload or import is blocked',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Resolve unsupported formats, 50 MB file size caps, empty files, or monthly plan quotas.',
-    keywords: ['upload error', '50 mb', 'quota', 'import limit', 'unsupported format', 'duplicate file'],
-    problem: 'Selecting a file in Add score shows a validation error, rejects a duplicate file, or prevents submitting a new import.',
-    causes: [
-      'File extension or MIME type is outside PDF (.pdf), PNG/JPG (.png, .jpg, .jpeg), or MusicXML (.musicxml, .xml, .mxl).',
-      'File size is 0 bytes or exceeds the 50 MB per-file maximum.',
-      'The same filename and size was already added to the current batch, or your plan’s monthly import / Repertoire score quota has been reached.',
+    "slug": "import-upload-issues",
+    "title": "File won’t upload or import is blocked",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Resolve unsupported formats, 50 MB file size caps, empty files, or monthly plan quotas.",
+    "keywords": [
+      "upload error",
+      "50 mb",
+      "quota",
+      "import limit",
+      "unsupported format",
+      "duplicate file"
     ],
-    fixes: [
+    "sections": [
       {
-        title: 'Verify format and file size',
-        detail: 'Confirm the file ends in .pdf, .png, .jpg/.jpeg, .musicxml, .xml, or .mxl and is non-empty and under 50 MB.',
+        "id": "problem",
+        "heading": "Problem",
+        "paragraphs": [
+          "Selecting a file in Add score shows a validation error, rejects a duplicate file, or prevents submitting a new import."
+        ]
       },
       {
-        title: 'Remove duplicate selections',
-        detail: 'For image batches, ensure each selected page file is distinct rather than re-adding the same file.',
+        "id": "possible-causes",
+        "heading": "Possible causes",
+        "bullets": [
+          "File extension or MIME type is outside PDF (.pdf), PNG/JPG (.png, .jpg, .jpeg), or MusicXML (.musicxml, .xml, .mxl).",
+          "File size is 0 bytes or exceeds the 50 MB per-file maximum.",
+          "The same filename and size was already added to the current batch, or your plan’s monthly import / Repertoire score quota has been reached."
+        ]
       },
       {
-        title: 'Check score & monthly import allowance',
-        detail: 'Free accounts hold up to 5 scores and 10 imports/month (Plus: 30 scores / 50 imports/month; Pro: unlimited). Remove unused Trash items or check Settings → Plan & billing.',
-      },
+        "id": "how-to-fix-it",
+        "heading": "How to fix it",
+        "steps": [
+          {
+            "title": "Verify format and file size",
+            "detail": "Confirm the file ends in .pdf, .png, .jpg/.jpeg, .musicxml, .xml, or .mxl and is non-empty and under 50 MB."
+          },
+          {
+            "title": "Remove duplicate selections",
+            "detail": "For image batches, ensure each selected page file is distinct rather than re-adding the same file."
+          },
+          {
+            "title": "Check score & monthly import allowance",
+            "detail": "Free accounts hold up to 5 scores and 10 imports/month (Plus: 30 scores / 50 imports/month; Pro: unlimited). Remove unused Trash items or check Settings → Plan & billing."
+          }
+        ]
+      }
     ],
-    related: ['supported-formats', 'add-first-score', 'plan-limits-upgrades'],
+    "related": [
+      "supported-formats",
+      "add-first-score",
+      "plan-limits-upgrades"
+    ]
   },
   {
-    slug: 'audio-camera-input-issues',
-    category: 'Troubleshooting',
-    type: 'troubleshooting',
-    title: 'Microphone or camera isn’t ready in Setup or Add score',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Fix blocked browser permissions or device conflicts when checking audio and video.',
-    keywords: ['microphone', 'camera', 'permission denied', 'audio error', 'recording', 'check microphone'],
-    problem: 'Practice Setup or Add score camera capture reports that your microphone or camera was blocked, unavailable, or failed to start.',
-    causes: [
-      'Browser microphone or camera permission was denied or dismissed previously for Yueora.',
-      'Another application or browser tab is actively holding exclusive access to your microphone or camera.',
-      'Your connection is not in a secure browser context (HTTPS or localhost), where browser media devices are restricted.',
+    "slug": "audio-camera-input-issues",
+    "title": "Microphone or camera isn’t ready in Setup or Add score",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Fix blocked browser permissions or device conflicts when checking audio and video.",
+    "keywords": [
+      "microphone",
+      "camera",
+      "permission denied",
+      "audio error",
+      "recording",
+      "check microphone"
     ],
-    fixes: [
+    "sections": [
       {
-        title: 'Re-check browser site permissions',
-        detail: 'Open your browser’s address-bar site permissions for Yueora, allow Microphone and/or Camera access, and reload the page.',
+        "id": "problem",
+        "heading": "Problem",
+        "paragraphs": [
+          "Practice Setup or Add score camera capture reports that your microphone or camera was blocked, unavailable, or failed to start."
+        ]
       },
       {
-        title: 'Close conflicting apps and re-test',
-        detail: 'Close video calls or DAWs that lock the audio/video interface, then click Check microphone or Start camera again.',
+        "id": "possible-causes",
+        "heading": "Possible causes",
+        "bullets": [
+          "Browser microphone or camera permission was denied or dismissed previously for Yueora.",
+          "Another application or browser tab is actively holding exclusive access to your microphone or camera.",
+          "Your connection is not in a secure browser context (HTTPS or localhost), where browser media devices are restricted."
+        ]
       },
       {
-        title: 'Use fallback options when needed',
-        detail: 'For Practice, Performance mode with No input lets you practice immediately without mic/camera access; for Add score, upload saved PNG/JPG or PDF files instead of live camera capture.',
+        "id": "how-to-fix-it",
+        "heading": "How to fix it",
+        "steps": [
+          {
+            "title": "Re-check browser site permissions",
+            "detail": "Open your browser’s address-bar site permissions for Yueora, allow Microphone and/or Camera access, and reload the page."
+          },
+          {
+            "title": "Close conflicting apps and re-test",
+            "detail": "Close video calls or DAWs that lock the audio/video interface, then click Check microphone or Start camera again."
+          },
+          {
+            "title": "Use fallback options when needed",
+            "detail": "For Practice, Performance mode with No input lets you practice immediately without mic/camera access; for Add score, upload saved PNG/JPG or PDF files instead of live camera capture."
+          }
+        ]
       },
+      {
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Browser microphone checks enable session audio/video capture; live acoustic pitch-following during Follow notes is not yet available in production."
+        ]
+      }
     ],
-    notes: [
-      'Browser microphone checks enable session audio/video capture; live acoustic pitch-following during Follow notes is not yet available in production.',
-    ],
-    related: ['practice-setup', 'practice-input-devices', 'add-first-score'],
+    "related": [
+      "practice-setup",
+      "practice-input-devices",
+      "add-first-score"
+    ]
   },
   {
-    slug: 'midi-device-issues',
-    category: 'Troubleshooting',
-    type: 'troubleshooting',
-    title: 'MIDI keyboard is not detected',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Troubleshoot Web MIDI browser compatibility, cable connections, and device detection.',
-    keywords: ['midi', 'keyboard', 'web midi', 'unsupported in this browser', 'detect devices'],
-    problem: 'Practice Setup shows “Not connected” or “Unsupported in this browser” when selecting MIDI input.',
-    causes: [
-      'The current browser does not support Web MIDI (for example, browsers outside Chromium-based browsers or environments restricting Web MIDI).',
-      'The USB or Bluetooth MIDI keyboard was connected after opening the page or another music app holds the port.',
-      'Site permission to access MIDI devices was blocked.',
+    "slug": "midi-device-issues",
+    "title": "MIDI keyboard is not detected",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Troubleshoot Web MIDI browser compatibility, cable connections, and device detection.",
+    "keywords": [
+      "midi",
+      "keyboard",
+      "web midi",
+      "unsupported in this browser",
+      "detect devices"
     ],
-    fixes: [
+    "sections": [
       {
-        title: 'Use a Web MIDI–capable browser',
-        detail: 'If Setup shows “Unsupported in this browser”, open Yueora in a desktop browser with Web MIDI enabled (such as Chrome or Edge).',
+        "id": "problem",
+        "heading": "Problem",
+        "paragraphs": [
+          "Practice Setup shows “Not connected” or “Unsupported in this browser” when selecting MIDI input."
+        ]
       },
       {
-        title: 'Connect first, then click Detect devices',
-        detail: 'Ensure your keyboard is powered on and connected over USB or paired via OS Bluetooth MIDI, then click Detect devices in Practice Setup.',
+        "id": "possible-causes",
+        "heading": "Possible causes",
+        "bullets": [
+          "The current browser does not support Web MIDI (for example, browsers outside Chromium-based browsers or environments restricting Web MIDI).",
+          "The USB or Bluetooth MIDI keyboard was connected after opening the page or another music app holds the port.",
+          "Site permission to access MIDI devices was blocked."
+        ]
       },
       {
-        title: 'Allow MIDI permission or switch input',
-        detail: 'Accept the browser’s MIDI permission prompt if shown, or switch to Performance mode with No input or Microphone to continue practicing.',
+        "id": "how-to-fix-it",
+        "heading": "How to fix it",
+        "steps": [
+          {
+            "title": "Use a Web MIDI–capable browser",
+            "detail": "If Setup shows “Unsupported in this browser”, open Yueora in a desktop browser with Web MIDI enabled (such as Chrome or Edge)."
+          },
+          {
+            "title": "Connect first, then click Detect devices",
+            "detail": "Ensure your keyboard is powered on and connected over USB or paired via OS Bluetooth MIDI, then click Detect devices in Practice Setup."
+          },
+          {
+            "title": "Allow MIDI permission or switch input",
+            "detail": "Accept the browser’s MIDI permission prompt if shown, or switch to Performance mode with No input or Microphone to continue practicing."
+          }
+        ]
       },
+      {
+        "id": "good-to-know",
+        "heading": "Good to know",
+        "bullets": [
+          "Detect devices checks browser Web MIDI connection availability; real-time MIDI chord matching in Follow notes is still in development."
+        ]
+      }
     ],
-    notes: [
-      'Detect devices checks browser Web MIDI connection availability; real-time MIDI chord matching in Follow notes is still in development.',
-    ],
-    related: ['practice-input-devices', 'practice-setup'],
+    "related": [
+      "practice-input-devices",
+      "practice-setup"
+    ]
   },
   {
-    slug: 'shared-link-not-working',
-    category: 'Troubleshooting',
-    type: 'troubleshooting',
-    title: 'Can’t open, practice, or download a shared score',
-    updated: 'Dec 2, 2026',
-    excerpt: 'Resolve expired links, wrong account invitations, or view-only permission limits.',
-    keywords: ['shared link', 'expired', 'revoked', 'permission denied', 'cannot download', 'cannot practice', 'invite'],
-    problem: 'Opening a shared score link or invitation shows an error, hides Practice/Download controls, or refuses an invite.',
-    causes: [
-      'The owner revoked the General access link, set an expiration date that passed, or returned a preserved take to Private.',
-      'You are signed in with a different email address than the one invited.',
-      'The owner enabled View access without enabling Practice, Edit, or Download.',
+    "slug": "shared-link-not-working",
+    "title": "Can’t open, practice, or download a shared score",
+    "updated": "Dec 2, 2026",
+    "excerpt": "Resolve expired links, wrong account invitations, or view-only permission limits.",
+    "keywords": [
+      "shared link",
+      "expired",
+      "revoked",
+      "permission denied",
+      "cannot download",
+      "cannot practice",
+      "invite"
     ],
-    fixes: [
+    "sections": [
       {
-        title: 'Confirm the active signed-in email',
-        detail: 'For email invitations, check Settings → Account to make sure you are signed in with the address where the invite arrived.',
+        "id": "problem",
+        "heading": "Problem",
+        "paragraphs": [
+          "Opening a shared score link or invitation shows an error, hides Practice/Download controls, or refuses an invite."
+        ]
       },
       {
-        title: 'Check granted permissions',
-        detail: 'If Practice, Edit, or Download is unavailable on a shared score, only the score owner can expand permissions in the Share dialog.',
+        "id": "possible-causes",
+        "heading": "Possible causes",
+        "bullets": [
+          "The owner revoked the General access link, set an expiration date that passed, or returned a preserved take to Private.",
+          "You are signed in with a different email address than the one invited.",
+          "The owner enabled View access without enabling Practice, Edit, or Download."
+        ]
       },
       {
-        title: 'Ask the owner for an updated link',
-        detail: 'If a link reports expired or revoked, ask the owner to issue a fresh General access link or re-invite your email.',
-      },
+        "id": "how-to-fix-it",
+        "heading": "How to fix it",
+        "steps": [
+          {
+            "title": "Confirm the active signed-in email",
+            "detail": "For email invitations, check Settings → Account to make sure you are signed in with the address where the invite arrived."
+          },
+          {
+            "title": "Check granted permissions",
+            "detail": "If Practice, Edit, or Download is unavailable on a shared score, only the score owner can expand permissions in the Share dialog."
+          },
+          {
+            "title": "Ask the owner for an updated link",
+            "detail": "If a link reports expired or revoked, ask the owner to issue a fresh General access link or re-invite your email."
+          }
+        ]
+      }
     ],
-    related: ['sharing-basics', 'invite-accept', 'shared-score-access'],
-  },
+    "related": [
+      "sharing-basics",
+      "invite-accept",
+      "shared-score-access"
+    ]
+  }
 ];
 
 export function getHelpArticle(slug) {

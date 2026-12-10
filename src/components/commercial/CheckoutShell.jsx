@@ -37,7 +37,7 @@ export default function CheckoutShell() {
           </span>
           <nav className="flex flex-wrap gap-4">
             <Link to="/help" data-qa="checkout-help-link" className="hover:text-ink-primary">Help Center</Link>
-            <Link to="/support/new" data-qa="checkout-support-link" className="hover:text-ink-primary">Contact Support</Link>
+            <Link to="/contact" data-qa="checkout-support-link" className="hover:text-ink-primary">Contact Us</Link>
             <Link to="/legal/terms" className="hover:text-ink-primary">Terms</Link>
             <Link to="/legal/privacy" className="hover:text-ink-primary">Privacy</Link>
           </nav>

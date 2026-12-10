@@ -39,9 +39,8 @@ import PracticeProgress from '@/pages/PracticeProgress';
 import Notifications from '@/pages/Notifications';
 import Help from '@/pages/Help';
 import HelpArticle from '@/pages/HelpArticle';
-import Feedback from '@/pages/Feedback';
-import SupportNew from '@/pages/SupportNew';
-import SupportAccessHelp from '@/pages/SupportAccessHelp';
+import ContactUs from '@/pages/ContactUs';
+import { resolveLegacyContactCategory, sanitizeContactContext } from '@/lib/contactService';
 
 // Code-split heavy workspaces & secondary flows
 const DesignSystemPreview = lazy(() => import('@/pages/DesignSystemPreview'));
@@ -55,8 +54,6 @@ const RecognitionReview = lazy(() => import('@/pages/RecognitionReview'));
 
 // Settings & Commercial code-split
 const Plans = lazy(() => import('@/pages/Plans'));
-const SupportRequests = lazy(() => import('@/pages/SupportRequests'));
-const SupportRequestDetail = lazy(() => import('@/pages/SupportRequestDetail'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const AccountSettings = lazy(() => import('@/pages/settings/AccountSettings'));
 const SecuritySettings = lazy(() => import('@/pages/settings/SecuritySettings'));
@@ -76,6 +73,30 @@ const Mfa = lazy(() => import('@/pages/Mfa'));
 function LegacyPaymentRedirect({ to }) {
   const { search } = useLocation();
   return <Navigate to={`${to}${search || ''}`} replace />;
+}
+
+function LegacyContactRedirect({ defaultCategory = '' }) {
+  const { search } = useLocation();
+  const incoming = new URLSearchParams(search || '');
+  const next = new URLSearchParams();
+
+  const mappedCategory =
+    resolveLegacyContactCategory(incoming.get('category') || incoming.get('type') || '') ||
+    defaultCategory;
+  if (mappedCategory) next.set('category', mappedCategory);
+
+  const subject = (incoming.get('subject') || '').trim();
+  if (subject) next.set('subject', subject);
+
+  const ctx = sanitizeContactContext({
+    sourceUrl: incoming.get('sourceUrl') || incoming.get('from') || '',
+    pageTitle: incoming.get('pageTitle') || '',
+  });
+  if (ctx.sourceUrl) next.set('sourceUrl', ctx.sourceUrl);
+  if (ctx.pageTitle) next.set('pageTitle', ctx.pageTitle);
+
+  const qs = next.toString();
+  return <Navigate to={`/contact${qs ? `?${qs}` : ''}`} replace />;
 }
 
 const AuthenticatedApp = () => {
@@ -112,9 +133,12 @@ const AuthenticatedApp = () => {
         <Route path="/pricing" element={<Pricing />} />
         <Route path="/help" element={<Help />} />
         <Route path="/help/:slug" element={<HelpArticle />} />
-        <Route path="/feedback" element={<Feedback />} />
-        <Route path="/support/new" element={<SupportNew />} />
-        <Route path="/support/access" element={<SupportAccessHelp />} />
+        <Route path="/contact" element={<ContactUs />} />
+        <Route path="/feedback" element={<LegacyContactRedirect />} />
+        <Route path="/support/new" element={<LegacyContactRedirect />} />
+        <Route path="/support/access" element={<LegacyContactRedirect defaultCategory="account_signin" />} />
+        <Route path="/support/requests" element={<Navigate to="/contact" replace />} />
+        <Route path="/support/requests/:id" element={<Navigate to="/contact" replace />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -143,8 +167,6 @@ const AuthenticatedApp = () => {
             <Route path="/performances" element={<Performances />} />
             <Route path="/performances/:performanceId" element={<PerformanceDetail />} />
             <Route path="/plans" element={<Plans />} />
-            <Route path="/support/requests" element={<SupportRequests />} />
-            <Route path="/support/requests/:id" element={<SupportRequestDetail />} />
             <Route path="/notifications" element={<Notifications />} />
             {import.meta.env.DEV && (
               <Route path="/design-system" element={<DesignSystemPreview />} />

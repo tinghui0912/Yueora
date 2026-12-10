@@ -1,144 +1,86 @@
-/**
- * Help Center taxonomy, content-type metadata, grouped article directory,
- * and multi-field client-side search utilities.
- *
- * Guides first -> FAQ as support -> Troubleshooting for issue resolution.
- */
-
-export const HELP_CONTENT_TYPES = {
-  guide: {
-    id: 'guide',
-    label: 'Guide',
-    order: 0,
-  },
-  faq: {
-    id: 'faq',
-    label: 'FAQ',
-    order: 1,
-  },
-  troubleshooting: {
-    id: 'troubleshooting',
-    label: 'Troubleshooting',
-    order: 2,
-  },
-};
-
-export const HELP_TOPIC_DESCRIPTIONS = {
-  'Getting Started': 'Add your first score, explore the workflow, and begin practicing.',
-  Repertoire: 'Organize folders, favorites, Trash, sharing, and saved scores.',
-  'Imports & Recognition': 'Supported formats, import status, review, and note editing.',
-  Practice: 'Session setup, Microphone/MIDI readiness, rhythm, and insights.',
-  'Preserved Takes': 'Record, preserve, download, comment on, and share takes.',
-  'Account & Billing': 'Account email, MFA security, sessions, plans, and receipts.',
-  Troubleshooting: 'Diagnose scan failures, file uploads, audio/MIDI, and links.',
-};
-
-export function getHelpContentType(article) {
-  const candidate = article?.type;
-  return HELP_CONTENT_TYPES[candidate] ? candidate : 'guide';
+function normalizeSearchText(value) {
+  return String(value || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
-export function getHelpContentTypeMeta(typeOrArticle) {
-  const key = typeof typeOrArticle === 'string'
-    ? (HELP_CONTENT_TYPES[typeOrArticle] ? typeOrArticle : 'guide')
-    : getHelpContentType(typeOrArticle);
-  return HELP_CONTENT_TYPES[key];
-}
-
-export function sortHelpArticlesForBrowsing(articles = []) {
-  return [...(articles || [])].sort((a, b) => {
-    const orderA = getHelpContentTypeMeta(a).order;
-    const orderB = getHelpContentTypeMeta(b).order;
-    return orderA - orderB;
-  });
-}
-
-export function getPopulatedHelpCategories(categories = [], articles = []) {
-  const populated = new Set((articles || []).map((a) => a?.category).filter(Boolean));
-  return (categories || []).filter((c) => populated.has(c));
-}
-
-export function getTopicArticles(articles = [], topic) {
-  return sortHelpArticlesForBrowsing(
-    (articles || []).filter((a) => a && a.category === topic)
-  );
-}
-
-export function getHelpArticleGroups(categories = [], articles = []) {
-  return getPopulatedHelpCategories(categories, articles).map((category) => ({
-    category,
-    description: HELP_TOPIC_DESCRIPTIONS[category] || '',
-    articles: getTopicArticles(articles, category),
-  }));
-}
-
-function stepText(item) {
-  if (!item) return '';
-  if (typeof item === 'string') return item;
-  return `${item.title || ''} ${item.detail || ''}`.trim();
-}
-
-function buildSearchFields(article) {
-  const typeMeta = getHelpContentTypeMeta(article);
-  const title = String(article?.title || '').toLowerCase();
-  const excerpt = String(article?.excerpt || '').toLowerCase();
-  const shortAnswer = String(article?.shortAnswer || '').toLowerCase();
-  const category = String(article?.category || '').toLowerCase();
-  const keywords = (article?.keywords || []).join(' ').toLowerCase();
-  const typeText = `${typeMeta.id} ${typeMeta.label}`.toLowerCase();
-  const detailParts = [
-    shortAnswer,
-    ...(article?.body || []),
-    ...(article?.prerequisites || []),
-    ...(article?.steps || []).map(stepText),
-    ...(article?.notes || []),
-    article?.problem || '',
-    ...(article?.causes || []),
-    ...(article?.fixes || []).map(stepText),
-  ];
-  const details = detailParts.join(' ').toLowerCase();
-  const combined = `${title} ${excerpt} ${keywords} ${category} ${typeText} ${details}`;
-
-  return { title, excerpt, keywords, category, typeText, details, combined };
-}
-
-/**
- * Searches all Help articles across every type & category by title, excerpt,
- * keywords, category, content type, body paragraphs, steps, and troubleshooting fields.
- */
-export function searchHelpArticles(articles = [], rawQuery = '') {
-  const normalized = String(rawQuery || '').trim().toLowerCase();
-  if (!normalized) return [];
-
-  const terms = normalized.split(/\s+/).filter(Boolean);
-  if (terms.length === 0) return [];
-
-  const scored = [];
-  for (const article of articles || []) {
-    if (!article) continue;
-    const fields = buildSearchFields(article);
-    const allTermsMatch = terms.every((term) => fields.combined.includes(term));
-    if (!allTermsMatch) continue;
-
-    let score = 0;
-    if (fields.title.includes(normalized)) score += 60;
-    if (fields.excerpt.includes(normalized)) score += 20;
-    for (const term of terms) {
-      if (fields.title.includes(term)) score += 30;
-      if (fields.keywords.includes(term)) score += 16;
-      if (fields.excerpt.includes(term)) score += 12;
-      if (fields.category.includes(term) || fields.typeText.includes(term)) score += 6;
-      if (fields.details.includes(term)) score += 4;
+function getArticleSearchBlob(article) {
+  const parts = [];
+  if (article?.excerpt) parts.push(article.excerpt);
+  if (article?.summary) parts.push(article.summary);
+  if (Array.isArray(article?.sections)) {
+    for (const sec of article.sections) {
+      if (sec?.heading) parts.push(sec.heading);
+      if (Array.isArray(sec?.paragraphs)) parts.push(...sec.paragraphs);
+      if (Array.isArray(sec?.bullets)) parts.push(...sec.bullets);
+      if (Array.isArray(sec?.steps)) {
+        for (const step of sec.steps) {
+          if (typeof step === 'string') {
+            parts.push(step);
+          } else if (step && typeof step === 'object') {
+            if (step.title) parts.push(step.title);
+            if (step.detail) parts.push(step.detail);
+          }
+        }
+      }
     }
+  }
+  return normalizeSearchText(parts.join(' '));
+}
 
-    scored.push({
-      article,
-      score,
-      typeOrder: getHelpContentTypeMeta(article).order,
-    });
+function scoreArticleMatch(article, query, tokens) {
+  const title = normalizeSearchText(article?.title);
+  const excerpt = normalizeSearchText(article?.excerpt);
+  const summary = normalizeSearchText(article?.summary);
+  const keywords = normalizeSearchText((article?.keywords || []).join(' '));
+  const fullBlob = getArticleSearchBlob(article);
+  const combined = `${title} ${keywords} ${fullBlob}`.trim();
+
+  if (!tokens.every((token) => combined.includes(token))) {
+    return -1;
   }
 
-  return scored
-    .sort((a, b) => (b.score - a.score) || (a.typeOrder - b.typeOrder))
+  let score = 0;
+  if (title === query) score += 100;
+  else if (title.startsWith(query)) score += 70;
+  else if (title.includes(query)) score += 50;
+
+  if (keywords.includes(query)) score += 35;
+  if (summary.includes(query)) score += 28;
+  if (excerpt.includes(query)) score += 25;
+  if (fullBlob.includes(query)) score += 15;
+
+  for (const token of tokens) {
+    if (title.includes(token)) score += 12;
+    if (keywords.includes(token)) score += 8;
+    if (summary.includes(token)) score += 6;
+    if (excerpt.includes(token)) score += 5;
+    if (fullBlob.includes(token)) score += 3;
+  }
+
+  return score;
+}
+
+/**
+ * Full-text search across Help Center articles without category or type dependencies.
+ * Matches titles, summaries, excerpts, keywords, section headings, paragraphs, bullets, and steps.
+ */
+export function searchHelpArticles(articles = [], rawQuery = '') {
+  const query = normalizeSearchText(rawQuery);
+  if (!query) return [...articles];
+
+  const tokens = query.split(' ').filter(Boolean);
+  return articles
+    .map((article, index) => ({
+      article,
+      index,
+      score: scoreArticleMatch(article, query, tokens),
+    }))
+    .filter((entry) => entry.score >= 0)
+    .sort((a, b) => {
+      if (b.score !== a.score) return b.score - a.score;
+      return a.index - b.index;
+    })
     .map((entry) => entry.article);
 }

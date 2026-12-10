@@ -14,7 +14,6 @@ import {
   BookOpen,
   HelpCircle,
   CreditCard,
-  LifeBuoy,
   MessageSquare,
   User,
 } from 'lucide-react';
@@ -40,9 +39,7 @@ const commands = [
   { label: 'Open Settings', path: '/settings/account', icon: Settings },
   { label: 'Subscription Settings', path: '/settings/subscription', icon: Settings },
   { label: 'Help Center', path: '/help', icon: HelpCircle },
-  { label: 'Contact Support', path: '/support/new', icon: LifeBuoy },
-  { label: 'My Support Requests', path: '/support/requests', icon: Inbox },
-  { label: 'Send Feedback', path: '/feedback', icon: MessageSquare },
+  { label: 'Contact Us', path: '/contact', icon: MessageSquare },
 ];
 
 /**

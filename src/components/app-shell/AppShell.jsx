@@ -76,7 +76,6 @@ export default function AppShell({ children = null }) {
           />
 
           <UserAccountMenu
-            context="app"
             side="bottom"
             align="end"
             user={user}

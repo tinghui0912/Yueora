@@ -63,10 +63,10 @@ export default function Copyright() {
           <div className="mt-4 flex flex-wrap items-center gap-3">
             <Button intent="secondary" size="md" asChild>
               <Link
-                to="/support/new?subject=Copyright%20%26%20Takedown"
+                to="/contact?category=other&subject=Copyright%20%26%20Takedown"
                 data-qa="copyright-contact-support"
               >
-                Contact Support
+                Contact Us
               </Link>
             </Button>
             <Button intent="quiet" size="md" asChild>

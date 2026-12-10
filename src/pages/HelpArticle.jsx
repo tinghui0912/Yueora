@@ -1,17 +1,7 @@
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import {
-  ChevronRight,
-  ThumbsUp,
-  ThumbsDown,
-  CheckCircle2,
-  AlertCircle,
-  Info,
-} from 'lucide-react';
+import { ChevronRight, Info, LifeBuoy } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
-import { getHelpContentType, getHelpContentTypeMeta } from '@/lib/help';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import CountBadge from '@/components/patterns/CountBadge';
@@ -33,15 +23,95 @@ function renderStepContent(item) {
   );
 }
 
+function renderSectionBody(section, totalSections) {
+  const sectionId = `section-${section.id}`;
+  const isSingleOverview = totalSections === 1 && Array.isArray(section.paragraphs) && !section.bullets && !section.steps;
+
+  if (section.id === 'before-you-start' || section.id === 'good-to-know') {
+    return (
+      <div id={sectionId} key={section.id} className="scroll-mt-24">
+        <Notice tone="muted" padding="md">
+          <div className="flex items-center gap-2">
+            <Info aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+            <h2 className="type-subsection text-ink-primary">{section.heading}</h2>
+          </div>
+          {Array.isArray(section.paragraphs) && section.paragraphs.length > 0 && (
+            <div className="mt-2.5 space-y-2 type-body-small text-ink-secondary">
+              {section.paragraphs.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
+          )}
+          {Array.isArray(section.bullets) && section.bullets.length > 0 && (
+            <ul className="mt-2.5 list-disc pl-5 space-y-1.5 type-body-small text-ink-secondary">
+              {section.bullets.map((bullet, i) => (
+                <li key={i}>{bullet}</li>
+              ))}
+            </ul>
+          )}
+        </Notice>
+      </div>
+    );
+  }
+
+  return (
+    <section id={sectionId} key={section.id} className="scroll-mt-24 space-y-3">
+      {!isSingleOverview && (
+        <h2 className="type-section-title text-ink-primary">{section.heading}</h2>
+      )}
+
+      {Array.isArray(section.paragraphs) && section.paragraphs.length > 0 && (
+        isSingleOverview || section.id === 'problem' ? (
+          <Surface tone="panel" padding="lg">
+            {isSingleOverview && section.heading && (
+              <h2 className="sr-only">{section.heading}</h2>
+            )}
+            <div className="space-y-4 type-body text-ink-secondary">
+              {section.paragraphs.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
+          </Surface>
+        ) : (
+          <div className="space-y-4 type-body text-ink-secondary">
+            {section.paragraphs.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
+          </div>
+        )
+      )}
+
+      {Array.isArray(section.bullets) && section.bullets.length > 0 && (
+        <Surface tone="panel" padding="lg">
+          <ul className="list-disc pl-5 space-y-2.5 type-body text-ink-secondary">
+            {section.bullets.map((bullet, i) => (
+              <li key={i}>{bullet}</li>
+            ))}
+          </ul>
+        </Surface>
+      )}
+
+      {Array.isArray(section.steps) && section.steps.length > 0 && (
+        <Surface asChild divided tone="panel">
+          <ol>
+            {section.steps.map((step, i) => (
+              <li key={i} className="flex items-start gap-4 px-5 py-4 sm:px-6 sm:py-5">
+                <CountBadge tone="informational" className="mt-0.5 shrink-0">
+                  {i + 1}
+                </CountBadge>
+                {renderStepContent(step)}
+              </li>
+            ))}
+          </ol>
+        </Surface>
+      )}
+    </section>
+  );
+}
+
 export default function HelpArticle() {
   const { slug } = useParams();
   const article = getHelpArticle(slug);
-  const [feedbackBySlug, setFeedbackBySlug] = useState({});
-
-  const feedback = feedbackBySlug[slug] || null;
-  const setFeedback = (val) => {
-    setFeedbackBySlug((prev) => ({ ...prev, [slug]: val }));
-  };
 
   if (!article) {
     return (
@@ -61,15 +131,18 @@ export default function HelpArticle() {
     );
   }
 
-  const contentType = getHelpContentType(article);
-  const typeMeta = getHelpContentTypeMeta(contentType);
-  const hasBody = Array.isArray(article.body) && article.body.length > 0;
-  const hasPrerequisites = Array.isArray(article.prerequisites) && article.prerequisites.length > 0;
-  const hasSteps = Array.isArray(article.steps) && article.steps.length > 0;
-  const hasNotes = Array.isArray(article.notes) && article.notes.length > 0;
-  const hasCauses = Array.isArray(article.causes) && article.causes.length > 0;
-  const hasFixes = Array.isArray(article.fixes) && article.fixes.length > 0;
-  const isOverviewOnlyGuide = contentType === 'guide' && !hasSteps && !hasPrerequisites;
+  const sections = (Array.isArray(article.sections) ? article.sections : []).filter(
+    (s) =>
+      (Array.isArray(s.paragraphs) && s.paragraphs.length > 0) ||
+      (Array.isArray(s.bullets) && s.bullets.length > 0) ||
+      (Array.isArray(s.steps) && s.steps.length > 0)
+  );
+
+  const tocSections = sections.map((s) => ({
+    id: `section-${s.id}`,
+    label: s.heading,
+  }));
+  const showToc = tocSections.length >= 3;
 
   const relatedArticles = (article.related || [])
     .filter((relSlug) => relSlug !== article.slug)
@@ -77,235 +150,74 @@ export default function HelpArticle() {
     .filter(Boolean)
     .slice(0, 3);
 
-  const tocSections =
-    contentType === 'faq'
-      ? []
-      : contentType === 'troubleshooting'
-        ? [
-            ...(article.problem || article.body?.[0] ? [{ id: 'section-problem', label: 'Problem' }] : []),
-            ...(hasCauses ? [{ id: 'section-causes', label: 'Possible causes' }] : []),
-            ...(hasFixes ? [{ id: 'section-fixes', label: 'How to fix it' }] : []),
-            ...(hasNotes ? [{ id: 'section-notes', label: 'Good to know' }] : []),
-          ]
-        : [
-            ...(hasBody ? [{ id: 'section-overview', label: 'Overview' }] : []),
-            ...(hasPrerequisites ? [{ id: 'section-prerequisites', label: 'Before you start' }] : []),
-            ...(hasSteps ? [{ id: 'section-steps', label: 'Steps' }] : []),
-            ...(hasNotes ? [{ id: 'section-notes', label: 'Good to know' }] : []),
-          ];
-  const showToc = tocSections.length >= 3;
+  const contactHref = `/contact?category=documentation_issue&sourceUrl=${encodeURIComponent(
+    `/help/${article.slug}`
+  )}&pageTitle=${encodeURIComponent(article.title)}&subject=${encodeURIComponent(
+    article.title
+  )}`;
 
   const articleMainColumn = (
     <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
-      <article className="space-y-8" data-qa="help-article-body" data-type={contentType}>
-        {contentType === 'troubleshooting' ? (
-          <>
-            {(article.problem || article.body?.[0]) && (
-              <section id="section-problem" className="scroll-mt-24" data-qa="help-ts-problem">
-                <Surface tone="panel" padding="lg">
-                  <div className="flex items-center gap-2">
-                    <AlertCircle aria-hidden="true" className="icon-sm shrink-0 text-brand" />
-                    <h2 className="type-panel-title text-ink-primary">Problem</h2>
-                  </div>
-                  <p className="mt-3 type-body text-ink-secondary">
-                    {article.problem || article.body?.[0]}
-                  </p>
-                </Surface>
-              </section>
-            )}
-
-            {hasCauses && (
-              <section id="section-causes" className="scroll-mt-24 space-y-3" data-qa="help-ts-causes">
-                <h2 className="type-section-title text-ink-primary">Possible causes</h2>
-                <Surface tone="panel" padding="lg">
-                  <ul className="space-y-2.5 list-disc pl-5 type-body text-ink-secondary">
-                    {article.causes.map((cause, i) => (
-                      <li key={i}>{cause}</li>
-                    ))}
-                  </ul>
-                </Surface>
-              </section>
-            )}
-
-            {hasFixes && (
-              <section id="section-fixes" className="scroll-mt-24 space-y-3" data-qa="help-ts-fixes">
-                <h2 className="type-section-title text-ink-primary">How to fix it</h2>
-                <Surface asChild divided tone="panel">
-                  <ol>
-                    {article.fixes.map((fix, i) => (
-                      <li key={i} className="flex items-start gap-4 px-5 py-4 sm:px-6 sm:py-5">
-                        <CountBadge tone="informational" className="mt-0.5 shrink-0">{i + 1}</CountBadge>
-                        {renderStepContent(fix)}
-                      </li>
-                    ))}
-                  </ol>
-                </Surface>
-              </section>
-            )}
-
-            {hasNotes && (
-              <div id="section-notes" className="scroll-mt-24">
-                <Notice tone="muted" padding="md" data-qa="help-article-notes">
-                  <div className="flex items-center gap-2">
-                    <Info aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
-                    <p className="type-subsection text-ink-primary">Good to know</p>
-                  </div>
-                  <ul className="mt-2.5 list-disc pl-5 space-y-1.5 type-body-small text-ink-secondary">
-                    {article.notes.map((note, i) => (
-                      <li key={i}>{note}</li>
-                    ))}
-                  </ul>
-                </Notice>
-              </div>
-            )}
-          </>
-        ) : (
-          <>
-            {hasBody && (contentType === 'faq' || isOverviewOnlyGuide) && (
-              <section id="section-overview" className="scroll-mt-24">
-                <Surface tone="panel" padding="lg">
-                  <div className="space-y-4 type-body text-ink-secondary">
-                    {article.body.map((p, i) => (
-                      <p key={i}>{p}</p>
-                    ))}
-                  </div>
-                </Surface>
-              </section>
-            )}
-
-            {hasBody && contentType === 'guide' && !isOverviewOnlyGuide && (
-              <section id="section-overview" className="scroll-mt-24 space-y-4 type-body text-ink-secondary">
-                {article.body.map((p, i) => (
-                  <p key={i}>{p}</p>
-                ))}
-              </section>
-            )}
-
-            {hasPrerequisites && (
-              <div id="section-prerequisites" className="scroll-mt-24">
-                <Notice tone="muted" padding="md" data-qa="help-guide-prerequisites">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 aria-hidden="true" className="icon-sm shrink-0 text-brand" />
-                    <h2 className="type-subsection text-ink-primary">Before you start</h2>
-                  </div>
-                  <ul className="mt-2.5 list-disc pl-5 space-y-1.5 type-body-small text-ink-secondary">
-                    {article.prerequisites.map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                </Notice>
-              </div>
-            )}
-
-            {hasSteps && (
-              <section id="section-steps" className="scroll-mt-24 space-y-3" data-qa="help-guide-steps">
-                <h2 className="type-section-title text-ink-primary">Steps</h2>
-                <Surface asChild divided tone="panel">
-                  <ol>
-                    {article.steps.map((step, i) => (
-                      <li key={i} className="flex items-start gap-4 px-5 py-4 sm:px-6 sm:py-5">
-                        <CountBadge tone="informational" className="mt-0.5 shrink-0">{i + 1}</CountBadge>
-                        {renderStepContent(step)}
-                      </li>
-                    ))}
-                  </ol>
-                </Surface>
-              </section>
-            )}
-
-            {hasNotes && (
-              <div id="section-notes" className="scroll-mt-24">
-                <Notice tone="muted" padding="md" data-qa="help-article-notes">
-                  <div className="flex items-center gap-2">
-                    <Info aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
-                    <p className="type-subsection text-ink-primary">Good to know</p>
-                  </div>
-                  <ul className="mt-2.5 list-disc pl-5 space-y-1.5 type-body-small text-ink-secondary">
-                    {article.notes.map((note, i) => (
-                      <li key={i}>{note}</li>
-                    ))}
-                  </ul>
-                </Notice>
-              </div>
-            )}
-          </>
+      <article className="space-y-8" data-qa="help-article-body">
+        {article.summary && (
+          <Surface tone="panel" padding="lg" data-qa="help-article-summary">
+            <p className="type-body text-ink-primary">{article.summary}</p>
+          </Surface>
         )}
+
+        {sections.map((section) => renderSectionBody(section, sections.length))}
       </article>
 
       {relatedArticles.length > 0 && (
-        <section className="mt-12" aria-labelledby="help-related-heading" data-qa="help-article-related">
+        <section
+          className="mt-12"
+          aria-labelledby="help-related-heading"
+          data-qa="help-article-related"
+        >
           <Separator className="mb-8" />
           <h2 id="help-related-heading" className="type-panel-title text-ink-primary">
-            Related articles
+            Related Articles
           </h2>
           <Surface asChild divided tone="panel" className="mt-3.5">
             <ul>
-              {relatedArticles.map((a) => {
-                const relType = getHelpContentTypeMeta(a);
-                return (
-                  <li key={a.slug}>
-                    <InteractiveRow asChild>
-                      <Link
-                        to={`/help/${a.slug}`}
-                        className="flex items-center justify-between gap-4 px-5 py-4"
-                        data-qa="help-related-link"
-                      >
-                        <div className="min-w-0 space-y-0.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="type-body-small font-medium text-ink-primary">{a.title}</span>
-                            <Badge variant="outline">{relType.label}</Badge>
-                          </div>
-                          {a.excerpt && (
-                            <p className="type-metadata text-ink-secondary">{a.excerpt}</p>
-                          )}
-                        </div>
-                        <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
-                      </Link>
-                    </InteractiveRow>
-                  </li>
-                );
-              })}
+              {relatedArticles.map((a) => (
+                <li key={a.slug}>
+                  <InteractiveRow asChild>
+                    <Link
+                      to={`/help/${a.slug}`}
+                      className="flex items-center justify-between gap-4 px-5 py-4"
+                      data-qa="help-related-link"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="type-body-small font-medium text-ink-primary">{a.title}</p>
+                        {a.excerpt && (
+                          <p className="type-metadata text-ink-secondary">{a.excerpt}</p>
+                        )}
+                      </div>
+                      <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+                    </Link>
+                  </InteractiveRow>
+                </li>
+              ))}
             </ul>
           </Surface>
         </section>
       )}
 
-      <Surface tone="panel" padding="lg" className="mt-8" data-qa="help-article-feedback">
-        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <Surface tone="panel" padding="lg" className="mt-8" data-qa="help-article-escalation">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
-            <p className="type-subsection text-ink-primary">Was this helpful?</p>
-            {feedback ? (
-              <p role="status" className="mt-1 type-body-small text-ink-tertiary" data-qa="help-feedback-status">
-                Thanks — feedback is noted for this session.
-              </p>
-            ) : (
-              <p className="mt-0.5 type-metadata text-ink-secondary">
-                Let us know if this answered your question.
-              </p>
-            )}
+            <h2 className="type-subsection text-ink-primary">Still need help?</h2>
+            <p className="mt-1 type-body-small text-ink-secondary">
+              Need assistance or want to report a problem with this article? Reach out to our team.
+            </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
-            <Button
-              intent={feedback === 'up' ? 'primary' : 'secondary'}
-              size="sm"
-              aria-pressed={feedback === 'up'}
-              onClick={() => setFeedback('up')}
-              data-qa="help-feedback-yes"
-            >
-              <ThumbsUp aria-hidden="true" />
-              <span>Yes</span>
-            </Button>
-            <Button
-              intent={feedback === 'down' ? 'primary' : 'secondary'}
-              size="sm"
-              aria-pressed={feedback === 'down'}
-              onClick={() => setFeedback('down')}
-              data-qa="help-feedback-no"
-            >
-              <ThumbsDown aria-hidden="true" />
-              <span>No</span>
-            </Button>
-          </div>
+          <Button intent="secondary" size="md" asChild className="shrink-0 self-start sm:self-auto">
+            <Link to={contactHref} data-qa="help-article-contact">
+              <LifeBuoy aria-hidden="true" />
+              <span>Contact Us</span>
+            </Link>
+          </Button>
         </div>
       </Surface>
     </div>
@@ -321,7 +233,11 @@ export default function HelpArticle() {
               data-qa="help-article-breadcrumb"
               className="flex flex-wrap items-center gap-1.5 type-body-small text-ink-tertiary"
             >
-              <Link to="/help" data-qa="help-breadcrumb-home" className="font-medium text-ink-secondary hover:text-brand">
+              <Link
+                to="/help"
+                data-qa="help-breadcrumb-home"
+                className="font-medium text-ink-secondary hover:text-brand"
+              >
                 Help Center
               </Link>
               <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
@@ -329,18 +245,12 @@ export default function HelpArticle() {
             </nav>
 
             <header className="mt-5 max-w-3xl">
-              <div className="flex flex-wrap items-center gap-2.5">
-                <Badge variant="outline" data-qa="help-article-type">{typeMeta.label}</Badge>
-                {article.category && article.category !== typeMeta.label && (
-                  <span className="type-metadata text-ink-tertiary" data-qa="help-article-category">
-                    {article.category}
-                  </span>
-                )}
-                {article.updated && (
-                  <span className="type-metadata text-ink-tertiary">Updated {article.updated}</span>
-                )}
-              </div>
-              <h1 className="mt-3.5 type-marketing-title text-ink-primary">{article.title}</h1>
+              {article.updated && (
+                <p className="type-metadata text-ink-tertiary" data-qa="help-article-updated">
+                  Updated {article.updated}
+                </p>
+              )}
+              <h1 className="mt-2.5 type-marketing-title text-ink-primary">{article.title}</h1>
               {article.excerpt && (
                 <p className="mt-3 type-marketing-body text-ink-secondary">{article.excerpt}</p>
               )}

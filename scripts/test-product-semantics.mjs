@@ -21,37 +21,16 @@ import {
   getRecentlyPracticed,
   getFromRepertoire,
 } from '../src/lib/practiceStats.js';
-import { helpArticles, helpCategories, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
+import { helpArticles, scores as seedScores, practiceActivities as seedActivities } from '../src/lib/mockData.js';
+import { searchHelpArticles } from '../src/lib/help.js';
 import {
-  HELP_CONTENT_TYPES,
-  HELP_TOPIC_DESCRIPTIONS,
-  getHelpContentType,
-  getHelpArticleGroups,
-  getPopulatedHelpCategories,
-  getTopicArticles,
-  searchHelpArticles,
-} from '../src/lib/help.js';
-import {
-  FEEDBACK_TYPES,
-  getFeedbackCapabilities,
-  setFeedbackServiceAdapter,
-  validateFeedbackPayload,
-  createFeedback,
-} from '../src/lib/feedbackService.js';
-import {
-  TICKET_CATEGORIES,
-  TICKET_STATUSES,
-  SUPPORT_NOTIFICATION_EVENTS,
-  getSupportCapabilities,
-  setSupportServiceAdapter,
-  validateAttachment,
-  buildSafeSupportContext,
-  createTicket,
-  listMyTickets,
-  getTicket,
-  replyTicket,
-  submitGuestAccessRequest,
-} from '../src/lib/supportService.js';
+  CONTACT_CATEGORIES,
+  resolveLegacyContactCategory,
+  getContactCapabilities,
+  sanitizeContactContext,
+  validateContactPayload,
+  submitContactMessage,
+} from '../src/lib/contactService.js';
 
 console.log('🧪 Running Yueora Product Semantics Regression Tests...\n');
 
@@ -228,12 +207,12 @@ const reviewCode = fs.readFileSync('src/pages/RecognitionReview.jsx', 'utf8');
 assert(settingsCode.includes('<NavLink') && !settingsCode.includes('SegmentedControl'), 'Settings keeps route NavLink navigation outside SegmentedControl');
 assert(importsCode.includes('<FilterTabs') && !importsCode.includes('SegmentedControl'), 'Imports retains FilterTabs independently');
 assert(
-  helpCode.includes('FilterTabs') &&
+  !helpCode.includes('FilterTabs') &&
   !helpCode.includes('getTopicCardsData') &&
   !helpCode.includes('StretchedSurfaceLink') &&
   helpCode.includes('size="full"') &&
   !helpCode.includes('SegmentedControl'),
-  'Help Center uses full-bleed band layout and in-place FilterTabs instead of Topic Cards or SegmentedControl'
+  'Help Center uses full-bleed band layout and flat All Articles directory without Topic Cards, FilterTabs, or SegmentedControl'
 );
 assert(notifCode.includes('<FilterTabs') && !notifCode.includes('SegmentedControl'), 'Notifications retains FilterTabs independently');
 assert(reviewCode.includes('<Tabs') && !reviewCode.includes('SegmentedControl'), 'RecognitionReview keeps Radix Tabs mobile view toggle');
@@ -392,7 +371,7 @@ assert(
 
 // Help copy stays consistent with Practice IA
 const tourArticle = helpArticles.find((a) => a.slug === 'tour-practice');
-const tourBody = (tourArticle?.body || []).join(' ');
+const tourBody = (tourArticle?.sections?.flatMap((s) => s.paragraphs || []) || []).join(' ');
 assert(
   Boolean(tourArticle) &&
   tourBody.includes('Recently Practiced') &&
@@ -691,83 +670,55 @@ assert(
 // 9. HELP CENTER INFORMATION ARCHITECTURE, TAXONOMY & MULTI-FIELD SEARCH
 // -----------------------------------------------------------------------------
 console.log('--- Help Center Information Architecture & Search Semantics ---');
-const expectedTopics = [
-  'Getting Started',
-  'Repertoire',
-  'Imports & Recognition',
-  'Practice',
-  'Preserved Takes',
-  'Account & Billing',
-  'Troubleshooting',
-];
-assert(
-  helpCategories.length === 7 &&
-  expectedTopics.every((topic, idx) => helpCategories[idx] === topic),
-  'Help Center defines exact 7 task-oriented product topics including Troubleshooting'
-);
+// -----------------------------------------------------------------------------
+// 9. SIMPLIFIED HELP CENTER ARCHITECTURE & FULL-TEXT SEARCH
+// -----------------------------------------------------------------------------
+console.log('--- Simplified Help Center Architecture & Search Semantics ---');
 
-const populatedTopics = getPopulatedHelpCategories(helpCategories, helpArticles);
-assert(
-  populatedTopics.length === 7 &&
-  getPopulatedHelpCategories([...helpCategories, 'Empty Future Topic'], helpArticles).length === 7,
-  'getPopulatedHelpCategories keeps all 7 populated topics and automatically hides any empty category'
-);
-
+const mockDataCode = fs.readFileSync('src/lib/mockData.js', 'utf8');
+const helpLibCode = fs.readFileSync('src/lib/help.js', 'utf8');
 const slugSet = new Set(helpArticles.map((a) => a.slug));
-const allTypesValid = helpArticles.every((a) => Boolean(HELP_CONTENT_TYPES[a.type]));
-const allRelatedExist = helpArticles.every((a) => (a.related || []).every((rel) => slugSet.has(rel)));
-const troubleshootingArticles = helpArticles.filter((a) => a.type === 'troubleshooting');
-const allTroubleshootingStructured =
-  troubleshootingArticles.length >= 4 &&
-  troubleshootingArticles.every(
-    (a) => a.category === 'Troubleshooting' && Boolean(a.problem) && Array.isArray(a.causes) && a.causes.length > 0 && Array.isArray(a.fixes) && a.fixes.length > 0
-  );
-assert(
-  allTypesValid && allRelatedExist && allTroubleshootingStructured,
-  'All Help articles define explicit Guide/FAQ/Troubleshooting types, valid related slugs, and structured Problem/Causes/Fixes troubleshooting blocks'
+const allUnified = helpArticles.every(
+  (a) =>
+    !('type' in a) &&
+    !('category' in a) &&
+    Array.isArray(a.sections) &&
+    a.sections.length > 0 &&
+    (a.related || []).every((rel) => slugSet.has(rel))
 );
-
-const guideArticles = helpArticles.filter((a) => a.type === 'guide');
-const faqArticles = helpArticles.filter((a) => a.type === 'faq');
-assert(
-  guideArticles.length > faqArticles.length && faqArticles.length > 0,
-  'Help Center follows Guides-first proportion with focused FAQs as supporting content'
-);
-
 assert(
   helpArticles.length === 40 &&
-  helpCategories.length === 7,
-  'Help Center inventory maintains all 40 articles across 7 categories cleanly'
-);
-
-const importsSorted = getTopicArticles(helpArticles, 'Imports & Recognition');
-const importTypeOrders = importsSorted.map((a) => HELP_CONTENT_TYPES[getHelpContentType(a)].order);
-assert(
-  importsSorted.length >= 3 &&
-  importTypeOrders.every((order, idx) => idx === 0 || order >= importTypeOrders[idx - 1]),
-  'Topic listings order Guides first, followed by FAQs and Troubleshooting'
+  !mockDataCode.includes('export const helpCategories') &&
+  !helpLibCode.includes('HELP_CONTENT_TYPES') &&
+  !helpLibCode.includes('getHelpContentType') &&
+  !helpLibCode.includes('getHelpArticleGroups') &&
+  !helpLibCode.includes('getPopulatedHelpCategories') &&
+  allUnified,
+  'All 40 Help articles use unified sections schema cleanly without legacy category/type taxonomy or helpCategories'
 );
 
 const bodyKeywordHits = searchHelpArticles(helpArticles, 'MediaRecorder');
 const sizeLimitHits = searchHelpArticles(helpArticles, '50 MB');
+const sectionHits = searchHelpArticles(helpArticles, 'audio or video file from any saved item');
+const summaryHits = searchHelpArticles(helpArticles, 'run optical recognition in Imports');
 const emptySearchHits = searchHelpArticles(helpArticles, 'zzznonexistentterm');
+const blankQueryAll = searchHelpArticles(helpArticles, '   ');
 assert(
-  bodyKeywordHits.some((a) => a.category === 'Practice' || a.category === 'Troubleshooting') &&
+  bodyKeywordHits.length >= 1 &&
   sizeLimitHits.some((a) => a.slug === 'supported-formats') &&
   sizeLimitHits.some((a) => a.slug === 'import-upload-issues') &&
-  emptySearchHits.length === 0,
-  'Global Help search matches across categories & content types by body, excerpt, keywords, and troubleshooting details, and returns empty array when unmatched'
+  sectionHits.some((a) => a.slug === 'downloading-a-recording') &&
+  summaryHits.some((a) => a.slug === 'supported-formats') &&
+  emptySearchHits.length === 0 &&
+  blankQueryAll.length === 40,
+  'Global Help search matches across titles, summaries, excerpts, keywords, and section content, and restores all 40 articles when empty'
 );
 
 const helpArticleCode = fs.readFileSync('src/pages/HelpArticle.jsx', 'utf8');
 const helpShellCode = fs.readFileSync('src/components/help/HelpCenterShell.jsx', 'utf8');
 const helpHeaderCode = fs.readFileSync('src/components/help/HelpCenterHeader.jsx', 'utf8');
 const helpFooterCode = fs.readFileSync('src/components/help/HelpCenterFooter.jsx', 'utf8');
-const feedbackPageCode = fs.readFileSync('src/pages/Feedback.jsx', 'utf8');
-const supportNewCode = fs.readFileSync('src/pages/SupportNew.jsx', 'utf8');
-const supportRequestsCode = fs.readFileSync('src/pages/SupportRequests.jsx', 'utf8');
-const supportDetailCode = fs.readFileSync('src/pages/SupportRequestDetail.jsx', 'utf8');
-const supportAccessCode = fs.readFileSync('src/pages/SupportAccessHelp.jsx', 'utf8');
+const contactUsPageCode = fs.readFileSync('src/pages/ContactUs.jsx', 'utf8');
 const plansPageCode = fs.readFileSync('src/pages/Plans.jsx', 'utf8');
 const checkoutPageCode = fs.readFileSync('src/pages/Checkout.jsx', 'utf8');
 const landingPageCode = fs.readFileSync('src/pages/Landing.jsx', 'utf8');
@@ -781,72 +732,64 @@ const publicFooterCode = fs.readFileSync('src/components/public/PublicFooter.jsx
 const userAccountMenuCode = fs.readFileSync('src/components/app-shell/UserAccountMenu.jsx', 'utf8');
 const searchPaletteCode = fs.readFileSync('src/components/app-shell/SearchPalette.jsx', 'utf8');
 
-const articleGroups = getHelpArticleGroups(helpCategories, helpArticles);
-const groupedCount = articleGroups.reduce((sum, g) => sum + g.articles.length, 0);
-assert(
-  articleGroups.length === 7 &&
-  articleGroups.every((g) => Boolean(HELP_TOPIC_DESCRIPTIONS[g.category]) && g.articles.length > 0) &&
-  groupedCount === helpArticles.length &&
-  helpArticles.length === 40,
-  'All Help Articles directory groups all 40 articles across 7 internal categories cleanly'
-);
-
 assert(
   helpCode.includes('<HelpCenterShell') &&
   !helpCode.includes('PublicShell') &&
   helpArticleCode.includes('<HelpCenterShell') &&
   !helpArticleCode.includes('PublicShell') &&
+  contactUsPageCode.includes('<HelpCenterShell') &&
+  !contactUsPageCode.includes('<AppShell') &&
+  !contactUsPageCode.includes('PublicShell') &&
   helpShellCode.includes('<HelpCenterHeader') &&
   helpShellCode.includes('<HelpCenterFooter') &&
   helpShellCode.includes('<main') &&
   helpHeaderCode.includes('UserAccountMenu') &&
   helpHeaderCode.includes('/help#help-search') &&
-  helpHeaderCode.includes('/support/new') &&
+  helpHeaderCode.includes('to="/contact"') &&
+  helpHeaderCode.includes('Contact Us') &&
   !helpHeaderCode.includes('The Lifecycle') &&
   !helpHeaderCode.includes('Pricing') &&
-  helpFooterCode.includes('/feedback') &&
+  helpFooterCode.includes('to="/contact"') &&
+  helpFooterCode.includes('Contact Us') &&
   helpFooterCode.includes('/legal/privacy') &&
   helpFooterCode.includes('/legal/terms') &&
+  !helpFooterCode.includes('/feedback') &&
+  !helpFooterCode.includes('Send Feedback') &&
   !helpFooterCode.includes('Bring the music that already matters') &&
   publicShellCode.includes('<PublicHeader') &&
   publicShellCode.includes('<PublicFooter'),
-  'Help Center, Feedback, and Support guests use dedicated HelpCenterShell decoupled from PublicShell'
+  'Help Center, HelpArticle, and Contact Us share HelpCenterShell decoupled from PublicShell with unified Contact Us navigation'
 );
 
 assert(
   helpCode.includes('How can we help?') &&
   helpCode.includes('id="help-search"') &&
   helpCode.includes('Search for a question or problem...') &&
+  helpCode.includes('All Articles') &&
   !helpCode.includes('Popular Questions') &&
-  !helpCode.includes('HelpQuickAnswers') &&
-  helpCode.includes('All Help Articles') &&
-  helpCode.includes('All articles') &&
   !helpCode.includes('Browse by Topic') &&
+  !helpCode.includes('FilterTabs') &&
+  !helpCode.includes('helpCategories') &&
   !helpCode.includes('help-topic-card') &&
-  helpCode.includes('No articles found') &&
-  helpCode.includes('Try different keywords or clear your search to browse all articles.') &&
+  !helpCode.includes('getHelpContentTypeMeta') &&
+  helpCode.includes('No articles found.') &&
+  helpCode.includes('Clear search') &&
   helpCode.includes('Still need help?') &&
-  helpCode.includes("Can&apos;t find what you&apos;re looking for? Our support team is here to help.") &&
-  helpCode.includes('/support/new') &&
+  helpCode.includes('to="/contact"') &&
+  helpCode.includes('Contact Us') &&
+  !helpCode.includes('/support/new') &&
   !helpCode.includes('<ContactSupportDialog') &&
-  helpArticleCode.includes('size="form"') &&
-  !helpArticleCode.includes('/help?topic=') &&
+  !helpArticleCode.includes('getHelpContentType') &&
+  !helpArticleCode.includes("contentType === 'faq'") &&
+  !helpArticleCode.includes("contentType === 'troubleshooting'") &&
+  !helpArticleCode.includes('Was this helpful?') &&
+  !helpArticleCode.includes('noted for this session') &&
+  !helpArticleCode.includes('ThumbsUp') &&
   helpArticleCode.includes('On this page') &&
-  helpArticleCode.includes('Related articles') &&
-  helpArticleCode.includes('Was this helpful?') &&
-  !helpArticleCode.includes('Found an error in this article?') &&
-  !helpArticleCode.includes('/feedback?') &&
-  !helpArticleCode.includes('help-article-send-feedback') &&
-  !helpArticleCode.includes('Send feedback') &&
-  helpArticleCode.includes('Possible causes') &&
-  helpArticleCode.includes('How to fix it') &&
-  !helpArticleCode.includes('help-ts-escalation') &&
-  !helpArticleCode.includes('Report a problem') &&
-  !helpArticleCode.includes('<ContactSupportDialog') &&
-  !helpArticleCode.includes('help-article-contact') &&
-  !helpArticleCode.includes('Contact Support') &&
-  helpArticleCode.includes('noted for this session'),
-  'Help.jsx (Search-first / Question-first / Answer-first without Topic Cards) and HelpArticle.jsx (direct /help breadcrumb, long-guide ToC, Was this helpful without Send feedback or Contact Support) match Phase 6 IA'
+  helpArticleCode.includes('Related Articles') &&
+  helpArticleCode.includes('/contact?') &&
+  helpArticleCode.includes('Contact Us'),
+  'Help.jsx (flat All Articles + Search-first, zero categories/types) and HelpArticle.jsx (unified section renderer, no type branches or fake feedback, Contact Us escalation) match architecture'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
@@ -859,22 +802,26 @@ assert(
   publicHeaderCode.includes('!isAuthenticated') &&
   publicHeaderCode.includes('to="/help"') &&
   publicHeaderCode.includes('Help Center') &&
-  publicHeaderCode.includes('context="public"') &&
   publicHeaderCode.includes('Open Yueora') &&
   publicMobileMenuCode.includes('!isAuthenticated') &&
   publicMobileMenuCode.includes('to="/help"') &&
   publicMobileMenuCode.includes('Help Center') &&
   publicFooterCode.includes('to="/help"') &&
+  publicFooterCode.includes('to="/contact"') &&
   publicFooterCode.includes('Help Center') &&
   !publicFooterCode.includes('Help &amp; FAQ') &&
   !helpFooterMarkup.includes('Contact Support') &&
+  !helpFooterMarkup.includes('Send Feedback') &&
   !helpFooterMarkup.includes('Back to Yueora') &&
-  userAccountMenuCode.includes("context !== 'help'") &&
-  userAccountMenuCode.includes('Help &amp; Support') &&
-  userAccountMenuCode.includes('DropdownMenuSub') &&
-  userAccountMenuCode.includes('/support/new') &&
-  userAccountMenuCode.includes('/support/requests') &&
-  userAccountMenuCode.includes('/feedback') &&
+  !userAccountMenuCode.includes('DropdownMenuSub') &&
+  !userAccountMenuCode.includes('Help &amp; Support') &&
+  !userAccountMenuCode.includes('/support/new') &&
+  !userAccountMenuCode.includes('/support/requests') &&
+  !userAccountMenuCode.includes('/feedback') &&
+  userAccountMenuCode.includes('to="/help"') &&
+  userAccountMenuCode.includes('to="/contact"') &&
+  userAccountMenuCode.includes('Help Center') &&
+  userAccountMenuCode.includes('Contact Us') &&
   userAccountMenuCode.includes('/settings/account') &&
   !userAccountMenuCode.includes('/settings/plan') &&
   !userAccountMenuCode.includes('Manage subscription') &&
@@ -882,10 +829,17 @@ assert(
   userAccountMenuCode.includes('account-menu-subscription-link') &&
   checkoutShellCode.includes('to="/plans"') &&
   checkoutShellCode.includes('to="/help"') &&
-  checkoutShellCode.includes('to="/support/new"') &&
+  checkoutShellCode.includes('to="/contact"') &&
+  checkoutShellCode.includes('Contact Us') &&
   !appCode.includes('SupportDialogProvider') &&
+  !appCode.includes('SupportRequests') &&
+  !appCode.includes('SupportRequestDetail') &&
+  !appCode.includes('SupportNew') &&
+  !appCode.includes('SupportAccessHelp') &&
+  !appCode.includes('Feedback') &&
   appCode.includes('SubscriptionSettings') &&
   appCode.includes('path="/plans"') &&
+  appCode.includes('path="/contact"') &&
   appCode.includes('path="/feedback"') &&
   appCode.includes('path="/support/new"') &&
   appCode.includes('path="/support/access"') &&
@@ -902,13 +856,15 @@ assert(
   !fs.readFileSync('src/pages/settings/BillingSettings.jsx', 'utf8').includes('Billing portal') &&
   searchPaletteCode.includes('/plans') &&
   searchPaletteCode.includes('/settings/subscription') &&
-  searchPaletteCode.includes('/support/new') &&
-  searchPaletteCode.includes('/feedback') &&
+  searchPaletteCode.includes('/contact') &&
+  !searchPaletteCode.includes('/support/new') &&
+  !searchPaletteCode.includes('/support/requests') &&
+  !searchPaletteCode.includes('/feedback') &&
   !appShellCode.includes('desktop-toolbar') &&
   !appShellCode.includes('GlobalHelpMenu') &&
   !appShellCode.includes('mobile-help-menu-trigger') &&
   !appShellCode.includes('ContactSupportDialog'),
-  'Global Shell menus, Settings Billing separation, CheckoutShell links, Plans/Feedback/Support routes, and ContactSupportDialog retirement are consistent'
+  'Global Shell menus, UserAccountMenu flat links, CheckoutShell, Plans/Contact routes, and obsolete Support/Feedback removals are consistent'
 );
 
 // -----------------------------------------------------------------------------
@@ -1036,131 +992,108 @@ assert(
 );
 
 assert(
-  feedbackPageCode.includes('HelpCenterShell') &&
-  feedbackPageCode.includes('validateFeedbackPayload') === false && feedbackPageCode.includes('createFeedback') &&
-  feedbackPageCode.includes('sourceUrl') &&
-  !feedbackPageCode.includes('localStorage') &&
-  supportNewCode.includes('Sign in to contact support') &&
-  supportNewCode.includes('/support/access') &&
-  supportNewCode.includes('TICKET_CATEGORIES') &&
-  !supportNewCode.includes('localStorage') &&
-  supportRequestsCode.includes('My support requests') &&
-  supportRequestsCode.includes('FilterTabs') &&
-  supportDetailCode.includes('replyTicket') &&
-  !supportDetailCode.includes('setStatus') &&
-  supportAccessCode.includes('submitGuestAccessRequest'),
-  'Feedback (anonymous-safe, zero localStorage), SupportNew (auth gate + guest fallback), SupportRequests, SupportRequestDetail (read-only server status), and SupportAccessHelp follow Phase 6 architecture'
+  !fs.existsSync('src/pages/SupportRequests.jsx') &&
+  !fs.existsSync('src/pages/SupportRequestDetail.jsx') &&
+  !fs.existsSync('src/pages/SupportNew.jsx') &&
+  !fs.existsSync('src/pages/SupportAccessHelp.jsx') &&
+  !fs.existsSync('src/pages/Feedback.jsx') &&
+  !fs.existsSync('src/lib/supportService.js') &&
+  !fs.existsSync('src/lib/feedbackService.js') &&
+  contactUsPageCode.includes('CONTACT_CATEGORIES') &&
+  !contactUsPageCode.includes('localStorage') &&
+  !contactUsPageCode.includes('Sign in to contact support') &&
+  !contactUsPageCode.includes('My support requests') &&
+  !contactUsPageCode.includes('TICKET_STATUSES'),
+  'Obsolete ticket center, Feedback, and dual service files are physically removed; unified ContactUs is open without fake state'
 );
 
-// Async boundary verification helper
-async function verifyPhase6Services() {
-  // Feedback validation & fail-closed behavior
+async function verifyUnifiedContactService() {
   assert(
-    FEEDBACK_TYPES.length === 4 &&
-    validateFeedbackPayload({ type: 'doc_correction', description: '   ' }).valid === false &&
-    validateFeedbackPayload({ type: 'doc_correction', description: 'Typo on step 2', email: 'not-an-email' }).valid === false &&
-    validateFeedbackPayload({ type: 'doc_correction', description: 'Typo on step 2', email: '' }).valid === true,
-    'validateFeedbackPayload rejects whitespace descriptions and invalid emails while allowing optional blank email'
+    CONTACT_CATEGORIES.length === 6 &&
+    getContactCapabilities().configured === false &&
+    resolveLegacyContactCategory('account_access') === 'account_signin' &&
+    resolveLegacyContactCategory('login_issues') === 'account_signin' &&
+    resolveLegacyContactCategory('import_failures') === 'technical_issue' &&
+    resolveLegacyContactCategory('subscription_problems') === 'subscription_billing' &&
+    resolveLegacyContactCategory('doc_correction') === 'documentation_issue' &&
+    resolveLegacyContactCategory('suggestion') === 'product_feedback' &&
+    resolveLegacyContactCategory('general') === 'other',
+    'contactService exports exact 6 categories, fail-closed capabilities, and accurate legacy category mapping'
   );
 
   assert(
-    getFeedbackCapabilities().configured === false,
-    'feedbackService reports configured=false when VITE_FEEDBACK_API_BASE is unset'
-  );
-  const unconfiguredFb = await createFeedback({ type: 'typo', description: 'Fix heading typo' });
-  assert(
-    unconfiguredFb.ok === false && unconfiguredFb.status === 'not_configured',
-    'createFeedback fails closed (not_configured) without faking submission success'
+    validateContactPayload({ category: '', email: 'a@b.com', message: 'Hi' }).valid === false &&
+    validateContactPayload({ category: 'other', email: 'bad-email', message: 'Hi' }).valid === false &&
+    validateContactPayload({ category: 'other', email: 'a@b.com', message: '   ' }).valid === false &&
+    validateContactPayload({ category: 'account_signin', email: 'guest@example.com', message: 'Locked out' }).valid === true,
+    'validateContactPayload requires category, valid email, and non-empty message while allowing guests across all categories'
   );
 
-  let capturedFeedback = null;
-  setFeedbackServiceAdapter({
-    getCapabilities: () => ({ configured: true, attachmentsSupported: false, apiBase: '/api/feedback' }),
-    createFeedback: async (record) => {
-      capturedFeedback = record;
-      return { ok: true, configured: true, status: 'ok', data: { id: 'fb_101', submittedAt: record.submittedAt } };
-    },
-  });
-  const okFb = await createFeedback({
-    type: 'doc_correction',
-    description: 'Clarify MIDI setup step',
-    sourceUrl: '/help/add-first-score',
+  const safeCtx = sanitizeContactContext({
+    sourceUrl: '/help/add-first-score?secret=1#top',
     pageTitle: 'Add your first score',
   });
   assert(
-    okFb.ok === true &&
-    okFb.data.id === 'fb_101' &&
-    capturedFeedback.email === null &&
-    capturedFeedback.sourceUrl === '/help/add-first-score' &&
-    Boolean(capturedFeedback.submittedAt),
-    'createFeedback adapter path records anonymous context metadata cleanly without requiring login or email'
-  );
-  setFeedbackServiceAdapter(null);
-
-  // Support ticket lifecycle, attachments, ownership & fail-closed boundary
-  assert(
-    TICKET_CATEGORIES.length === 8 &&
-    Object.keys(TICKET_STATUSES).length === 5 &&
-    SUPPORT_NOTIFICATION_EVENTS.length === 4 &&
-    getSupportCapabilities().configured === false,
-    'supportService exports exact 8 categories, 5 server statuses, 4 notification events, and fail-closed capabilities'
+    safeCtx.sourceUrl === '/help/add-first-score' &&
+    safeCtx.pageTitle === 'Add your first score' &&
+    sanitizeContactContext({ sourceUrl: 'https://evil.example/steal' }).sourceUrl === null,
+    'sanitizeContactContext keeps only relative page paths without query strings'
   );
 
-  assert(
-    validateAttachment({ name: 'script.exe', size: 100 }).valid === false &&
-    validateAttachment({ name: 'giant.pdf', size: 20 * 1024 * 1024 }).valid === false &&
-    validateAttachment({ name: 'score.musicxml', size: 2048 }).valid === true,
-    'validateAttachment enforces safe file extensions and <= 10 MB size ceiling'
-  );
-
-  const safeCtx = buildSafeSupportContext({
-    userId: 'u-1',
-    accountEmail: 'alex@example.com',
-    currentPlan: 'plus',
-    scores: [{ id: 'secret' }],
-    notes: 'private notes',
+  const unconfiguredRes = await submitContactMessage({
+    category: 'technical_issue',
+    email: 'musician@example.com',
+    subject: 'Import stalled',
+    message: 'PDF upload stopped.',
   });
   assert(
-    safeCtx.userId === 'u-1' && !('scores' in safeCtx) && !('notes' in safeCtx),
-    'buildSafeSupportContext excludes private repertoire and personal notes'
+    unconfiguredRes.ok === false &&
+    unconfiguredRes.configured === false &&
+    unconfiguredRes.status === 'not_configured',
+    'submitContactMessage fails closed (not_configured) without faking confirmation'
   );
 
-  const unconfiguredTkt = await createTicket({ category: 'product_bugs', subject: 'Bug', description: 'Details' });
-  const unconfiguredList = await listMyTickets();
-  const unconfiguredReply = await replyTicket('SUP-1', { message: 'Follow up' });
-  const unconfiguredAccess = await submitGuestAccessRequest({
-    issueType: 'login_issues',
-    contactEmail: 'alex@example.com',
-    description: 'Locked out',
-  });
+  let sentPayload = null;
+  const okRes = await submitContactMessage(
+    {
+      category: 'documentation_issue',
+      email: 'reader@example.com',
+      subject: 'Step 2 clarity',
+      message: 'Please mention .mxl format.',
+      context: { sourceUrl: '/help/add-first-score?foo=bar', pageTitle: 'Add your first score' },
+    },
+    {
+      transport: async (_url, init) => {
+        sentPayload = JSON.parse(String(init.body));
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+    }
+  );
   assert(
-    unconfiguredTkt.ok === false && unconfiguredTkt.status === 'not_configured' &&
-    unconfiguredList.ok === false && unconfiguredList.status === 'not_configured' &&
-    unconfiguredReply.ok === false && unconfiguredReply.status === 'not_configured' &&
-    unconfiguredAccess.ok === false && unconfiguredAccess.status === 'not_configured',
-    'supportService createTicket, listMyTickets, replyTicket, and submitGuestAccessRequest fail closed when unconfigured'
+    okRes.ok === true &&
+    okRes.status === 'ok' &&
+    sentPayload.category === 'documentation_issue' &&
+    sentPayload.context.sourceUrl === '/help/add-first-score',
+    'submitContactMessage sends clean JSON payload when backend transport responds 200'
   );
 
-  setSupportServiceAdapter({
-    getCapabilities: () => ({ configured: true, attachmentsSupported: true, emailNotificationsEnabled: true, guestRecoveryEnabled: true }),
-    getTicket: async (ticketId) => ({
-      ok: true,
-      configured: true,
-      status: 'ok',
-      data: { id: ticketId, ownerId: 'owner-user', status: 'in_progress' },
-    }),
-  });
-  const forbiddenCheck = await getTicket('SUP-99', { userId: 'other-user' });
-  const ownerCheck = await getTicket('SUP-99', { userId: 'owner-user' });
-  assert(
-    forbiddenCheck.ok === false && forbiddenCheck.status === 'forbidden' &&
-    ownerCheck.ok === true && ownerCheck.data.id === 'SUP-99',
-    'getTicket strictly enforces ticket ownership and rejects unauthorized cross-user reads'
+  const failRes = await submitContactMessage(
+    {
+      category: 'other',
+      email: 'reader@example.com',
+      message: 'Hello',
+    },
+    {
+      transport: async () => new Response(JSON.stringify({ error: 'Server unavailable' }), { status: 503 }),
+    }
   );
-  setSupportServiceAdapter(null);
+  assert(
+    failRes.ok === false && failRes.status === 'error' && failRes.error === 'Server unavailable',
+    'submitContactMessage surfaces real backend errors cleanly without false success'
+  );
 }
 
-await verifyPhase6Services();
+await verifyUnifiedContactService();
 
 // -----------------------------------------------------------------------------
 // 13. PUBLIC FOOTER 4-COLUMN IA & LEGAL CONSOLIDATION CONTRACTS
@@ -1187,8 +1120,10 @@ assert(
   !publicFooterCode.includes('Acceptable Use') &&
   (publicFooterCode.match(/to="\/about"/g) || []).length === 1 &&
   publicFooterCode.includes('to="/help"') &&
-  publicFooterCode.includes('to="/support/new"') &&
-  publicFooterCode.includes('to="/feedback"') &&
+  publicFooterCode.includes('to="/contact"') &&
+  publicFooterCode.includes('Contact Us') &&
+  !publicFooterCode.includes('/support/new') &&
+  !publicFooterCode.includes('/feedback') &&
   publicFooterCode.includes('to="/legal/privacy"') &&
   publicFooterCode.includes('to="/legal/terms"') &&
   publicFooterCode.includes('to="/legal/copyright"') &&
@@ -1224,7 +1159,8 @@ assert(
   !copyrightCode.includes('setSent(true)') &&
   !copyrightCode.includes('Request received') &&
   copyrightCode.includes('copyright-takedown-notice') &&
-  copyrightCode.includes('/support/new') &&
+  copyrightCode.includes('/contact?') &&
+  copyrightCode.includes('Contact Us') &&
   privacyCode.includes('title="Privacy Policy"') &&
   privacyCode.includes('Preserved takes') &&
   externalFooterCode.includes('to="/help"') &&
