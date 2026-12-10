@@ -1548,13 +1548,12 @@ export const usePrototypeStore = create(
         const base = baselineSubscription || st.subscription;
         const nextInterval = planId === 'free' ? 'monthly' : (interval === 'yearly' ? 'yearly' : 'monthly');
         const effective = effectiveAt || base?.renewal || 'Nov 15, 2026';
-        const isCancellingToFree = planId === 'free';
 
         set({
           subscription: {
             ...base,
-            status: isCancellingToFree ? 'cancel_at_period_end' : (base?.status === 'trialing' ? 'trialing' : 'active'),
-            cancelAt: isCancellingToFree ? effective : null,
+            status: base?.status === 'trialing' ? 'trialing' : 'active',
+            cancelAt: null,
             pendingPlan: planId,
             pendingBillingInterval: nextInterval,
             pendingEffectiveAt: effective,
@@ -1583,29 +1582,40 @@ export const usePrototypeStore = create(
         return { ok: true };
       },
 
-      cancelSubscription: () =>
-        set((st) => ({
+      cancelSubscription: (/** @type {Record<string, any>} */ opts = {}) => {
+        const { baselineSubscription } = opts;
+        const st = get();
+        const base = baselineSubscription || st.subscription;
+        const effective = base?.renewal || 'Nov 15, 2026';
+        set({
           subscription: {
-            ...st.subscription,
-            status: 'cancelling',
-            cancelAt: st.subscription.renewal,
-            pendingPlan: 'free',
-            pendingBillingInterval: 'monthly',
-            pendingEffectiveAt: st.subscription.renewal,
+            ...base,
+            status: 'cancel_at_period_end',
+            cancelAt: effective,
+            pendingPlan: null,
+            pendingBillingInterval: null,
+            pendingEffectiveAt: null,
           },
-        })),
+        });
+        return { ok: true, cancelAt: effective };
+      },
 
-      resumeSubscription: () =>
-        set((st) => ({
+      resumeSubscription: (/** @type {Record<string, any>} */ opts = {}) => {
+        const { baselineSubscription } = opts;
+        const st = get();
+        const base = baselineSubscription || st.subscription;
+        set({
           subscription: {
-            ...st.subscription,
+            ...base,
             status: 'active',
             cancelAt: null,
             pendingPlan: null,
             pendingBillingInterval: null,
             pendingEffectiveAt: null,
           },
-        })),
+        });
+        return { ok: true };
+      },
 
       downgradeToFree: () =>
         set((st) => ({

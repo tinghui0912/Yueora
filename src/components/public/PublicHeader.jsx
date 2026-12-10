@@ -6,7 +6,7 @@ import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicMobileMenu from '@/components/external/PublicMobileMenu';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
-import Logo from '@/components/brand/Logo';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -58,13 +58,12 @@ export default function PublicHeader() {
     >
       <nav className="mx-auto flex h-16 md:h-20 max-w-7xl items-center justify-between px-4 sm:px-6 md:px-10">
         {/* Brand Logo */}
-        <Link
-          to="/"
-          aria-label="Yueora home"
-          className="inline-flex shrink-0 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full py-1"
-        >
-          <Logo variant="full" size="md" />
-        </Link>
+        <BrandHomeLink
+          variant="full"
+          size="md"
+          data-qa="public-header-brand-link"
+          className="shrink-0 rounded-full py-1"
+        />
 
         {/* Primary Navigation — Focused on understanding the product */}
         <div className="flex items-center gap-3">

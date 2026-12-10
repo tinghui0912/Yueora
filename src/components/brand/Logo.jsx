@@ -44,7 +44,12 @@ const SIZES = {
  */
 export default function Logo({ variant = 'full', size = 'md', tone = 'default', className = '', label = undefined }) {
   const s = SIZES[size] || SIZES.md;
-  const color = tone === 'inverse' ? 'text-brand-foreground' : 'text-brand';
+  const color =
+    tone === 'inverse'
+      ? 'text-brand-foreground'
+      : tone === 'muted'
+        ? 'text-ink-tertiary'
+        : 'text-brand';
   const wordColor = tone === 'inverse' ? 'text-brand-foreground' : 'text-ink-primary';
 
   if (variant === 'mark') {

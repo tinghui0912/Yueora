@@ -1,5 +1,6 @@
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { X } from 'lucide-react';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import Logo from '@/components/brand/Logo';
 import { IconButton } from '@/components/ui/icon-button';
 import { getSafeCommercialReturnTo } from '@/lib/commercialNavigation';
@@ -54,9 +55,7 @@ export default function CommercialFlowShell({ mode = 'selection' }) {
     >
       <header className="border-b border-line-subtle">
         <div className="mx-auto flex h-16 max-w-4xl items-center justify-between px-5 md:px-8">
-          <Link to="/" aria-label="Yueora home">
-            <Logo variant="full" size="md" />
-          </Link>
+          <BrandHomeLink variant="full" size="md" data-qa="checkout-brand-link" />
           <Link
             to="/plans"
             state={preservedReturnTo ? { returnTo: preservedReturnTo } : undefined}

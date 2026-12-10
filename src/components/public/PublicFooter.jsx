@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import Logo from '@/components/brand/Logo';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { ScoreSheetGlyph } from '@/components/brand/MusicalGlyphs';
 
 /**
@@ -12,9 +12,7 @@ export default function PublicFooter() {
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-12 lg:gap-16">
           {/* Brand & Editorial Manifesto Block */}
           <div className="max-w-sm lg:max-w-xs xl:max-w-sm">
-            <Link to="/" className="inline-flex items-center">
-              <Logo variant="full" size="lg" />
-            </Link>
+            <BrandHomeLink variant="full" size="lg" data-qa="public-footer-brand-link" />
             <p className="mt-5 type-editorial-quote text-ink-secondary">
               &ldquo;Bring the music that already matters to you. Keep it, play it, return to it, and preserve the moments you choose.&rdquo;
             </p>

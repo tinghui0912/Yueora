@@ -1,6 +1,6 @@
-import { Link, NavLink, useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
-import Logo from '@/components/brand/Logo';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
 import { getActiveWorkspace } from '@/lib/navigation';
 import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
@@ -62,13 +62,13 @@ export default function Sidebar({
             <div className="flex flex-col items-center gap-2">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <NavLink
-                    to="/practice"
+                  <BrandHomeLink
+                    variant="mark"
+                    size="sm"
                     aria-label="Yueora Practice"
-                    className="inline-flex h-control-md w-control-md items-center justify-center rounded-control focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-                  >
-                    <Logo variant="mark" size="sm" />
-                  </NavLink>
+                    data-qa="sidebar-brand-link"
+                    className="h-control-md w-control-md justify-center rounded-control"
+                  />
                 </TooltipTrigger>
                 <TooltipContent side="right">Yueora</TooltipContent>
               </Tooltip>
@@ -90,13 +90,12 @@ export default function Sidebar({
           ) : (
             <div className="flex items-start justify-between gap-2">
               <div className="min-w-0">
-                <NavLink
-                  to="/practice"
+                <BrandHomeLink
+                  variant="full"
+                  size="sidebar"
                   aria-label="Yueora Practice"
-                  className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
-                >
-                  <Logo variant="full" size="sidebar" />
-                </NavLink>
+                  data-qa="sidebar-brand-link"
+                />
                 <p data-qa="sidebar-descriptor" className="mt-1 type-detail text-ink-tertiary">
                   Musical sanctuary
                 </p>

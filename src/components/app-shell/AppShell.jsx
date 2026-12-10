@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import Sidebar from './Sidebar';
 import MobileNav from './MobileNav';
 import SearchPalette from './SearchPalette';
 import NotificationsPopover from './NotificationsPopover';
 import UserAccountMenu from './UserAccountMenu';
-import Logo from '@/components/brand/Logo';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { IconButton } from '@/components/ui/icon-button';
@@ -50,9 +50,13 @@ export default function AppShell({ children = null }) {
         data-qa="mobile-header"
       >
         <div className="flex items-center gap-2.5 min-w-0">
-          <NavLink to="/practice" aria-label="Yueora home" className="shrink-0">
-            <Logo variant="mark" size="sm" />
-          </NavLink>
+          <BrandHomeLink
+            variant="mark"
+            size="sm"
+            aria-label="Yueora home"
+            data-qa="mobile-header-brand-link"
+            className="shrink-0"
+          />
           <span className="truncate type-detail text-ink-tertiary">
             Yueora Sanctuary
           </span>

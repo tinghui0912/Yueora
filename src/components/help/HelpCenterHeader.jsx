@@ -1,5 +1,6 @@
 import { Link, useLocation } from 'react-router-dom';
 import { Search } from 'lucide-react';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import Logo from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
 import { useAuth } from '@/lib/AuthContext';
@@ -29,11 +30,9 @@ export default function HelpCenterHeader() {
       >
         {/* Left: Yueora / Help Center identifier */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
-          <Link
-            to="/"
-            aria-label="Yueora home"
+          <BrandHomeLink
             data-qa="help-header-brand-link"
-            className="inline-flex min-h-control-xl md:min-h-control-md shrink-0 items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="min-h-control-xl md:min-h-control-md shrink-0 rounded-full"
           >
             <span className="sm:hidden">
               <Logo variant="mark" size="md" />
@@ -41,7 +40,7 @@ export default function HelpCenterHeader() {
             <span className="hidden sm:inline">
               <Logo variant="full" size="md" />
             </span>
-          </Link>
+          </BrandHomeLink>
           <span className="type-body-small text-ink-tertiary select-none" aria-hidden="true">
             /
           </span>

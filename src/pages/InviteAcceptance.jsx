@@ -67,7 +67,7 @@ export default function InviteAcceptance() {
   const wrongAccount = isAuthenticated && user?.email !== invitedEmail && invitedEmail !== 'you@example.com';
 
   return (
-    <ExternalShell>
+    <ExternalShell headerMode="invite">
       <div className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center md:px-8">
         {status === 'valid' && (
           <>
@@ -108,7 +108,7 @@ export default function InviteAcceptance() {
           <>
             <StateMessage tone="warning" icon={UserX} title="This invitation is not for this account" description={`It was sent to ${invitedEmail}. Sign in with that email to accept.`} />
             <div className="mt-6 flex gap-2">
-              <Button intent="secondary" onClick={() => navigate('/login')}>Switch account</Button>
+              <Button intent="secondary" onClick={() => navigate(`/login?returnTo=/invite/${inviteToken}`)}>Switch account</Button>
               <Button intent="quiet" onClick={decline}>Decline</Button>
             </div>
           </>

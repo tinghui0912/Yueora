@@ -775,4 +775,54 @@ assert.strictEqual(getSafeCommercialReturnTo('relative/path'), '/practice');
 
 console.log('  ✓ CommercialFlowShell returnTo sanitizer & loop-prevention checks passed.');
 
-console.log('✅ Commercial verifier passed all 13 assertion groups successfully.');
+// Group 14. Plan Selection Catalog & CTA Wording Preservation + Switch to Free vs Lower-Tier Rules
+const catalogAll = buildPlanCatalog(plans);
+assert.deepStrictEqual(
+  catalogAll.map((c) => c.planId),
+  ['free', 'plus', 'pro'],
+  'Plan catalog must always expose Free, Plus, and Pro in canonical order'
+);
+
+for (const activeSub of [freeNorm, activeNorm, proNorm, cancelEndNorm]) {
+  const freeT = determinePlanTransition('free', 'monthly', activeSub, catalogAll);
+  const plusT = determinePlanTransition('plus', 'monthly', activeSub, catalogAll);
+  const proT = determinePlanTransition('pro', 'monthly', activeSub, catalogAll);
+  for (const res of [freeT, plusT, proT]) {
+    assert.ok(
+      !res.ctaLabel.toLowerCase().includes('downgrade'),
+      `Plan CTA wording must never say "Downgrade" (got "${res.ctaLabel}")`
+    );
+  }
+}
+
+const proSwitchToFree = determinePlanTransition('free', 'monthly', proNorm, catalogAll);
+assert.strictEqual(proSwitchToFree.ctaLabel, 'Switch to Free');
+assert.strictEqual(proSwitchToFree.canTransition, true);
+assert.strictEqual(proSwitchToFree.requiresCheckout, false);
+
+const proSwitchToPlus = determinePlanTransition('plus', 'monthly', proNorm, catalogAll);
+assert.strictEqual(proSwitchToPlus.ctaLabel, 'Switch to Plus');
+assert.strictEqual(proSwitchToPlus.canTransition, true);
+
+const proSwitchToFreeRoute = resolveHybridTransition({
+  targetPlanId: 'free',
+  targetInterval: 'monthly',
+  normalizedSub: proNorm,
+});
+assert.strictEqual(proSwitchToFreeRoute.mode, 'modal');
+assert.strictEqual(proSwitchToFreeRoute.timing, 'next_renewal');
+
+const proSwitchToFreeQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'free',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(proSwitchToFreeQuote.timing, 'next_renewal');
+assert.strictEqual(proSwitchToFreeQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(proSwitchToFreeQuote.dueToday, 0);
+assert.strictEqual(proSwitchToFreeQuote.proratedCredit, 0);
+
+console.log('  ✓ Plan Catalog completeness, CTA wording ("Switch to Free"/"Switch to Plus"), and scheduled lower-tier transitions verified.');
+
+console.log('✅ Commercial verifier passed all 14 assertion groups successfully.');

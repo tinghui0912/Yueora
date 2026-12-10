@@ -4374,6 +4374,184 @@ async function verifyPageStructure(client, baseUrl) {
   })()`);
   console.log('  ✓ Scenarios 1-10 Hybrid Subscription, CommercialFlowShell & returnTo Browser QA passed.');
 
+  // Scenario 11: Brand Navigation (unauth -> /, auth -> /practice), ExternalShell Invite Header Mode & ReturnTo, Plan Switch vs Subscription Cancel/Resume
+  // 11a. Clear demo auth session and test unauthenticated Brand links & Invite ExternalShell mode
+  await ev(`window.localStorage.removeItem('yueora_demo_auth')`);
+  await navigateAndWait(`${baseUrl}/pricing`);
+  const unauthBrandPricing = await ev(`({
+    headerHref: document.querySelector('[data-qa="public-header-brand-link"]')?.getAttribute('href'),
+    footerHref: document.querySelector('[data-qa="public-footer-brand-link"]')?.getAttribute('href'),
+  })`);
+  if (unauthBrandPricing.headerHref !== '/' || unauthBrandPricing.footerHref !== '/') {
+    throw new Error(`Scenario 11a unauthenticated PublicHeader/Footer brand links expected "/": ${JSON.stringify(unauthBrandPricing)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/s/share-moonlight`);
+  const unauthShareExternal = await ev(`({
+    headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
+    footerHref: document.querySelector('[data-qa="external-footer-brand-link"]')?.getAttribute('href'),
+    headerMode: document.querySelector('[data-qa="external-header"]')?.getAttribute('data-header-mode'),
+    hasLoginBtn: Boolean(document.querySelector('[data-qa="external-header-login"]')),
+  })`);
+  if (
+    unauthShareExternal.headerHref !== '/' ||
+    unauthShareExternal.footerHref !== '/' ||
+    unauthShareExternal.headerMode !== 'default' ||
+    !unauthShareExternal.hasLoginBtn
+  ) {
+    throw new Error(`Scenario 11a unauthenticated SharedScore ExternalShell check failed: ${JSON.stringify(unauthShareExternal)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/invite/inv-sample-token`);
+  const unauthInviteExternal = await ev(`({
+    headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
+    footerHref: document.querySelector('[data-qa="external-footer-brand-link"]')?.getAttribute('href'),
+    headerMode: document.querySelector('[data-qa="external-header"]')?.getAttribute('data-header-mode'),
+    hasHeaderLogin: Boolean(document.querySelector('[data-qa="external-header-login"]')),
+    hasOpenLibrary: Boolean(document.querySelector('[data-qa="external-header-open-library"]')),
+    registerHref: document.querySelector('a[href*="/register?returnTo=/invite/inv-sample-token"]')?.getAttribute('href'),
+    text: document.body?.innerText || '',
+  })`);
+  if (
+    unauthInviteExternal.headerHref !== '/' ||
+    unauthInviteExternal.footerHref !== '/' ||
+    unauthInviteExternal.headerMode !== 'invite' ||
+    unauthInviteExternal.hasHeaderLogin ||
+    unauthInviteExternal.hasOpenLibrary ||
+    !unauthInviteExternal.registerHref ||
+    !unauthInviteExternal.text.includes('Continue to log in')
+  ) {
+    throw new Error(`Scenario 11a Invite ExternalShell headerMode="invite" check failed: ${JSON.stringify(unauthInviteExternal)}`);
+  }
+
+  // 11b. Authenticated Brand links across PublicShell, HelpCenterShell, ExternalShell, CommercialFlowShell & AppShell Sidebar
+  await navigateAndWait(`${baseUrl}/pricing?demo=true`);
+  const authBrandPricing = await ev(`({
+    headerHref: document.querySelector('[data-qa="public-header-brand-link"]')?.getAttribute('href'),
+    footerHref: document.querySelector('[data-qa="public-footer-brand-link"]')?.getAttribute('href'),
+  })`);
+  if (authBrandPricing.headerHref !== '/practice' || authBrandPricing.footerHref !== '/practice') {
+    throw new Error(`Scenario 11b authenticated PublicHeader/Footer brand links expected "/practice": ${JSON.stringify(authBrandPricing)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/help?demo=true`);
+  if ((await ev(`document.querySelector('[data-qa="help-header-brand-link"]')?.getAttribute('href')`)) !== '/practice') {
+    throw new Error('Scenario 11b authenticated HelpCenterHeader brand link expected "/practice"');
+  }
+
+  await navigateAndWait(`${baseUrl}/s/share-moonlight?demo=true`);
+  const authShareExternal = await ev(`({
+    headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
+    footerHref: document.querySelector('[data-qa="external-footer-brand-link"]')?.getAttribute('href'),
+    openLibHref: document.querySelector('[data-qa="external-header-open-library"]')?.getAttribute('href'),
+  })`);
+  if (
+    authShareExternal.headerHref !== '/practice' ||
+    authShareExternal.footerHref !== '/practice' ||
+    authShareExternal.openLibHref !== '/library'
+  ) {
+    throw new Error(`Scenario 11b authenticated SharedScore ExternalShell check failed: ${JSON.stringify(authShareExternal)}`);
+  }
+
+  await navigateAndWait(`${baseUrl}/invite/inv-sample-token?demo=true`);
+  const authInviteExternal = await ev(`({
+    headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
+    headerMode: document.querySelector('[data-qa="external-header"]')?.getAttribute('data-header-mode'),
+    hasOpenLibrary: Boolean(document.querySelector('[data-qa="external-header-open-library"]')),
+    text: document.body?.innerText || '',
+  })`);
+  if (
+    authInviteExternal.headerHref !== '/practice' ||
+    authInviteExternal.headerMode !== 'invite' ||
+    authInviteExternal.hasOpenLibrary ||
+    !authInviteExternal.text.includes('Accept invitation')
+  ) {
+    throw new Error(`Scenario 11b authenticated Invite ExternalShell check failed: ${JSON.stringify(authInviteExternal)}`);
+  }
+
+  // Click ExternalHeader Brand link while authenticated -> must navigate to /practice
+  await ev(`document.querySelector('[data-qa="external-header-brand-link"]')?.click()`);
+  for (let i = 0; i < 30; i++) {
+    if ((await ev(`window.location.pathname`)) === '/practice') break;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+  if ((await ev(`window.location.pathname`)) !== '/practice') {
+    throw new Error(`Scenario 11b clicking authenticated BrandHomeLink landed on ${await ev('window.location.pathname')} instead of /practice`);
+  }
+
+  await navigateAndWait(`${baseUrl}/payment?plan=plus&interval=monthly&demo=true`);
+  if ((await ev(`document.querySelector('[data-qa="checkout-brand-link"]')?.getAttribute('href')`)) !== '/practice') {
+    throw new Error('Scenario 11b authenticated CommercialFlowShell checkout brand link expected "/practice"');
+  }
+
+  // 11c. Plan Selection ("Switch to Free") vs Subscription Management (Cancel / Resume subscription)
+  await navigateAndWait(`${baseUrl}/plans?state=pro&demo=true`);
+  const s11cPlanLabels = await ev(`({
+    free: document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim(),
+    plus: document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim(),
+    pro: document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim(),
+    hasThreeCards: Boolean(document.querySelector('[data-qa="plan-card-free"]') && document.querySelector('[data-qa="plan-card-plus"]') && document.querySelector('[data-qa="plan-card-pro"]')),
+  })`);
+  if (
+    !s11cPlanLabels.hasThreeCards ||
+    s11cPlanLabels.free !== 'Switch to Free' ||
+    s11cPlanLabels.plus !== 'Switch to Plus' ||
+    s11cPlanLabels.pro !== 'Current plan'
+  ) {
+    throw new Error(`Scenario 11c /plans CTA labels or card visibility failed: ${JSON.stringify(s11cPlanLabels)}`);
+  }
+
+  await ev(`document.querySelector('[data-qa="plan-card-cta-free"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  await ev(`document.querySelector('[data-qa="plan-modal-done-button"]')?.click()`);
+  await navigateAndWait(`${baseUrl}/settings/subscription?demo=true`);
+  const s11cSwitchFreeCheck = await ev(`({
+    status: document.querySelector('[data-qa="subscription-settings-page"]')?.getAttribute('data-subscription-status'),
+    pendingPlanName: document.querySelector('[data-qa="subscription-pending-plan-name"]')?.textContent?.trim(),
+    hasCancelScheduled: Boolean(document.querySelector('[data-qa="subscription-cancel-pending-button"]')),
+    hasCancelSub: Boolean(document.querySelector('[data-qa="subscription-cancel-button"]')),
+  })`);
+  if (
+    s11cSwitchFreeCheck.status !== 'active' ||
+    s11cSwitchFreeCheck.pendingPlanName !== 'Free' ||
+    !s11cSwitchFreeCheck.hasCancelScheduled ||
+    !s11cSwitchFreeCheck.hasCancelSub
+  ) {
+    throw new Error(`Scenario 11c Switch to Free must schedule Free while keeping Active status & Cancel subscription separate: ${JSON.stringify(s11cSwitchFreeCheck)}`);
+  }
+
+  // Separate Cancel subscription flow -> Confirm dialog -> Ending soon + Resume subscription -> Resume back to Active
+  await ev(`document.querySelector('[data-qa="subscription-cancel-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  if (!(await ev(`Boolean(document.querySelector('[data-qa="subscription-cancel-dialog"]'))`))) {
+    throw new Error('Scenario 11c clicking Cancel subscription did not open confirmation dialog');
+  }
+  await ev(`document.querySelector('[data-qa="subscription-confirm-cancel-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const s11cCancelled = await ev(`({
+    status: document.querySelector('[data-qa="subscription-settings-page"]')?.getAttribute('data-subscription-status'),
+    badge: document.querySelector('[data-qa="subscription-status-badge"]')?.textContent?.trim(),
+    hasResume: Boolean(document.querySelector('[data-qa="subscription-resume-button"]')),
+  })`);
+  if (s11cCancelled.status !== 'cancel_at_period_end' || s11cCancelled.badge !== 'Ending soon' || !s11cCancelled.hasResume) {
+    throw new Error(`Scenario 11c Cancel subscription failed: ${JSON.stringify(s11cCancelled)}`);
+  }
+  await ev(`document.querySelector('[data-qa="subscription-resume-button"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  if ((await ev(`document.querySelector('[data-qa="subscription-settings-page"]')?.getAttribute('data-subscription-status')`)) !== 'active') {
+    throw new Error('Scenario 11c Resume subscription failed to restore active status');
+  }
+
+  // Restore prototype store cleanly after Scenario 11
+  await ev(`(() => {
+    const raw = ${JSON.stringify(savedProtoBeforeHybrid)};
+    if (raw) window.localStorage.setItem('yueora-prototype', raw);
+    else window.localStorage.removeItem('yueora-prototype');
+  })()`);
+  console.log('  ✓ Scenario 11 Brand Navigation, ExternalShell Invite Mode, Switch to Free vs Cancel/Resume passed.');
+
   // Verify PublicFooter 4-column IA and Legal consolidation (/legal/acceptable-use redirect -> /legal/terms#acceptable-use)
   await navigateAndWait(`${baseUrl}/`);
   const footerCheck = await ev(`(() => {
@@ -5235,9 +5413,9 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         window.localStorage.setItem('yueora-prototype', JSON.stringify(parsed));
       })()`);
       const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
-      await S('Page.reload', { ignoreCache: true });
+      await S('Page.reload', { ignoreCache: false });
       await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
-      await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+      await ev('document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]).then(() => 1) : 1');
       await new Promise((r) => setTimeout(r, 500));
       const freeCheck = await ev(`({
         plan: document.querySelector('[data-qa="sidebar-subscription-plan"]')?.textContent?.trim(),
@@ -5314,9 +5492,9 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         window.localStorage.setItem('yueora-prototype', JSON.stringify(parsed));
       })()`);
       const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
-      await S('Page.reload', { ignoreCache: true });
+      await S('Page.reload', { ignoreCache: false });
       await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
-      await ev('document.fonts ? document.fonts.ready.then(() => 1) : 1');
+      await ev('document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]).then(() => 1) : 1');
       await new Promise((r) => setTimeout(r, 500));
     } else if (target.isInteraction === 'checkout-complete-success') {
       await ev(`document.querySelector('[data-qa="payment-subscribe-button"]')?.click()`);
@@ -5491,7 +5669,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const hasPlansEntry = Boolean(document.querySelector('[data-qa="subscription-compare-plans"][href="/plans"], [data-qa="subscription-choose-plan"][href="/plans"]'));
       const noManageSubBtn = !document.querySelector('[data-qa="subscription-manage-button"]') && !document.querySelector('[data-qa="subscription-to-billing-link"]') && !(document.body?.innerText || '').includes('Manage subscription') && !(document.body?.innerText || '').includes('Need receipts, invoices, or payment method settings?');
       const cancelPendingOk = ${target.name === 'settings-subscription-cancelling'}
-        ? Boolean(document.querySelector('[data-qa="subscription-pending-notice"]')) && Boolean(document.querySelector('[data-qa="subscription-cancel-pending-button"]'))
+        ? Boolean(document.querySelector('[data-qa="subscription-lifecycle-notice"]')) && Boolean(document.querySelector('[data-qa="subscription-resume-button"]'))
         : true;
       if (!card || !bars || !hasPlansEntry || !noManageSubBtn || !cancelPendingOk) return false;
       return !/^\\s*\\//m.test(bars.innerText || '');

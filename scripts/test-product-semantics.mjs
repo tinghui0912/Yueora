@@ -1048,6 +1048,10 @@ assert(
   subscriptionSettingsCode.includes('subscription-pending-plan-name') &&
   subscriptionSettingsCode.includes('Cancel scheduled change') &&
   subscriptionSettingsCode.includes('cancelPrototypePendingChange') &&
+  subscriptionSettingsCode.includes('Cancel subscription') &&
+  subscriptionSettingsCode.includes('Resume subscription') &&
+  subscriptionSettingsCode.includes('cancelSubscription') &&
+  subscriptionSettingsCode.includes('resumeSubscription') &&
   !subscriptionSettingsCode.includes('Need receipts, invoices, or payment method settings?') &&
   !subscriptionSettingsCode.includes('Manage billing') &&
   sidebarCodeForNav.includes('returnTo') &&
@@ -1057,8 +1061,48 @@ assert(
   checkoutPageCode.includes('returnTo') &&
   checkoutCancelledPageCode.includes('preservedReturnTo') &&
   commercialFlowShellCode.includes('getSafeCommercialReturnTo'),
-  'Hybrid Subscription & Checkout UX (Flow A /payment in CommercialFlowShell checkout mode, Flow B PlanChangeConfirmationModal in full-screen /plans CommercialFlowShell selection mode, returnTo state propagation, scheduled pending changes in SubscriptionSettings) matches architecture'
+  'Hybrid Subscription & Checkout UX (Flow A /payment in CommercialFlowShell checkout mode, Flow B PlanChangeConfirmationModal in full-screen /plans CommercialFlowShell selection mode, returnTo state propagation, scheduled pending changes & separate Cancel/Resume controls in SubscriptionSettings) matches architecture'
 );
+
+{
+  const brandHomeLinkCode = fs.readFileSync('src/components/brand/BrandHomeLink.jsx', 'utf8');
+  const extHeaderCode = fs.readFileSync('src/components/external/ExternalHeader.jsx', 'utf8');
+  const extFooterCode = fs.readFileSync('src/components/external/ExternalFooter.jsx', 'utf8');
+  const extShellCode = fs.readFileSync('src/components/external/ExternalShell.jsx', 'utf8');
+  const authLayoutCode = fs.readFileSync('src/components/AuthLayout.jsx', 'utf8');
+  const commercialCode = fs.readFileSync('src/lib/commercial.js', 'utf8');
+  const shareScoreSrc = fs.readFileSync('src/pages/SharedScore.jsx', 'utf8');
+
+  assert(
+    brandHomeLinkCode.includes('useAuth') &&
+    brandHomeLinkCode.includes('authChecked') &&
+    brandHomeLinkCode.includes('isLoadingAuth') &&
+    brandHomeLinkCode.includes("isAuthenticated ? '/practice' : '/'") &&
+    !brandHomeLinkCode.includes('localStorage') &&
+    publicHeaderCode.includes('<BrandHomeLink') &&
+    publicFooterCode.includes('<BrandHomeLink') &&
+    extHeaderCode.includes('<BrandHomeLink') &&
+    extFooterCode.includes('<BrandHomeLink') &&
+    commercialFlowShellCode.includes('<BrandHomeLink') &&
+    helpHeaderCode.includes('<BrandHomeLink') &&
+    sidebarCodeForNav.includes('<BrandHomeLink') &&
+    appShellCode.includes('<BrandHomeLink') &&
+    authLayoutCode.includes('<BrandHomeLink') &&
+    extShellCode.includes("headerMode = 'default'") &&
+    extHeaderCode.includes("headerMode === 'invite'") &&
+    extHeaderCode.includes('Open library') &&
+    inviteCode.includes('<ExternalShell headerMode="invite">') &&
+    inviteCode.includes('/login?returnTo=/invite/${inviteToken}') &&
+    inviteCode.includes('/register?returnTo=/invite/${inviteToken}') &&
+    shareScoreSrc.includes('<ExternalShell sharedBy="Alice">') &&
+    !commercialCode.includes('Downgrade') &&
+    commercialCode.includes('Switch to ${targetEntry.name}') &&
+    prototypeStoreCode.includes('cancelSubscription') &&
+    prototypeStoreCode.includes('resumeSubscription') &&
+    !fs.readFileSync('src/pages/settings/BillingSettings.jsx', 'utf8').includes('Cancel subscription'),
+    'BrandHomeLink auth-aware navigation across all shells, ExternalShell invite headerMode, preserved invite returnTo, Switch to CTA preservation, and separate Subscription Management lifecycle controls hold cleanly'
+  );
+}
 
 assert(
   !fs.existsSync('src/pages/SupportRequests.jsx') &&
