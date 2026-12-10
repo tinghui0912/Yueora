@@ -342,12 +342,24 @@ assert.strictEqual(proMonthlyToPlusYearlyQuote.isPrototype, true);
 assert.strictEqual(proMonthlyToPlusYearlyQuote.changeKind, 'downgrade');
 assert.strictEqual(proMonthlyToPlusYearlyQuote.timing, 'next_renewal');
 assert.strictEqual(proMonthlyToPlusYearlyQuote.requiresPayment, true);
-assert.strictEqual(proMonthlyToPlusYearlyQuote.proratedCredit, 3.6);
-assert.strictEqual(proMonthlyToPlusYearlyQuote.dueToday, 26.4);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.proratedCredit, 0);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.dueToday, 30);
 assert.strictEqual(proMonthlyToPlusYearlyQuote.effectiveDate, 'May 1, 2026');
 assert.strictEqual(proMonthlyToPlusYearlyQuote.nextRenewalDate, 'May 1, 2027');
 assert.strictEqual(proMonthlyToPlusYearlyQuote.paymentMethod?.label, 'Mastercard •••• 4242');
 assert.strictEqual(proMonthlyToPlusYearlyQuote.confirmButtonLabel, 'Pay now');
+
+const plusMonthlyToProYearlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...activeNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'pro',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(plusMonthlyToProYearlyQuote.changeKind, 'upgrade');
+assert.strictEqual(plusMonthlyToProYearlyQuote.timing, 'immediate');
+assert.strictEqual(plusMonthlyToProYearlyQuote.proratedCredit, 1.8);
+assert.strictEqual(plusMonthlyToProYearlyQuote.dueToday, 58.2);
+assert.strictEqual(plusMonthlyToProYearlyQuote.confirmButtonLabel, 'Pay now');
 
 const proToPlusYearlyModalRoute = resolveHybridTransition({
   targetPlanId: 'plus',
@@ -366,14 +378,43 @@ const proToPlusYearlyNoPmRoute = resolveHybridTransition({
 assert.strictEqual(proToPlusYearlyNoPmRoute.mode, 'checkout');
 
 const intervalQuote = buildIllustrativePlanChangeQuote({
-  currentSub: activeNorm,
+  currentSub: { ...activeNorm, renewal: 'May 1, 2026' },
   targetPlanId: 'plus',
   targetInterval: 'yearly',
   plans,
 });
 assert.strictEqual(intervalQuote.timing, 'next_renewal');
-assert.strictEqual(intervalQuote.dueToday, 0);
-assert.strictEqual(intervalQuote.confirmButtonLabel, 'Confirm billing change');
+assert.strictEqual(intervalQuote.proratedCredit, 0);
+assert.strictEqual(intervalQuote.dueToday, 30);
+assert.strictEqual(intervalQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(intervalQuote.nextRenewalDate, 'May 1, 2027');
+assert.strictEqual(intervalQuote.confirmButtonLabel, 'Pay now');
+
+const proMonthlyToProYearlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'pro',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(proMonthlyToProYearlyQuote.changeKind, 'interval_change');
+assert.strictEqual(proMonthlyToProYearlyQuote.timing, 'next_renewal');
+assert.strictEqual(proMonthlyToProYearlyQuote.proratedCredit, 0);
+assert.strictEqual(proMonthlyToProYearlyQuote.dueToday, 60);
+assert.strictEqual(proMonthlyToProYearlyQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(proMonthlyToProYearlyQuote.nextRenewalDate, 'May 1, 2027');
+assert.strictEqual(proMonthlyToProYearlyQuote.confirmButtonLabel, 'Pay now');
+
+const proYearlyToProMonthlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, billingInterval: 'yearly', renewal: 'May 1, 2027' },
+  targetPlanId: 'pro',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(proYearlyToProMonthlyQuote.changeKind, 'interval_change');
+assert.strictEqual(proYearlyToProMonthlyQuote.timing, 'next_renewal');
+assert.strictEqual(proYearlyToProMonthlyQuote.proratedCredit, 0);
+assert.strictEqual(proYearlyToProMonthlyQuote.dueToday, 0);
+assert.strictEqual(proYearlyToProMonthlyQuote.confirmButtonLabel, 'Confirm billing change');
 
 // Billing service fails closed by default when Stripe env/backend is unconfigured
 assert.strictEqual(getBillingCapabilities().configured, false);

@@ -4072,7 +4072,7 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`Scenario 3 failed to activate Pro immediately: ${JSON.stringify(s3PostSub)}`);
   }
 
-  // Scenario 4b: Pro Monthly -> Plus Yearly applies prorated difference ("Pay now", -$3.60, $26.40) and schedules activation for after Pro month expires
+  // Scenario 4b: Pro Monthly -> Plus Yearly prepays $30.00 (zero proration/refund) and schedules Plus Yearly after Pro month expires
   await navigateAndWait(`${baseUrl}/plans?state=pro&demo=true`);
   const s4bTabCoords = await ev(`(() => {
     const items = Array.from(document.querySelectorAll('[data-qa="plans-interval-switch"] button'));
@@ -4091,12 +4091,14 @@ async function verifyPageStructure(client, baseUrl) {
     btn: document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim(),
     dueToday: document.querySelector('[data-qa="plan-modal-due-today"]')?.textContent?.trim(),
     effectiveDate: document.querySelector('[data-qa="plan-modal-effective-date"]')?.textContent?.trim(),
+    hasProratedRow: Boolean(document.querySelector('[data-qa="plan-modal-prorated-credit"]')),
     hasPaymentMethod: Boolean(document.querySelector('[data-qa="plan-modal-payment-method"]')),
   })`);
   if (
     s4bModal.btn !== 'Pay now' ||
-    s4bModal.dueToday !== '$26.40' ||
+    s4bModal.dueToday !== '$30.00' ||
     s4bModal.effectiveDate !== 'May 1, 2026' ||
+    s4bModal.hasProratedRow ||
     !s4bModal.hasPaymentMethod
   ) {
     throw new Error(`Scenario 4b Pro Monthly -> Plus Yearly modal mismatch: ${JSON.stringify(s4bModal)}`);
@@ -4151,7 +4153,7 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`Scenario 8 Cancel scheduled change failed: ${JSON.stringify(s8Cleared)}`);
   }
 
-  // Scenario 5: Monthly -> Yearly same plan opens modal & schedules billing change
+  // Scenario 5: Monthly -> Yearly same plan prepays 1 year ("Pay now", $30.00, zero proration) and activates after current month expires
   await navigateAndWait(`${baseUrl}/plans?state=active&demo=true`);
   const s5TabCoords = await ev(`(() => {
     const items = Array.from(document.querySelectorAll('[data-qa="plans-interval-switch"] button'));
@@ -4166,8 +4168,13 @@ async function verifyPageStructure(client, baseUrl) {
   await new Promise((r) => setTimeout(r, 200));
   await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
-  if ((await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim()`)) !== 'Confirm billing change') {
-    throw new Error('Scenario 5 expected "Confirm billing change" modal button');
+  const s5Modal = await ev(`({
+    btn: document.querySelector('[data-qa="plan-modal-confirm"]')?.textContent?.trim(),
+    dueToday: document.querySelector('[data-qa="plan-modal-due-today"]')?.textContent?.trim(),
+    hasProratedRow: Boolean(document.querySelector('[data-qa="plan-modal-prorated-credit"]')),
+  })`);
+  if (s5Modal.btn !== 'Pay now' || s5Modal.dueToday !== '$30.00' || s5Modal.hasProratedRow) {
+    throw new Error(`Scenario 5 expected "Pay now" and "$30.00" without proration: ${JSON.stringify(s5Modal)}`);
   }
   await ev(`document.querySelector('[data-qa="plan-modal-confirm"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));

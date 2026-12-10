@@ -172,8 +172,8 @@ export default function PlanChangeConfirmationModal({
                   </div>
                 )}
 
-                {requiresPayment && (
-                  <div className="flex items-start justify-between gap-4">
+                {quote.proratedCredit > 0 && (
+                  <div className="flex items-start justify-between gap-4" data-qa="plan-modal-prorated-credit">
                     <div>
                       <p className="type-body-small text-ink-secondary">
                         Illustrative prorated credit
@@ -192,7 +192,9 @@ export default function PlanChangeConfirmationModal({
 
                 <div className="flex items-baseline justify-between gap-4">
                   <span className="type-body-small font-medium text-ink-primary">
-                    {requiresPayment ? 'Estimated amount due today' : 'Amount due today'}
+                    {quote.proratedCredit > 0
+                      ? 'Estimated amount due today'
+                      : 'Amount due today'}
                   </span>
                   <span
                     className={
@@ -213,7 +215,11 @@ export default function PlanChangeConfirmationModal({
                   data-qa="plan-modal-illustrative-label"
                 >
                   Next renewal: {quote.nextRenewalDate} ({quote.formattedNextBillingAmount})
-                  {requiresPayment ? ` · ${quote.disclaimer}` : ''}
+                  {quote.proratedCredit > 0
+                    ? ` · ${quote.disclaimer}`
+                    : requiresPayment
+                      ? ` · Advance payment for 1 year starting ${quote.effectiveDate}. Current ${quote.currentPlan.name} benefits stay active until then.`
+                      : ''}
                 </p>
               </div>
 

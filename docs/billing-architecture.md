@@ -33,10 +33,12 @@ Plan pricing always originates from `src/lib/mockData.js` -> `src/lib/commercial
 
 - **First-time Paid (`Free -> Plus/Pro`, `Canceled -> Paid`):** Routes to `/payment?plan=...&interval=...` -> `applyPrototypePurchase()` activates subscription locally on `"Complete demo purchase"`.
 - **Immediate Paid Upgrade (`Plus -> Pro`):** Checks `hasReusablePrototypePaymentMethod()`.
-  - When sample reusable payment method exists: opens `PlanChangeConfirmationModal` inside `/plans` -> `applyPrototypePlanUpgrade()` updates plan immediately upon `"Pay now"`.
+  - When sample reusable payment method exists: opens `PlanChangeConfirmationModal` inside `/plans` -> deducts illustrative unused-cycle credit (`-$1.80` on Plus Monthly) and calculates difference due today -> `applyPrototypePlanUpgrade()` activates the higher tier immediately upon `"Pay now"`.
   - When reusable payment method is absent (e.g., `?pm=none` dev fixture): routes to `/payment`.
-- **Downgrades & Interval Switches (`Pro -> Plus`, `Paid -> Free`, `Monthly <-> Yearly`):** Opens `PlanChangeConfirmationModal` -> `schedulePrototypePlanChange()` preserves active tier/interval/entitlements and stores `pendingPlan`, `pendingBillingInterval`, `pendingEffectiveAt` until next renewal. Cancelling via `"Cancel scheduled change"` in Subscription Settings runs `cancelPrototypePendingChange()`. When moving from `Pro · Monthly` ($6/mo) to `Plus · Yearly` ($30/yr), the modal applies the illustrative prorated credit (`-$3.60`), calculates net difference due (`$26.40` via `"Pay now"`), and schedules `Plus (Yearly)` to activate when the current Pro month expires.
-- **Existing Pending Change Replacement:** Confirming a new scheduled change replaces any previously pending scheduled change in `prototypeStore`.
+- **Downgrades & Pre-paid Annual Switches:**
+  - **Downgrades (`Pro · Monthly -> Plus · Monthly`, `Paid -> Free`):** Never prorated or refunded (`$0.00` due today); `schedulePrototypePlanChange()` preserves higher benefits until current renewal and switches via `"Confirm"`.
+  - **Monthly -> Yearly Prepayment (`Pro · Monthly -> Plus · Yearly`, `Pro · Monthly -> Pro · Yearly`, `Plus · Monthly -> Plus · Yearly`):** Keeps current active benefits until the current paid month expires (`effectiveDate = currentPeriodEnd`, zero proration/refund), collects full annual advance payment today (`$30.00` or `$60.00` via `"Pay now"`), and schedules the annual plan to start at `currentPeriodEnd`.
+  - **Yearly -> Monthly Switch:** Schedules monthly billing starting at `currentPeriodEnd` (`$0.00` due today via `"Confirm billing change"`). Cancelling via `"Cancel scheduled change"` in Subscription Settings runs `cancelPrototypePendingChange()`.
 
 ---
 

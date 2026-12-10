@@ -1015,7 +1015,7 @@ assert(
   prototypeBillingCode.includes("'Pay now'") &&
   prototypeBillingCode.includes("'Confirm'") &&
   prototypeBillingCode.includes('Confirm billing change') &&
-  prototypeBillingCode.includes('isScheduledDifferencePayment') &&
+  prototypeBillingCode.includes('isScheduledYearlyPrepurchase') &&
   plansModalCode.includes('requiresPayment') &&
   plansModalCode.includes('Add payment method') &&
   plansModalCode.includes('plan-modal-add-pm-dialog') &&

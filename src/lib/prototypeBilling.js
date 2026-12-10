@@ -334,8 +334,31 @@ export function resolveHybridTransition({
     };
   }
 
-  // Same-tier interval change -> always scheduled in modal
+  // Same-tier interval change -> Monthly -> Yearly prepays 1 year starting at next renewal; Yearly -> Monthly schedules at renewal
   if (normalizedSub?.planId && targetPlanId === normalizedSub.planId) {
+    const currentInt = normalizedSub?.billingInterval || 'monthly';
+    if (currentInt === 'monthly' && targetInterval === 'yearly') {
+      const pmCheck = hasReusablePrototypePaymentMethod(normalizedSub, paymentMethodOptions);
+      if (!pmCheck.hasMethod) {
+        return {
+          ...transition,
+          requiresCheckout: true,
+          mode: 'checkout',
+          changeKind: 'interval_change',
+          timing: 'after_checkout',
+          paymentMethod: null,
+          fallbackReason: pmCheck.reason,
+        };
+      }
+      return {
+        ...transition,
+        requiresCheckout: false,
+        mode: 'modal',
+        changeKind: 'interval_change',
+        timing: 'next_renewal',
+        paymentMethod: pmCheck.method,
+      };
+    }
     return {
       ...transition,
       requiresCheckout: false,
@@ -381,17 +404,12 @@ export function resolveHybridTransition({
     };
   }
 
-  const currentObj = normalizedSub?.planId ? canonicalPlans?.[normalizedSub.planId] : null;
-  const targetObj = targetPlanId ? canonicalPlans?.[targetPlanId] : null;
-  const currentAmt = planPrice(currentObj, normalizedSub?.billingInterval || 'monthly');
-  const targetAmt = planPrice(targetObj, targetInterval === 'yearly' ? 'yearly' : 'monthly');
-  const requiresDowngradeDifferencePayment =
+  const requiresScheduledYearlyPrepurchase =
     (normalizedSub?.billingInterval || 'monthly') === 'monthly' &&
     targetInterval === 'yearly' &&
-    targetPlanId !== 'free' &&
-    targetAmt > currentAmt;
+    targetPlanId !== 'free';
 
-  if (requiresDowngradeDifferencePayment) {
+  if (requiresScheduledYearlyPrepurchase) {
     const pmCheck = hasReusablePrototypePaymentMethod(normalizedSub, paymentMethodOptions);
     if (!pmCheck.hasMethod) {
       return {
@@ -456,34 +474,37 @@ export function buildIllustrativePlanChangeQuote({
       ? 'upgrade'
       : 'downgrade';
 
-  const timing = changeKind === 'upgrade' ? 'immediate' : 'next_renewal';
-  const isScheduledDifferencePayment =
-    changeKind === 'downgrade' &&
+  const isImmediate = changeKind === 'upgrade';
+  const timing = isImmediate ? 'immediate' : 'next_renewal';
+  const isScheduledYearlyPrepurchase =
+    !isImmediate &&
     currentInterval === 'monthly' &&
     safeTargetInterval === 'yearly' &&
-    targetPlanId !== 'free' &&
-    targetPrice > currentPrice;
-  const requiresPayment = changeKind === 'upgrade' || isScheduledDifferencePayment;
+    targetPlanId !== 'free';
+  const requiresPayment = isImmediate || isScheduledYearlyPrepurchase;
 
   const currentPeriodEnd = currentSub?.renewal || PROTOTYPE_BILLING_CYCLE_FIXTURE.defaultRenewalDate;
   const nextRenewalDate =
-    isScheduledDifferencePayment ? addOneYearToDisplayDate(currentPeriodEnd) : currentPeriodEnd;
+    isScheduledYearlyPrepurchase ? addOneYearToDisplayDate(currentPeriodEnd) : currentPeriodEnd;
 
+  // Upgrades take effect immediately and credit unused days from the current cycle.
+  // Downgrades and same-tier monthly->yearly renewals keep current benefits until period end with zero refund/proration.
   const proratedCredit =
-    requiresPayment && currentPrice > 0
+    isImmediate && currentPrice > 0
       ? roundCents(currentPrice * PROTOTYPE_BILLING_CYCLE_FIXTURE.unusedRatio)
       : 0;
 
-  const dueToday =
-    requiresPayment
-      ? Math.max(0, roundCents(targetPrice - proratedCredit))
+  const dueToday = isImmediate
+    ? Math.max(0, roundCents(targetPrice - proratedCredit))
+    : isScheduledYearlyPrepurchase
+      ? targetPrice
       : 0;
 
-  const effectiveDate = timing === 'immediate' ? 'Immediately upon confirmation' : currentPeriodEnd;
+  const effectiveDate = isImmediate ? 'Immediately upon confirmation' : currentPeriodEnd;
   const nextBillingAmount = targetPrice;
 
   const confirmButtonLabel =
-    requiresPayment || dueToday > 0
+    requiresPayment
       ? 'Pay now'
       : changeKind === 'downgrade'
         ? 'Confirm'
