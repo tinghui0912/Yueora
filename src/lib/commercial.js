@@ -279,8 +279,12 @@ export function yearlySavingPercent(plan) {
   return Math.round(((full - plan.priceYearly) / full) * 100);
 }
 
+export function paymentPath(planId, interval) {
+  return `/payment?plan=${encodeURIComponent(planId)}&interval=${encodeURIComponent(interval)}`;
+}
+
 export function checkoutPath(planId, interval) {
-  return `/checkout?plan=${encodeURIComponent(planId)}&interval=${encodeURIComponent(interval)}`;
+  return paymentPath(planId, interval);
 }
 
 /**

@@ -329,8 +329,8 @@ const TARGETS = [
   { name: 'settings-preferences', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 1440, h: 900 },
   { name: 'settings-privacy', category: 'DEV Demo', path: '/settings/privacy?demo=true', w: 1440, h: 900 },
   { name: 'mfa-manage', category: 'DEV Demo', path: '/mfa?demo=true&manage=true', w: 1440, h: 900 },
-  { name: 'checkout', category: 'Interaction', path: '/checkout?plan=plus&interval=monthly&demo=true', w: 1440, h: 900, isInteraction: 'checkout-free-unconfigured' },
-  { name: 'checkout-success', category: 'DEV Demo', path: '/checkout/success?session_id=cs_test_phase5&demo=true', w: 1440, h: 900 },
+  { name: 'checkout', category: 'Interaction', path: '/payment?plan=plus&interval=monthly&demo=true', w: 1440, h: 900, isInteraction: 'checkout-free-unconfigured' },
+  { name: 'checkout-success', category: 'DEV Demo', path: '/payment/success?session_id=cs_test_phase5&demo=true', w: 1440, h: 900 },
   { name: 'sharing-free', category: 'DEV Demo', path: '/score/clair-de-lune?dialog=sharing&plan=free&demo=true', w: 1440, h: 900, isDialog: true },
   { name: 'sharing-pro', category: 'DEV Demo', path: '/score/clair-de-lune?dialog=sharing&plan=pro&demo=true', w: 1440, h: 900, isDialog: true },
   { name: 'perf-locked-download', category: 'DEV Demo', path: '/performances/perf-clair-take-1?plan=free&demo=true', w: 1440, h: 900 },
@@ -4734,23 +4734,23 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     } else if (target.isInteraction === 'plans-change-confirm') {
       await ev(`document.querySelector('[data-qa="plan-card-cta-plus"]')?.click()`);
       for (let i = 0; i < 30; i++) {
-        if (await ev(`window.location.pathname === '/checkout' && Boolean(document.querySelector('[data-qa="checkout-page"]'))`)) break;
+        if (await ev(`window.location.pathname === '/payment' && Boolean(document.querySelector('[data-qa="payment-page"]'))`)) break;
         await new Promise((r) => setTimeout(r, 100));
       }
-      if (!(await ev(`window.location.pathname === '/checkout' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="checkout-page"]')) && !document.querySelector('[data-qa="plans-change-summary"]')`))) {
-        throw new Error('plans-change-confirm failed to navigate directly from /plans to /checkout without Review plan change card');
+      if (!(await ev(`window.location.pathname === '/payment' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="payment-page"]')) && !document.querySelector('[data-qa="plans-change-summary"]')`))) {
+        throw new Error('plans-change-confirm failed to navigate directly from /plans to /payment without Review plan change card');
       }
-      assertionDescription = 'Selecting a plan in /plans navigates directly to /checkout?plan=plus (no Review plan change card)';
+      assertionDescription = 'Selecting a plan in /plans navigates directly to /payment?plan=plus (no Review plan change card)';
     } else if (target.isInteraction === 'pricing-auth-to-checkout') {
       await ev(`document.querySelector('[data-qa="pricing-auth-cta-plus"]')?.click()`);
       for (let i = 0; i < 30; i++) {
-        if (await ev(`window.location.pathname === '/checkout' && Boolean(document.querySelector('[data-qa="checkout-page"]'))`)) break;
+        if (await ev(`window.location.pathname === '/payment' && Boolean(document.querySelector('[data-qa="payment-page"]'))`)) break;
         await new Promise((r) => setTimeout(r, 100));
       }
-      if (!(await ev(`window.location.pathname === '/checkout' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="checkout-page"]')) && (document.querySelector('[data-qa="checkout-page"] h1')?.textContent || '').includes('Switch to Plus')`))) {
-        throw new Error('pricing-auth-to-checkout failed to navigate directly from signed-in /pricing to /checkout');
+      if (!(await ev(`window.location.pathname === '/payment' && window.location.search.includes('plan=plus') && Boolean(document.querySelector('[data-qa="payment-page"]')) && (document.querySelector('[data-qa="payment-page"] h1')?.textContent || '').includes('Switch to Plus')`))) {
+        throw new Error('pricing-auth-to-checkout failed to navigate directly from signed-in /pricing to /payment');
       }
-      assertionDescription = 'Switching a plan on signed-in /pricing navigates directly to /checkout?plan=plus';
+      assertionDescription = 'Switching a plan on signed-in /pricing navigates directly to /payment?plan=plus';
     } else if (target.isInteraction === 'checkout-free-unconfigured') {
       await ev(`(() => {
         const raw = window.localStorage.getItem('yueora-prototype');
@@ -4883,12 +4883,24 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     assertionDescription = 'Preferences settings mobile renders Compact SegmentedControl with zero horizontal overflow';
   } else if (target.name === 'checkout') {
     const check = await ev(`(() => {
-      const text = document.body.innerText;
+      const page = document.querySelector('[data-qa="payment-page"]');
+      const text = page?.innerText || '';
       const inputCount = document.querySelectorAll('input').length;
-      return Boolean(document.querySelector('[data-qa="checkout-unconfigured-notice"]')) && text.includes('Stripe Hosted Checkout') && inputCount === 0;
+      const actionBtns = Array.from(page ? page.querySelectorAll('form button:not([aria-pressed]), form a') : []).map((b) => b.textContent?.trim());
+      const subscribeBtn = document.querySelector('[data-qa="payment-subscribe-button"]');
+      return Boolean(page) &&
+        Boolean(document.querySelector('[data-qa="payment-contact-info"]')) &&
+        Boolean(document.querySelector('[data-qa="payment-method-section"]')) &&
+        Boolean(subscribeBtn) &&
+        subscribeBtn.textContent?.trim() === 'Subscribe' &&
+        !subscribeBtn.hasAttribute('disabled') &&
+        actionBtns.length === 1 &&
+        !text.includes('Back to plans') &&
+        !text.includes('Stripe unavailable') &&
+        inputCount === 0;
     })()`);
-    if (!check) throw new Error('checkout missing honest Stripe Hosted Checkout unconfigured notice or unexpectedly rendered card inputs');
-    assertionDescription = 'Displays honest Stripe Hosted Checkout notice with zero card inputs';
+    if (!check) throw new Error('payment page missing Contact info / Payment method / sole enabled Subscribe button or showed Back to plans / Stripe unavailable / card inputs');
+    assertionDescription = 'Displays Payment page with Contact info, Payment method, and sole enabled Subscribe button';
   } else if (target.name === 'checkout-success') {
     const check = await ev(`(() => {
       const lower = (document.body.innerText || '').toLowerCase();
@@ -4901,11 +4913,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const card = document.querySelector('[data-qa="subscription-plan-card"]');
       const bars = document.querySelector('[data-qa="subscription-usage-bars"]');
       const hasPlansEntry = Boolean(document.querySelector('[data-qa="subscription-compare-plans"][href="/plans"], [data-qa="subscription-choose-plan"][href="/plans"]'));
-      if (!card || !bars || !hasPlansEntry) return false;
+      const noManageSubBtn = !document.querySelector('[data-qa="subscription-manage-button"]') && !(document.body?.innerText || '').includes('Manage subscription');
+      if (!card || !bars || !hasPlansEntry || !noManageSubBtn) return false;
       return !/^\\s*\\//m.test(bars.innerText || '');
     })()`);
-    if (!check) throw new Error(`${target.name} missing plan card, usage bars, or /plans entry link`);
-    assertionDescription = 'Displays Subscription settings with plan card, usage limits, and direct entry to /plans';
+    if (!check) throw new Error(`${target.name} missing plan card / usage bars / /plans entry link, or unexpectedly showed Manage subscription`);
+    assertionDescription = 'Displays Subscription settings with plan card, usage limits, direct entry to /plans, and zero Manage subscription button';
   } else if (target.name === 'plans-free' || target.name === 'plans-plus' || target.name === 'plans-pro' || target.name === 'plans-cancelling' || target.name === 'plans-mobile') {
     for (let i = 0; i < 40; i++) {
       if (await ev(`Boolean(document.querySelector('[data-qa="plans-catalog-grid"]'))`)) break;
@@ -4924,25 +4937,25 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const noInlineReview = !document.querySelector('[data-qa="plans-change-summary"]') && !bodyText.includes('Review plan change');
       const transitionCheck = targetName === 'plans-pro'
         ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
-           document.querySelector('[data-qa="plan-card-cta-free"]')?.getAttribute('href') === '/checkout?plan=free&interval=monthly' &&
+           document.querySelector('[data-qa="plan-card-cta-free"]')?.getAttribute('href') === '/payment?plan=free&interval=monthly' &&
            document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Switch to Plus' &&
-           document.querySelector('[data-qa="plan-card-cta-plus"]')?.getAttribute('href') === '/checkout?plan=plus&interval=monthly' &&
+           document.querySelector('[data-qa="plan-card-cta-plus"]')?.getAttribute('href') === '/payment?plan=plus&interval=monthly' &&
            document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Current plan')
         : targetName === 'plans-plus'
           ? (document.querySelector('[data-qa="plan-card-cta-free"]')?.textContent?.trim() === 'Switch to Free' &&
-             document.querySelector('[data-qa="plan-card-cta-free"]')?.getAttribute('href') === '/checkout?plan=free&interval=monthly' &&
+             document.querySelector('[data-qa="plan-card-cta-free"]')?.getAttribute('href') === '/payment?plan=free&interval=monthly' &&
              document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro' &&
-             document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') === '/checkout?plan=pro&interval=monthly')
+             document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') === '/payment?plan=pro&interval=monthly')
           : targetName === 'plans-free'
             ? (document.querySelector('[data-qa="plan-card-cta-plus"]')?.textContent?.trim() === 'Upgrade to Plus' &&
-               document.querySelector('[data-qa="plan-card-cta-plus"]')?.getAttribute('href') === '/checkout?plan=plus&interval=monthly' &&
+               document.querySelector('[data-qa="plan-card-cta-plus"]')?.getAttribute('href') === '/payment?plan=plus&interval=monthly' &&
                document.querySelector('[data-qa="plan-card-cta-pro"]')?.textContent?.trim() === 'Upgrade to Pro' &&
-               document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') === '/checkout?plan=pro&interval=monthly')
+               document.querySelector('[data-qa="plan-card-cta-pro"]')?.getAttribute('href') === '/payment?plan=pro&interval=monthly')
             : true;
       return noOverflow && noCurrentSummary && noBillingButton && noCompareCopy && noInlineReview && wideMatch && transitionCheck && Boolean(grid);
     })()`);
-    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, transition CTA labels/checkout hrefs, or had horizontal overflow`);
-    assertionDescription = `Displays wide-layout ${target.name} cleanly with direct /checkout transition CTAs`;
+    if (!check) throw new Error(`${target.name} failed Plans layout, wide width, transition CTA labels/payment hrefs, or had horizontal overflow`);
+    assertionDescription = `Displays wide-layout ${target.name} cleanly with direct /payment transition CTAs`;
   } else if (target.name === 'pricing-auth') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
@@ -4957,10 +4970,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const proBtn = document.querySelector('[data-qa="pricing-current-plan-pro"]');
       const proCta = proBtn?.textContent?.trim();
       const proDisabled = Boolean(proBtn && proBtn.hasAttribute('disabled'));
-      return noOverflow && noHelperNote && freeCta === 'Switch to Free' && freeHref === '/checkout?plan=free&interval=monthly' && plusCta === 'Switch to Plus' && plusHref === '/checkout?plan=plus&interval=monthly' && proCta === 'Current plan' && proDisabled;
+      return noOverflow && noHelperNote && freeCta === 'Switch to Free' && freeHref === '/payment?plan=free&interval=monthly' && plusCta === 'Switch to Plus' && plusHref === '/payment?plan=plus&interval=monthly' && proCta === 'Current plan' && proDisabled;
     })()`);
-    if (!check) throw new Error('pricing-auth failed signed-in Pro transition CTA assertions (direct /checkout links & Switch to Free / Switch to Plus / Current plan disabled)');
-    assertionDescription = 'Signed-in Pro Pricing page links Switch to Free & Switch to Plus directly to /checkout';
+    if (!check) throw new Error('pricing-auth failed signed-in Pro transition CTA assertions (direct /payment links & Switch to Free / Switch to Plus / Current plan disabled)');
+    assertionDescription = 'Signed-in Pro Pricing page links Switch to Free & Switch to Plus directly to /payment';
   } else if (target.name === 'pricing-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
@@ -5001,9 +5014,9 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error('support-request-detail missing ticket header, messages, or reply form');
     assertionDescription = 'Support Request Detail renders server status, conversation history, and reply composer';
   } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
-    const check = await ev(`Boolean(document.querySelector('[data-qa="billing-overview-section"]') && document.querySelector('[data-qa="billing-portal-button"]'))`);
-    if (!check) throw new Error(`${target.name} missing billing overview or Stripe Customer Portal trigger`);
-    assertionDescription = 'Displays Billing settings overview, payment summary, invoices, and Stripe Portal button';
+    const check = await ev(`Boolean(document.querySelector('[data-qa="billing-overview-section"]') && document.querySelector('[data-qa="billing-invoices-section"]') && !document.querySelector('[data-qa="billing-portal-section"]') && !document.querySelector('[data-qa="billing-portal-button"]') && !(document.body?.innerText || '').includes('Billing portal'))`);
+    if (!check) throw new Error(`${target.name} missing billing overview/invoices or unexpectedly rendered removed Billing portal section`);
+    assertionDescription = 'Displays Billing settings overview, payment summary, invoices, and no Billing portal section';
   } else if (target.name === 'mfa-manage') {
     let mfaReady = false;
     for (let i = 0; i < 40; i++) {

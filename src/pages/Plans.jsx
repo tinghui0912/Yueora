@@ -12,11 +12,11 @@ import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/Se
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   buildPlanCatalog,
-  checkoutPath,
   determinePlanTransition,
   formatPrice,
   intervalNoun,
   monthlyEquivalent,
+  paymentPath,
   yearlySavingPercent,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
@@ -298,7 +298,7 @@ export default function Plans() {
                       className="w-full"
                     >
                       <Link
-                        to={checkoutPath(item.planId, targetInterval)}
+                        to={paymentPath(item.planId, targetInterval)}
                         data-qa={`plan-card-cta-${item.planId}`}
                       >
                         {transition.ctaLabel}

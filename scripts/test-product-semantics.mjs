@@ -896,6 +896,10 @@ assert(
   !settingsPageCode.includes('/settings/plan') &&
   subscriptionSettingsCode.includes('to="/plans"') &&
   !subscriptionSettingsCode.includes('to="/pricing"') &&
+  !subscriptionSettingsCode.includes('Manage subscription') &&
+  !subscriptionSettingsCode.includes('subscription-manage-button') &&
+  !fs.readFileSync('src/pages/settings/BillingSettings.jsx', 'utf8').includes('billing-portal-section') &&
+  !fs.readFileSync('src/pages/settings/BillingSettings.jsx', 'utf8').includes('Billing portal') &&
   searchPaletteCode.includes('/plans') &&
   searchPaletteCode.includes('/settings/subscription') &&
   searchPaletteCode.includes('/support/new') &&
@@ -1002,18 +1006,19 @@ assert(
   landingPageCode.includes('buildPlanCatalog') &&
   !landingPageCode.includes('PlanComparisonTable') &&
   !landingPageCode.includes('checkoutPath(') &&
+  !landingPageCode.includes('paymentPath(') &&
   pricingPageCode.includes('Pricing FAQ') &&
   pricingPageCode.includes('Are refunds available?') &&
   pricingPageCode.includes('PlanComparisonTable') &&
   pricingPageCode.includes('determinePlanTransition') &&
-  pricingPageCode.includes('checkoutPath(') &&
+  pricingPageCode.includes('paymentPath(') &&
   !pricingPageCode.includes("to: '/plans'") &&
   !pricingPageCode.includes('Downgrade to Free') &&
   !pricingPageCode.includes('Review change details in Plans.') &&
   !pricingPageCode.includes('View your plan') &&
   plansPageCode.includes('size="wide"') &&
   plansPageCode.includes('Choose your plan') &&
-  plansPageCode.includes('checkoutPath(') &&
+  plansPageCode.includes('paymentPath(') &&
   !plansPageCode.includes('Review plan change') &&
   !plansPageCode.includes('plans-change-summary') &&
   !plansPageCode.includes('getPlanChangeQuote') &&
@@ -1022,10 +1027,12 @@ assert(
   !plansPageCode.includes('Select a tier to review changes before continuing.') &&
   !plansPageCode.includes('plans-current-summary') &&
   !plansPageCode.includes('plans-to-billing-link') &&
-  checkoutPageCode.includes('getPlanChangeQuote') &&
-  checkoutPageCode.includes('requestSubscriptionChange') &&
-  checkoutPageCode.includes('createCheckoutSession'),
-  'Landing (preview + product FAQs), Public Pricing (direct Checkout CTA when signed in), In-app Plans (direct Checkout navigation without inline Review card), and Checkout (new & subscriber switch) maintain clean flow'
+  checkoutPageCode.includes('Contact information') &&
+  checkoutPageCode.includes('Payment method') &&
+  checkoutPageCode.includes('Subscribe') &&
+  !checkoutPageCode.includes('Stripe unavailable') &&
+  !checkoutPageCode.includes('Back to plans'),
+  'Landing, Public Pricing (direct Payment CTA when signed in), In-app Plans (direct Payment navigation), and Payment (Contact info, Payment method, single Subscribe button) maintain clean flow'
 );
 
 assert(

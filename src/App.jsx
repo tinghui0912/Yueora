@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import { Toaster } from "@/components/ui/toaster"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes, Navigate } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from 'react-router-dom';
 import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { startImportLifecycle } from '@/lib/importLifecycle';
@@ -73,6 +73,11 @@ const Checkout = lazy(() => import('@/pages/Checkout'));
 const CheckoutSuccess = lazy(() => import('@/pages/CheckoutSuccess'));
 const CheckoutCancelled = lazy(() => import('@/pages/CheckoutCancelled'));
 const Mfa = lazy(() => import('@/pages/Mfa'));
+
+function LegacyPaymentRedirect({ to }) {
+  const { search } = useLocation();
+  return <Navigate to={`${to}${search || ''}`} replace />;
+}
 
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, isAuthenticated, navigateToLogin } = useAuth();
@@ -167,11 +172,14 @@ const AuthenticatedApp = () => {
           {/* Multi-factor Authentication */}
           <Route path="/mfa" element={<Mfa />} />
 
-          {/* Checkout — focused shell, no app chrome */}
+          {/* Payment — focused shell, no app chrome */}
           <Route element={<CheckoutShell />}>
-            <Route path="/checkout" element={<Checkout />} />
-            <Route path="/checkout/success" element={<CheckoutSuccess />} />
-            <Route path="/checkout/cancelled" element={<CheckoutCancelled />} />
+            <Route path="/payment" element={<Checkout />} />
+            <Route path="/payment/success" element={<CheckoutSuccess />} />
+            <Route path="/payment/cancelled" element={<CheckoutCancelled />} />
+            <Route path="/checkout" element={<LegacyPaymentRedirect to="/payment" />} />
+            <Route path="/checkout/success" element={<LegacyPaymentRedirect to="/payment/success" />} />
+            <Route path="/checkout/cancelled" element={<LegacyPaymentRedirect to="/payment/cancelled" />} />
           </Route>
         </Route>
 

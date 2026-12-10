@@ -369,6 +369,11 @@ export default function BillingSettings() {
                 </div>
               </Surface>
             )}
+            {portalNotice && (
+              <Notice tone="neutral" padding="sm" className="mt-3" data-qa="billing-portal-notice">
+                <p className="type-metadata text-ink-secondary">{portalNotice}</p>
+              </Notice>
+            )}
           </div>
         </SettingsSection>
 
@@ -470,45 +475,6 @@ export default function BillingSettings() {
                   );
                 })}
               </Surface>
-            )}
-          </div>
-        </SettingsSection>
-
-        {/* 4. Billing Portal Entry */}
-        <SettingsSection
-          title="Billing portal"
-          desc="Open Stripe Customer Portal to update cards, billing details, tax IDs, and download official PDFs."
-        >
-          <div className="space-y-3" data-qa="billing-portal-section">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="type-body-small text-ink-secondary">
-                All payment instruments are hosted directly by Stripe.
-              </p>
-              <Button
-                intent="primary"
-                size="sm"
-                onClick={handleOpenPortal}
-                disabled={portalLoading}
-                data-qa="billing-portal-button"
-              >
-                {portalLoading ? (
-                  <>
-                    <Loader2 className="icon-xs animate-spin" />
-                    <span>Connecting to Stripe…</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Manage billing</span>
-                    <ExternalLink className="icon-xs" />
-                  </>
-                )}
-              </Button>
-            </div>
-
-            {portalNotice && (
-              <Notice tone="neutral" padding="sm" data-qa="billing-portal-notice">
-                <p className="type-metadata text-ink-secondary">{portalNotice}</p>
-              </Notice>
             )}
           </div>
         </SettingsSection>

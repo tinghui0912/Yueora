@@ -13,11 +13,11 @@ import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   buildPlanCatalog,
-  checkoutPath,
   determinePlanTransition,
   formatPrice,
   intervalNoun,
   monthlyEquivalent,
+  paymentPath,
   yearlySavingPercent,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
@@ -115,7 +115,7 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
   if (transition.actionType === 'upgrade') {
     return {
       label: transition.ctaLabel,
-      to: checkoutPath(item.planId, interval),
+      to: paymentPath(item.planId, interval),
       secondaryNote: null,
       intent: item.planId === 'plus' || normSub.planId === 'plus' ? 'primary' : 'secondary',
       disabled: false,
@@ -126,7 +126,7 @@ function getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog })
   if (transition.actionType === 'switch' || transition.actionType === 'choose') {
     return {
       label: transition.ctaLabel,
-      to: checkoutPath(item.planId, interval),
+      to: paymentPath(item.planId, interval),
       secondaryNote: null,
       intent: 'secondary',
       disabled: false,

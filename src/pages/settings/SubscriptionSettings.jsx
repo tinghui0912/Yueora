@@ -1,6 +1,5 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, Check, ExternalLink, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -10,7 +9,7 @@ import { Notice } from '@/components/patterns/Notice';
 import SettingsSection from '@/components/patterns/SettingsSection';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { formatPrice, intervalLabel, intervalNoun } from '@/lib/commercial';
-import { createCustomerPortalSession, getBillingCapabilities } from '@/lib/billingService';
+import { getBillingCapabilities } from '@/lib/billingService';
 import {
   canDownloadRecording,
   canInviteEditors,
@@ -183,9 +182,6 @@ export default function SubscriptionSettings() {
   const scores = usePrototypeStore((s) => s.scores);
   const imports = usePrototypeStore((s) => s.imports);
 
-  const [portalLoading, setPortalLoading] = useState(false);
-  const [portalNotice, setPortalNotice] = useState('');
-
   const { subscription: effectiveSubscription, isLoading } =
     resolveDevPreviewSubscription(storeSubscription);
   const norm = normalizeSubscription(effectiveSubscription, plans, { isLoading });
@@ -208,26 +204,6 @@ export default function SubscriptionSettings() {
         ? effectivePlan.priceYearly
         : effectivePlan.priceMonthly
       : null;
-
-  const handleOpenPortal = async () => {
-    setPortalNotice('');
-    setPortalLoading(true);
-    try {
-      const res = await createCustomerPortalSession('/settings/subscription');
-      if (res.ok && res.url && typeof window !== 'undefined') {
-        window.location.assign(res.url);
-        return;
-      }
-      setPortalNotice(
-        res.error ||
-          'Stripe Customer Portal is unavailable until server-side billing integration is connected.'
-      );
-    } catch {
-      setPortalNotice('Unable to reach the subscription portal right now. Please try again.');
-    } finally {
-      setPortalLoading(false);
-    }
-  };
 
   return (
     <Surface asChild divided border="none" tone="panel" radius="none">
@@ -325,32 +301,11 @@ export default function SubscriptionSettings() {
                     {norm.status !== 'free' &&
                       norm.status !== 'canceled' &&
                       norm.status !== 'incomplete_expired' && (
-                        <>
-                          <Button intent="secondary" size="sm" asChild>
-                            <Link to="/plans" data-qa="subscription-compare-plans">
-                              Change plan
-                            </Link>
-                          </Button>
-                          <Button
-                            intent="primary"
-                            size="sm"
-                            onClick={handleOpenPortal}
-                            disabled={portalLoading}
-                            data-qa="subscription-manage-button"
-                          >
-                            {portalLoading ? (
-                              <>
-                                <Loader2 className="icon-xs animate-spin" />
-                                <span>Opening portal…</span>
-                              </>
-                            ) : (
-                              <>
-                                <span>Manage subscription</span>
-                                <ExternalLink className="icon-xs" />
-                              </>
-                            )}
-                          </Button>
-                        </>
+                        <Button intent="secondary" size="sm" asChild>
+                          <Link to="/plans" data-qa="subscription-compare-plans">
+                            Change plan
+                          </Link>
+                        </Button>
                       )}
                   </div>
                 </div>
@@ -433,15 +388,8 @@ export default function SubscriptionSettings() {
                 </Notice>
               )}
 
-              {portalNotice && (
-                <Notice tone="neutral" padding="sm" data-qa="subscription-portal-notice">
-                  <p className="type-metadata text-ink-secondary">{portalNotice}</p>
-                </Notice>
-              )}
-
               {!capabilities.stripeEnabled &&
-                norm.status !== 'free' &&
-                !portalNotice && (
+                norm.status !== 'free' && (
                   <p className="type-metadata text-ink-tertiary">
                     Plan cancellation, switching, and renewal sync will route through Stripe Customer Portal once server billing is connected.
                   </p>
