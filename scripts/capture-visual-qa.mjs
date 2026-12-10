@@ -4139,9 +4139,11 @@ async function verifyPageStructure(client, baseUrl) {
   const s8Pending = await ev(`({
     hasNotice: Boolean(document.querySelector('[data-qa="subscription-pending-notice"]')),
     noticeText: document.querySelector('[data-qa="subscription-pending-notice"]')?.innerText || '',
+    pendingPlanName: document.querySelector('[data-qa="subscription-pending-plan-name"]')?.textContent?.trim() || '',
+    hasManageBilling: Boolean(document.querySelector('[data-qa="subscription-to-billing-link"]')) || (document.body?.innerText || '').includes('Need receipts, invoices, or payment method settings?'),
   })`);
-  if (!s8Pending.hasNotice || !s8Pending.noticeText.includes('scheduled to change to Plus')) {
-    throw new Error(`Scenario 8 SubscriptionSettings missing pending change notice: ${JSON.stringify(s8Pending)}`);
+  if (!s8Pending.hasNotice || s8Pending.pendingPlanName !== 'Plus' || !s8Pending.noticeText.includes('Scheduled') || s8Pending.hasManageBilling) {
+    throw new Error(`Scenario 8 SubscriptionSettings pending card or billing-link removal check failed: ${JSON.stringify(s8Pending)}`);
   }
   await ev(`document.querySelector('[data-qa="subscription-cancel-pending-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 200));
@@ -5487,7 +5489,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const card = document.querySelector('[data-qa="subscription-plan-card"]');
       const bars = document.querySelector('[data-qa="subscription-usage-bars"]');
       const hasPlansEntry = Boolean(document.querySelector('[data-qa="subscription-compare-plans"][href="/plans"], [data-qa="subscription-choose-plan"][href="/plans"]'));
-      const noManageSubBtn = !document.querySelector('[data-qa="subscription-manage-button"]') && !(document.body?.innerText || '').includes('Manage subscription');
+      const noManageSubBtn = !document.querySelector('[data-qa="subscription-manage-button"]') && !document.querySelector('[data-qa="subscription-to-billing-link"]') && !(document.body?.innerText || '').includes('Manage subscription') && !(document.body?.innerText || '').includes('Need receipts, invoices, or payment method settings?');
       const cancelPendingOk = ${target.name === 'settings-subscription-cancelling'}
         ? Boolean(document.querySelector('[data-qa="subscription-pending-notice"]')) && Boolean(document.querySelector('[data-qa="subscription-cancel-pending-button"]'))
         : true;

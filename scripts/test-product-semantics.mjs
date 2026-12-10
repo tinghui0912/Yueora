@@ -1045,8 +1045,11 @@ assert(
   checkoutCancelledPageCode.includes('/plans') &&
   checkoutCancelledPageCode.includes('/practice') &&
   subscriptionSettingsCode.includes('subscription-pending-notice') &&
+  subscriptionSettingsCode.includes('subscription-pending-plan-name') &&
   subscriptionSettingsCode.includes('Cancel scheduled change') &&
   subscriptionSettingsCode.includes('cancelPrototypePendingChange') &&
+  !subscriptionSettingsCode.includes('Need receipts, invoices, or payment method settings?') &&
+  !subscriptionSettingsCode.includes('Manage billing') &&
   sidebarCodeForNav.includes('returnTo') &&
   userAccountMenuCode.includes('returnTo') &&
   subscriptionSettingsCode.includes('returnTo') &&

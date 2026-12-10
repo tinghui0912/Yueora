@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { AlertCircle, ArrowUpRight, CalendarClock, Check, Loader2 } from 'lucide-react';
+import { AlertCircle, ArrowUpRight, Check, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Progress } from '@/components/ui/progress';
@@ -96,15 +96,18 @@ export default function SubscriptionSettings() {
         norm.pendingBillingInterval !== norm.billingInterval)
   );
   const pendingPlanObj = norm.pendingPlan ? plans[norm.pendingPlan] : null;
+  const pendingTargetPlan = pendingPlanObj || effectivePlan;
+  const pendingTargetInterval =
+    pendingTargetPlan?.id === 'free'
+      ? null
+      : norm.pendingBillingInterval || norm.billingInterval || 'monthly';
+  const pendingPriceAmount =
+    pendingTargetPlan && pendingTargetPlan.id !== 'free' && pendingTargetInterval
+      ? pendingTargetInterval === 'yearly'
+        ? pendingTargetPlan.priceYearly
+        : pendingTargetPlan.priceMonthly
+      : null;
   const pendingEffectiveDate = norm.pendingEffectiveAt || norm.cancelAt || norm.renewal || 'your next renewal date';
-  const isSamePlanIntervalSwitch =
-    hasPendingChange &&
-    (!norm.pendingPlan || norm.pendingPlan === norm.planId) &&
-    norm.pendingBillingInterval &&
-    norm.pendingBillingInterval !== norm.billingInterval;
-  const pendingHeadline = isSamePlanIntervalSwitch
-    ? `Your billing interval is scheduled to change to ${intervalLabel(norm.pendingBillingInterval)} on ${pendingEffectiveDate}.`
-    : `Your plan is scheduled to change to ${pendingPlanObj?.name || 'Updated plan'}${norm.pendingPlan === 'free' || !norm.pendingBillingInterval ? '' : ` (${intervalLabel(norm.pendingBillingInterval)})`} on ${pendingEffectiveDate}.`;
 
   return (
     <Surface asChild divided border="none" tone="panel" radius="none">
@@ -210,39 +213,32 @@ export default function SubscriptionSettings() {
                       )}
                   </div>
                 </div>
-
-                {norm.hasPaidAccess && (
-                  <>
-                    <Separator className="mt-4" />
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 type-metadata text-ink-secondary">
-                      <span>Need receipts, invoices, or payment method settings?</span>
-                      <Link
-                        to="/settings/billing"
-                        data-qa="subscription-to-billing-link"
-                        className="inline-flex items-center gap-1 font-medium text-brand"
-                      >
-                        <span>Manage billing</span>
-                        <ArrowUpRight className="icon-xs" />
-                      </Link>
-                    </div>
-                  </>
-                )}
               </Surface>
 
-              {hasPendingChange && (
-                <Notice tone="neutral" padding="md" data-qa="subscription-pending-notice">
-                  <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-                    <div className="space-y-1.5">
-                      <div className="flex items-center gap-2">
-                        <CalendarClock className="icon-xs shrink-0 text-brand" />
-                        <p className="type-body-small font-medium text-ink-primary">
-                          {pendingHeadline}
-                        </p>
+              {hasPendingChange && pendingTargetPlan && (
+                <Surface padding="md" tone="canvas" data-qa="subscription-pending-notice">
+                  <div className="flex flex-wrap items-start justify-between gap-4">
+                    <div className="space-y-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <h3 className="type-subsection text-ink-primary" data-qa="subscription-pending-plan-name">
+                          {pendingTargetPlan.name}
+                        </h3>
+                        <Badge variant="outline" shape="pill" data-qa="subscription-pending-status-badge">
+                          Scheduled
+                        </Badge>
                       </div>
-                      <p className="type-metadata text-ink-secondary">
-                        Current active plan: Yueora {effectivePlan.name} ({intervalLabel(norm.billingInterval || 'monthly')}). Effective date: {pendingEffectiveDate}. Current entitlements remain active until then.
+                      <p className="type-body-small text-ink-secondary" data-qa="subscription-pending-billing-summary">
+                        {pendingTargetPlan.id === 'free'
+                          ? '$0 · Free forever'
+                          : pendingPriceAmount !== null && pendingTargetInterval
+                            ? `${formatPrice(pendingPriceAmount)} / ${intervalNoun(pendingTargetInterval)} · ${intervalLabel(pendingTargetInterval)} billing`
+                            : 'Subscription interval pending confirmation'}
+                      </p>
+                      <p className="type-metadata text-ink-tertiary" data-qa="subscription-pending-effective-date">
+                        Effective date: {pendingEffectiveDate}
                       </p>
                     </div>
+
                     <Button
                       type="button"
                       intent="secondary"
@@ -253,13 +249,12 @@ export default function SubscriptionSettings() {
                         });
                         if (activePreview) setPreviewOverridden(true);
                       }}
-                      className="shrink-0 self-start"
                       data-qa="subscription-cancel-pending-button"
                     >
                       Cancel scheduled change
                     </Button>
                   </div>
-                </Notice>
+                </Surface>
               )}
 
               {norm.status === 'trialing' && (
