@@ -14,13 +14,11 @@ import {
   MoreHorizontal,
   SlidersHorizontal,
   PanelLeft,
-  PanelRight,
   RotateCcw,
 } from 'lucide-react';
 import BackLink from '@/components/patterns/BackLink';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
-import { Badge } from '@/components/ui/badge';
 import { Surface } from '@/components/patterns/Surface';
 import { Separator } from '@/components/ui/separator';
 import {
@@ -36,36 +34,19 @@ import {
   DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
-const STATUS_BADGES = {
-  preview: { label: 'Prototype Preview', variant: 'secondary' },
-  editing: { label: 'Editing', variant: 'outline' },
-  unsaved: { label: 'Unsaved Preview Changes', variant: 'default' },
-};
-
-/**
- * EditorHeader — Primary top bar for Yueora Professional Score Editor.
- * - Mobile (<768px): Back, truncated Title, single Tools trigger, More menu.
- * - Tablet (768–1279px): Adds Undo/Redo/Clipboard/Share + Tools & Inspector drawer toggles.
- * - Desktop (>=1280px): Full editing actions + collapsible right Inspector toggle.
- *
- * @param {Record<string, any>} props
- */
 export default function EditorHeader({
   backTarget = '/library',
   backLabel = 'Back',
   title = 'Untitled Score',
-  modeLabel = 'Selection',
-  prototypeStatus = 'preview',
   previewMode = false,
   canUndo = false,
   canRedo = false,
   hasSelection = false,
+  canDeleteSelection = false,
   hasClipboard = false,
   canShare = true,
   toolboxOpen = false,
-  inspectorOpen = false,
-  desktopInspectorOpen = true,
-  onOpenScoreInfo,
+  onOpenScoreInspector,
   onUndo,
   onRedo,
   onCopy,
@@ -77,13 +58,9 @@ export default function EditorHeader({
   onOpenExport,
   onOpenShare,
   onToggleToolbox,
-  onToggleInspector,
-  onToggleDesktopInspector,
   onToggleMargins,
   onResetPrototype,
 }) {
-  const statusMeta = STATUS_BADGES[prototypeStatus] || STATUS_BADGES.preview;
-
   return (
     <div>
       <Surface
@@ -93,17 +70,17 @@ export default function EditorHeader({
         className="flex min-h-14 shrink-0 items-center justify-between gap-2 px-3 py-1.5 sm:px-4"
         data-qa="editor-header"
       >
-        {/* Left: Back, Score Title + Edit Info, Mode & Prototype Status */}
+        {/* Left: Back & Score Title */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-3">
           <BackLink to={backTarget} label={backLabel} className="shrink-0" />
 
           <div className="flex min-w-0 items-center gap-1">
             <button
               type="button"
-              onClick={onOpenScoreInfo}
+              onClick={onOpenScoreInspector}
               data-qa="editor-header-score-title"
               className="flex min-w-0 items-center gap-1.5 rounded-control px-1.5 py-1 text-left transition-colors hover:bg-neutral-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand sm:px-2"
-              title="Edit Score Information"
+              title="Open Score Properties in Inspector"
             >
               <span className="truncate type-body-small font-semibold text-ink-primary">
                 {title}
@@ -111,14 +88,6 @@ export default function EditorHeader({
               <Pencil className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" aria-hidden="true" />
             </button>
           </div>
-
-          <Badge variant="outline" shape="pill" className="hidden lg:inline-flex shrink-0" data-qa="editor-mode-badge">
-            {modeLabel}
-          </Badge>
-
-          <Badge variant={statusMeta.variant} shape="pill" className="hidden md:inline-flex shrink-0" data-qa="editor-status-badge">
-            {statusMeta.label}
-          </Badge>
         </div>
 
         {/* Right: Responsive Tools, History, Clipboard, Search, Shortcuts, Preview, Export, Share, More */}
@@ -132,18 +101,6 @@ export default function EditorHeader({
               label="Toggle notation toolbox"
               onClick={onToggleToolbox}
               data-qa="editor-mobile-toolbox-trigger"
-            />
-          </span>
-
-          {/* Tablet Inspector Drawer Trigger (768–1279px only; Mobile opens via contextual Properties) */}
-          <span className="hidden md:inline-flex xl:hidden">
-            <IconButton
-              icon={PanelRight}
-              size="sm"
-              tone={inspectorOpen ? 'primary' : 'outline'}
-              label="Toggle properties inspector"
-              onClick={onToggleInspector}
-              data-qa="editor-tablet-inspector-trigger"
             />
           </span>
 
@@ -174,9 +131,9 @@ export default function EditorHeader({
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <IconButton icon={Trash2} size="sm" tone="quiet" label="Delete selected" onClick={onDelete} disabled={!hasSelection} data-qa="editor-delete-btn" />
+                <IconButton icon={Trash2} size="sm" tone="quiet" label="Delete selected" onClick={onDelete} disabled={!canDeleteSelection} data-qa="editor-delete-btn" />
               </TooltipTrigger>
-              <TooltipContent>Delete (Del)</TooltipContent>
+              <TooltipContent>Delete Selection (Del)</TooltipContent>
             </Tooltip>
           </div>
 
@@ -256,39 +213,18 @@ export default function EditorHeader({
             </span>
           )}
 
-          {/* Desktop Collapsible Right Inspector Toggle (>=1280px) */}
-          <span className="hidden xl:inline-flex">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton
-                  icon={PanelRight}
-                  size="sm"
-                  tone={desktopInspectorOpen ? 'primary' : 'outline'}
-                  label={desktopInspectorOpen ? 'Collapse properties inspector' : 'Expand properties inspector'}
-                  onClick={onToggleDesktopInspector}
-                  data-qa="editor-desktop-inspector-toggle"
-                />
-              </TooltipTrigger>
-              <TooltipContent>Toggle Inspector Dock</TooltipContent>
-            </Tooltip>
-          </span>
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <IconButton icon={MoreHorizontal} size="sm" tone="quiet" label="More editor actions" data-qa="editor-more-menu" />
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={onOpenScoreInfo}>
+              <DropdownMenuItem onClick={onOpenScoreInspector}>
                 <Pencil className="icon-xs" aria-hidden="true" />
-                <span>Score Information</span>
+                <span>Score Properties</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onOpenCommandPalette} className="sm:hidden">
                 <Search className="icon-xs" aria-hidden="true" />
                 <span>Search Commands</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onToggleInspector} className="md:hidden">
-                <PanelRight className="icon-xs" aria-hidden="true" />
-                <span>Open Properties Inspector</span>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={onTogglePreview} className="md:hidden">
                 <Eye className="icon-xs" aria-hidden="true" />

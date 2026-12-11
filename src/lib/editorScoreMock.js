@@ -36,6 +36,10 @@ function buildInterstellarMockMeasures() {
       pedal: 'ped-start',
       ottava: null,
       handHint: 'R.H.',
+      expressionText: null,
+      staffText: null,
+      systemText: null,
+      romanNumeral: null,
     },
     {
       index: 1,
@@ -53,6 +57,10 @@ function buildInterstellarMockMeasures() {
       pedal: 'ped-stop',
       ottava: null,
       handHint: null,
+      expressionText: null,
+      staffText: null,
+      systemText: null,
+      romanNumeral: null,
     },
     {
       index: 2,
@@ -87,6 +95,10 @@ function buildInterstellarMockMeasures() {
       pedal: 'ped-stop',
       ottava: null,
       handHint: null,
+      expressionText: null,
+      staffText: null,
+      systemText: null,
+      romanNumeral: null,
     },
     {
       index: 4,
@@ -155,6 +167,10 @@ function buildInterstellarMockMeasures() {
       pedal: 'ped-stop',
       ottava: null,
       handHint: null,
+      expressionText: null,
+      staffText: null,
+      systemText: null,
+      romanNumeral: null,
     },
   ];
 }
@@ -257,6 +273,8 @@ export function buildInitialEditorScore(score, scoreId, storedNotes = null) {
     tempoText: isInterstellar ? 'Andante con moto' : 'Moderato',
     initialKey: isInterstellar ? 'C / Am' : 'C / Am',
     initialTime: isInterstellar ? '3/4' : '4/4',
+    pageSize: 'A4',
+    pageOrientation: 'Portrait',
     pageLayout: 'A4 Portrait',
     showMargins: true,
   };

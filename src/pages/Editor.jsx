@@ -12,6 +12,7 @@ import {
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { getScoreNotation } from '@/lib/scoreNotation';
 import { buildInitialEditorScore } from '@/lib/editorScoreMock';
+import { useToast } from '@/components/ui/use-toast';
 import ProfessionalScoreCanvas from '@/components/editor/ProfessionalScoreCanvas';
 import MockScanPage from '@/components/visuals/MockScanPage';
 import EditorHeader from '@/components/editor/EditorHeader';
@@ -21,7 +22,9 @@ import EditorInspector from '@/components/editor/EditorInspector';
 import EditorTransportBar from '@/components/editor/EditorTransportBar';
 import EditorContextMenu from '@/components/editor/EditorContextMenu';
 import {
-  ScoreInformationDialog,
+  CustomKeyDialog,
+  CustomTimeDialog,
+  InsertMultipleMeasuresDialog,
   CommandPaletteDialog,
   KeyboardShortcutsDialog,
   ExportPrototypeDialog,
@@ -70,6 +73,7 @@ export default function Editor() {
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { toast } = useToast();
 
   const score = usePrototypeStore((s) => s.getScoreOrDraft(scoreId));
   const storedScoreNotes = usePrototypeStore((s) => s.scoreNotes?.[scoreId] ?? null);
@@ -101,20 +105,22 @@ export default function Editor() {
   const [doc, setDoc] = useState(initialDoc);
   const [past, setPast] = useState([]);
   const [future, setFuture] = useState([]);
-  const [hasEdited, setHasEdited] = useState(false);
 
-  // Editor interaction & UI state
+  // Canonical interaction state: Select vs Input (Note | Rest), RH/LH independent voice, One-shot placement
   const [selection, setSelection] = useState(/** @type {Record<string, any>} */ ({ kind: 'none', ids: [] }));
-  const [activeTool, setActiveTool] = useState('select');
-  const [activeDuration, setActiveDuration] = useState('4');
+  const [editorMode, setEditorMode] = useState('select');
+  const [inputType, setInputType] = useState('note');
+  const [activeNoteDuration, setActiveNoteDuration] = useState('4');
+  const [activeRestDuration, setActiveRestDuration] = useState('4');
   const [activeRhythm, setActiveRhythm] = useState(null);
   const [activeAccidental, setActiveAccidental] = useState(null);
   const [activeBeam, setActiveBeam] = useState('auto');
   const [chordMode, setChordMode] = useState(false);
   const [graceMode, setGraceMode] = useState(false);
-  const [activeVoice, setActiveVoice] = useState(1);
+  const [activeVoiceByStaff, setActiveVoiceByStaff] = useState({ 0: 1, 1: 1 });
+  const [activeInputStaff, setActiveInputStaff] = useState(0);
   const [fingerParenthesized, setFingerParenthesized] = useState(false);
-  const [activeToolboxTool, setActiveToolboxTool] = useState(null);
+  const [pendingOneShotPlacement, setPendingOneShotPlacement] = useState(null);
 
   // Recognition compare view (score | original | split) vs Canvas layoutMode (page | system)
   const [view, setView] = useState('score');
@@ -137,14 +143,18 @@ export default function Editor() {
   const [playbackMeasure, setPlaybackMeasure] = useState(1);
   const [statusFeedback, setStatusFeedback] = useState('');
 
-  // Pending connection helpers (Tie / Slur)
+  // Pending note connection helpers (Tie / Slur)
   const [tiePending, setTiePending] = useState(null);
   const [slurPending, setSlurPending] = useState(null);
+  const [connectionMode, setConnectionMode] = useState(null); // null | 'tie' | 'slur'
   const [clipboard, setClipboard] = useState([]);
   const noteCounter = useRef(0);
 
-  // Dialogs, drawers & docks state
-  const [scoreInfoOpen, setScoreInfoOpen] = useState(false);
+  // Dialogs, drawers, Inspector navigation & context menu
+  const [focusTempoSignal, setFocusTempoSignal] = useState(0);
+  const [customKeyTarget, setCustomKeyTarget] = useState(null); // null | 'measure' | 'score'
+  const [customTimeTarget, setCustomTimeTarget] = useState(null); // null | 'measure' | 'score'
+  const [insertMultipleIdx, setInsertMultipleIdx] = useState(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
@@ -152,8 +162,15 @@ export default function Editor() {
   const [deleteMeasureIdx, setDeleteMeasureIdx] = useState(null);
   const [toolboxSheetOpen, setToolboxSheetOpen] = useState(false);
   const [inspectorSheetOpen, setInspectorSheetOpen] = useState(false);
-  const [desktopInspectorOpen, setDesktopInspectorOpen] = useState(true);
+  const [desktopInspectorOpen, setDesktopInspectorOpen] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
+
+  const notifyFeedback = (msg, isWarning = false) => {
+    setStatusFeedback(msg);
+    if (isWarning) {
+      toast({ title: 'Action requires target or compatible selection', description: msg });
+    }
+  };
 
   const handleChangeLayoutMode = (nextMode) => {
     setLayoutMode(nextMode);
@@ -165,7 +182,6 @@ export default function Editor() {
     setStatusFeedback(`Switched to ${nextMode === 'system' ? 'System View' : 'Page View'}`);
   };
 
-  // Adapt Page vs System layout cleanly when crossing responsive breakpoint buckets
   useEffect(() => {
     const handleResize = () => {
       const nextBucket = getViewportBucket();
@@ -187,7 +203,7 @@ export default function Editor() {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // Mutual exclusion for Tablet/Mobile drawers so both never crowd the canvas
+  // Mutually exclusive drawers on Tablet/Mobile
   const openToolboxDrawer = () => {
     setInspectorSheetOpen(false);
     setToolboxSheetOpen(true);
@@ -213,7 +229,6 @@ export default function Editor() {
       setFuture([]);
       return next;
     });
-    setHasEdited(true);
     if (feedbackText) setStatusFeedback(feedbackText);
   };
 
@@ -223,8 +238,24 @@ export default function Editor() {
     setPast((p) => p.slice(0, -1));
     setFuture((f) => [doc, ...f]);
     setDoc(previous);
-    setSelection({ kind: 'none', ids: [] });
-    setStatusFeedback('Undid last prototype action');
+    // Prune invalid element selection IDs safely after Undo
+    setSelection((curr) => {
+      if (curr.kind === 'note' || curr.kind === 'rest' || curr.kind === 'multi') {
+        const validSet = new Set(previous.notes.map((n) => n.id));
+        const kept = (curr.ids || []).filter((id) => validSet.has(id));
+        if (kept.length === 0) return { kind: 'none', ids: [] };
+        if (kept.length === 1) {
+          const only = previous.notes.find((n) => n.id === kept[0]);
+          return { kind: only?.type === 'rest' ? 'rest' : 'note', ids: kept };
+        }
+        return { kind: 'multi', ids: kept };
+      }
+      if (curr.kind === 'measure' && (curr.measureIndex ?? 0) >= previous.measures.length) {
+        return { kind: 'none', ids: [] };
+      }
+      return curr;
+    });
+    setStatusFeedback('Undid last action');
   };
 
   const handleRedo = () => {
@@ -234,53 +265,95 @@ export default function Editor() {
     setPast((p) => [...p, doc]);
     setDoc(next);
     setSelection({ kind: 'none', ids: [] });
-    setStatusFeedback('Redid prototype action');
+    setStatusFeedback('Redid action');
   };
 
   const selectedNoteIds = useMemo(() => new Set(selection.ids || []), [selection.ids]);
-  const selectedNotes = useMemo(
+  const selectedItems = useMemo(
     () => doc.notes.filter((n) => selectedNoteIds.has(n.id)),
     [doc.notes, selectedNoteIds]
   );
 
-  // Selection handler
+  // Strict selection compatibility classification
+  const selectionContext = useMemo(() => {
+    if (selectedItems.length > 0) {
+      const hasNotes = selectedItems.some((n) => n.type !== 'rest');
+      const hasRests = selectedItems.some((n) => n.type === 'rest');
+      if (hasNotes && hasRests) return 'mixed';
+      return hasRests ? 'rest' : 'note';
+    }
+    if (selection.kind === 'measure') return 'measure';
+    if (selection.kind === 'staff') return 'staff';
+    if (selection.kind === 'score') return 'score';
+    return 'none';
+  }, [selectedItems, selection.kind]);
+
+  const canDeleteSelection =
+    selectionContext === 'note' ||
+    selectionContext === 'rest' ||
+    selectionContext === 'mixed' ||
+    selectionContext === 'measure';
+
+  // Open Score Properties Inspector directly (never opens duplicate Draft+Apply modal)
+  const openScoreInspector = (focusTempo = false) => {
+    setSelection({ kind: 'score', id: 'score-root' });
+    setDesktopInspectorOpen(true);
+    if (typeof window !== 'undefined' && window.innerWidth < 1280) {
+      openInspectorDrawer();
+    }
+    if (focusTempo) {
+      setFocusTempoSignal((n) => n + 1);
+    }
+  };
+
+  // Selection handler (respects Select mode + Shift multi-select + auto-opens Inspector on element click)
   const handleSelectEntity = (nextSel, shiftKey = false) => {
     if (!nextSel || nextSel.kind === 'none') {
       setSelection({ kind: 'none', ids: [] });
+      setDesktopInspectorOpen(false);
       return;
     }
 
+    const revealInspector = () => {
+      setDesktopInspectorOpen(true);
+      if (typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1280 && !shiftKey) {
+        openInspectorDrawer();
+      }
+    };
+
     if ((nextSel.kind === 'note' || nextSel.kind === 'rest') && nextSel.id) {
-      if (activeTool === 'tie') {
+      if (connectionMode === 'tie' && nextSel.kind === 'note') {
         if (tiePending && tiePending !== nextSel.id) {
           commitDoc(
             (prev) => ({
               ...prev,
               notes: prev.notes.map((n) => (n.id === tiePending ? { ...n, tieTo: nextSel.id } : n)),
             }),
-            'Connected tie between selected notes'
+            'Connected tie between notes'
           );
           setTiePending(null);
+          setConnectionMode(null);
         } else {
           setTiePending(nextSel.id);
-          setStatusFeedback('Select a second note to complete tie');
+          setStatusFeedback('Select destination note to complete tie (Esc to cancel)');
         }
         return;
       }
 
-      if (activeTool === 'slur') {
+      if (connectionMode === 'slur' && nextSel.kind === 'note') {
         if (slurPending && slurPending !== nextSel.id) {
           commitDoc(
             (prev) => ({
               ...prev,
               notes: prev.notes.map((n) => (n.id === slurPending ? { ...n, slurTo: nextSel.id } : n)),
             }),
-            'Connected slur across selected phrase'
+            'Connected slur phrase'
           );
           setSlurPending(null);
+          setConnectionMode(null);
         } else {
           setSlurPending(nextSel.id);
-          setStatusFeedback('Select destination note to complete slur');
+          setStatusFeedback('Select destination note to complete slur (Esc to cancel)');
         }
         return;
       }
@@ -292,11 +365,14 @@ export default function Editor() {
         const idsArr = Array.from(nextIds);
         if (idsArr.length === 0) {
           setSelection({ kind: 'none', ids: [] });
+          setDesktopInspectorOpen(false);
         } else if (idsArr.length === 1) {
           const only = doc.notes.find((n) => n.id === idsArr[0]);
           setSelection({ kind: only?.type === 'rest' ? 'rest' : 'note', ids: idsArr });
+          revealInspector();
         } else {
           setSelection({ kind: 'multi', ids: idsArr });
+          revealInspector();
         }
         return;
       }
@@ -305,42 +381,65 @@ export default function Editor() {
       const clickedNote = doc.notes.find((n) => n.id === nextSel.id);
       if (clickedNote) {
         setPlaybackMeasure(clickedNote.measure + 1);
+        setActiveInputStaff(clickedNote.staff === 1 ? 1 : 0);
       }
+      revealInspector();
       return;
     }
 
     if (nextSel.kind === 'measure') {
       setPlaybackMeasure((nextSel.measureIndex ?? 0) + 1);
+    } else if (nextSel.kind === 'staff') {
+      setActiveInputStaff(nextSel.staffIndex === 1 ? 1 : 0);
     }
     setSelection(nextSel);
+    revealInspector();
   };
 
-  // Add note or rest on canvas
+  // Input Mode: click existing element updates context without deleting or converting
+  const handleSetInputContext = (item) => {
+    const staffIdx = item.staff === 1 ? 1 : 0;
+    setActiveInputStaff(staffIdx);
+    setPlaybackMeasure((item.measure ?? 0) + 1);
+    setStatusFeedback(
+      `Input context set: ${staffIdx === 1 ? 'LH' : 'RH'} · Measure ${(item.measure ?? 0) + 1} · Voice ${activeVoiceByStaff[staffIdx] || 1}`
+    );
+  };
+
+  // Input Mode: insert Note or Rest cleanly using activeInputType and activeVoiceByStaff[staff]
   const handleCanvasAddElement = (pos) => {
+    const staffIdx = pos.staff === 1 ? 1 : 0;
+    setActiveInputStaff(staffIdx);
+    const staffVoice = activeVoiceByStaff[staffIdx] || 1;
+    const isRest = pos.type === 'rest';
     const id = `ed-${Date.now()}-${noteCounter.current++}`;
+    const dur = isRest ? activeRestDuration : activeNoteDuration;
+
     const nextEl = {
       id,
-      staff: pos.staff === 1 ? 1 : 0,
+      staff: staffIdx,
       measure: pos.measure,
-      x: chordMode && selectedNotes[0]?.measure === pos.measure ? selectedNotes[0].x : pos.x,
+      x: chordMode && !isRest && selectedItems[0]?.measure === pos.measure ? selectedItems[0].x : pos.x,
       step: pos.step,
-      octave: pos.staff === 0 ? 5 : 3,
-      duration: activeDuration,
-      dotted: activeRhythm === 'dot1' || activeRhythm === 'dot' || undefined,
+      octave: staffIdx === 0 ? 5 : 3,
+      duration: dur,
+      dotted: activeRhythm === 'dot1' || undefined,
       doubleDotted: activeRhythm === 'dot2' || undefined,
       tuplet: activeRhythm === 'tuplet' || activeRhythm === 'triplet' || activeRhythm === 'quintuplet' || undefined,
-      accidental: pos.type === 'note' ? activeAccidental || undefined : undefined,
-      grace: pos.type === 'note' && graceMode ? true : undefined,
-      beam: activeBeam !== 'auto' ? activeBeam : undefined,
-      voice: activeVoice,
-      type: pos.type,
-      stem: pos.step >= 8 ? 'down' : 'up',
+      accidental: !isRest ? activeAccidental || undefined : undefined,
+      grace: !isRest && graceMode ? true : undefined,
+      beam: !isRest && activeBeam !== 'auto' ? activeBeam : undefined,
+      voice: staffVoice,
+      type: isRest ? 'rest' : 'note',
+      stem: staffVoice === 2 || staffVoice === 4 ? 'down' : staffVoice === 3 ? 'up' : pos.step >= 8 ? 'down' : 'up',
     };
+
     commitDoc(
       (prev) => ({ ...prev, notes: [...prev.notes, nextEl] }),
-      `Inserted ${pos.type === 'rest' ? 'rest' : 'note'} in Measure ${pos.measure + 1}`
+      `Inserted ${isRest ? 'rest' : 'note'} (${staffIdx === 1 ? 'LH' : 'RH'} · Measure ${pos.measure + 1} · V${staffVoice})`
     );
-    setSelection({ kind: pos.type === 'rest' ? 'rest' : 'note', ids: [id] });
+    setPlaybackMeasure(pos.measure + 1);
+    setSelection({ kind: isRest ? 'rest' : 'note', ids: [id] });
   };
 
   const handleUpdateNote = (updated) => {
@@ -349,34 +448,156 @@ export default function Editor() {
         ...prev,
         notes: prev.notes.map((n) => (n.id === updated.id ? updated : n)),
       }),
-      'Updated note properties'
+      'Updated properties'
     );
+  };
+
+  const handleConvertNoteToRest = (explicitIds = null) => {
+    const targetIds = Array.isArray(explicitIds)
+      ? new Set(explicitIds)
+      : selectedNoteIds;
+    const targets = doc.notes.filter((n) => targetIds.has(n.id));
+    if (targets.length === 0 || targets.some((n) => n.type === 'rest')) {
+      notifyFeedback('Select one or more notes to convert to rest.', true);
+      return;
+    }
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) =>
+        targetIds.has(n.id)
+          ? {
+              ...n,
+              type: 'rest',
+              step: 6,
+              accidental: undefined,
+              articulation: undefined,
+              ornament: undefined,
+              finger: undefined,
+              fingerParenthesized: undefined,
+              grace: undefined,
+              beam: undefined,
+              tieTo: undefined,
+              slurTo: undefined,
+              lyric: undefined,
+            }
+          : n
+      ),
+    }), 'Converted selected note(s) to rest');
+    setSelection((curr) => (curr.ids?.length === 1 ? { kind: 'rest', ids: curr.ids } : curr));
+  };
+
+  // MuseScore-style Voice action (Input Voice per RH/LH staff OR Move Selection to Voice with conflict check)
+  const moveSelectionToVoice = (targetVoice, explicitIds = null) => {
+    const targetSet = explicitIds ? new Set(explicitIds) : selectedNoteIds;
+    const items = doc.notes.filter((n) => targetSet.has(n.id));
+    if (items.length === 0) {
+      notifyFeedback('Select one or more notes or rests before reassigning Voice.', true);
+      return false;
+    }
+
+    // Conflict safety check: prevent overlapping another voice at the same (staff, measure, horizontal slot)
+    for (const item of items) {
+      const conflictOther = doc.notes.find(
+        (other) =>
+          !targetSet.has(other.id) &&
+          other.staff === item.staff &&
+          other.measure === item.measure &&
+          (other.voice || 1) === targetVoice &&
+          Math.abs((other.x ?? 40) - (item.x ?? 40)) < 14
+      );
+      if (conflictOther) {
+        notifyFeedback(
+          `Voice ${targetVoice} already contains notation at Measure ${(item.measure ?? 0) + 1} (${item.staff === 1 ? 'LH' : 'RH'}). Move or delete the conflicting element first.`,
+          true
+        );
+        return false;
+      }
+
+      const intraConflict = items.find(
+        (other) =>
+          other.id !== item.id &&
+          (other.voice || 1) !== (item.voice || 1) &&
+          other.staff === item.staff &&
+          other.measure === item.measure &&
+          Math.abs((other.x ?? 40) - (item.x ?? 40)) < 14
+      );
+      if (intraConflict) {
+        notifyFeedback(
+          `Selected elements from different voices overlap at Measure ${(item.measure ?? 0) + 1} and cannot merge into Voice ${targetVoice}.`,
+          true
+        );
+        return false;
+      }
+    }
+
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) => {
+        if (!targetSet.has(n.id)) return n;
+        const nextStem =
+          targetVoice === 2 || targetVoice === 4
+            ? 'down'
+            : targetVoice === 3 || targetVoice === 1
+              ? 'up'
+              : n.stem;
+        return { ...n, voice: targetVoice, stem: n.type === 'rest' ? n.stem : nextStem };
+      }),
+    }), `Moved ${items.length} element(s) to Voice ${targetVoice}`);
+    return true;
+  };
+
+  const handleVoiceAction = (targetVoice) => {
+    if (editorMode === 'input') {
+      setActiveVoiceByStaff((prev) => ({ ...prev, [activeInputStaff]: targetVoice }));
+      setStatusFeedback(`Input Voice (${activeInputStaff === 1 ? 'LH' : 'RH'}): Voice ${targetVoice}`);
+      return;
+    }
+    moveSelectionToVoice(targetVoice);
   };
 
   const handleDeleteNote = (id) => {
     commitDoc(
       (prev) => ({ ...prev, notes: prev.notes.filter((n) => n.id !== id) }),
-      'Removed element from preview'
+      'Deleted element'
     );
     setSelection({ kind: 'none', ids: [] });
+    setDesktopInspectorOpen(false);
   };
 
   const handleDeleteSelection = () => {
     if (selectedNoteIds.size > 0) {
+      const count = selectedNoteIds.size;
       commitDoc(
         (prev) => ({ ...prev, notes: prev.notes.filter((n) => !selectedNoteIds.has(n.id)) }),
-        `Deleted ${selectedNoteIds.size} selected item(s)`
+        `Deleted ${count} selected element(s)`
       );
       setSelection({ kind: 'none', ids: [] });
-    } else if (selection.kind === 'measure') {
-      setDeleteMeasureIdx(selection.measureIndex);
+      setDesktopInspectorOpen(false);
+      return;
     }
+    if (selection.kind === 'measure') {
+      if (doc.measures.length <= 1) {
+        notifyFeedback('Cannot delete the only remaining measure.', true);
+        return;
+      }
+      setDeleteMeasureIdx(selection.measureIndex);
+      return;
+    }
+    if (selection.kind === 'staff') {
+      notifyFeedback('Piano Right Hand and Left Hand staves are fixed and cannot be deleted.', true);
+      return;
+    }
+    if (selection.kind === 'score') {
+      notifyFeedback('Scores cannot be deleted from inside the editor.', true);
+      return;
+    }
+    notifyFeedback('Select an element or measure to delete.', true);
   };
 
   const handleCopy = () => {
-    if (selectedNotes.length === 0) return;
-    setClipboard(selectedNotes.map((n) => ({ ...n, id: undefined })));
-    setStatusFeedback(`Copied ${selectedNotes.length} element(s) to prototype clipboard`);
+    if (selectedItems.length === 0) return;
+    setClipboard(selectedItems.map((n) => ({ ...n, id: undefined })));
+    setStatusFeedback(`Copied ${selectedItems.length} element(s)`);
   };
 
   const handlePaste = () => {
@@ -396,10 +617,14 @@ export default function Editor() {
     });
   };
 
-  // Measure operations
-  const activeMeasureIdx = selection.kind === 'measure'
-    ? selection.measureIndex
-    : Math.max(0, Math.min(doc.measures.length - 1, playbackMeasure - 1));
+  // Measure Helpers (One-shot structural commands requiring selected Measure)
+  const requireSelectedMeasureIdx = (actionDesc) => {
+    if (selection.kind !== 'measure' || typeof selection.measureIndex !== 'number') {
+      notifyFeedback(`Select a measure first before applying ${actionDesc}.`, true);
+      return null;
+    }
+    return Math.max(0, Math.min(doc.measures.length - 1, selection.measureIndex));
+  };
 
   const reindexMeasures = (measuresArr) =>
     measuresArr.map((m, idx) => ({ ...m, index: idx, number: idx + 1 }));
@@ -420,20 +645,30 @@ export default function Editor() {
     pedal: null,
     ottava: null,
     handHint: null,
+    expressionText: null,
+    staffText: null,
+    systemText: null,
+    romanNumeral: null,
   });
 
-  const handleMeasureAction = (actionId, explicitIdx = activeMeasureIdx) => {
-    const targetIdx = Math.max(0, Math.min(doc.measures.length - 1, explicitIdx));
+  const handleMeasureAction = (actionId, explicitIdx = null) => {
+    const targetIdx = typeof explicitIdx === 'number' ? explicitIdx : requireSelectedMeasureIdx('measure action');
+    if (targetIdx === null) return;
+
     if (actionId === 'measure-properties') {
       setSelection({ kind: 'measure', measureIndex: targetIdx });
       return;
     }
     if (actionId === 'delete') {
       if (doc.measures.length <= 1) {
-        setStatusFeedback('Cannot delete the only remaining measure');
+        notifyFeedback('Cannot delete the only remaining measure.', true);
         return;
       }
       setDeleteMeasureIdx(targetIdx);
+      return;
+    }
+    if (actionId === 'insert-multiple') {
+      setInsertMultipleIdx(targetIdx);
       return;
     }
     if (actionId === 'add-before' || actionId === 'add-after') {
@@ -452,18 +687,6 @@ export default function Editor() {
       }, `Inserted measure ${insertAt + 1} (${doc.measures.length + 1} measures total)`);
       setSelection({ kind: 'measure', measureIndex: insertAt });
       setPlaybackMeasure(insertAt + 1);
-      return;
-    }
-    if (actionId === 'insert-multiple') {
-      commitDoc((prev) => {
-        const nextMeasures = [...prev.measures];
-        const added = [0, 1].map((offset) => createEmptyMeasure(targetIdx + 1 + offset));
-        nextMeasures.splice(targetIdx + 1, 0, ...added);
-        const shiftedNotes = prev.notes.map((n) =>
-          n.measure > targetIdx ? { ...n, measure: n.measure + 2 } : n
-        );
-        return { ...prev, measures: reindexMeasures(nextMeasures), notes: shiftedNotes };
-      }, `Inserted 2 measures (${doc.measures.length + 2} measures total)`);
       return;
     }
     if (actionId === 'duplicate') {
@@ -495,9 +718,28 @@ export default function Editor() {
           ...prev,
           notes: prev.notes.filter((n) => n.measure !== targetIdx),
         }),
-        `Cleared notes in Measure ${targetIdx + 1}`
+        `Cleared Measure ${targetIdx + 1}`
       );
     }
+  };
+
+  const confirmInsertMultipleMeasures = (count, position) => {
+    if (insertMultipleIdx === null) return;
+    const insertAt = position === 'before' ? insertMultipleIdx : insertMultipleIdx + 1;
+    commitDoc((prev) => {
+      const nextMeasures = [...prev.measures];
+      const added = Array.from({ length: count }).map((_, off) => createEmptyMeasure(insertAt + off));
+      nextMeasures.splice(insertAt, 0, ...added);
+      const shiftedNotes = prev.notes.map((n) =>
+        n.measure >= insertAt ? { ...n, measure: n.measure + count } : n
+      );
+      return {
+        ...prev,
+        measures: reindexMeasures(nextMeasures),
+        notes: shiftedNotes,
+      };
+    }, `Inserted ${count} measure(s) (${doc.measures.length + count} measures total)`);
+    setInsertMultipleIdx(null);
   };
 
   const confirmDeleteMeasure = () => {
@@ -519,97 +761,251 @@ export default function Editor() {
     setDeleteMeasureIdx(null);
   };
 
-  // Piano Staff & Toolbox handlers
-  const handleApplyClef = (clefId, staffId = 'staff-rh') => {
+  // One-shot Staff Clef Command
+  const handleApplyClef = (clefId, staffId = null) => {
+    const resolvedStaffId = staffId || (selection.kind === 'staff' ? selection.staffId : null);
+    if (!resolvedStaffId) {
+      notifyFeedback('Select Right Hand or Left Hand staff first.', true);
+      return;
+    }
     const safeClef = clefId === 'bass' ? 'bass' : 'treble';
-    setActiveToolboxTool(`clef:${safeClef}`);
     commitDoc((prev) => ({
       ...prev,
       piano: {
         ...prev.piano,
-        staves: prev.piano.staves.map((st) => (st.id === staffId ? { ...st, clef: safeClef } : st)),
+        staves: prev.piano.staves.map((st) => (st.id === resolvedStaffId ? { ...st, clef: safeClef } : st)),
       },
-    }), `Set ${staffId === 'staff-lh' ? 'Left Hand' : 'Right Hand'} to ${safeClef} clef`);
+    }), `Set ${resolvedStaffId === 'staff-lh' ? 'Left Hand' : 'Right Hand'} to ${safeClef} clef`);
   };
 
+  // Contextual Accidental Action (Input Note or Select Note-only)
   const handleApplyAccidental = (accId) => {
-    setActiveAccidental((curr) => (curr === accId ? null : accId));
-    setActiveToolboxTool(`acc:${accId}`);
-    if (selectedNoteIds.size > 0) {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) =>
-          selectedNoteIds.has(n.id) && n.type !== 'rest'
-            ? { ...n, accidental: n.accidental === accId ? undefined : accId }
-            : n
-        ),
-      }), `Toggled ${accId} accidental on selection`);
+    if (editorMode === 'input') {
+      if (inputType !== 'note') {
+        notifyFeedback('Switch Input to Note before selecting an accidental.', true);
+        return;
+      }
+      setActiveAccidental((curr) => (curr === accId ? null : accId));
+      return;
     }
+    if (selectedItems.length === 0 || selectedItems.some((n) => n.type === 'rest')) {
+      notifyFeedback('Select one or more notes (without rests) to apply an accidental.', true);
+      return;
+    }
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) =>
+        selectedNoteIds.has(n.id) ? { ...n, accidental: n.accidental === accId ? undefined : accId } : n
+      ),
+    }), `Updated accidental (${accId}) on selected note(s)`);
   };
 
+  // Contextual Rhythm Action
+  const handleToggleRhythm = (rId) => {
+    if (editorMode === 'input') {
+      setActiveRhythm((curr) => (curr === rId ? null : rId));
+      return;
+    }
+    if (selectedItems.length === 0) {
+      notifyFeedback('Select one or more notes or rests first.', true);
+      return;
+    }
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) => {
+        if (!selectedNoteIds.has(n.id)) return n;
+        if (rId === 'dot1') return { ...n, dotted: !n.dotted, doubleDotted: undefined };
+        if (rId === 'dot2') return { ...n, doubleDotted: !n.doubleDotted, dotted: undefined };
+        return { ...n, tuplet: !n.tuplet };
+      }),
+    }), 'Updated rhythm modifier on selection');
+  };
+
+  // Strictly Note-only Batch One-shot Articulation
   const handleApplyArticulation = (artId) => {
-    setActiveToolboxTool(`art:${artId}`);
-    if (selectedNoteIds.size > 0) {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) =>
-          selectedNoteIds.has(n.id) && n.type !== 'rest'
-            ? { ...n, articulation: n.articulation === artId ? undefined : artId }
-            : n
-        ),
-      }), `Applied ${artId} articulation`);
-    } else {
-      setStatusFeedback(`Selected ${artId} tool (select a note to apply)`);
+    if (selectedItems.length === 0) {
+      notifyFeedback(`Select one or more notes before applying ${artId}.`, true);
+      return;
     }
+    if (selectedItems.some((n) => n.type === 'rest')) {
+      notifyFeedback(`Incompatible selection: ${artId} cannot be applied to rests.`, true);
+      return;
+    }
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) =>
+        selectedNoteIds.has(n.id) ? { ...n, articulation: n.articulation === artId ? undefined : artId } : n
+      ),
+    }), `Applied ${artId} articulation (selected notes retained)`);
   };
 
+  // Strictly Note-only Batch One-shot Ornament
+  const handleApplyOrnament = (ornId) => {
+    if (ornId === 'grace') {
+      if (editorMode === 'input' && inputType === 'note') {
+        setGraceMode((v) => !v);
+        return;
+      }
+      if (selectedItems.length === 0 || selectedItems.some((n) => n.type === 'rest')) {
+        notifyFeedback('Select one or more notes before applying Grace Note.', true);
+        return;
+      }
+      commitDoc((prev) => ({
+        ...prev,
+        notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, grace: !n.grace } : n)),
+      }), 'Toggled Grace Note');
+      return;
+    }
+    if (selectedItems.length === 0) {
+      notifyFeedback(`Select one or more notes before applying ${ornId}.`, true);
+      return;
+    }
+    if (selectedItems.some((n) => n.type === 'rest')) {
+      notifyFeedback(`Incompatible selection: ${ornId} cannot be applied to rests.`, true);
+      return;
+    }
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) =>
+        selectedNoteIds.has(n.id) ? { ...n, ornament: n.ornament === ornId ? undefined : ornId } : n
+      ),
+    }), `Applied ${ornId} ornament`);
+  };
+
+  // Strictly Note-only Batch One-shot Fingering
   const handleApplyFingering = (fingerNum) => {
-    setActiveToolboxTool(`finger:${fingerNum}`);
-    if (selectedNoteIds.size > 0) {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) =>
-          selectedNoteIds.has(n.id) && n.type !== 'rest'
-            ? { ...n, finger: fingerNum, fingerParenthesized: fingerParenthesized || undefined }
-            : n
-        ),
-      }), `Applied fingering ${fingerParenthesized ? `(${fingerNum})` : fingerNum}`);
-    } else {
-      setStatusFeedback(`Selected fingering ${fingerNum} (select a note to apply)`);
+    if (selectedItems.length === 0) {
+      notifyFeedback('Select one or more notes before applying fingering.', true);
+      return;
     }
+    if (selectedItems.some((n) => n.type === 'rest')) {
+      notifyFeedback('Incompatible selection: fingering can only be applied to notes.', true);
+      return;
+    }
+    commitDoc((prev) => ({
+      ...prev,
+      notes: prev.notes.map((n) =>
+        selectedNoteIds.has(n.id)
+          ? { ...n, finger: fingerNum, fingerParenthesized: fingerParenthesized || undefined }
+          : n
+      ),
+    }), `Applied fingering ${fingerParenthesized ? `(${fingerNum})` : fingerNum}`);
   };
 
+  // Measure-targeted Piano Technique (Pedal / 8va)
   const handleApplyPianoTechnique = (tech) => {
-    setActiveToolboxTool(`tech:${tech.id}`);
+    const mIdx = requireSelectedMeasureIdx(tech.shortLabel);
+    if (mIdx === null) return;
     if (tech.kind === 'pedal') {
       commitDoc((prev) => ({
         ...prev,
         measures: prev.measures.map((m, i) =>
-          i === activeMeasureIdx ? { ...m, pedal: m.pedal === tech.id ? null : tech.id } : m
+          i === mIdx ? { ...m, pedal: m.pedal === tech.id ? null : tech.id } : m
         ),
-      }), `Updated pedal "${tech.shortLabel}" on Measure ${activeMeasureIdx + 1}`);
+      }), `Updated pedal "${tech.shortLabel}" on Measure ${mIdx + 1}`);
     } else if (tech.kind === 'ottava') {
       commitDoc((prev) => ({
         ...prev,
         measures: prev.measures.map((m, i) =>
-          i === activeMeasureIdx ? { ...m, ottava: m.ottava === tech.id ? null : tech.id } : m
+          i === mIdx ? { ...m, ottava: m.ottava === tech.id ? null : tech.id } : m
         ),
-      }), `Updated ottava "${tech.shortLabel}" on Measure ${activeMeasureIdx + 1}`);
+      }), `Updated ottava "${tech.shortLabel}" on Measure ${mIdx + 1}`);
     }
   };
 
-  const handleApplyVoice = (voiceNum) => {
-    setActiveVoice(voiceNum);
-    if (selectedNoteIds.size > 0) {
+  // Measure-targeted Text/Tempo helper (applies immediately if measure selected, else starts One-shot Placement)
+  const applyPlacementToMeasure = (mIdx, placement) => {
+    commitDoc((prev) => ({
+      ...prev,
+      measures: prev.measures.map((m, i) => {
+        if (i !== mIdx) return m;
+        switch (placement.kind) {
+          case 'tempo':
+            return { ...m, tempoMark: placement.value };
+          case 'chord-symbol':
+            return { ...m, chordSymbol: placement.value };
+          case 'rehearsal':
+            return { ...m, rehearsalMark: placement.value };
+          case 'expression':
+            return { ...m, expressionText: placement.value };
+          case 'staff-text':
+            return { ...m, staffText: placement.value };
+          case 'system-text':
+            return { ...m, systemText: placement.value };
+          case 'roman':
+            return { ...m, romanNumeral: placement.value };
+          case 'rh':
+            return { ...m, handHint: 'R.H.' };
+          case 'lh':
+            return { ...m, handHint: 'L.H.' };
+          default:
+            return m;
+        }
+      }),
+    }), `Placed "${placement.label}" on Measure ${mIdx + 1}`);
+  };
+
+  const handleApplyTempo = (tempoObj) => {
+    if (selection.kind === 'measure' && typeof selection.measureIndex === 'number') {
+      applyPlacementToMeasure(selection.measureIndex, {
+        kind: 'tempo',
+        value: tempoObj.label,
+        label: tempoObj.label,
+      });
+      return;
+    }
+    setToolboxSheetOpen(false);
+    setPendingOneShotPlacement({
+      kind: 'tempo',
+      value: tempoObj.label,
+      label: tempoObj.label,
+      prevMode: editorMode,
+    });
+    setStatusFeedback(`Click a measure to place "${tempoObj.label}" once (Esc to cancel)`);
+  };
+
+  const handleApplyTextTool = (txtTool) => {
+    if (txtTool.id === 'lyrics') {
+      if (selectedItems.length === 0 || selectedItems.some((n) => n.type === 'rest')) {
+        notifyFeedback('Select one or more notes before adding Lyrics.', true);
+        return;
+      }
       commitDoc((prev) => ({
         ...prev,
         notes: prev.notes.map((n) =>
-          selectedNoteIds.has(n.id) ? { ...n, voice: voiceNum } : n
+          selectedNoteIds.has(n.id) ? { ...n, lyric: n.lyric ? undefined : txtTool.sampleText } : n
         ),
-      }), `Assigned selection to Voice ${voiceNum}`);
-    } else {
-      setStatusFeedback(`Active input layer: Voice ${voiceNum}`);
+      }), 'Toggled lyric syllable on selected note(s)');
+      return;
     }
+
+    const placement = {
+      kind: txtTool.id,
+      value: txtTool.sampleText,
+      label: txtTool.label,
+    };
+
+    if (selection.kind === 'measure' && typeof selection.measureIndex === 'number') {
+      applyPlacementToMeasure(selection.measureIndex, placement);
+      return;
+    }
+
+    setToolboxSheetOpen(false);
+    setPendingOneShotPlacement({
+      ...placement,
+      prevMode: editorMode,
+    });
+    setStatusFeedback(`Click a measure to place ${txtTool.label} once (Esc to cancel)`);
+  };
+
+  const handleCompleteOneShotPlacement = (hit) => {
+    if (!pendingOneShotPlacement || !hit) return;
+    const target = pendingOneShotPlacement;
+    applyPlacementToMeasure(hit.measureIndex, target);
+    setSelection({ kind: 'measure', measureIndex: hit.measureIndex });
+    setPlaybackMeasure(hit.measureIndex + 1);
+    setEditorMode(target.prevMode || 'select');
+    setPendingOneShotPlacement(null);
   };
 
   const handleExecuteCommand = (cmd) => {
@@ -618,22 +1014,19 @@ export default function Editor() {
         handleMeasureAction('add-after');
         break;
       case 'cmd-clef-treble':
-        handleApplyClef('treble', selection.staffId || 'staff-rh');
+        handleApplyClef('treble');
         break;
       case 'cmd-clef-bass':
-        handleApplyClef('bass', selection.staffId || 'staff-lh');
+        handleApplyClef('bass');
         break;
-      case 'cmd-key-sig':
-        commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, initialKey: 'G / Em (1♯)' } }), 'Changed key signature to G / Em (1♯)');
+      case 'cmd-custom-key':
+        setCustomKeyTarget(selection.kind === 'measure' ? 'measure' : 'score');
         break;
-      case 'cmd-time-sig':
-        commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, initialTime: '4/4' } }), 'Changed initial time signature to 4/4');
+      case 'cmd-custom-time':
+        setCustomTimeTarget(selection.kind === 'measure' ? 'measure' : 'score');
         break;
       case 'cmd-add-tempo':
-        commitDoc((prev) => ({
-          ...prev,
-          measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, tempoMark: 'Allegro' } : m)),
-        }), `Added tempo mark in Measure ${activeMeasureIdx + 1}`);
+        handleApplyTempo({ id: 'Allegro', label: 'Allegro' });
         break;
       case 'cmd-add-staccato':
         handleApplyArticulation('staccato');
@@ -641,28 +1034,35 @@ export default function Editor() {
       case 'cmd-add-pedal':
         handleApplyPianoTechnique({ id: 'ped-start', shortLabel: 'Ped.', kind: 'pedal' });
         break;
-      case 'cmd-add-8va':
+      case 'cmd-release-pedal':
+        handleApplyPianoTechnique({ id: 'ped-stop', shortLabel: '*', kind: 'pedal' });
+        break;
+      case 'cmd-add-ottava':
         handleApplyPianoTechnique({ id: '8va', shortLabel: '8va', kind: 'ottava' });
         break;
       case 'cmd-add-fingering':
         handleApplyFingering('3');
         break;
-      case 'cmd-change-voice':
-        handleApplyVoice(activeVoice >= 4 ? 1 : activeVoice + 1);
+      case 'cmd-change-voice': {
+        const currV = editorMode === 'input' ? (activeVoiceByStaff[activeInputStaff] || 1) : (selectedItems[0]?.voice || 1);
+        handleVoiceAction(currV >= 4 ? 1 : currV + 1);
         break;
-      case 'cmd-add-repeat':
-        commitDoc((prev) => ({
-          ...prev,
-          measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, barline: 'repeat-end' } : m)),
-        }), `Added end repeat to Measure ${activeMeasureIdx + 1}`);
+      }
+      case 'cmd-add-repeat': {
+        const mIdx = requireSelectedMeasureIdx('End Repeat');
+        if (mIdx !== null) {
+          commitDoc((prev) => ({
+            ...prev,
+            measures: prev.measures.map((m, i) => (i === mIdx ? { ...m, barline: 'repeat-end' } : m)),
+          }), `Applied End Repeat on Measure ${mIdx + 1}`);
+        }
         break;
+      }
       case 'cmd-score-info':
-        setScoreInfoOpen(true);
-        break;
-      case 'cmd-layout-system':
-        handleChangeLayoutMode(layoutMode === 'system' ? 'page' : 'system');
+        openScoreInspector(false);
         break;
       case 'cmd-fit-page':
+        handleChangeLayoutMode('page');
         setZoom(0.85);
         setStatusFeedback('Zoom set to Fit Page (85%)');
         break;
@@ -674,7 +1074,7 @@ export default function Editor() {
     }
   };
 
-  // Working Desktop Keyboard Shortcuts
+  // Desktop Keyboard Shortcuts (uniform & safe against form fields)
   useEffect(() => {
     const onKeyDown = (e) => {
       const target = e.target;
@@ -683,6 +1083,11 @@ export default function Editor() {
         return;
       }
 
+      if (e.ctrlKey && e.altKey && ['1', '2', '3', '4'].includes(e.key)) {
+        e.preventDefault();
+        handleVoiceAction(Number(e.key));
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen(true);
@@ -709,10 +1114,24 @@ export default function Editor() {
       }
 
       if (e.key === 'Escape') {
-        setActiveTool('select');
-        setTiePending(null);
-        setSlurPending(null);
         setContextMenu(null);
+        if (pendingOneShotPlacement) {
+          setEditorMode(pendingOneShotPlacement.prevMode || 'select');
+          setPendingOneShotPlacement(null);
+          setStatusFeedback('Cancelled placement');
+          return;
+        }
+        if (connectionMode || tiePending || slurPending) {
+          setConnectionMode(null);
+          setTiePending(null);
+          setSlurPending(null);
+          setStatusFeedback('Cancelled tie/slur connection');
+          return;
+        }
+        if (editorMode === 'input') {
+          setEditorMode('select');
+          setStatusFeedback('Exited Input mode to Select');
+        }
         return;
       }
       if (e.key === '?' && !e.ctrlKey && !e.metaKey) {
@@ -726,22 +1145,31 @@ export default function Editor() {
         return;
       }
       if ((e.key === 'Delete' || e.key === 'Backspace') && !e.ctrlKey && !e.metaKey) {
-        if (selectedNoteIds.size > 0 || selection.kind === 'measure') {
-          e.preventDefault();
-          handleDeleteSelection();
-        }
+        e.preventDefault();
+        handleDeleteSelection();
         return;
       }
       if ((e.key === 'n' || e.key === 'N') && !e.ctrlKey && !e.metaKey) {
-        setActiveTool('note');
+        setEditorMode('input');
+        setInputType('note');
         return;
       }
       if (e.key === '0' && !e.ctrlKey && !e.metaKey) {
-        setActiveTool('rest');
+        setEditorMode('input');
+        setInputType('rest');
         return;
       }
       if (SHORTCUT_DURATION_MAP[e.key] && !e.ctrlKey && !e.metaKey) {
-        setActiveDuration(SHORTCUT_DURATION_MAP[e.key]);
+        const mapped = SHORTCUT_DURATION_MAP[e.key];
+        if (editorMode === 'input') {
+          if (inputType === 'rest') setActiveRestDuration(mapped);
+          else setActiveNoteDuration(mapped);
+        } else if (selectedNoteIds.size > 0) {
+          commitDoc((prev) => ({
+            ...prev,
+            notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, duration: mapped } : n)),
+          }), 'Updated selected element duration');
+        }
       }
     };
 
@@ -749,50 +1177,57 @@ export default function Editor() {
     return () => window.removeEventListener('keydown', onKeyDown);
   });
 
+  // Right-click Context Menu Action Routing (reuses unified handlers)
   const handleContextMenuAction = (actionId, ctx) => {
     if (ctx.kind === 'measure') {
       if (actionId === 'insert-before') handleMeasureAction('add-before', ctx.measureIndex);
       else if (actionId === 'insert-after') handleMeasureAction('add-after', ctx.measureIndex);
+      else if (actionId === 'insert-multiple') handleMeasureAction('insert-multiple', ctx.measureIndex);
       else if (actionId === 'duplicate') handleMeasureAction('duplicate', ctx.measureIndex);
+      else if (actionId === 'clear') handleMeasureAction('clear', ctx.measureIndex);
       else if (actionId === 'delete-measure') handleMeasureAction('delete', ctx.measureIndex);
-      else if (actionId === 'add-repeat') {
-        commitDoc((prev) => ({
-          ...prev,
-          measures: prev.measures.map((m, i) => (i === ctx.measureIndex ? { ...m, barline: 'repeat-end' } : m)),
-        }), `Added repeat barline on Measure ${ctx.measureIndex + 1}`);
-      } else if (actionId === 'measure-properties') {
+      else if (actionId === 'measure-properties') {
         setSelection({ kind: 'measure', measureIndex: ctx.measureIndex });
+        setDesktopInspectorOpen(true);
+        if (window.innerWidth < 1280) openInspectorDrawer();
+      }
+      return;
+    }
+
+    if (ctx.kind === 'staff') {
+      if (actionId === 'clef-treble') handleApplyClef('treble', ctx.staffId);
+      else if (actionId === 'clef-bass') handleApplyClef('bass', ctx.staffId);
+      else if (actionId === 'staff-properties') {
+        setSelection({ kind: 'staff', staffId: ctx.staffId, staffIndex: ctx.staffIndex });
+        setDesktopInspectorOpen(true);
+        if (window.innerWidth < 1280) openInspectorDrawer();
       }
       return;
     }
 
     const noteId = ctx.id;
-    if (actionId === 'edit-note') {
-      setSelection({ kind: 'note', ids: [noteId] });
-      openInspectorDrawer();
-    } else if (actionId === 'change-duration') {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) => (n.id === noteId ? { ...n, duration: '4' } : n)),
-      }), 'Changed duration to Quarter Note');
-    } else if (actionId === 'add-accidental') {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) => (n.id === noteId ? { ...n, accidental: 'sharp' } : n)),
-      }), 'Added sharp accidental');
-    } else if (actionId === 'add-fingering') {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) => (n.id === noteId ? { ...n, finger: '3' } : n)),
-      }), 'Added fingering (3)');
-    } else if (actionId === 'add-articulation') {
-      commitDoc((prev) => ({
-        ...prev,
-        notes: prev.notes.map((n) => (n.id === noteId ? { ...n, articulation: 'staccato' } : n)),
-      }), 'Added staccato articulation');
+    if (actionId.startsWith('move-voice-')) {
+      const targetVoice = Number(actionId.replace('move-voice-', ''));
+      moveSelectionToVoice(targetVoice, [noteId]);
+    } else if (actionId === 'edit-note') {
+      setSelection({ kind: ctx.item?.type === 'rest' ? 'rest' : 'note', ids: [noteId] });
+      setDesktopInspectorOpen(true);
+      if (window.innerWidth < 1280) openInspectorDrawer();
     } else if (actionId === 'copy') {
       const target = doc.notes.find((n) => n.id === noteId);
       if (target) setClipboard([{ ...target, id: undefined }]);
+    } else if (actionId === 'duplicate-note') {
+      const target = doc.notes.find((n) => n.id === noteId);
+      if (target) {
+        const clone = {
+          ...target,
+          id: `dup-note-${Date.now()}-${noteCounter.current++}`,
+          x: Math.min(144, (target.x || 30) + 14),
+        };
+        commitDoc((prev) => ({ ...prev, notes: [...prev.notes, clone] }), 'Duplicated element');
+      }
+    } else if (actionId === 'convert-to-rest') {
+      handleConvertNoteToRest([noteId]);
     } else if (actionId === 'delete-note') {
       handleDeleteNote(noteId);
     }
@@ -827,27 +1262,22 @@ export default function Editor() {
   const backTarget = returnTo || (score?._pending && importId ? `/review/${importId}` : `/score/${scoreId}`);
   const backLabel = importId ? `Back to review · ${doc.metadata.title}` : 'Back';
   const scanPageNumber = activeIssue?.page || 1;
-  const prototypeStatus = previewMode ? 'preview' : hasEdited ? 'unsaved' : 'editing';
-  const modeLabel = previewMode
-    ? 'Preview'
-    : activeTool === 'note'
-      ? 'Note Input'
-      : activeTool === 'rest'
-        ? 'Rest Input'
-        : activeTool === 'delete'
-          ? 'Delete'
-          : 'Selection';
+
+  const selectedMeasureNumber = selection.kind === 'measure' ? (selection.measureIndex ?? 0) + 1 : null;
+  const selectedStaffId = selection.kind === 'staff' ? selection.staffId : null;
+  const currentStaffVoice = activeVoiceByStaff[activeInputStaff] || 1;
 
   const renderToolbox = () => (
     <EditorToolbox
       metadata={doc.metadata}
       piano={doc.piano}
-      activeToolboxTool={activeToolboxTool}
+      selectedStaffId={selectedStaffId}
+      selectedMeasureNumber={selectedMeasureNumber}
       fingerParenthesized={fingerParenthesized}
       onToggleFingerParenthesized={() => {
         setFingerParenthesized((prev) => {
           const next = !prev;
-          if (selectedNoteIds.size > 0) {
+          if (selectedNoteIds.size > 0 && selectedItems.every((n) => n.type !== 'rest')) {
             commitDoc((d) => ({
               ...d,
               notes: d.notes.map((n) =>
@@ -860,129 +1290,89 @@ export default function Editor() {
           return next;
         });
       }}
-      onOpenScoreInfo={() => setScoreInfoOpen(true)}
+      onOpenScoreInspector={() => {
+        setToolboxSheetOpen(false);
+        openScoreInspector(false);
+      }}
       onSelectStaff={(staff) => {
-        setSelection({ kind: 'staff', staffId: staff.id, staffIndex: staff.index });
+        handleSelectEntity({ kind: 'staff', staffId: staff.id, staffIndex: staff.index });
       }}
       onApplyClef={handleApplyClef}
-      onSelectKeySignature={(keyId) => {
-        setActiveToolboxTool(`key:${keyId}`);
-        if (keyId === 'custom-key' || keyId === 'change-key') {
-          commitDoc((prev) => ({
-            ...prev,
-            measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, keySignature: 'D / Bm (2♯)' } : m)),
-          }), `Placed mid-score key signature change at Measure ${activeMeasureIdx + 1}`);
-          return;
-        }
-        commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, initialKey: keyId } }), `Set key signature: ${keyId}`);
+      onApplyKeySignature={(keyId) => {
+        const mIdx = requireSelectedMeasureIdx('Mid-score Key Signature');
+        if (mIdx === null) return;
+        commitDoc((prev) => ({
+          ...prev,
+          measures: prev.measures.map((m, i) => (i === mIdx ? { ...m, keySignature: keyId } : m)),
+        }), `Applied Key Signature "${keyId}" to Measure ${mIdx + 1}`);
       }}
-      onSelectTimeSignature={(timeId) => {
-        setActiveToolboxTool(`time:${timeId}`);
-        if (timeId === 'custom-time') {
-          setScoreInfoOpen(true);
-          return;
-        }
-        commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, initialTime: timeId } }), `Set time signature: ${timeId}`);
+      onOpenCustomKey={() => {
+        setToolboxSheetOpen(false);
+        setCustomKeyTarget(selection.kind === 'measure' ? 'measure' : 'score');
+      }}
+      onOpenMidScoreKeyChange={() => {
+        const mIdx = requireSelectedMeasureIdx('Mid-score Key Change');
+        if (mIdx === null) return;
+        setToolboxSheetOpen(false);
+        setCustomKeyTarget('measure');
+      }}
+      onApplyTimeSignature={(timeId) => {
+        const mIdx = requireSelectedMeasureIdx('Time Signature change');
+        if (mIdx === null) return;
+        commitDoc((prev) => ({
+          ...prev,
+          measures: prev.measures.map((m, i) => (i === mIdx ? { ...m, timeSignature: timeId } : m)),
+        }), `Applied Time Signature "${timeId}" to Measure ${mIdx + 1}`);
+      }}
+      onOpenCustomTime={() => {
+        setToolboxSheetOpen(false);
+        setCustomTimeTarget(selection.kind === 'measure' ? 'measure' : 'score');
       }}
       onMeasureAction={handleMeasureAction}
       onApplyBarline={(barId) => {
-        setActiveToolboxTool(`bar:${barId}`);
+        const mIdx = requireSelectedMeasureIdx(`${barId} barline`);
+        if (mIdx === null) return;
         commitDoc((prev) => ({
           ...prev,
-          measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, barline: barId } : m)),
-        }), `Applied ${barId} barline on Measure ${activeMeasureIdx + 1}`);
+          measures: prev.measures.map((m, i) => (i === mIdx ? { ...m, barline: barId } : m)),
+        }), `Applied ${barId} barline on Measure ${mIdx + 1}`);
       }}
       onApplyRepeat={(repId) => {
-        setActiveToolboxTool(`repeat:${repId}`);
+        const mIdx = requireSelectedMeasureIdx(repId);
+        if (mIdx === null) return;
         if (repId === 'repeat-start' || repId === 'repeat-end') {
           commitDoc((prev) => ({
             ...prev,
-            measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, barline: repId } : m)),
-          }), `Applied repeat barline on Measure ${activeMeasureIdx + 1}`);
+            measures: prev.measures.map((m, i) => (i === mIdx ? { ...m, barline: repId } : m)),
+          }), `Applied ${repId} barline on Measure ${mIdx + 1}`);
         } else {
           commitDoc((prev) => ({
             ...prev,
-            measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, repeat: repId } : m)),
-          }), `Applied ${repId} mark on Measure ${activeMeasureIdx + 1}`);
+            measures: prev.measures.map((m, i) => (i === mIdx ? { ...m, repeat: repId } : m)),
+          }), `Applied ${repId} navigation mark on Measure ${mIdx + 1}`);
         }
       }}
       onApplyDynamic={(dynId) => {
-        setActiveToolboxTool(`dyn:${dynId}`);
+        const mIdx = requireSelectedMeasureIdx(`dynamic "${dynId}"`);
+        if (mIdx === null) return;
         commitDoc((prev) => ({
           ...prev,
           measures: prev.measures.map((m, i) => {
-            if (i !== activeMeasureIdx) return m;
-            if (dynId === 'cresc' || dynId === 'dim') {
-              return { ...m, hairpin: dynId, dynamic: null };
-            }
-            if (dynId === 'hairpin') {
-              return { ...m, hairpin: m.hairpin === 'cresc' ? 'dim' : 'cresc', dynamic: null };
-            }
+            if (i !== mIdx) return m;
+            if (dynId === 'cresc' || dynId === 'dim') return { ...m, hairpin: dynId, dynamic: null };
+            if (dynId === 'hairpin') return { ...m, hairpin: m.hairpin === 'cresc' ? 'dim' : 'cresc', dynamic: null };
             return { ...m, dynamic: dynId, hairpin: null };
           }),
-        }), `Placed dynamic "${dynId}" on Measure ${activeMeasureIdx + 1}`);
+        }), `Applied dynamic "${dynId}" on Measure ${mIdx + 1}`);
       }}
-      onApplyTempo={(tempoObj) => {
-        setActiveToolboxTool(`tempo:${tempoObj.id}`);
-        if (tempoObj.isInitial || tempoObj.id === 'bpm') {
-          setScoreInfoOpen(true);
-          return;
-        }
-        commitDoc((prev) => ({
-          ...prev,
-          measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, tempoMark: tempoObj.label } : m)),
-        }), `Placed mid-score tempo "${tempoObj.label}" on Measure ${activeMeasureIdx + 1}`);
-      }}
+      onApplyTempo={handleApplyTempo}
       onApplyArticulation={handleApplyArticulation}
-      onApplyOrnament={(ornId) => {
-        setActiveToolboxTool(`orn:${ornId}`);
-        if (ornId === 'grace') {
-          setGraceMode((v) => !v);
-          setStatusFeedback('Toggled Grace Note mode');
-          return;
-        }
-        if (selectedNoteIds.size > 0) {
-          commitDoc((prev) => ({
-            ...prev,
-            notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, ornament: n.ornament === ornId ? undefined : ornId } : n)),
-          }), `Applied ${ornId} ornament`);
-        } else {
-          setStatusFeedback(`Selected ${ornId} ornament (select a note to apply)`);
-        }
-      }}
+      onApplyOrnament={handleApplyOrnament}
       onApplyFingering={handleApplyFingering}
       onApplyPianoTechnique={handleApplyPianoTechnique}
-      onApplyTextTool={(txtId) => {
-        setActiveToolboxTool(`txt:${txtId}`);
-        if (txtId === 'rh' || txtId === 'lh') {
-          const mark = txtId === 'rh' ? 'R.H.' : 'L.H.';
-          commitDoc((prev) => ({
-            ...prev,
-            measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, handHint: m.handHint === mark ? null : mark } : m)),
-          }), `Placed ${mark} indication on Measure ${activeMeasureIdx + 1}`);
-        } else if (txtId === 'rehearsal') {
-          commitDoc((prev) => ({
-            ...prev,
-            measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, rehearsalMark: 'B' } : m)),
-          }), `Placed Rehearsal Mark [B] on Measure ${activeMeasureIdx + 1}`);
-        } else if (txtId === 'chord-symbol') {
-          commitDoc((prev) => ({
-            ...prev,
-            measures: prev.measures.map((m, i) => (i === activeMeasureIdx ? { ...m, chordSymbol: 'Dm9' } : m)),
-          }), `Placed Chord Symbol on Measure ${activeMeasureIdx + 1}`);
-        } else if (txtId === 'lyrics' && selectedNoteIds.size > 0) {
-          commitDoc((prev) => ({
-            ...prev,
-            notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, lyric: 'dolce' } : n)),
-          }), 'Added lyric annotation to selection');
-        } else {
-          setStatusFeedback(`Selected ${txtId} tool for Measure ${activeMeasureIdx + 1}`);
-        }
-      }}
+      onApplyTextTool={handleApplyTextTool}
     />
   );
-
-  const hasContextSelection = selectedNoteIds.size > 0 || selection.kind === 'measure' || selection.kind === 'staff' || selection.kind === 'score';
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -992,18 +1382,15 @@ export default function Editor() {
           backTarget={backTarget}
           backLabel={backLabel}
           title={doc.metadata.title}
-          modeLabel={modeLabel}
-          prototypeStatus={prototypeStatus}
           previewMode={previewMode}
           canUndo={past.length > 0}
           canRedo={future.length > 0}
-          hasSelection={selectedNoteIds.size > 0 || selection.kind === 'measure'}
+          hasSelection={selectionContext !== 'none'}
+          canDeleteSelection={canDeleteSelection}
           hasClipboard={clipboard.length > 0}
           canShare={!score._pending}
           toolboxOpen={toolboxSheetOpen}
-          inspectorOpen={inspectorSheetOpen}
-          desktopInspectorOpen={desktopInspectorOpen}
-          onOpenScoreInfo={() => setScoreInfoOpen(true)}
+          onOpenScoreInspector={() => openScoreInspector(false)}
           onUndo={handleUndo}
           onRedo={handleRedo}
           onCopy={handleCopy}
@@ -1015,68 +1402,98 @@ export default function Editor() {
           onOpenExport={() => setExportOpen(true)}
           onOpenShare={() => setSharingOpen(true)}
           onToggleToolbox={openToolboxDrawer}
-          onToggleInspector={openInspectorDrawer}
-          onToggleDesktopInspector={() => setDesktopInspectorOpen((v) => !v)}
           onToggleMargins={() => setShowMargins((v) => !v)}
           onResetPrototype={() => {
             setDoc(initialDoc);
             setPast([]);
             setFuture([]);
             setSelection({ kind: 'none', ids: [] });
-            setHasEdited(false);
+            setDesktopInspectorOpen(false);
+            setEditorMode('select');
+            setPendingOneShotPlacement(null);
             setStatusFeedback('Reset editor to initial prototype state');
           }}
         />
 
-        {/* B. Responsive Note Input Toolbar */}
+        {/* B. Responsive Contextual Toolbar (Select | Input [Note | Rest] + MuseScore Voice) */}
         {!previewMode && (
           <NoteInputToolbar
-            activeTool={activeTool}
-            activeDuration={activeDuration}
+            editorMode={editorMode}
+            inputType={inputType}
+            activeNoteDuration={activeNoteDuration}
+            activeRestDuration={activeRestDuration}
             activeRhythm={activeRhythm}
             activeAccidental={activeAccidental}
             activeBeam={activeBeam}
             chordMode={chordMode}
             graceMode={graceMode}
-            activeVoice={activeVoice}
-            hasSelection={hasContextSelection}
+            activeVoice={currentStaffVoice}
+            activeInputStaff={activeInputStaff}
+            selectionContext={selectionContext}
+            selectedItems={selectedItems}
             canUndo={past.length > 0}
             canRedo={future.length > 0}
-            onSelectTool={(t) => {
-              setActiveTool(t);
-              setTiePending(null);
-              setSlurPending(null);
+            hasSelection={selectionContext !== 'none'}
+            canDeleteSelection={canDeleteSelection}
+            onSelectMode={(nextMode, extraTool) => {
+              setPendingOneShotPlacement(null);
+              if (extraTool === 'tie' || extraTool === 'slur') {
+                setEditorMode('select');
+                setConnectionMode(extraTool);
+                setStatusFeedback(`Select source note to start ${extraTool}`);
+                return;
+              }
+              setConnectionMode(null);
+              setEditorMode(nextMode);
+            }}
+            onSelectInputType={(nextType) => {
+              setEditorMode('input');
+              setInputType(nextType);
             }}
             onSelectNoteDuration={(dur) => {
-              setActiveDuration(dur);
-              if (activeTool === 'rest') setActiveTool('note');
-              if (selectedNoteIds.size > 0) {
+              if (editorMode === 'input') {
+                setActiveNoteDuration(dur);
+                return;
+              }
+              if (selectedItems.length > 0 && !selectedItems.some((n) => n.type === 'rest')) {
                 commitDoc((prev) => ({
                   ...prev,
                   notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, duration: dur } : n)),
-                }), 'Updated duration');
+                }), 'Updated selected note duration');
               }
             }}
             onSelectRestDuration={(dur) => {
-              setActiveDuration(dur);
-              setActiveTool('rest');
-              if (selectedNoteIds.size > 0) {
+              // Strictly updates next Rest Input or existing Rest selection — NEVER implicitly converts Notes!
+              if (editorMode === 'input') {
+                setActiveRestDuration(dur);
+                return;
+              }
+              if (selectedItems.length > 0 && selectedItems.every((n) => n.type === 'rest')) {
                 commitDoc((prev) => ({
                   ...prev,
-                  notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, duration: dur, type: 'rest' } : n)),
-                }), 'Changed to rest');
+                  notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, duration: dur } : n)),
+                }), 'Updated selected rest duration');
+              } else {
+                notifyFeedback('Rest duration cannot convert notes directly; use Convert to Rest.', true);
               }
             }}
-            onToggleRhythm={(r) => setActiveRhythm((curr) => (curr === r ? null : r))}
+            onToggleRhythm={handleToggleRhythm}
             onSelectAccidental={handleApplyAccidental}
             onToggleChordMode={() => setChordMode((v) => !v)}
-            onToggleGraceMode={() => setGraceMode((v) => !v)}
+            onToggleGraceMode={() => handleApplyOrnament('grace')}
             onCycleBeam={() => {
               const nextBeam = BEAM_CYCLE[(BEAM_CYCLE.indexOf(activeBeam) + 1) % BEAM_CYCLE.length];
-              setActiveBeam(nextBeam);
-              setStatusFeedback(`Beam mode: ${nextBeam}`);
+              if (editorMode === 'input') {
+                setActiveBeam(nextBeam);
+                setStatusFeedback(`Input Beam mode: ${nextBeam}`);
+              } else if (selectedItems.length > 0 && selectedItems.every((n) => n.type !== 'rest')) {
+                commitDoc((prev) => ({
+                  ...prev,
+                  notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, beam: nextBeam === 'auto' ? undefined : nextBeam } : n)),
+                }), `Updated beam state (${nextBeam})`);
+              }
             }}
-            onSelectVoice={handleApplyVoice}
+            onVoiceAction={handleVoiceAction}
             onUndo={handleUndo}
             onRedo={handleRedo}
             onCopy={handleCopy}
@@ -1116,7 +1533,7 @@ export default function Editor() {
           </>
         )}
 
-        {/* Workspace Recognition Compare Bar (independent from Page vs System layoutMode) */}
+        {/* Workspace Recognition Compare Bar */}
         <Surface tone="canvas" radius="none" border="none" className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
           <div className="flex max-w-full items-center gap-2 overflow-x-auto no-scrollbar">
             <SegmentedControl value={view} onValueChange={setView} size="regular" aria-label="View mode">
@@ -1143,7 +1560,9 @@ export default function Editor() {
               </span>
             ) : (
               <span className="type-detail text-ink-tertiary">
-                Click note, measure, clef, or title to inspect properties
+                {editorMode === 'input'
+                  ? `Click Piano Grand Staff to enter a ${inputType} (${activeInputStaff === 1 ? 'LH' : 'RH'} · Voice ${currentStaffVoice})`
+                  : 'Select an element to inspect, or switch to Input mode'}
               </span>
             )}
             {tiePending && <Badge variant="secondary" shape="pill">Tie pending…</Badge>}
@@ -1154,7 +1573,7 @@ export default function Editor() {
 
         {/* Main 3-Column Editor Workspace */}
         <div className="flex min-h-0 flex-1 overflow-hidden">
-          {/* C. Left Sidebar — 7-Category Piano Toolbox (Desktop >=1280px) */}
+          {/* C. Left Toolbox — Create & Apply (Desktop >=1280px) */}
           {!previewMode && (
             <>
               <aside
@@ -1170,7 +1589,7 @@ export default function Editor() {
             </>
           )}
 
-          {/* D. Center Canvas — Warm Paper Archival Backdrop + Piano Grand Staff */}
+          {/* D. Center Canvas — Mode-Aware Grand Staff Interaction */}
           <main
             className="min-w-0 flex-1 overflow-auto p-3 sm:p-6"
             data-qa="editor-center-canvas"
@@ -1210,8 +1629,10 @@ export default function Editor() {
                     measures={doc.measures}
                     notes={doc.notes}
                     selection={selection}
-                    activeTool={activeTool}
-                    activeVoice={activeVoice}
+                    editorMode={editorMode}
+                    inputType={inputType}
+                    pendingOneShotPlacement={pendingOneShotPlacement}
+                    activeVoiceByStaff={activeVoiceByStaff}
                     layoutMode={layoutMode}
                     zoom={zoom}
                     activeMeasureNumber={playbackMeasure}
@@ -1224,7 +1645,8 @@ export default function Editor() {
                     onSelectEntity={handleSelectEntity}
                     onContextEntity={setContextMenu}
                     onCanvasAddElement={handleCanvasAddElement}
-                    onDeleteNote={handleDeleteNote}
+                    onSetInputContext={handleSetInputContext}
+                    onCompleteOneShotPlacement={handleCompleteOneShotPlacement}
                   />
                 </div>
               </div>
@@ -1235,8 +1657,10 @@ export default function Editor() {
                 measures={doc.measures}
                 notes={doc.notes}
                 selection={selection}
-                activeTool={activeTool}
-                activeVoice={activeVoice}
+                editorMode={editorMode}
+                inputType={inputType}
+                pendingOneShotPlacement={pendingOneShotPlacement}
+                activeVoiceByStaff={activeVoiceByStaff}
                 layoutMode={layoutMode}
                 zoom={zoom}
                 activeMeasureNumber={playbackMeasure}
@@ -1249,12 +1673,13 @@ export default function Editor() {
                 onSelectEntity={handleSelectEntity}
                 onContextEntity={setContextMenu}
                 onCanvasAddElement={handleCanvasAddElement}
-                onDeleteNote={handleDeleteNote}
+                onSetInputContext={handleSetInputContext}
+                onCompleteOneShotPlacement={handleCompleteOneShotPlacement}
               />
             )}
           </main>
 
-          {/* E. Right Context Inspector (Collapsible Desktop Dock + Controlled Tablet/Mobile Sheet Drawer) */}
+          {/* E. Right Context Inspector — Inspect & Edit (Desktop Dock + Tablet/Mobile Sheet) */}
           {!previewMode && (
             <EditorInspector
               open={desktopInspectorOpen}
@@ -1269,16 +1694,18 @@ export default function Editor() {
               measures={doc.measures}
               piano={doc.piano}
               metadata={doc.metadata}
+              focusTempoSignal={focusTempoSignal}
               onSelectEntity={handleSelectEntity}
               onChangeNote={handleUpdateNote}
               onDeleteNote={handleDeleteNote}
+              onConvertNoteToRest={() => handleConvertNoteToRest()}
+              onMoveToVoice={moveSelectionToVoice}
               onChangeMeasure={(idx, patch) =>
                 commitDoc((prev) => ({
                   ...prev,
                   measures: prev.measures.map((m, i) => (i === idx ? { ...m, ...patch } : m)),
                 }), `Updated Measure ${idx + 1}`)
               }
-              onMeasureAction={handleMeasureAction}
               onChangeStaff={(staffId, patch) =>
                 commitDoc((prev) => ({
                   ...prev,
@@ -1289,29 +1716,36 @@ export default function Editor() {
                 }), 'Updated Piano staff clef')
               }
               onChangeMetadata={(patch) =>
-                commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, ...patch } }), 'Updated score metadata')
+                commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, ...patch } }), 'Updated score properties')
               }
-              onBulkUpdateNotes={(ids, patch) =>
+              onOpenCustomKey={(targetKind) => setCustomKeyTarget(targetKind)}
+              onOpenCustomTime={(targetKind) => setCustomTimeTarget(targetKind)}
+              onBulkUpdateNotes={(ids, patch) => {
+                const set = new Set(ids);
+                if (patch.articulation && doc.notes.some((n) => set.has(n.id) && n.type === 'rest')) {
+                  notifyFeedback('Incompatible selection: Articulation requires Note-only selection.', true);
+                  return;
+                }
                 commitDoc((prev) => ({
                   ...prev,
-                  notes: prev.notes.map((n) => (ids.includes(n.id) ? { ...n, ...patch } : n)),
-                }), `Updated ${ids.length} selected item(s)`)
-              }
+                  notes: prev.notes.map((n) => (set.has(n.id) ? { ...n, ...patch } : n)),
+                }), `Updated ${ids.length} selected element(s)`);
+              }}
               onBulkDeleteNotes={(ids) => {
                 const set = new Set(ids);
                 commitDoc((prev) => ({
                   ...prev,
                   notes: prev.notes.filter((n) => !set.has(n.id)),
-                }), `Deleted ${ids.length} selected item(s)`);
+                }), `Deleted ${ids.length} selected element(s)`);
                 setSelection({ kind: 'none', ids: [] });
+                setDesktopInspectorOpen(false);
               }}
               onCopySelected={handleCopy}
-              onOpenScoreInfo={() => setScoreInfoOpen(true)}
             />
           )}
         </div>
 
-        {/* F. Bottom Transport & Status Bar */}
+        {/* F. Bottom Transport & Navigation Bar */}
         <EditorTransportBar
           isPlaying={isPlaying}
           playbackMeasure={playbackMeasure}
@@ -1339,7 +1773,7 @@ export default function Editor() {
             setPlaybackMeasure(nextM);
             setSelection({ kind: 'measure', measureIndex: nextM - 1 });
           }}
-          onOpenScoreInfo={() => setScoreInfoOpen(true)}
+          onOpenTempoInspector={() => openScoreInspector(true)}
           onChangeLayoutMode={handleChangeLayoutMode}
           onZoomIn={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))}
           onZoomOut={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
@@ -1350,14 +1784,52 @@ export default function Editor() {
           onTogglePreview={setPreviewMode}
         />
 
-        {/* Dialogs, Command Palette & Context Menu */}
-        <ScoreInformationDialog
-          open={scoreInfoOpen}
-          onOpenChange={setScoreInfoOpen}
-          metadata={doc.metadata}
-          onApply={(nextMeta) =>
-            commitDoc((prev) => ({ ...prev, metadata: { ...prev.metadata, ...nextMeta } }), 'Updated Score Information')
-          }
+        {/* Custom Configuration & Confirmation Dialogs */}
+        <CustomKeyDialog
+          open={customKeyTarget !== null}
+          onOpenChange={(v) => !v && setCustomKeyTarget(null)}
+          targetLabel={customKeyTarget === 'measure' && selectedMeasureNumber ? `Measure ${selectedMeasureNumber}` : 'Score Initial Key'}
+          onApply={(keyId, summary) => {
+            if (customKeyTarget === 'measure' && typeof selection.measureIndex === 'number') {
+              const idx = selection.measureIndex;
+              commitDoc((prev) => ({
+                ...prev,
+                measures: prev.measures.map((m, i) => (i === idx ? { ...m, keySignature: keyId } : m)),
+              }), `Set Measure ${idx + 1} key to ${summary}`);
+            } else {
+              commitDoc((prev) => ({
+                ...prev,
+                metadata: { ...prev.metadata, initialKey: keyId },
+              }), `Set Initial Key to ${summary}`);
+            }
+          }}
+        />
+
+        <CustomTimeDialog
+          open={customTimeTarget !== null}
+          onOpenChange={(v) => !v && setCustomTimeTarget(null)}
+          targetLabel={customTimeTarget === 'measure' && selectedMeasureNumber ? `Measure ${selectedMeasureNumber}` : 'Score Initial Time'}
+          onApply={(meterStr) => {
+            if (customTimeTarget === 'measure' && typeof selection.measureIndex === 'number') {
+              const idx = selection.measureIndex;
+              commitDoc((prev) => ({
+                ...prev,
+                measures: prev.measures.map((m, i) => (i === idx ? { ...m, timeSignature: meterStr } : m)),
+              }), `Set Measure ${idx + 1} meter to ${meterStr}`);
+            } else {
+              commitDoc((prev) => ({
+                ...prev,
+                metadata: { ...prev.metadata, initialTime: meterStr },
+              }), `Set Initial Time Signature to ${meterStr}`);
+            }
+          }}
+        />
+
+        <InsertMultipleMeasuresDialog
+          open={insertMultipleIdx !== null}
+          onOpenChange={(v) => !v && setInsertMultipleIdx(null)}
+          measureNumber={(insertMultipleIdx ?? 0) + 1}
+          onConfirm={confirmInsertMultipleMeasures}
         />
 
         <CommandPaletteDialog

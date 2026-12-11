@@ -45,7 +45,7 @@ export default function EditorTransportBar({
   onStopPlay,
   onPrevMeasure,
   onNextMeasure,
-  onOpenScoreInfo,
+  onOpenTempoInspector,
   onChangeLayoutMode,
   onZoomIn,
   onZoomOut,
@@ -122,7 +122,7 @@ export default function EditorTransportBar({
             <Button
               intent="quiet"
               size="xs"
-              onClick={onOpenScoreInfo}
+              onClick={onOpenTempoInspector}
               data-qa="transport-tempo-btn"
             >
               <span>♩ = {tempo} BPM</span>

@@ -1,9 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import {
-  KEY_SIGNATURE_TOOLS,
-  TIME_SIGNATURE_TOOLS,
   EDITOR_COMMANDS,
   EDITOR_SHORTCUT_GROUPS,
+  KEY_LABELS_SHARP,
+  KEY_LABELS_FLAT,
 } from '@/lib/editorConfig';
 import {
   Dialog,
@@ -24,7 +24,6 @@ import {
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Notice } from '@/components/patterns/Notice';
 import {
@@ -35,140 +34,278 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 
-export function ScoreInformationDialog({ open, onOpenChange, metadata, onApply }) {
-  const [draft, setDraft] = useState(metadata);
+const ACCIDENTAL_COUNTS = ['0', '1', '2', '3', '4', '5', '6', '7'];
+const TIME_DENOMINATORS = ['1', '2', '4', '8', '16'];
+
+export function CustomKeyDialog({
+  open,
+  onOpenChange,
+  targetLabel = 'Selected Measure',
+  onApply,
+}) {
+  const [accType, setAccType] = useState('sharp');
+  const [count, setCount] = useState('0');
+  const [mode, setMode] = useState('major');
 
   useEffect(() => {
-    if (open) setDraft(metadata);
-  }, [open, metadata]);
+    if (open) {
+      setAccType('sharp');
+      setCount('2');
+      setMode('major');
+    }
+  }, [open]);
+
+  const numericCount = Number(count) || 0;
+  const resolvedId =
+    numericCount === 0
+      ? 'C / Am'
+      : accType === 'sharp'
+        ? KEY_LABELS_SHARP[numericCount] || 'C / Am'
+        : KEY_LABELS_FLAT[numericCount] || 'C / Am';
+
+  const [majPart, minPart] = resolvedId.split(' / ');
+  const modeSummary =
+    numericCount === 0
+      ? mode === 'major'
+        ? 'C Major (0)'
+        : 'A Minor (0)'
+      : `${mode === 'major' ? `${majPart} Major` : `${minPart?.replace(/\s*\(.*/, '')} Minor`} (${numericCount}${accType === 'sharp' ? '♯' : '♭'})`;
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    onApply(draft);
+    onApply(resolvedId, modeSummary);
     onOpenChange(false);
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg max-h-[85dvh] overflow-y-auto" data-qa="score-info-dialog">
+      <DialogContent className="max-w-md" data-qa="custom-key-dialog">
         <DialogHeader>
-          <DialogTitle>Score Information</DialogTitle>
+          <DialogTitle>Custom Key Signature</DialogTitle>
           <DialogDescription>
-            Update title, credits, and initial notation settings for this prototype engraving.
+            Configure a standard key signature (0–7 sharps or flats) for {targetLabel}.
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-3">
-          <div className="grid gap-3 sm:grid-cols-2">
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5">
-              <Label htmlFor="score-info-title">Title</Label>
-              <Input
-                id="score-info-title"
-                value={draft.title || ''}
-                onChange={(e) => setDraft({ ...draft, title: e.target.value })}
-                data-qa="score-info-title-input"
-              />
+              <Label>Accidental Type</Label>
+              <Select value={accType} onValueChange={setAccType}>
+                <SelectTrigger data-qa="custom-key-type"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="sharp">Sharps (♯)</SelectItem>
+                  <SelectItem value="flat">Flats (♭)</SelectItem>
+                </SelectContent>
+              </Select>
             </div>
+
             <div className="space-y-1.5">
-              <Label htmlFor="score-info-subtitle">Subtitle</Label>
-              <Input
-                id="score-info-subtitle"
-                value={draft.subtitle || ''}
-                onChange={(e) => setDraft({ ...draft, subtitle: e.target.value })}
-                data-qa="score-info-subtitle-input"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="score-info-composer">Composer</Label>
-              <Input
-                id="score-info-composer"
-                value={draft.composer || ''}
-                onChange={(e) => setDraft({ ...draft, composer: e.target.value })}
-                data-qa="score-info-composer-input"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="score-info-lyricist">Lyricist</Label>
-              <Input
-                id="score-info-lyricist"
-                value={draft.lyricist || ''}
-                onChange={(e) => setDraft({ ...draft, lyricist: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="score-info-arranger">Arranger</Label>
-              <Input
-                id="score-info-arranger"
-                value={draft.arranger || ''}
-                onChange={(e) => setDraft({ ...draft, arranger: e.target.value })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="score-info-copyright">Copyright</Label>
-              <Input
-                id="score-info-copyright"
-                value={draft.copyright || ''}
-                onChange={(e) => setDraft({ ...draft, copyright: e.target.value })}
-              />
+              <Label>Accidentals (0–7)</Label>
+              <Select value={count} onValueChange={setCount}>
+                <SelectTrigger data-qa="custom-key-count"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {ACCIDENTAL_COUNTS.map((n) => (
+                    <SelectItem key={n} value={n}>
+                      {n} {n === '0' ? '(Natural)' : accType === 'sharp' ? '♯' : '♭'}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="score-info-desc">Description</Label>
-            <Textarea
-              id="score-info-desc"
-              rows={2}
-              value={draft.description || ''}
-              onChange={(e) => setDraft({ ...draft, description: e.target.value })}
-            />
+            <Label>Tonality</Label>
+            <Select value={mode} onValueChange={setMode}>
+              <SelectTrigger data-qa="custom-key-mode"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="major">Major</SelectItem>
+                <SelectItem value="minor">Minor</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label htmlFor="score-info-tempo">Initial Tempo</Label>
-              <Input
-                id="score-info-tempo"
-                type="number"
-                value={draft.initialTempo || 72}
-                onChange={(e) => setDraft({ ...draft, initialTempo: Number(e.target.value) || 72 })}
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label>Key Signature</Label>
-              <Select
-                value={draft.initialKey || 'C / Am'}
-                onValueChange={(v) => setDraft({ ...draft, initialKey: v })}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {KEY_SIGNATURE_TOOLS.filter((k) => !k.id.includes('custom') && !k.id.includes('change')).map((k) => (
-                    <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Time Signature</Label>
-              <Select
-                value={draft.initialTime || '3/4'}
-                onValueChange={(v) => setDraft({ ...draft, initialTime: v })}
-              >
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {TIME_SIGNATURE_TOOLS.filter((t) => t.id !== 'custom-time').map((t) => (
-                    <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
+          <Notice tone="muted" padding="sm">
+            <span className="type-detail text-ink-secondary">Preview: </span>
+            <span className="type-body-small font-semibold text-ink-primary" data-qa="custom-key-preview">
+              {modeSummary}
+            </span>
+          </Notice>
 
-          <DialogFooter className="pt-2">
+          <DialogFooter>
             <Button type="button" intent="secondary" size="sm" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" intent="primary" size="sm" data-qa="score-info-apply-btn">
-              Apply
+            <Button type="submit" intent="primary" size="sm" data-qa="custom-key-apply-btn">
+              Apply Key
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function CustomTimeDialog({
+  open,
+  onOpenChange,
+  targetLabel = 'Selected Measure',
+  onApply,
+}) {
+  const [numerator, setNumerator] = useState('5');
+  const [denominator, setDenominator] = useState('8');
+
+  useEffect(() => {
+    if (open) {
+      setNumerator('5');
+      setDenominator('8');
+    }
+  }, [open]);
+
+  const parsedNum = Number(numerator);
+  const isValid = Number.isInteger(parsedNum) && parsedNum >= 1 && parsedNum <= 32 && TIME_DENOMINATORS.includes(denominator);
+  const meterStr = isValid ? `${parsedNum}/${denominator}` : '—';
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!isValid) return;
+    onApply(meterStr);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-md" data-qa="custom-time-dialog">
+        <DialogHeader>
+          <DialogTitle>Custom Time Signature</DialogTitle>
+          <DialogDescription>
+            Set a custom meter numerator (1–32) and beat unit for {targetLabel}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="space-y-1.5">
+              <Label htmlFor="custom-time-num">Numerator (Beats)</Label>
+              <Input
+                id="custom-time-num"
+                type="number"
+                min={1}
+                max={32}
+                value={numerator}
+                onChange={(e) => setNumerator(e.target.value)}
+                data-qa="custom-time-num"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Denominator (Unit)</Label>
+              <Select value={denominator} onValueChange={setDenominator}>
+                <SelectTrigger data-qa="custom-time-den"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {TIME_DENOMINATORS.map((d) => (
+                    <SelectItem key={d} value={d}>/{d}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+
+          {!isValid ? (
+            <Notice tone="danger" padding="sm">
+              Enter an integer numerator between 1 and 32.
+            </Notice>
+          ) : (
+            <Notice tone="muted" padding="sm">
+              <span className="type-detail text-ink-secondary">Preview: </span>
+              <span className="type-body-small font-semibold text-ink-primary" data-qa="custom-time-preview">
+                {meterStr}
+              </span>
+            </Notice>
+          )}
+
+          <DialogFooter>
+            <Button type="button" intent="secondary" size="sm" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" intent="primary" size="sm" disabled={!isValid} data-qa="custom-time-apply-btn">
+              Apply Meter
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+export function InsertMultipleMeasuresDialog({
+  open,
+  onOpenChange,
+  measureNumber = 1,
+  onConfirm,
+}) {
+  const [count, setCount] = useState('2');
+  const [position, setPosition] = useState('after');
+
+  useEffect(() => {
+    if (open) {
+      setCount('2');
+      setPosition('after');
+    }
+  }, [open]);
+
+  const parsedCount = Number(count);
+  const isValid = Number.isInteger(parsedCount) && parsedCount >= 1 && parsedCount <= 16;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!isValid) return;
+    onConfirm(parsedCount, position);
+    onOpenChange(false);
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-sm" data-qa="insert-measures-dialog">
+        <DialogHeader>
+          <DialogTitle>Insert Multiple Measures</DialogTitle>
+          <DialogDescription>
+            Insert empty Piano Grand Staff measures relative to Measure {measureNumber}.
+          </DialogDescription>
+        </DialogHeader>
+
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="insert-measures-count">Number of Measures (1–16)</Label>
+            <Input
+              id="insert-measures-count"
+              type="number"
+              min={1}
+              max={16}
+              value={count}
+              onChange={(e) => setCount(e.target.value)}
+              data-qa="insert-measures-count-input"
+            />
+          </div>
+
+          <div className="space-y-1.5">
+            <Label>Position</Label>
+            <Select value={position} onValueChange={setPosition}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="after">After Measure {measureNumber}</SelectItem>
+                <SelectItem value="before">Before Measure {measureNumber}</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <DialogFooter>
+            <Button type="button" intent="secondary" size="sm" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" intent="primary" size="sm" disabled={!isValid} data-qa="confirm-insert-measures-btn">
+              Insert Measures
             </Button>
           </DialogFooter>
         </form>
@@ -184,7 +321,7 @@ export function CommandPaletteDialog({ open, onOpenChange, onExecuteCommand }) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent padding="none" className="max-w-lg overflow-hidden" data-qa="editor-command-palette">
         <Command>
-          <CommandInput placeholder="Search commands (Add Measure, Change Clef, Add Staccato...)" data-qa="editor-command-input" />
+          <CommandInput placeholder="Search commands (Add Measure, Change Clef, Toggle Staccato...)" data-qa="editor-command-input" />
           <CommandList>
             <CommandEmpty>No matching notation command found.</CommandEmpty>
             {categories.map((cat) => (
@@ -224,7 +361,7 @@ export function KeyboardShortcutsDialog({ open, onOpenChange }) {
         <DialogHeader>
           <DialogTitle>Keyboard Shortcuts</DialogTitle>
           <DialogDescription>
-            Standard MuseScore / Dorico workflow keymap planned for Yueora Score Editor.
+            Active desktop keyboard shortcuts for Yueora Piano Score Editor.
           </DialogDescription>
         </DialogHeader>
 
@@ -261,7 +398,7 @@ export function ExportPrototypeDialog({ open, onOpenChange, scoreTitle }) {
         <DialogHeader>
           <DialogTitle>Export Score</DialogTitle>
           <DialogDescription>
-            Engraving & notation exchange formats for &ldquo;{scoreTitle}&rdquo;.
+            Engraving &amp; notation exchange formats for &ldquo;{scoreTitle}&rdquo;.
           </DialogDescription>
         </DialogHeader>
 

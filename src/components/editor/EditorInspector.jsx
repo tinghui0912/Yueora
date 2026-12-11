@@ -1,6 +1,7 @@
 import React from 'react';
-import { X, Layers, Music2, Sliders, FileText } from 'lucide-react';
+import { X, Music2 } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
+import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
@@ -12,16 +13,9 @@ import {
   MultiSelectionInspectorPanel,
 } from './InspectorPanels';
 
-const EMPTY_SELECTIONS = [
-  { kind: 'score', label: 'Score Properties', icon: FileText },
-  { kind: 'measure', label: 'Current Measure', icon: Sliders },
-  { kind: 'staff-rh', label: 'Right Hand Staff', icon: Layers },
-  { kind: 'staff-lh', label: 'Left Hand Staff', icon: Layers },
-];
-
 /**
  * Shared Inspector body rendered inside the Desktop collapsible dock and the
- * Tablet/Mobile Sheet drawer. Strictly scoped to Piano Grand Staff entities.
+ * Tablet/Mobile Sheet drawer. Canonical full-property editor for Piano Grand Staff entities.
  *
  * @param {Record<string, any>} props
  */
@@ -31,17 +25,20 @@ export function InspectorPanelBody({
   measures = [],
   piano,
   metadata,
+  focusTempoSignal = 0,
   onSelectEntity,
   onChangeNote,
   onDeleteNote,
+  onConvertNoteToRest,
+  onMoveToVoice,
   onChangeMeasure,
-  onMeasureAction,
   onChangeStaff,
   onChangeMetadata,
+  onOpenCustomKey,
+  onOpenCustomTime,
   onBulkUpdateNotes,
   onBulkDeleteNotes,
   onCopySelected,
-  onOpenScoreInfo,
 }) {
   const selectedIds = selection?.ids || (selection?.id ? [selection.id] : []);
   const selectedNotes = notes.filter((n) => selectedIds.includes(n.id));
@@ -62,7 +59,7 @@ export function InspectorPanelBody({
         <MultiSelectionInspectorPanel
           selectedItems={selectedNotes}
           onChangeDuration={(dur) => onBulkUpdateNotes(selectedIds, { duration: dur })}
-          onChangeVoice={(v) => onBulkUpdateNotes(selectedIds, { voice: v })}
+          onMoveToVoice={onMoveToVoice}
           onChangeArticulation={(art) => onBulkUpdateNotes(selectedIds, { articulation: art })}
           onCopy={onCopySelected}
           onDeleteSelected={() => onBulkDeleteNotes(selectedIds)}
@@ -70,17 +67,29 @@ export function InspectorPanelBody({
       )}
 
       {(selection?.kind === 'note' || (selection?.kind === 'multi' && selectedNotes.length === 1)) && selectedNotes[0] && (
-        <NoteInspectorPanel
-          note={selectedNotes[0]}
-          onChange={(updated) => onChangeNote(updated)}
-          onDelete={onDeleteNote}
-        />
+        selectedNotes[0].type === 'rest' ? (
+          <RestInspectorPanel
+            rest={selectedNotes[0]}
+            onChange={(updated) => onChangeNote(updated)}
+            onMoveToVoice={onMoveToVoice}
+            onDelete={onDeleteNote}
+          />
+        ) : (
+          <NoteInspectorPanel
+            note={selectedNotes[0]}
+            onChange={(updated) => onChangeNote(updated)}
+            onMoveToVoice={onMoveToVoice}
+            onConvertToRest={onConvertNoteToRest}
+            onDelete={onDeleteNote}
+          />
+        )
       )}
 
       {selection?.kind === 'rest' && selectedNotes[0] && (
         <RestInspectorPanel
           rest={selectedNotes[0]}
           onChange={(updated) => onChangeNote(updated)}
+          onMoveToVoice={onMoveToVoice}
           onDelete={onDeleteNote}
         />
       )}
@@ -89,7 +98,8 @@ export function InspectorPanelBody({
         <MeasureInspectorPanel
           measure={selectedMeasure}
           onChangeMeasure={onChangeMeasure}
-          onMeasureAction={onMeasureAction}
+          onOpenCustomKey={() => onOpenCustomKey?.('measure')}
+          onOpenCustomTime={() => onOpenCustomTime?.('measure')}
         />
       )}
 
@@ -103,50 +113,36 @@ export function InspectorPanelBody({
       {selection?.kind === 'score' && (
         <ScoreInspectorPanel
           metadata={metadata}
+          focusTempoSignal={focusTempoSignal}
           onChangeMetadata={onChangeMetadata}
-          onOpenScoreInfo={onOpenScoreInfo}
+          onOpenCustomKey={() => onOpenCustomKey?.('score')}
+          onOpenCustomTime={() => onOpenCustomTime?.('score')}
         />
       )}
 
       {(!selection || selection.kind === 'none') && (
-        <div className="space-y-3" data-qa="inspector-empty">
-          <div className="rounded-container border border-dashed border-line-subtle bg-surface-canvas p-4 text-center">
-            <div className="mx-auto mb-2.5 flex h-9 w-9 items-center justify-center rounded-full bg-surface-panel text-ink-tertiary">
-              <Music2 className="h-4 w-4" />
-            </div>
-            <p className="type-body-small font-medium text-ink-primary">No notation element selected</p>
-            <p className="mt-1 type-detail text-ink-tertiary">
-              Tap a note, rest, measure bar, clef, or title header on the Piano Grand Staff to edit its properties.
+        <div
+          className="rounded-container border border-dashed border-line-subtle bg-surface-canvas p-5 text-center space-y-3"
+          data-qa="inspector-empty"
+        >
+          <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-surface-panel text-ink-tertiary">
+            <Music2 className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="type-body-small font-medium text-ink-primary">Select an element to inspect</p>
+            <p className="type-detail text-ink-tertiary">
+              Click any note, rest, measure, clef, or title on the Piano Grand Staff.
             </p>
           </div>
-
-          <div className="space-y-1.5">
-            <p className="type-detail font-medium text-ink-tertiary">Inspect directly</p>
-            <div className="grid grid-cols-1 gap-1.5">
-              {EMPTY_SELECTIONS.map((q) => {
-                const Icon = q.icon;
-                return (
-                  <button
-                    key={q.kind}
-                    type="button"
-                    onClick={() => {
-                      if (q.kind === 'score') onSelectEntity?.({ kind: 'score', id: 'score-root' });
-                      else if (q.kind === 'measure') onSelectEntity?.({ kind: 'measure', measureIndex: 0 });
-                      else if (q.kind === 'staff-rh' && staves[0]) {
-                        onSelectEntity?.({ kind: 'staff', staffId: staves[0].id, staffIndex: 0 });
-                      } else if (q.kind === 'staff-lh' && staves[1]) {
-                        onSelectEntity?.({ kind: 'staff', staffId: staves[1].id, staffIndex: 1 });
-                      }
-                    }}
-                    className="flex items-center gap-2 rounded-control border border-line-subtle bg-surface-panel px-3 py-2 text-left type-body-small text-ink-secondary transition-colors hover:bg-neutral-hover hover:text-ink-primary"
-                  >
-                    <Icon className="h-3.5 w-3.5 text-ink-tertiary" />
-                    <span>{q.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
+          <Button
+            intent="secondary"
+            size="xs"
+            className="w-full"
+            onClick={() => onSelectEntity?.({ kind: 'score', id: 'score-root' })}
+            data-qa="inspector-open-score-btn"
+          >
+            Open Score Properties
+          </Button>
         </div>
       )}
     </div>
@@ -155,8 +151,7 @@ export function InspectorPanelBody({
 
 /**
  * EditorInspector — Collapsible right properties dock on Desktop (>=1280px)
- * and controlled Sheet drawer on Tablet/Mobile (<1280px). No always-visible
- * bottom trigger strip on mobile.
+ * and controlled Sheet drawer on Tablet/Mobile (<1280px).
  *
  * @param {Record<string, any>} props
  */
@@ -170,17 +165,20 @@ export default function EditorInspector({
   measures = [],
   piano,
   metadata,
+  focusTempoSignal = 0,
   onSelectEntity,
   onChangeNote,
   onDeleteNote,
+  onConvertNoteToRest,
+  onMoveToVoice,
   onChangeMeasure,
-  onMeasureAction,
   onChangeStaff,
   onChangeMetadata,
+  onOpenCustomKey,
+  onOpenCustomTime,
   onBulkUpdateNotes,
   onBulkDeleteNotes,
   onCopySelected,
-  onOpenScoreInfo,
 }) {
   const headingByKind = {
     note: 'Note Properties',
@@ -200,17 +198,20 @@ export default function EditorInspector({
       measures={measures}
       piano={piano}
       metadata={metadata}
+      focusTempoSignal={focusTempoSignal}
       onSelectEntity={onSelectEntity}
       onChangeNote={onChangeNote}
       onDeleteNote={onDeleteNote}
+      onConvertNoteToRest={onConvertNoteToRest}
+      onMoveToVoice={onMoveToVoice}
       onChangeMeasure={onChangeMeasure}
-      onMeasureAction={onMeasureAction}
       onChangeStaff={onChangeStaff}
       onChangeMetadata={onChangeMetadata}
+      onOpenCustomKey={onOpenCustomKey}
+      onOpenCustomTime={onOpenCustomTime}
       onBulkUpdateNotes={onBulkUpdateNotes}
       onBulkDeleteNotes={onBulkDeleteNotes}
       onCopySelected={onCopySelected}
-      onOpenScoreInfo={onOpenScoreInfo}
     />
   );
 
@@ -234,7 +235,7 @@ export default function EditorInspector({
         </>
       )}
 
-      {/* Tablet / Mobile Properties Sheet Drawer (triggered from Header on Tablet or contextual 'Properties' on Mobile) */}
+      {/* Tablet / Mobile Properties Sheet Drawer */}
       <Sheet open={tabletOpen} onOpenChange={onTabletOpenChange}>
         <SheetContent side="right" className="w-[320px] sm:w-[360px] overflow-y-auto" data-qa="editor-inspector-drawer">
           <SheetHeader className="border-b border-line-subtle pb-3 text-left">

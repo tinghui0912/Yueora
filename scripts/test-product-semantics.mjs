@@ -209,14 +209,26 @@ assert(
   editorCode.includes('<EditorTransportBar') &&
   !editorCode.includes('InspectorMobileTrigger') &&
   !editorCode.includes('InstrumentPickerDialog') &&
+  !editorCode.includes('ScoreInformationDialog') &&
+  editorCode.includes("useState('select')") &&
+  editorCode.includes("useState('note')") &&
+  editorCode.includes('pendingOneShotPlacement') &&
+  editorCode.includes('moveSelectionToVoice') &&
   editorCode.includes('layoutMode') &&
-  editorHeaderCode.includes('Prototype Preview') &&
-  editorHeaderCode.includes('Unsaved Preview Changes') &&
+  !editorHeaderCode.includes('<Badge') &&
+  !editorHeaderCode.includes('STATUS_BADGES') &&
+  !editorHeaderCode.includes('editor-mode-badge') &&
+  !editorHeaderCode.includes('editor-status-badge') &&
   !editorHeaderCode.includes('Saved locally') &&
+  !editorHeaderCode.includes('editor-desktop-inspector-toggle') &&
+  !editorHeaderCode.includes('editor-tablet-inspector-trigger') &&
+  !editorHeaderCode.includes('PanelRight') &&
   editorConfigCode.includes('Thirty-second Note') &&
   editorConfigCode.includes('Thirty-second Rest') &&
   editorConfigCode.includes('Quintuplet') &&
   editorConfigCode.includes('Double Sharp') &&
+  editorConfigCode.includes('7♯') &&
+  editorConfigCode.includes('7♭') &&
   editorConfigCode.includes('PIANO_CLEF_TOOLS') &&
   editorConfigCode.includes('PIANO_TECHNIQUE_TOOLS') &&
   !editorConfigCode.includes('INSTRUMENT_CATALOG') &&
@@ -226,15 +238,22 @@ assert(
   editorToolboxCode.includes('TOOLBOX_CATEGORIES') &&
   !editorToolboxCode.includes('Add Instrument') &&
   editorToolbarCode.includes('VOICE_OPTIONS') &&
+  !editorToolbarCode.includes('Convert to Rest') &&
+  editorInspectorPanelsCode.includes('Convert to Rest') &&
   !editorTransportCode.includes('VOICE_OPTIONS') &&
   !editorDialogsCode.includes('InstrumentPickerDialog') &&
+  !editorDialogsCode.includes('ScoreInformationDialog') &&
+  editorDialogsCode.includes('CustomKeyDialog') &&
+  editorDialogsCode.includes('CustomTimeDialog') &&
+  editorDialogsCode.includes('InsertMultipleMeasuresDialog') &&
   editorInspectorCode.includes('MultiSelectionInspectorPanel') &&
   editorInspectorCode.includes('MeasureInspectorPanel') &&
   editorInspectorCode.includes('StaffInspectorPanel') &&
   !editorInspectorCode.includes('PartInspectorPanel') &&
   !editorInspectorPanelsCode.includes('PartInspectorPanel') &&
+  !editorInspectorPanelsCode.includes('Insert Before') &&
   editorInspectorCode.includes('ScoreInspectorPanel'),
-  'Editor delivers responsive Piano-only Professional Score Editor (7 toolbox categories, fixed RH/LH staves, Piano pedal/8va/fingering, single Voice selector in toolbar, Page/System layout, zero multi-instrument or dead triggers)'
+  'Editor delivers Mode-aware Select/Input + One-shot Toolbox + MuseScore Voice Reassignment + Unified Score Inspector + Custom 0–7 Keys/Time + Piano-only architecture'
 );
 
 // 6.5 PreferencesSettings uses compact Settings Field/NativeSelect controls for Practice Mode, Input source, Performance Recording, and Language (without copying setup OptionGroup or removed Score display)
@@ -325,7 +344,7 @@ assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('
 assert(importDetailCode.includes('validateSelectedFiles') && importDetailCode.includes('cancelImport') && importDetailCode.includes("replaceTarget?.scope === 'all'"), 'ImportDetail validates replaced source files, supports Cancel import, and distinguishes single-page vs whole-source replace');
 assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemainingIssuesSkipped'), 'RecognitionReview requires explicit confirmation before skipping unreviewed issues');
 assert(reviewCode.includes('setScanPage') && reviewCode.includes('totalPages'), 'RecognitionReview supports multi-page original scan navigation synced to active issue');
-assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && editorHeaderCode.includes('Unsaved Preview Changes') && !editorHeaderCode.includes('Saved'), 'Editor preserves review return context, explicit prototype preview status, and avoids misleading server Saved claims');
+assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && editorDialogsCode.includes('Prototype Preview') && !editorHeaderCode.includes('Saved'), 'Editor preserves review return context, explicit prototype preview dialog disclosure, and avoids misleading server Saved claims');
 assert(storeCode.includes('transitionKey') && storeCode.includes('setRecognitionIssueStatus') && storeCode.includes('saveScoreNotes'), 'PrototypeStore deduplicates import notifications and persists review/editor state cleanly');
 
 // Global Action Architecture (Add Score is a global action, never a workspace or page-header primary CTA)

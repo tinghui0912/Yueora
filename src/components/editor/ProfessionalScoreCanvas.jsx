@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { PAGE_LAYOUT_PRESETS } from '@/lib/editorConfig';
 import { getKeySignatureAccidentals } from '@/lib/editorScoreMock';
 
 const STAFF_LEFT = 46;
@@ -25,19 +26,19 @@ const ACCIDENTAL_TEXT = {
 const DURATION_HOLLOW = new Set(['1', '2']);
 const DURATION_FLAGS = { '8': 1, '16': 2, '32': 3 };
 
-// Standard key signature accidental line steps (Treble & Bass)
-const SHARP_STEPS_TREBLE = [12, 9, 13, 10, 7];
-const FLAT_STEPS_TREBLE = [8, 11, 7, 10, 6];
-const SHARP_STEPS_BASS = [10, 7, 11, 8, 5];
-const FLAT_STEPS_BASS = [6, 9, 5, 8, 4];
+// Complete 0–7 sharp & flat key signature accidental line steps (Treble & Bass)
+const SHARP_STEPS_TREBLE = [12, 9, 13, 10, 7, 11, 8];
+const FLAT_STEPS_TREBLE = [8, 11, 7, 10, 6, 9, 5];
+const SHARP_STEPS_BASS = [10, 7, 11, 8, 5, 9, 6];
+const FLAT_STEPS_BASS = [6, 9, 5, 8, 4, 7, 3];
 
 /**
- * ProfessionalScoreCanvas — Responsive Piano-only Grand Staff SVG engraving
- * surface for Yueora Professional Score Editor. Supports both A4 Page View
- * (multi-measure systems) and responsive System View (reflows 1–4 measures/row
- * based on viewport width), direct hit selection (Note, Rest, Measure, Staff,
- * Score), Shift multi-select, right-click context menus, ledger lines, pedal,
- * ottava, fingerings, and lossless vector zoom.
+ * ProfessionalScoreCanvas — Mode-aware responsive Piano-only Grand Staff SVG
+ * engraving surface. Enforces strict Select vs Input (Note/Rest) vs One-shot
+ * Placement pointer dispatch so Measure background never intercepts Input clicks.
+ * Supports 0–7 sharp/flat key signatures, per-measure width weights, Page Layout
+ * presets (A4/Letter Portrait/Landscape), System View reflow, ledger lines,
+ * pedal, ottava, fingerings, and text/Roman markings.
  *
  * @param {Record<string, any>} props
  */
@@ -47,8 +48,10 @@ export default function ProfessionalScoreCanvas({
   measures = [],
   notes = [],
   selection = { kind: 'none', ids: [] },
-  activeTool = 'select',
-  activeVoice = 1,
+  editorMode = 'select',
+  inputType = 'note',
+  pendingOneShotPlacement = null,
+  activeVoiceByStaff = { 0: 1, 1: 1 },
   layoutMode = 'page',
   zoom = 1,
   activeMeasureNumber = 1,
@@ -61,7 +64,8 @@ export default function ProfessionalScoreCanvas({
   onSelectEntity,
   onContextEntity,
   onCanvasAddElement,
-  onDeleteNote,
+  onSetInputContext,
+  onCompleteOneShotPlacement,
 }) {
   const containerRef = useRef(null);
   const [measuredWidth, setMeasuredWidth] = useState(780);
@@ -87,14 +91,16 @@ export default function ProfessionalScoreCanvas({
       ];
 
   const keyAccidentalsCount = getKeySignatureAccidentals(metadata.initialKey);
-  const absKeys = Math.abs(keyAccidentalsCount);
-  const systemHeaderW = Math.max(54, 40 + absKeys * 7 + 18);
+  const absKeys = Math.min(7, Math.abs(keyAccidentalsCount));
+  const systemHeaderW = Math.max(58, 42 + absKeys * 7 + 18);
   const measuresStartX = STAFF_LEFT + systemHeaderW;
 
   const isSystemView = layoutMode === 'system';
+  const layoutPreset =
+    PAGE_LAYOUT_PRESETS.find((p) => p.id === metadata.pageLayout) || PAGE_LAYOUT_PRESETS[0];
 
-  // Reflow system density cleanly without tiny CSS transforms
-  let measuresPerSystem = 4;
+  // Reflow density cleanly in System View; honor Page Layout preset in Page View
+  let measuresPerSystem = layoutPreset.measuresPerSystem;
   if (isSystemView) {
     if (measuredWidth < 420) measuresPerSystem = 1;
     else if (measuredWidth < 680) measuresPerSystem = 2;
@@ -102,18 +108,41 @@ export default function ProfessionalScoreCanvas({
     else measuresPerSystem = 4;
   }
 
-  const systemPadRight = 22;
+  const systemPadRight = 24;
   const availableSvgWidth = isSystemView
-    ? Math.max(280, Math.min(820, measuredWidth - (measuredWidth < 640 ? 22 : 48)))
-    : 780;
+    ? Math.max(280, Math.min(840, measuredWidth - (measuredWidth < 640 ? 22 : 48)))
+    : layoutPreset.width;
 
-  const measureW = isSystemView
+  const baseMeasureW = isSystemView
     ? Math.max(150, Math.floor((availableSvgWidth - measuresStartX - systemPadRight) / measuresPerSystem))
-    : 160;
+    : Math.max(145, Math.floor((layoutPreset.width - measuresStartX - systemPadRight) / measuresPerSystem));
 
-  const folioWidth = measuresStartX + measuresPerSystem * measureW + systemPadRight;
   const systemsCount = Math.max(1, Math.ceil(measures.length / measuresPerSystem));
-  const svgHeight = SYSTEM_TOP_FIRST + systemsCount * SYSTEM_HEIGHT + 22;
+
+  // Build per-system cumulative measure offsets respecting each measure's widthWeight
+  const systemLayouts = Array.from({ length: systemsCount }).map((_, sysIdx) => {
+    const startIdx = sysIdx * measuresPerSystem;
+    const slice = measures.slice(startIdx, startIdx + measuresPerSystem);
+    let cursorX = measuresStartX;
+    const boxes = slice.map((m) => {
+      const w = Math.round(baseMeasureW * (m.widthWeight || 1));
+      const box = { measure: m, startX: cursorX, width: w, endX: cursorX + w };
+      cursorX += w;
+      return box;
+    });
+    return {
+      sysIdx,
+      boxes,
+      totalEndX: cursorX,
+    };
+  });
+
+  const maxSystemEndX = Math.max(
+    measuresStartX + baseMeasureW,
+    ...systemLayouts.map((s) => s.totalEndX)
+  );
+  const folioWidth = maxSystemEndX + systemPadRight;
+  const svgHeight = SYSTEM_TOP_FIRST + systemsCount * SYSTEM_HEIGHT + 24;
   const scaledWidth = Math.round(folioWidth * zoom);
   const scaledHeight = Math.round(svgHeight * zoom);
 
@@ -131,47 +160,93 @@ export default function ProfessionalScoreCanvas({
     return top + (8 - step) * (LINE_GAP / 2) + LINE_GAP * 2;
   };
 
-  // Scale horizontal measure coordinate proportionally when measureW differs from 160
-  const scaleMeasureX = (rawX = 40) => {
+  const getMeasureBox = (measureIdx) => {
+    const sysIdx = Math.floor(measureIdx / measuresPerSystem);
+    const sys = systemLayouts[sysIdx];
+    const found = sys?.boxes.find((b) => b.measure.index === measureIdx);
+    if (found) return { sysIdx, ...found };
+    const colIdx = measureIdx % measuresPerSystem;
+    const startX = measuresStartX + colIdx * baseMeasureW;
+    return { sysIdx, startX, width: baseMeasureW, endX: startX + baseMeasureW };
+  };
+
+  const scaleMeasureX = (rawX = 40, width = 160) => {
     const clamped = Math.max(18, Math.min(144, rawX));
-    return Math.round((clamped / 160) * measureW);
+    return Math.round((clamped / 160) * width);
   };
 
   const getNotePosition = (note) => {
     const mIdx = Math.max(0, note.measure || 0);
-    const sysIdx = Math.floor(mIdx / measuresPerSystem);
-    const colIdx = mIdx % measuresPerSystem;
+    const { sysIdx, startX, width } = getMeasureBox(mIdx);
     const staffIdx = note.staff === 1 ? 1 : 0;
-    const x = measuresStartX + colIdx * measureW + Math.max(18, Math.min(measureW - 14, scaleMeasureX(note.x ?? 40)));
+    const x = startX + Math.max(18, Math.min(width - 14, scaleMeasureX(note.x ?? 40, width)));
     const y = getNoteY(sysIdx, staffIdx, note.step ?? 4);
-    return { x, y, sysIdx, colIdx, staffIdx };
+    return { x, y, sysIdx, staffIdx };
   };
 
+  // Map SVG pointer coordinates cleanly into (measureIndex, staffIndex, normX, step)
+  const resolvePointerHit = (e) => {
+    const svg = e.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    const ox = ((e.clientX - rect.left) * folioWidth) / rect.width;
+    const oy = ((e.clientY - rect.top) * svgHeight) / rect.height;
+    const sysIdx = Math.max(0, Math.min(systemsCount - 1, Math.floor((oy - 20) / SYSTEM_HEIGHT)));
+    const sys = systemLayouts[sysIdx];
+    if (!sys || sys.boxes.length === 0) return null;
+
+    const firstStaffTop = getSystemStaffTop(sysIdx, 0);
+    const braceBottom = getSystemStaffTop(sysIdx, 1) + STAFF_HEIGHT;
+    const withinVerticalStaff = oy >= firstStaffTop - 32 && oy <= braceBottom + 48;
+    const withinHorizMeasures = ox >= measuresStartX - 6 && ox <= sys.totalEndX + 10;
+    if (!withinVerticalStaff || !withinHorizMeasures) return null;
+
+    const localY = oy - (SYSTEM_TOP_FIRST + sysIdx * SYSTEM_HEIGHT);
+    const staffIdx = localY > SYSTEM_STAFF_GAP / 2 + 12 ? 1 : 0;
+
+    let hitBox = sys.boxes.find((b) => ox >= b.startX && ox <= b.endX);
+    if (!hitBox) {
+      hitBox = ox < measuresStartX ? sys.boxes[0] : sys.boxes[sys.boxes.length - 1];
+    }
+
+    const relPx = Math.max(12, Math.min(hitBox.width - 12, ox - hitBox.startX));
+    const normX = Math.max(18, Math.min(142, Math.round((relPx / hitBox.width) * 160)));
+    const staffTop = getSystemStaffTop(sysIdx, staffIdx);
+    const step = Math.max(-2, Math.min(16, Math.round(8 - (oy - staffTop - LINE_GAP * 2) / (LINE_GAP / 2))));
+    return {
+      measureIndex: hitBox.measure.index,
+      staffIndex: staffIdx,
+      normX,
+      step,
+    };
+  };
+
+  // Unified SVG Click Dispatcher (Select vs Input Note/Rest vs One-shot Placement)
   const handleSvgClick = (e) => {
     if (previewMode) return;
-    if (activeTool === 'note' || activeTool === 'rest') {
-      const svg = e.currentTarget;
-      const rect = svg.getBoundingClientRect();
-      const ox = ((e.clientX - rect.left) * folioWidth) / rect.width;
-      const oy = ((e.clientY - rect.top) * svgHeight) / rect.height;
-      const sysIdx = Math.max(0, Math.min(systemsCount - 1, Math.floor((oy - 20) / SYSTEM_HEIGHT)));
-      const localY = oy - (SYSTEM_TOP_FIRST + sysIdx * SYSTEM_HEIGHT);
-      const staffIdx = localY > SYSTEM_STAFF_GAP / 2 + 12 ? 1 : 0;
-      const colIdx = Math.max(0, Math.min(measuresPerSystem - 1, Math.floor((ox - measuresStartX) / measureW)));
-      const mIdx = Math.min(measures.length - 1, sysIdx * measuresPerSystem + colIdx);
-      const relPx = ox - measuresStartX - colIdx * measureW;
-      const normX = Math.max(18, Math.min(142, Math.round((relPx / measureW) * 160)));
-      const staffTop = getSystemStaffTop(sysIdx, staffIdx);
-      const step = Math.max(-2, Math.min(16, Math.round(8 - (oy - staffTop - LINE_GAP * 2) / (LINE_GAP / 2))));
-      onCanvasAddElement?.({
-        staff: staffIdx,
-        measure: mIdx,
-        x: normX,
-        step: activeTool === 'rest' ? 6 : step,
-        type: activeTool === 'rest' ? 'rest' : 'note',
-      });
+
+    if (pendingOneShotPlacement) {
+      const hit = resolvePointerHit(e);
+      if (hit) {
+        onCompleteOneShotPlacement?.(hit);
+      }
       return;
     }
+
+    if (editorMode === 'input') {
+      const hit = resolvePointerHit(e);
+      if (hit) {
+        onCanvasAddElement?.({
+          staff: hit.staffIndex,
+          measure: hit.measureIndex,
+          x: hit.normX,
+          step: inputType === 'rest' ? 6 : hit.step,
+          type: inputType,
+        });
+      }
+      return;
+    }
+
+    // Select mode fallback (blank background clears selection)
     onSelectEntity?.({ kind: 'none', ids: [] });
   };
 
@@ -180,6 +255,7 @@ export default function ProfessionalScoreCanvas({
       ref={containerRef}
       className={cn(isSystemView ? 'w-full' : 'mx-auto w-fit')}
       data-qa="editor-score-folio"
+      data-page-layout={layoutPreset.id}
     >
       <div
         className={cn(
@@ -191,11 +267,15 @@ export default function ProfessionalScoreCanvas({
         <div
           className={cn(
             'relative',
-            isSystemView ? 'px-2.5 pt-5 pb-4 sm:px-6 sm:pt-7 sm:pb-6' : 'px-6 pt-8 pb-6 sm:px-10',
+            isSystemView
+              ? 'px-2.5 pt-5 pb-4 sm:px-6 sm:pt-7 sm:pb-6'
+              : layoutPreset.orientation === 'Landscape'
+                ? 'px-8 pt-6 pb-5'
+                : 'px-6 pt-8 pb-6 sm:px-10',
             showMargins && !previewMode && 'border-b border-line-subtle/40'
           )}
         >
-          {/* Optional page margin guides (desktop / page view) */}
+          {/* Optional page margin guides (Page View) */}
           {showMargins && !previewMode && !isSystemView && (
             <div
               aria-hidden="true"
@@ -203,12 +283,24 @@ export default function ProfessionalScoreCanvas({
             />
           )}
 
+          {/* Active One-shot Placement Guide Banner */}
+          {pendingOneShotPlacement && !previewMode && (
+            <div
+              className="mb-3 rounded-control border border-brand bg-brand-soft px-3 py-2 type-detail font-medium text-brand-soft-foreground text-center"
+              data-qa="canvas-oneshot-banner"
+            >
+              Click a measure on the canvas to place &ldquo;{pendingOneShotPlacement.label}&rdquo; once (Esc to cancel)
+            </div>
+          )}
+
           {/* Score Title & Editorial Header (Click selects Score Inspector) */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (!previewMode) onSelectEntity?.({ kind: 'score', id: 'score-root' });
+              if (!previewMode && !pendingOneShotPlacement) {
+                onSelectEntity?.({ kind: 'score', id: 'score-root' });
+              }
             }}
             data-qa="canvas-score-header"
             className="block w-full rounded-control px-2 py-1 text-left transition-colors hover:bg-neutral-hover/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand md:text-center"
@@ -242,20 +334,22 @@ export default function ProfessionalScoreCanvas({
               onClick={handleSvgClick}
               className={cn(
                 'select-none overflow-visible',
-                activeTool === 'delete' ? 'cursor-crosshair' : activeTool === 'note' || activeTool === 'rest' ? 'cursor-cell' : 'cursor-default'
+                pendingOneShotPlacement
+                  ? 'cursor-crosshair'
+                  : editorMode === 'input'
+                    ? 'cursor-cell'
+                    : 'cursor-default'
               )}
               data-qa="professional-score-svg"
             >
-              {Array.from({ length: systemsCount }).map((_, sysIdx) => {
-                const startMeasureIdx = sysIdx * measuresPerSystem;
-                const systemMeasures = measures.slice(startMeasureIdx, startMeasureIdx + measuresPerSystem);
+              {systemLayouts.map(({ sysIdx, boxes, totalEndX }) => {
                 const firstStaffTop = getSystemStaffTop(sysIdx, 0);
                 const lastStaffTop = getSystemStaffTop(sysIdx, 1);
                 const braceBottom = lastStaffTop + STAFF_HEIGHT;
 
                 return (
                   <g key={`sys-${sysIdx}`} data-qa={`score-system-${sysIdx + 1}`}>
-                    {/* Fixed Piano label on System 1 (non-instrument single Grand Staff) */}
+                    {/* Fixed Piano label on System 1 */}
                     {sysIdx === 0 && (
                       <text
                         x={16}
@@ -293,9 +387,8 @@ export default function ProfessionalScoreCanvas({
                       strokeWidth={0.8}
                     />
 
-                    {/* Measure regions & measure-level annotations */}
-                    {systemMeasures.map((m, colIdx) => {
-                      const mx = measuresStartX + colIdx * measureW;
+                    {/* Measure regions & measure-level markings */}
+                    {boxes.map(({ measure: m, startX: mx, width: mWidth }) => {
                       const mHeight = braceBottom - firstStaffTop + 18;
                       const isMeasureSelected = selection.kind === 'measure' && selection.measureIndex === m.index;
                       const isPlaybackCurrent = isPlaying && playbackMeasure === m.number;
@@ -306,10 +399,12 @@ export default function ProfessionalScoreCanvas({
                         <g
                           key={`m-bg-${m.index}`}
                           onClick={(e) => {
-                            e.stopPropagation();
-                            if (!previewMode) {
-                              onSelectEntity?.({ kind: 'measure', measureIndex: m.index });
+                            if (previewMode || pendingOneShotPlacement || editorMode === 'input') {
+                              // Never block Input Mode or One-shot Placement! Let event bubble cleanly to SVG dispatcher
+                              return;
                             }
+                            e.stopPropagation();
+                            onSelectEntity?.({ kind: 'measure', measureIndex: m.index });
                           }}
                           onContextMenu={(e) => {
                             e.preventDefault();
@@ -324,13 +419,14 @@ export default function ProfessionalScoreCanvas({
                               });
                             }
                           }}
-                          className="cursor-pointer"
+                          className={pendingOneShotPlacement ? 'cursor-crosshair' : editorMode === 'input' ? 'cursor-cell' : 'cursor-pointer'}
                           data-qa={`canvas-measure-${m.number}`}
+                          data-measure-width={m.widthWeight || 1}
                         >
                           <rect
                             x={mx}
                             y={firstStaffTop - 9}
-                            width={measureW}
+                            width={mWidth}
                             height={mHeight}
                             rx={3}
                             fill={
@@ -367,13 +463,7 @@ export default function ProfessionalScoreCanvas({
                           )}
 
                           {/* Measure Number */}
-                          <text
-                            x={mx + 4}
-                            y={firstStaffTop - 16}
-                            fontSize="9.5"
-                            fontWeight="500"
-                            fill="hsl(var(--ink-tertiary))"
-                          >
+                          <text x={mx + 4} y={firstStaffTop - 16} fontSize="9.5" fontWeight="500" fill="hsl(var(--ink-tertiary))">
                             {m.number}
                           </text>
 
@@ -403,8 +493,8 @@ export default function ProfessionalScoreCanvas({
                             </g>
                           )}
 
-                          {/* Mid-score Tempo Expression */}
-                          {m.tempoMark && (
+                          {/* Mid-score Tempo Expression or System Text */}
+                          {(m.tempoMark || m.systemText) && (
                             <text
                               x={mx + (m.rehearsalMark ? 42 : 20)}
                               y={firstStaffTop - 26}
@@ -413,11 +503,11 @@ export default function ProfessionalScoreCanvas({
                               fontWeight="600"
                               fill="hsl(var(--ink-primary))"
                             >
-                              {m.tempoMark}
+                              {m.tempoMark || m.systemText}
                             </text>
                           )}
 
-                          {/* Ottava bracket / loco (8va/15ma above RH; 8vb/15mb below LH) */}
+                          {/* Ottava brackets (8va/15ma above RH; 8vb/15mb below LH) */}
                           {(m.ottava === '8va' || m.ottava === '15ma') && (
                             <g>
                               <text
@@ -431,7 +521,7 @@ export default function ProfessionalScoreCanvas({
                                 {m.ottava}
                               </text>
                               <path
-                                d={`M ${mx + 38} ${firstStaffTop - 17} H ${mx + measureW - 6} V ${firstStaffTop - 12}`}
+                                d={`M ${mx + 38} ${firstStaffTop - 17} H ${mx + mWidth - 6} V ${firstStaffTop - 12}`}
                                 fill="none"
                                 stroke="hsl(var(--ink-primary))"
                                 strokeWidth={1}
@@ -452,7 +542,7 @@ export default function ProfessionalScoreCanvas({
                                 {m.ottava}
                               </text>
                               <path
-                                d={`M ${mx + 38} ${braceBottom + 52} H ${mx + measureW - 6} V ${braceBottom + 47}`}
+                                d={`M ${mx + 38} ${braceBottom + 52} H ${mx + mWidth - 6} V ${braceBottom + 47}`}
                                 fill="none"
                                 stroke="hsl(var(--ink-primary))"
                                 strokeWidth={1}
@@ -473,7 +563,7 @@ export default function ProfessionalScoreCanvas({
                             </text>
                           )}
 
-                          {/* Chord Symbol (shifts right if R.H. / L.H. handHint shares header space) */}
+                          {/* Chord Symbol */}
                           {m.chordSymbol && !m.ottava && (
                             <text
                               x={mx + (m.handHint ? 48 : 22)}
@@ -486,11 +576,51 @@ export default function ProfessionalScoreCanvas({
                             </text>
                           )}
 
+                          {/* Hand Distribution Hint (R.H. / L.H.) */}
+                          {m.handHint && (
+                            <text
+                              x={mx + 22}
+                              y={m.handHint === 'L.H.' ? lastStaffTop - 8 : firstStaffTop - 11}
+                              fontSize="9"
+                              fontWeight="700"
+                              fill="hsl(var(--ink-secondary))"
+                            >
+                              {m.handHint}
+                            </text>
+                          )}
+
+                          {/* Expression / Staff Text between staves */}
+                          {(m.expressionText || m.staffText) && (
+                            <text
+                              x={mx + 56}
+                              y={firstStaffTop + STAFF_HEIGHT + 30}
+                              fontSize="9.5"
+                              fontStyle="italic"
+                              fill="hsl(var(--ink-secondary))"
+                            >
+                              {m.expressionText || m.staffText}
+                            </text>
+                          )}
+
+                          {/* Roman Numeral harmonic analysis below LH */}
+                          {m.romanNumeral && (
+                            <text
+                              x={mx + 44}
+                              y={braceBottom + 24}
+                              fontSize="10"
+                              fontWeight="600"
+                              fontFamily="serif"
+                              fill="hsl(var(--ink-secondary))"
+                            >
+                              {m.romanNumeral}
+                            </text>
+                          )}
+
                           {/* Volta bracket */}
                           {(m.repeat === 'volta-1' || m.repeat === 'volta-2') && (
                             <g>
                               <path
-                                d={`M ${mx + 2} ${firstStaffTop - 14} V ${firstStaffTop - 26} H ${mx + measureW - 2}`}
+                                d={`M ${mx + 2} ${firstStaffTop - 14} V ${firstStaffTop - 26} H ${mx + mWidth - 2}`}
                                 fill="none"
                                 stroke="hsl(var(--ink-primary))"
                                 strokeWidth={1.1}
@@ -501,24 +631,24 @@ export default function ProfessionalScoreCanvas({
                             </g>
                           )}
 
-                          {/* Navigation badges (Segno / Coda / Fine / D.C. / D.S.) */}
+                          {/* Repeat Navigation Badges */}
                           {(m.repeat === 'segno' || m.repeat === 'coda' || m.repeat === 'fine' || m.repeat === 'dc' || m.repeat === 'ds') && (
-                            <text x={mx + measureW - 10} y={firstStaffTop - 14} textAnchor="end" fontSize="10.5" fontWeight="700" fill="hsl(var(--ink-primary))">
+                            <text x={mx + mWidth - 10} y={firstStaffTop - 14} textAnchor="end" fontSize="10.5" fontWeight="700" fill="hsl(var(--ink-primary))">
                               {m.repeat === 'segno' ? '𝄋' : m.repeat === 'coda' ? '𝄌' : m.repeat.toUpperCase()}
                             </text>
                           )}
 
-                          {/* Dynamic or Hairpin cleanly centered between RH & LH staves */}
+                          {/* Dynamic or Hairpin between RH & LH staves */}
                           {m.hairpin === 'cresc' ? (
                             <path
-                              d={`M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 2} M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10}`}
+                              d={`M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} L ${mx + mWidth - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 2} M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} L ${mx + mWidth - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10}`}
                               fill="none"
                               stroke="hsl(var(--ink-primary))"
                               strokeWidth={1.1}
                             />
                           ) : m.hairpin === 'dim' ? (
                             <path
-                              d={`M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 2} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6}`}
+                              d={`M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 2} L ${mx + mWidth - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10} L ${mx + mWidth - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6}`}
                               fill="none"
                               stroke="hsl(var(--ink-primary))"
                               strokeWidth={1.1}
@@ -537,20 +667,7 @@ export default function ProfessionalScoreCanvas({
                             </text>
                           ) : null}
 
-                          {/* Hand Distribution Hint (R.H. above RH staff; L.H. just above LH staff) */}
-                          {m.handHint && (
-                            <text
-                              x={mx + 22}
-                              y={m.handHint === 'L.H.' ? lastStaffTop - 8 : firstStaffTop - 11}
-                              fontSize="9"
-                              fontWeight="700"
-                              fill="hsl(var(--ink-secondary))"
-                            >
-                              {m.handHint}
-                            </text>
-                          )}
-
-                          {/* Sustain Pedal & Una Corda cleanly below LH ledger lines/stems */}
+                          {/* Sustain Pedal & Una Corda below LH */}
                           {m.pedal === 'ped-start' && (
                             <text
                               x={mx + 8}
@@ -566,7 +683,7 @@ export default function ProfessionalScoreCanvas({
                           )}
                           {m.pedal === 'ped-stop' && (
                             <text
-                              x={mx + measureW - 16}
+                              x={mx + mWidth - 16}
                               y={braceBottom + 49}
                               fontSize="15"
                               fontWeight="700"
@@ -604,17 +721,17 @@ export default function ProfessionalScoreCanvas({
 
                       return (
                         <g key={`sys-${sysIdx}-staff-${staff.id}`}>
-                          {/* Staff selection halo */}
                           {isStaffSelected && !previewMode && (
                             <rect
                               x={STAFF_LEFT}
                               y={stTop - 4}
-                              width={measuresStartX - STAFF_LEFT + systemMeasures.length * measureW}
+                              width={totalEndX - STAFF_LEFT}
                               height={STAFF_HEIGHT + 8}
                               rx={3}
                               fill="hsl(var(--brand) / 0.08)"
                               stroke="hsl(var(--brand))"
                               strokeWidth={1}
+                              className="pointer-events-none"
                             />
                           )}
 
@@ -623,19 +740,38 @@ export default function ProfessionalScoreCanvas({
                             <line
                               key={`line-${li}`}
                               x1={STAFF_LEFT}
-                              x2={measuresStartX + systemMeasures.length * measureW}
+                              x2={totalEndX}
                               y1={stTop + li * LINE_GAP}
                               y2={stTop + li * LINE_GAP}
                               stroke="hsl(var(--line-control) / 0.65)"
                               strokeWidth={0.95}
+                              className="pointer-events-none"
                             />
                           ))}
 
-                          {/* Clickable Clef & Staff header zone -> Staff Inspector (>=40px tall hit target) */}
+                          {/* Clickable Clef & Staff header zone -> Staff Inspector (and Right-Click Staff Menu) */}
                           <g
                             onClick={(e) => {
                               e.stopPropagation();
-                              if (!previewMode) onSelectEntity?.({ kind: 'staff', staffId: staff.id, staffIndex: staff.index });
+                              if (!previewMode && !pendingOneShotPlacement) {
+                                onSelectEntity?.({ kind: 'staff', staffId: staff.id, staffIndex: staff.index });
+                              }
+                            }}
+                            onContextMenu={(e) => {
+                              e.preventDefault();
+                              e.stopPropagation();
+                              if (!previewMode) {
+                                onSelectEntity?.({ kind: 'staff', staffId: staff.id, staffIndex: staff.index });
+                                onContextEntity?.({
+                                  kind: 'staff',
+                                  staffId: staff.id,
+                                  staffIndex: staff.index,
+                                  staffName: staff.name,
+                                  clef: staff.clef,
+                                  x: e.clientX,
+                                  y: e.clientY,
+                                });
+                              }
                             }}
                             className="cursor-pointer"
                             data-qa={`canvas-staff-${staff.index}`}
@@ -658,8 +794,8 @@ export default function ProfessionalScoreCanvas({
                             </text>
                           </g>
 
-                          {/* Key signature indicators (up to 5♯ / 5♭) */}
-                          {absKeys > 0 && Array.from({ length: Math.min(5, absKeys) }).map((_, ki) => {
+                          {/* Full 0–7 Sharps / Flats Key Signature */}
+                          {absKeys > 0 && Array.from({ length: absKeys }).map((_, ki) => {
                             const accStep = keySteps[ki] ?? 8;
                             const accY = getNoteY(sysIdx, sIdx, accStep) + 4;
                             return (
@@ -669,6 +805,8 @@ export default function ProfessionalScoreCanvas({
                                 y={accY}
                                 fontSize="11.5"
                                 fill="hsl(var(--ink-primary))"
+                                className="pointer-events-none"
+                                data-qa={`canvas-keysig-${sysIdx}-${sIdx}-${ki}`}
                               >
                                 {keyAccidentalsCount > 0 ? '♯' : '♭'}
                               </text>
@@ -681,7 +819,7 @@ export default function ProfessionalScoreCanvas({
                             const [initNum, initDen] = initMeter.includes('/') ? initMeter.split('/') : [initMeter, ''];
                             const tx = STAFF_LEFT + 32 + absKeys * 6.5;
                             return (
-                              <g>
+                              <g className="pointer-events-none">
                                 <text x={tx} y={stTop + 16} fontSize="14.5" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                   {initNum}
                                 </text>
@@ -694,35 +832,27 @@ export default function ProfessionalScoreCanvas({
                             );
                           })()}
 
-                          {/* Mid-score overrides + Barlines per measure */}
-                          {systemMeasures.map((m, colIdx) => {
-                            const mEndX = measuresStartX + (colIdx + 1) * measureW;
-                            const mStartX = measuresStartX + colIdx * measureW;
+                          {/* Mid-score Key/Time overrides & Barlines per measure */}
+                          {boxes.map(({ measure: m, startX: mStartX, endX: mEndX }) => {
                             const showMidMeter = Boolean(m.timeSignature && m.index > 0);
                             const meterText = m.timeSignature || '';
                             const [num, den] = meterText.includes('/') ? meterText.split('/') : [meterText, ''];
                             const midKeyCount = m.keySignature && m.index > 0 ? getKeySignatureAccidentals(m.keySignature) : 0;
 
                             return (
-                              <g key={`bar-${m.index}-${staff.id}`}>
+                              <g key={`bar-${m.index}-${staff.id}`} className="pointer-events-none">
                                 {midKeyCount !== 0 && (
-                                  <text
-                                    x={mStartX + 4}
-                                    y={stTop + 18}
-                                    fontSize="11"
-                                    fontWeight="600"
-                                    fill="hsl(var(--ink-primary))"
-                                  >
+                                  <text x={mStartX + 4} y={stTop + 18} fontSize="11" fontWeight="600" fill="hsl(var(--ink-primary))">
                                     {midKeyCount > 0 ? `${midKeyCount}♯` : `${Math.abs(midKeyCount)}♭`}
                                   </text>
                                 )}
                                 {showMidMeter && (
                                   <g>
-                                    <text x={mStartX + (midKeyCount ? 20 : 6)} y={stTop + 16} fontSize="14" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
+                                    <text x={mStartX + (midKeyCount ? 22 : 6)} y={stTop + 16} fontSize="14" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                       {num}
                                     </text>
                                     {den && (
-                                      <text x={mStartX + (midKeyCount ? 20 : 6)} y={stTop + 32} fontSize="14" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
+                                      <text x={mStartX + (midKeyCount ? 22 : 6)} y={stTop + 32} fontSize="14" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                         {den}
                                       </text>
                                     )}
@@ -794,6 +924,7 @@ export default function ProfessionalScoreCanvas({
                     fill="none"
                     stroke="hsl(var(--ink-primary))"
                     strokeWidth={n.slurTo ? 1.25 : 1.1}
+                    className="pointer-events-none"
                   />
                 );
               })}
@@ -813,13 +944,13 @@ export default function ProfessionalScoreCanvas({
                 if (!endNote) return null;
                 const p2 = getNotePosition(endNote);
                 if (p1.sysIdx !== p2.sysIdx) return null;
-                const stemUp = n.stem ? n.stem === 'up' : n.step < 8;
+                const stemUp = n.stem && n.stem !== 'auto' ? n.stem === 'up' : (n.voice && n.voice > 1 ? n.voice % 2 === 1 : n.step < 8);
                 const x1 = p1.x + (stemUp ? 4.3 : -4.3);
                 const x2 = p2.x + (stemUp ? 4.3 : -4.3);
                 const y1 = p1.y + (stemUp ? -24 : 24);
                 const y2 = p2.y + (stemUp ? -24 : 24);
                 return (
-                  <g key={`beam-${n.id}`}>
+                  <g key={`beam-${n.id}`} className="pointer-events-none">
                     <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="hsl(var(--ink-primary))" strokeWidth={2.8} strokeLinecap="round" />
                     {n.duration === '16' && (
                       <line x1={x1} y1={y1 + (stemUp ? 4.2 : -4.2)} x2={x2} y2={y2 + (stemUp ? 4.2 : -4.2)} stroke="hsl(var(--ink-primary))" strokeWidth={2.2} strokeLinecap="round" />
@@ -828,7 +959,7 @@ export default function ProfessionalScoreCanvas({
                 );
               })}
 
-              {/* Individual Notes & Rests (with Ledger Lines & >=40px Touch Hit Areas) */}
+              {/* Individual Notes & Rests */}
               {notes.map((n) => {
                 if (n.measure >= measures.length) return null;
                 const { x, y, sysIdx, staffIdx } = getNotePosition(n);
@@ -837,15 +968,24 @@ export default function ProfessionalScoreCanvas({
                 const isWhole = n.duration === '1';
                 const isHollow = DURATION_HOLLOW.has(n.duration);
                 const flagsCount = n.beam ? 0 : DURATION_FLAGS[n.duration] || 0;
-                const stemUp = n.stem ? n.stem === 'up' : n.step < 8;
+                const effectiveVoice = n.voice || activeVoiceByStaff[staffIdx] || 1;
+                const stemUp =
+                  n.stem && n.stem !== 'auto'
+                    ? n.stem === 'up'
+                    : effectiveVoice === 2 || effectiveVoice === 4
+                      ? false
+                      : effectiveVoice === 3
+                        ? true
+                        : n.step < 8;
                 const voiceColor =
                   isSel
                     ? 'hsl(var(--brand))'
-                    : highlightVoices && (n.voice || activeVoice) > 1
-                      ? 'hsl(var(--success))'
+                    : highlightVoices && effectiveVoice > 1
+                      ? effectiveVoice === 2
+                        ? 'hsl(var(--success))'
+                        : 'hsl(var(--brand))'
                       : 'hsl(var(--ink-primary))';
 
-                // Ledger lines when outside the 5 staff lines (step 4..12)
                 const ledgerSteps = [];
                 if (!isRest) {
                   if (n.step <= 2) {
@@ -859,10 +999,11 @@ export default function ProfessionalScoreCanvas({
                   <g
                     key={n.id}
                     onClick={(e) => {
+                      if (previewMode || pendingOneShotPlacement) return;
                       e.stopPropagation();
-                      if (previewMode) return;
-                      if (activeTool === 'delete') {
-                        onDeleteNote?.(n.id);
+                      if (editorMode === 'input') {
+                        // In Input mode: clicking an existing note/rest ONLY updates input cursor/context without modifying or deleting it
+                        onSetInputContext?.(n);
                         return;
                       }
                       onSelectEntity?.(
@@ -878,14 +1019,15 @@ export default function ProfessionalScoreCanvas({
                       onContextEntity?.({
                         kind: isRest ? 'rest' : 'note',
                         id: n.id,
+                        item: n,
                         x: e.clientX,
                         y: e.clientY,
                       });
                     }}
-                    className="cursor-pointer"
+                    className={pendingOneShotPlacement ? 'cursor-crosshair' : 'cursor-pointer'}
                     data-qa={`canvas-element-${n.id}`}
+                    data-voice={effectiveVoice}
                   >
-                    {/* Selection bounding ring */}
                     {isSel && (
                       <rect
                         x={x - 11}
@@ -899,22 +1041,13 @@ export default function ProfessionalScoreCanvas({
                       />
                     )}
 
-                    {/* Larger invisible touch-friendly hit area (>=34x48px) */}
+                    {/* Larger touch-friendly hit area */}
                     <rect x={x - 17} y={y - 24} width={34} height={48} fill="transparent" />
 
-                    {/* Ledger Lines */}
                     {ledgerSteps.map((ls) => {
                       const ly = getNoteY(sysIdx, staffIdx, ls);
                       return (
-                        <line
-                          key={`ledger-${ls}`}
-                          x1={x - 8}
-                          x2={x + 8}
-                          y1={ly}
-                          y2={ly}
-                          stroke="hsl(var(--ink-primary))"
-                          strokeWidth={1.05}
-                        />
+                        <line key={`ledger-${ls}`} x1={x - 8} x2={x + 8} y1={ly} y2={ly} stroke="hsl(var(--ink-primary))" strokeWidth={1.05} />
                       );
                     })}
 
@@ -1008,7 +1141,6 @@ export default function ProfessionalScoreCanvas({
                         {n.ornament === 'mordent' && <path d={`M ${x - 5} ${y - 12} L ${x - 2} ${y - 15} L ${x + 1} ${y - 12} L ${x + 4} ${y - 15} L ${x + 6} ${y - 12}`} fill="none" stroke={voiceColor} strokeWidth={1.1} />}
                         {n.ornament === 'turn' && <text x={x} y={y - 13} textAnchor="middle" fontSize="11" fill={voiceColor}>∽</text>}
 
-                        {/* Fingering (plain or parenthesized) */}
                         {n.finger && n.finger !== '—' && (
                           <text x={x} y={y + (stemUp ? -28 : 34)} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="hsl(var(--ink-tertiary))">
                             {n.fingerParenthesized ? `(${n.finger})` : n.finger}
@@ -1038,7 +1170,7 @@ export default function ProfessionalScoreCanvas({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line-subtle/50 type-detail text-ink-tertiary">
             <span>{metadata.copyright}</span>
             <span>
-              {measures.length} measures · Piano · {metadata.initialTime} · {metadata.initialKey}
+              {measures.length} measures · Piano · {metadata.initialTime} · {metadata.initialKey} · {layoutPreset.label}
             </span>
           </div>
         </div>

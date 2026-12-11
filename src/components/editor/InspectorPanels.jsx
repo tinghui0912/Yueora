@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import {
   NOTE_DURATIONS,
   REST_DURATIONS,
@@ -11,11 +11,13 @@ import {
   ARTICULATION_TOOLS,
   ORNAMENT_TOOLS,
   PIANO_TECHNIQUE_TOOLS,
+  PAGE_LAYOUT_PRESETS,
   VOICE_OPTIONS,
 } from '@/lib/editorConfig';
 import { stepToPitchName } from '@/lib/editorScoreMock';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -64,7 +66,13 @@ export function InspectorSwitchRow({ label, checked, onCheckedChange, qa = undef
   );
 }
 
-export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
+export function NoteInspectorPanel({
+  note,
+  onChange,
+  onMoveToVoice,
+  onConvertToRest = undefined,
+  onDelete = undefined,
+}) {
   const pitch = stepToPitchName(note.step);
   const durationLabel = NOTE_DURATIONS.find((d) => d.id === note.duration)?.label || 'Quarter Note';
   const handLabel = note.staff === 1 ? 'LH (Left Hand)' : 'RH (Right Hand)';
@@ -149,10 +157,10 @@ export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <InspectorField label="Voice">
+        <InspectorField label="Voice Layer (Move)">
           <Select
             value={String(note.voice ?? 1)}
-            onValueChange={(v) => onChange({ ...note, voice: Number(v) })}
+            onValueChange={(v) => onMoveToVoice?.(Number(v))}
           >
             <SelectTrigger className="w-full type-body-small" data-qa="inspector-note-voice"><SelectValue /></SelectTrigger>
             <SelectContent>
@@ -251,16 +259,23 @@ export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
         />
       </InspectorField>
 
-      {onDelete && (
-        <Button intent="danger" size="xs" className="w-full" onClick={() => onDelete(note.id)}>
-          Delete note
-        </Button>
-      )}
+      <div className="grid grid-cols-2 gap-2 pt-1">
+        {onConvertToRest && (
+          <Button intent="secondary" size="xs" onClick={onConvertToRest} data-qa="inspector-convert-to-rest">
+            Convert to Rest
+          </Button>
+        )}
+        {onDelete && (
+          <Button intent="danger" size="xs" onClick={() => onDelete(note.id)} data-qa="inspector-delete-note">
+            Delete note
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
 
-export function RestInspectorPanel({ rest, onChange, onDelete = undefined }) {
+export function RestInspectorPanel({ rest, onChange, onMoveToVoice, onDelete = undefined }) {
   const durationLabel = REST_DURATIONS.find((d) => d.id === rest.duration)?.label || 'Quarter Rest';
   const handLabel = rest.staff === 1 ? 'LH (Left Hand)' : 'RH (Right Hand)';
 
@@ -269,13 +284,13 @@ export function RestInspectorPanel({ rest, onChange, onDelete = undefined }) {
       <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
         <p className="type-body-small font-semibold text-ink-primary">{durationLabel}</p>
         <p className="type-detail text-ink-secondary mt-0.5">
-          {handLabel} · Measure {(rest.measure ?? 0) + 1} · Offset x={rest.x ?? 40}
+          {handLabel} · Measure {(rest.measure ?? 0) + 1} · Voice {rest.voice ?? 1}
         </p>
       </div>
 
       <InspectorField label="Rest Duration">
         <Select value={rest.duration} onValueChange={(v) => onChange({ ...rest, duration: v })}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full type-body-small" data-qa="inspector-rest-duration"><SelectValue /></SelectTrigger>
           <SelectContent>
             {REST_DURATIONS.map((d) => <SelectItem key={d.id} value={d.id}>{d.label}</SelectItem>)}
           </SelectContent>
@@ -288,9 +303,9 @@ export function RestInspectorPanel({ rest, onChange, onDelete = undefined }) {
         onCheckedChange={(v) => onChange({ ...rest, dotted: v || undefined })}
       />
 
-      <InspectorField label="Voice">
-        <Select value={String(rest.voice ?? 1)} onValueChange={(v) => onChange({ ...rest, voice: Number(v) })}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+      <InspectorField label="Voice Layer (Move)">
+        <Select value={String(rest.voice ?? 1)} onValueChange={(v) => onMoveToVoice?.(Number(v))}>
+          <SelectTrigger className="w-full type-body-small" data-qa="inspector-rest-voice"><SelectValue /></SelectTrigger>
           <SelectContent>
             {VOICE_OPTIONS.map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.label}</SelectItem>)}
           </SelectContent>
@@ -298,7 +313,7 @@ export function RestInspectorPanel({ rest, onChange, onDelete = undefined }) {
       </InspectorField>
 
       {onDelete && (
-        <Button intent="danger" size="xs" className="w-full" onClick={() => onDelete(rest.id)}>
+        <Button intent="danger" size="xs" className="w-full" onClick={() => onDelete(rest.id)} data-qa="inspector-delete-rest">
           Delete rest
         </Button>
       )}
@@ -306,7 +321,12 @@ export function RestInspectorPanel({ rest, onChange, onDelete = undefined }) {
   );
 }
 
-export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureAction }) {
+export function MeasureInspectorPanel({
+  measure,
+  onChangeMeasure,
+  onOpenCustomKey,
+  onOpenCustomTime,
+}) {
   return (
     <div className="space-y-3" data-qa="inspector-measure">
       <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
@@ -320,14 +340,18 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
         <InspectorField label="Time Signature">
           <Select
             value={measure.timeSignature || 'inherit'}
-            onValueChange={(v) => onChangeMeasure(measure.index, { timeSignature: v === 'inherit' ? null : v })}
+            onValueChange={(v) => {
+              if (v === 'custom') onOpenCustomTime?.();
+              else onChangeMeasure(measure.index, { timeSignature: v === 'inherit' ? null : v });
+            }}
           >
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-measure-time"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="inherit">Inherit</SelectItem>
               {TIME_SIGNATURE_TOOLS.filter((t) => t.id !== 'custom-time').map((t) => (
                 <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
               ))}
+              <SelectItem value="custom">Custom Meter...</SelectItem>
             </SelectContent>
           </Select>
         </InspectorField>
@@ -335,14 +359,18 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
         <InspectorField label="Key Change">
           <Select
             value={measure.keySignature || 'inherit'}
-            onValueChange={(v) => onChangeMeasure(measure.index, { keySignature: v === 'inherit' ? null : v })}
+            onValueChange={(v) => {
+              if (v === 'custom') onOpenCustomKey?.();
+              else onChangeMeasure(measure.index, { keySignature: v === 'inherit' ? null : v });
+            }}
           >
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-measure-key"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="inherit">Inherit</SelectItem>
               {STANDARD_KEYS.map((k) => (
                 <SelectItem key={k.id} value={k.id}>{k.id}</SelectItem>
               ))}
+              <SelectItem value="custom">Custom Key...</SelectItem>
             </SelectContent>
           </Select>
         </InspectorField>
@@ -434,7 +462,7 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
             value={String(measure.widthWeight || 1)}
             onValueChange={(v) => onChangeMeasure(measure.index, { widthWeight: Number(v) })}
           >
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-measure-width"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="0.85">Compact (85%)</SelectItem>
               <SelectItem value="1">Standard (100%)</SelectItem>
@@ -452,7 +480,7 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
             onChange={(e) => onChangeMeasure(measure.index, { tempoMark: e.target.value || null })}
           />
         </InspectorField>
-        <InspectorField label="Rehearsal / Chord">
+        <InspectorField label="Chord Symbol">
           <Input
             value={measure.chordSymbol || ''}
             placeholder="e.g. Am7"
@@ -461,19 +489,21 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
         </InspectorField>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 pt-1">
-        <Button intent="secondary" size="xs" onClick={() => onMeasureAction('add-before')} data-qa="inspector-add-before">
-          Insert Before
-        </Button>
-        <Button intent="secondary" size="xs" onClick={() => onMeasureAction('add-after')} data-qa="inspector-add-after">
-          Insert After
-        </Button>
-        <Button intent="secondary" size="xs" onClick={() => onMeasureAction('duplicate')} data-qa="inspector-duplicate-measure">
-          Duplicate
-        </Button>
-        <Button intent="danger" size="xs" onClick={() => onMeasureAction('delete')} data-qa="inspector-delete-measure">
-          Delete
-        </Button>
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Rehearsal Mark">
+          <Input
+            value={measure.rehearsalMark || ''}
+            placeholder="e.g. A, B"
+            onChange={(e) => onChangeMeasure(measure.index, { rehearsalMark: e.target.value || null })}
+          />
+        </InspectorField>
+        <InspectorField label="Expression Text">
+          <Input
+            value={measure.expressionText || ''}
+            placeholder="e.g. espressivo"
+            onChange={(e) => onChangeMeasure(measure.index, { expressionText: e.target.value || null })}
+          />
+        </InspectorField>
       </div>
     </div>
   );
@@ -506,74 +536,223 @@ export function StaffInspectorPanel({ staff, onChangeStaff }) {
       <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2">
         <p className="type-label font-medium text-ink-secondary">Voice Configuration</p>
         <p className="mt-0.5 type-detail text-ink-tertiary">
-          Active voices: {(staff.voices || [1, 2, 3, 4]).join(', ')}
+          Supported voices: {(staff.voices || [1, 2, 3, 4]).join(', ')}
         </p>
       </div>
     </div>
   );
 }
 
-export function ScoreInspectorPanel({ metadata, onChangeMetadata, onOpenScoreInfo }) {
+export function ScoreInspectorPanel({
+  metadata,
+  focusTempoSignal = 0,
+  onChangeMetadata,
+  onOpenCustomKey,
+  onOpenCustomTime,
+}) {
+  const tempoRef = useRef(null);
+
+  useEffect(() => {
+    if (focusTempoSignal > 0 && tempoRef.current) {
+      tempoRef.current.focus();
+      tempoRef.current.select?.();
+    }
+  }, [focusTempoSignal]);
+
+  const activePreset = PAGE_LAYOUT_PRESETS.find((p) => p.id === metadata.pageLayout) || PAGE_LAYOUT_PRESETS[0];
+
+  const handleSizeOrOrientChange = (nextSize, nextOrient) => {
+    const combined = `${nextSize} ${nextOrient}`;
+    onChangeMetadata({
+      pageSize: nextSize,
+      pageOrientation: nextOrient,
+      pageLayout: combined,
+    });
+  };
+
   return (
-    <div className="space-y-3" data-qa="inspector-score">
+    <div className="space-y-4" data-qa="inspector-score">
       <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
         <p className="type-body-small font-semibold text-ink-primary truncate">{metadata.title}</p>
         <p className="type-detail text-ink-secondary mt-0.5">{metadata.composer}</p>
       </div>
 
-      <InspectorField label="Title">
-        <Input value={metadata.title} onChange={(e) => onChangeMetadata({ title: e.target.value })} />
-      </InspectorField>
-      <InspectorField label="Subtitle">
-        <Input value={metadata.subtitle} onChange={(e) => onChangeMetadata({ subtitle: e.target.value })} />
-      </InspectorField>
-      <InspectorField label="Composer">
-        <Input value={metadata.composer} onChange={(e) => onChangeMetadata({ composer: e.target.value })} />
-      </InspectorField>
-      <InspectorField label="Lyricist">
-        <Input value={metadata.lyricist} onChange={(e) => onChangeMetadata({ lyricist: e.target.value })} />
-      </InspectorField>
-      <InspectorField label="Initial Tempo (BPM)">
-        <Input
-          type="number"
-          value={metadata.initialTempo}
-          onChange={(e) => onChangeMetadata({ initialTempo: Number(e.target.value) || 72 })}
-        />
-      </InspectorField>
-      <InspectorField label="Initial Key Signature">
-        <Select value={metadata.initialKey} onValueChange={(v) => onChangeMetadata({ initialKey: v })}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {STANDARD_KEYS.map((k) => (
-              <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </InspectorField>
-      <InspectorField label="Initial Time Signature">
-        <Select value={metadata.initialTime} onValueChange={(v) => onChangeMetadata({ initialTime: v })}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {TIME_SIGNATURE_TOOLS.filter((t) => t.id !== 'custom-time').map((t) => (
-              <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </InspectorField>
-      <InspectorField label="Page Layout">
-        <Select value={metadata.pageLayout} onValueChange={(v) => onChangeMetadata({ pageLayout: v })}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="A4 Portrait">A4 Portrait</SelectItem>
-            <SelectItem value="Letter Portrait">Letter Portrait</SelectItem>
-            <SelectItem value="A4 Landscape">A4 Landscape</SelectItem>
-          </SelectContent>
-        </Select>
-      </InspectorField>
+      {/* 1. Score Identity */}
+      <div className="space-y-2.5">
+        <p className="type-caption text-ink-tertiary">Score Identity</p>
+        <InspectorField label="Title">
+          <Input
+            value={metadata.title || ''}
+            onChange={(e) => onChangeMetadata({ title: e.target.value })}
+            data-qa="inspector-score-title-input"
+          />
+        </InspectorField>
+        <InspectorField label="Subtitle">
+          <Input
+            value={metadata.subtitle || ''}
+            onChange={(e) => onChangeMetadata({ subtitle: e.target.value })}
+            data-qa="inspector-score-subtitle-input"
+          />
+        </InspectorField>
+        <InspectorField label="Description">
+          <Textarea
+            rows={2}
+            value={metadata.description || ''}
+            onChange={(e) => onChangeMetadata({ description: e.target.value })}
+            data-qa="inspector-score-description-input"
+          />
+        </InspectorField>
+      </div>
 
-      <Button intent="secondary" size="xs" className="w-full" onClick={onOpenScoreInfo}>
-        Open Full Score Information
-      </Button>
+      {/* 2. Credits */}
+      <div className="space-y-2.5 border-t border-line-subtle pt-3">
+        <p className="type-caption text-ink-tertiary">Credits</p>
+        <InspectorField label="Composer">
+          <Input
+            value={metadata.composer || ''}
+            onChange={(e) => onChangeMetadata({ composer: e.target.value })}
+            data-qa="inspector-score-composer-input"
+          />
+        </InspectorField>
+        <div className="grid grid-cols-2 gap-2">
+          <InspectorField label="Lyricist">
+            <Input
+              value={metadata.lyricist || ''}
+              onChange={(e) => onChangeMetadata({ lyricist: e.target.value })}
+            />
+          </InspectorField>
+          <InspectorField label="Arranger">
+            <Input
+              value={metadata.arranger || ''}
+              onChange={(e) => onChangeMetadata({ arranger: e.target.value })}
+              data-qa="inspector-score-arranger-input"
+            />
+          </InspectorField>
+        </div>
+        <InspectorField label="Copyright">
+          <Input
+            value={metadata.copyright || ''}
+            onChange={(e) => onChangeMetadata({ copyright: e.target.value })}
+            data-qa="inspector-score-copyright-input"
+          />
+        </InspectorField>
+      </div>
+
+      {/* 3. Playback */}
+      <div className="space-y-2.5 border-t border-line-subtle pt-3">
+        <p className="type-caption text-ink-tertiary">Playback</p>
+        <div className="grid grid-cols-2 gap-2">
+          <InspectorField label="Initial Tempo (BPM)">
+            <Input
+              ref={tempoRef}
+              type="number"
+              min={24}
+              max={260}
+              value={metadata.initialTempo}
+              onChange={(e) => onChangeMetadata({ initialTempo: Number(e.target.value) || 72 })}
+              data-qa="inspector-score-tempo"
+            />
+          </InspectorField>
+          <InspectorField label="Tempo Expression">
+            <Input
+              value={metadata.tempoText || ''}
+              onChange={(e) => onChangeMetadata({ tempoText: e.target.value })}
+            />
+          </InspectorField>
+        </div>
+      </div>
+
+      {/* 4. Notation Defaults */}
+      <div className="space-y-2.5 border-t border-line-subtle pt-3">
+        <p className="type-caption text-ink-tertiary">Notation Defaults</p>
+        <InspectorField label="Initial Key Signature">
+          <Select
+            value={metadata.initialKey}
+            onValueChange={(v) => {
+              if (v === 'custom') onOpenCustomKey?.();
+              else onChangeMetadata({ initialKey: v });
+            }}
+          >
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-score-key"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {STANDARD_KEYS.map((k) => (
+                <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>
+              ))}
+              <SelectItem value="custom">Custom Key Signature...</SelectItem>
+            </SelectContent>
+          </Select>
+        </InspectorField>
+        <InspectorField label="Initial Time Signature">
+          <Select
+            value={metadata.initialTime}
+            onValueChange={(v) => {
+              if (v === 'custom') onOpenCustomTime?.();
+              else onChangeMetadata({ initialTime: v });
+            }}
+          >
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-score-time"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {TIME_SIGNATURE_TOOLS.filter((t) => t.id !== 'custom-time').map((t) => (
+                <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
+              ))}
+              <SelectItem value="custom">Custom Time Signature...</SelectItem>
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      </div>
+
+      {/* 5. Page Layout Settings */}
+      <div className="space-y-2.5 border-t border-line-subtle pt-3">
+        <p className="type-caption text-ink-tertiary">Page Settings</p>
+        <InspectorField label="Page Layout Preset">
+          <Select
+            value={activePreset.id}
+            onValueChange={(v) => {
+              const found = PAGE_LAYOUT_PRESETS.find((p) => p.id === v);
+              if (found) {
+                onChangeMetadata({
+                  pageLayout: found.id,
+                  pageSize: found.size,
+                  pageOrientation: found.orientation,
+                });
+              }
+            }}
+          >
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-score-page-layout"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {PAGE_LAYOUT_PRESETS.map((p) => (
+                <SelectItem key={p.id} value={p.id}>{p.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+        <div className="grid grid-cols-2 gap-2">
+          <InspectorField label="Page Size">
+            <Select
+              value={metadata.pageSize || activePreset.size}
+              onValueChange={(v) => handleSizeOrOrientChange(v, metadata.pageOrientation || activePreset.orientation)}
+            >
+              <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="A4">A4</SelectItem>
+                <SelectItem value="Letter">Letter</SelectItem>
+              </SelectContent>
+            </Select>
+          </InspectorField>
+          <InspectorField label="Orientation">
+            <Select
+              value={metadata.pageOrientation || activePreset.orientation}
+              onValueChange={(v) => handleSizeOrOrientChange(metadata.pageSize || activePreset.size, v)}
+            >
+              <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="Portrait">Portrait</SelectItem>
+                <SelectItem value="Landscape">Landscape</SelectItem>
+              </SelectContent>
+            </Select>
+          </InspectorField>
+        </div>
+      </div>
     </div>
   );
 }
@@ -581,11 +760,16 @@ export function ScoreInspectorPanel({ metadata, onChangeMetadata, onOpenScoreInf
 export function MultiSelectionInspectorPanel({
   selectedItems = [],
   onChangeDuration,
-  onChangeVoice,
+  onMoveToVoice,
   onChangeArticulation,
   onCopy,
   onDeleteSelected,
 }) {
+  const hasNotes = selectedItems.some((n) => n.type !== 'rest');
+  const hasRests = selectedItems.some((n) => n.type === 'rest');
+  const allNotes = hasNotes && !hasRests;
+  const allRests = hasRests && !hasNotes;
+
   const durations = Array.from(new Set(selectedItems.map((n) => n.duration)));
   const voices = Array.from(new Set(selectedItems.map((n) => String(n.voice ?? 1))));
   const articulations = Array.from(new Set(selectedItems.map((n) => n.articulation || 'none')));
@@ -593,12 +777,13 @@ export function MultiSelectionInspectorPanel({
   const commonDuration = durations.length === 1 ? durations[0] : 'mixed';
   const commonVoice = voices.length === 1 ? voices[0] : 'mixed';
   const commonArt = articulations.length === 1 ? articulations[0] : 'mixed';
+  const durationOptions = allRests ? REST_DURATIONS : NOTE_DURATIONS;
 
   return (
     <div className="space-y-3" data-qa="inspector-multi">
       <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
         <p className="type-body-small font-semibold text-ink-primary">
-          {selectedItems.length} items selected
+          {selectedItems.length} {allNotes ? 'notes' : allRests ? 'rests' : 'elements'} selected
         </p>
         <p className="type-detail text-ink-secondary mt-0.5">
           {commonDuration === 'mixed' ? 'Mixed durations' : 'Uniform duration'} ·{' '}
@@ -611,14 +796,14 @@ export function MultiSelectionInspectorPanel({
           <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
           <SelectContent>
             {commonDuration === 'mixed' && <SelectItem value="mixed">Mixed value</SelectItem>}
-            {NOTE_DURATIONS.map((d) => <SelectItem key={d.id} value={d.id}>{d.label}</SelectItem>)}
+            {durationOptions.map((d) => <SelectItem key={d.id} value={d.id}>{d.label}</SelectItem>)}
           </SelectContent>
         </Select>
       </InspectorField>
 
-      <InspectorField label="Voice">
-        <Select value={commonVoice} onValueChange={(v) => v !== 'mixed' && onChangeVoice(Number(v))}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+      <InspectorField label="Move Selection to Voice">
+        <Select value={commonVoice} onValueChange={(v) => v !== 'mixed' && onMoveToVoice?.(Number(v))}>
+          <SelectTrigger className="w-full type-body-small" data-qa="inspector-multi-voice"><SelectValue /></SelectTrigger>
           <SelectContent>
             {commonVoice === 'mixed' && <SelectItem value="mixed">Mixed value</SelectItem>}
             {VOICE_OPTIONS.map((v) => <SelectItem key={v.id} value={String(v.id)}>{v.label}</SelectItem>)}
@@ -626,18 +811,26 @@ export function MultiSelectionInspectorPanel({
         </Select>
       </InspectorField>
 
-      <InspectorField label="Articulation">
-        <Select value={commonArt} onValueChange={(v) => v !== 'mixed' && onChangeArticulation(v === 'none' ? undefined : v)}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {commonArt === 'mixed' && <SelectItem value="mixed">Mixed value</SelectItem>}
-            <SelectItem value="none">— None</SelectItem>
-            {ARTICULATION_TOOLS.map((art) => (
-              <SelectItem key={art.id} value={art.id}>{art.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </InspectorField>
+      {allNotes ? (
+        <InspectorField label="Articulation">
+          <Select value={commonArt} onValueChange={(v) => v !== 'mixed' && onChangeArticulation(v === 'none' ? undefined : v)}>
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {commonArt === 'mixed' && <SelectItem value="mixed">Mixed value</SelectItem>}
+              <SelectItem value="none">— None</SelectItem>
+              {ARTICULATION_TOOLS.map((art) => (
+                <SelectItem key={art.id} value={art.id}>{art.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      ) : (
+        <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2">
+          <p className="type-detail text-ink-tertiary">
+            Note-only properties (Articulation, Pitch, Accidental) require a Note-only selection.
+          </p>
+        </div>
+      )}
 
       <div className="grid grid-cols-2 gap-2 pt-1">
         <Button intent="secondary" size="xs" onClick={onCopy}>Copy</Button>

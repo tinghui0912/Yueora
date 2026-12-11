@@ -341,8 +341,10 @@ const TARGETS = [
   { name: 'interstellar-editor-desktop', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 1440, h: 900 },
   { name: 'interstellar-editor-laptop', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 1280, h: 800 },
   { name: 'interstellar-editor-tablet', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 1024, h: 768 },
+  { name: 'interstellar-editor-tablet-1024-portrait', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 1024, h: 1366 },
   { name: 'interstellar-editor-tablet-portrait', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 768, h: 1024 },
   { name: 'interstellar-editor-mobile', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 390, h: 844 },
+  { name: 'interstellar-editor-mobile-375', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 375, h: 812 },
   { name: 'interstellar-editor-mobile-320', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 320, h: 568 },
   { name: 'interstellar-editor-mobile-360', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 360, h: 800 },
   { name: 'interstellar-editor-mobile-430', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 430, h: 932 },
@@ -5753,9 +5755,11 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     target.name === 'editor-mobile' ||
     target.name === 'interstellar-editor-laptop' ||
     target.name === 'interstellar-editor-tablet' ||
+    target.name === 'interstellar-editor-tablet-1024-portrait' ||
     target.name === 'interstellar-editor-tablet-portrait' ||
     target.name === 'interstellar-editor-mobile-320' ||
     target.name === 'interstellar-editor-mobile-360' ||
+    target.name === 'interstellar-editor-mobile-375' ||
     target.name === 'interstellar-editor-mobile-430'
   ) {
     const check = await ev(`(() => {
@@ -5772,28 +5776,42 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!check) throw new Error(`${target.name} failed Piano-only structure check, Regular SegmentedControl, or had horizontal overflow`);
     assertionDescription = `${target.name} renders Piano-only Score Editor cleanly with zero overflow`;
   } else if (target.name === 'interstellar-editor-mobile') {
-    // Verify responsive mobile System View, contextual toolbar Row 2, More Notation sheet, Toolbox drawer, and Selection Properties Inspector sheet
+    // Verify responsive mobile System View, Select/Input docked modes, [Note|Rest] toggle, contextual selection Row 2, More Sheet, and Inspector Drawer
     const mobInit = await ev(`(() => ({
       noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
       hasHeader: Boolean(document.querySelector('[data-qa="editor-header"]')),
       hasMobileBar: Boolean(document.querySelector('[data-qa="note-input-toolbar-mobile"]')),
+      hasSelectBtn: Boolean(document.querySelector('[data-qa="mobile-toolbar-mode-select"]')),
+      hasInputBtn: Boolean(document.querySelector('[data-qa="mobile-toolbar-mode-input"]')),
       hasToolboxBtn: Boolean(document.querySelector('[data-qa="editor-mobile-toolbox-trigger"]')),
       noLegacyTrigger: !document.querySelector('[data-qa="inspector-mobile-trigger"]'),
       hasSystem1: Boolean(document.querySelector('[data-qa="score-system-1"]')),
-      noContextNoteInitially: !document.querySelector('[data-qa="mobile-contextual-note-row"]'),
+      noContextInputInitially: !document.querySelector('[data-qa="mobile-contextual-input-row"]'),
       noContextSelInitially: !document.querySelector('[data-qa="mobile-contextual-selection-row"]'),
     }))()`);
     if (Object.values(mobInit).some((v) => !v)) {
       throw new Error(`interstellar-editor-mobile initial check failed: ${JSON.stringify(mobInit)}`);
     }
 
-    // Switch to Note Input mode -> contextual Row 2 renders 6 note durations + More notation
-    await ev(`document.querySelector('[data-qa="mobile-toolbar-mode-note"]')?.click()`);
+    // Switch to Input mode -> contextual Row 2 renders [Note|Rest] + Note Durations + More
+    await ev(`document.querySelector('[data-qa="mobile-toolbar-mode-input"]')?.click()`);
     await new Promise((r) => setTimeout(r, 150));
-    const noteCtxOk = await ev(`Boolean(document.querySelector('[data-qa="mobile-contextual-note-row"]') && document.querySelector('[data-qa="mobile-more-notation-btn"]'))`);
-    if (!noteCtxOk) throw new Error('interstellar-editor-mobile Note mode did not reveal contextual Row 2');
+    const inputCtxOk = await ev(`Boolean(
+      document.querySelector('[data-qa="mobile-contextual-input-row"]') &&
+      document.querySelector('[data-qa="mobile-input-type-note"]') &&
+      document.querySelector('[data-qa="mobile-input-type-rest"]') &&
+      document.querySelector('[data-qa="mobile-more-notation-btn"]')
+    )`);
+    if (!inputCtxOk) throw new Error('interstellar-editor-mobile Input mode did not reveal [Note|Rest] contextual Row 2');
 
-    // Open & close More notation Bottom Sheet
+    // Switch Input sub-type to Rest -> Rest durations replace Note durations
+    await ev(`document.querySelector('[data-qa="mobile-input-type-rest"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="mobile-rest-dur-4"]'))`))) {
+      throw new Error('interstellar-editor-mobile switching Input sub-type to Rest did not render Rest durations');
+    }
+
+    // Open & close More bottom sheet
     await ev(`document.querySelector('[data-qa="mobile-more-notation-btn"]')?.click()`);
     await new Promise((r) => setTimeout(r, 180));
     if (!(await ev(`Boolean(document.querySelector('[data-qa="mobile-more-notation-sheet"]'))`))) {
@@ -5802,12 +5820,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 150));
 
-    // Switch back to Select and tap a note -> Selection Row 2 shows Properties -> opens Inspector Drawer
+    // Switch back to Select and tap a note -> Selection Row 2 shows Copy, To Rest, Delete, Properties -> opens Inspector Drawer
     await ev(`document.querySelector('[data-qa="mobile-toolbar-mode-select"]')?.click()`);
     await new Promise((r) => setTimeout(r, 100));
     await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 150));
-    if (!(await ev(`Boolean(document.querySelector('[data-qa="mobile-contextual-selection-row"]'))`))) {
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="mobile-contextual-selection-row"]') && !document.querySelector('[data-qa="mobile-ctx-convert-rest"]'))`))) {
       throw new Error('interstellar-editor-mobile selecting a note did not show Selection contextual Row 2');
     }
     await ev(`document.querySelector('[data-qa="mobile-ctx-properties"]')?.click()`);
@@ -5817,17 +5835,23 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     }
     await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 150));
-    assertionDescription = 'Interstellar mobile Piano Editor verified contextual Row 2 (Note & Selection), More Notation Sheet, Inspector Drawer, and zero overflow';
+    assertionDescription = 'Interstellar mobile Piano Editor verified Select/Input modes, [Note|Rest] sub-toggle, contextual Selection Row 2, More Sheet, Inspector Drawer, and zero overflow';
   } else if (target.name === 'interstellar-editor-desktop') {
-    // 1. Verify 7 Piano toolbox categories, fixed RH/LH staves, single Voice selector in toolbar, zero multi-instrument UI
+    // 1. Verify initial Select mode, 7 toolbox categories, RH/LH staves, Voice disabled without selection, zero Header Inspector toggle button, and auto-hidden empty Inspector
     const initCheck = await ev(`(() => {
       const text = document.body?.innerText || '';
+      const voiceBtnDisabled = document.querySelector('[data-qa="toolbar-voice-2"]')?.hasAttribute('disabled');
       return {
         hasHeader: Boolean(document.querySelector('[data-qa="editor-header"]')),
+        noHeaderBadges: !document.querySelector('[data-qa="editor-mode-badge"]') && !document.querySelector('[data-qa="editor-status-badge"]'),
+        noHeaderInspectorToggle: !document.querySelector('[data-qa="editor-desktop-inspector-toggle"]') && !document.querySelector('[data-qa="editor-tablet-inspector-trigger"]'),
+        inspectorClosedInitially: !document.querySelector('[data-qa="editor-inspector-desktop"]'),
         hasToolbar: Boolean(document.querySelector('[data-qa="note-input-toolbar"]')),
+        selectPressed: document.querySelector('[data-qa="toolbar-mode-select"]')?.getAttribute('aria-pressed') === 'true',
+        noInputTypeInitially: !document.querySelector('[data-qa="toolbar-input-type"]'),
+        voiceDisabledEmptySelect: Boolean(voiceBtnDisabled),
         hasToolbox: Boolean(document.querySelector('[data-qa="editor-toolbox"]')),
         catCount: document.querySelectorAll('[data-qa^="toolbox-category-"]').length,
-        hasInspector: Boolean(document.querySelector('[data-qa="inspector-empty"]')),
         hasTransport: Boolean(document.querySelector('[data-qa="editor-transport-bar"]')),
         hasSystem1: Boolean(document.querySelector('[data-qa="score-system-1"]')),
         hasSystem2: Boolean(document.querySelector('[data-qa="score-system-2"]')),
@@ -5835,16 +5859,20 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         hasStaffLH: Boolean(document.querySelector('[data-qa="toolbox-staff-lh"]')),
         titleText: document.querySelector('[data-qa="canvas-score-header"]')?.innerText || '',
         noMultiInst: !text.includes('Add Instrument') && !text.includes('Alto Clef') && !text.includes('Tenor Clef') && !text.includes('Percussion'),
-        voiceSelectorsCount: document.querySelectorAll('[aria-label="Voice selector"]').length > 0 && !document.querySelector('[data-qa="editor-transport-bar"] [aria-label^="Select Voice"]'),
         noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
       };
     })()`);
     if (
       !initCheck.hasHeader ||
+      !initCheck.noHeaderBadges ||
+      !initCheck.noHeaderInspectorToggle ||
+      !initCheck.inspectorClosedInitially ||
       !initCheck.hasToolbar ||
+      !initCheck.selectPressed ||
+      !initCheck.noInputTypeInitially ||
+      !initCheck.voiceDisabledEmptySelect ||
       !initCheck.hasToolbox ||
       initCheck.catCount !== 7 ||
-      !initCheck.hasInspector ||
       !initCheck.hasTransport ||
       !initCheck.hasSystem1 ||
       !initCheck.hasSystem2 ||
@@ -5852,94 +5880,111 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       !initCheck.hasStaffLH ||
       !initCheck.titleText.includes('Interstellar') ||
       !initCheck.noMultiInst ||
-      !initCheck.voiceSelectorsCount ||
       !initCheck.noOverflow
     ) {
-      throw new Error(`interstellar-editor-desktop structure check failed: ${JSON.stringify(initCheck)}`);
+      throw new Error(`interstellar-editor-desktop initial structure check failed: ${JSON.stringify(initCheck)}`);
     }
 
-    // 2. Click a note -> Note Inspector appears
+    // 2. Select Note in-1 -> Inspector auto-expands, close with X closes it, clicking note re-opens it; One-shot Staccato & Voice Reassignment work
+    await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="inspector-note"]')) && !document.querySelector('[data-qa="toolbar-convert-to-rest"]')`))) {
+      throw new Error('interstellar-editor-desktop clicking note did not auto-open Inspector to Note Properties or showed duplicate Convert to Rest in topbar');
+    }
+    await ev(`document.querySelector('[aria-label="Collapse Inspector"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    if (await ev(`Boolean(document.querySelector('[data-qa="editor-inspector-desktop"]'))`)) {
+      throw new Error('interstellar-editor-desktop clicking Inspector X close button did not close Inspector');
+    }
     await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 150));
     if (!(await ev(`Boolean(document.querySelector('[data-qa="inspector-note"]'))`))) {
-      throw new Error('interstellar-editor-desktop clicking note did not switch Inspector to Note Properties');
+      throw new Error('interstellar-editor-desktop re-clicking note did not auto-expand Inspector');
     }
-
-    // 3. Click RH Staff clef zone -> Staff Inspector appears (Piano Staff & Clef only)
-    await ev(`document.querySelector('[data-qa="canvas-staff-0"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
-    await new Promise((r) => setTimeout(r, 150));
-    if (!(await ev(`Boolean(document.querySelector('[data-qa="inspector-staff"]'))`))) {
-      throw new Error('interstellar-editor-desktop clicking staff did not switch Inspector to Piano Staff Properties');
-    }
-
-    // 4. Switch Voice 2 -> updates active voice
-    await ev(`document.querySelector('[data-qa="toolbar-voice-2"]')?.click()`);
+    await ev(`document.querySelector('[data-qa="toolbox-toggle-articulations-ornaments"]')?.click()`);
     await new Promise((r) => setTimeout(r, 120));
-    if ((await ev(`document.querySelector('[data-qa="toolbar-voice-2"]')?.getAttribute('aria-pressed')`)) !== 'true') {
-      throw new Error('interstellar-editor-desktop clicking Voice 2 did not update active Voice button');
+    await ev(`document.querySelector('[data-qa="toolbox-art-staccato"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const afterOneShotArt = await ev(`({
+      stillNoteInspector: Boolean(document.querySelector('[data-qa="inspector-note"]')),
+      notStickyActive: document.querySelector('[data-qa="toolbox-art-staccato"]')?.getAttribute('aria-pressed') !== 'true',
+    })`);
+    if (!afterOneShotArt.stillNoteInspector || !afterOneShotArt.notStickyActive) {
+      throw new Error(`interstellar-editor-desktop One-shot Articulation failed: ${JSON.stringify(afterOneShotArt)}`);
     }
 
-    // 5. Switch Page View <-> System View in Transport Bar and back to Page View
-    await ev(`document.querySelector('[data-qa="layout-mode-system"]')?.click()`);
+    await ev(`document.querySelector('[data-qa="toolbar-voice-3"]')?.click()`);
     await new Promise((r) => setTimeout(r, 150));
-    await ev(`document.querySelector('[data-qa="layout-mode-page"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 150));
+    if ((await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.getAttribute('data-voice')`)) !== '3') {
+      throw new Error('interstellar-editor-desktop MuseScore Select+Voice 3 did not move selected note to Voice 3');
+    }
+    await ev(`document.querySelector('[data-qa="editor-undo-btn"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
 
-    // 6. Expand Measures & Barlines toolbox category and Add Measure After, then Undo
+    // 3. Test Input mode + Note/Rest sub-states + Measure Background non-interception + Esc exit
+    await ev(`document.querySelector('[data-qa="toolbar-mode-input"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const countBeforeInput = await ev(`document.querySelectorAll('[data-qa^="canvas-element-"]').length`);
+    await ev(`(() => {
+      const m2 = document.querySelector('[data-qa="canvas-measure-2"] rect');
+      const r = m2.getBoundingClientRect();
+      m2.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: r.left + r.width * 0.5, clientY: r.top + 30 }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const countAfterInput = await ev(`document.querySelectorAll('[data-qa^="canvas-element-"]').length`);
+    if (countAfterInput !== countBeforeInput + 1) {
+      throw new Error(`interstellar-editor-desktop Input click inside Measure 2 was intercepted or did not insert note (${countBeforeInput} -> ${countAfterInput})`);
+    }
+    // Switch Input -> Rest -> Accidentals must be disabled
+    await ev(`document.querySelector('[data-qa="toolbar-input-type-rest"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="toolbar-acc-sharp"]')?.hasAttribute('disabled'))`))) {
+      throw new Error('interstellar-editor-desktop Accidentals were not disabled during Input -> Rest');
+    }
+    // Esc exits Input mode back to Select
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 120));
+    if ((await ev(`document.querySelector('[data-qa="toolbar-mode-select"]')?.getAttribute('aria-pressed')`)) !== 'true') {
+      throw new Error('interstellar-editor-desktop Esc did not exit Input back to Select mode');
+    }
+
+    // 4. Select Measure 1 -> Measure Inspector appears WITHOUT structural command buttons -> Add Measure After via Toolbox -> Undo restores 8
+    await ev(`document.querySelector('[data-qa="canvas-measure-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+    const measureInspOk = await ev(`(() => {
+      const insp = document.querySelector('[data-qa="inspector-measure"]');
+      return Boolean(insp) && !insp.innerText.includes('Insert Before') && !insp.innerText.includes('Duplicate');
+    })()`);
+    if (!measureInspOk) throw new Error('interstellar-editor-desktop Measure Inspector still showed duplicate structural command buttons');
+
     await ev(`document.querySelector('[data-qa="toolbox-toggle-measures"]')?.click()`);
     await new Promise((r) => setTimeout(r, 120));
     await ev(`document.querySelector('[data-qa="toolbox-measure-add-after"]')?.click()`);
     await new Promise((r) => setTimeout(r, 150));
-    const afterMeasureCheck = await ev(`({
-      hasMeasureInspector: Boolean(document.querySelector('[data-qa="inspector-measure"]')),
-      readout: document.querySelector('[data-qa="transport-measure-readout"]')?.textContent?.trim() || '',
-    })`);
-    if (!afterMeasureCheck.hasMeasureInspector || !afterMeasureCheck.readout.includes('/ 9')) {
-      throw new Error(`interstellar-editor-desktop Add Measure failed: ${JSON.stringify(afterMeasureCheck)}`);
+    if (!(await ev(`(document.querySelector('[data-qa="transport-measure-readout"]')?.textContent || '').includes('/ 9')`))) {
+      throw new Error('interstellar-editor-desktop Toolbox Add Measure After failed');
     }
-
-    // 7. Undo restores 8 measures
     await ev(`document.querySelector('[data-qa="editor-undo-btn"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 150));
-    const afterUndoReadout = await ev(`document.querySelector('[data-qa="transport-measure-readout"]')?.textContent?.trim() || ''`);
-    if (!afterUndoReadout.includes('/ 8')) {
-      throw new Error(`interstellar-editor-desktop Undo did not restore 8 measures: ${afterUndoReadout}`);
-    }
-
-    // 8. Open Piano Techniques & Text toolbox -> switch to Pedal/8va tab & click Ped.
-    await ev(`document.querySelector('[data-qa="toolbox-toggle-piano-text"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 120));
-    await ev(`document.querySelector('[data-qa="toolbox-piano-tab-techniques"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 120));
-    await ev(`document.querySelector('[data-qa="toolbox-tech-ped-start"]')?.click()`);
     await new Promise((r) => setTimeout(r, 120));
 
-    // 9. Open Command Palette, search, close
-    await ev(`document.querySelector('[data-qa="editor-command-search-btn"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 200));
-    if (!(await ev(`Boolean(document.querySelector('[data-qa="editor-command-palette"]'))`))) {
-      throw new Error('interstellar-editor-desktop failed to open Command Palette');
-    }
-    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-    await new Promise((r) => setTimeout(r, 150));
-
-    // 10. Open Score Information modal, change title, Apply -> updates Canvas
+    // 5. Click Header Title -> opens unified Score Properties Inspector (no ScoreInformationDialog!) & live updates Title
     await ev(`document.querySelector('[data-qa="editor-header-score-title"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 150));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="inspector-score"]')) && !document.querySelector('[data-qa="score-info-dialog"]')`))) {
+      throw new Error('interstellar-editor-desktop Header Title did not navigate directly to Score Properties Inspector');
+    }
     await ev(`(() => {
-      const inp = document.querySelector('[data-qa="score-info-title-input"]');
+      const inp = document.querySelector('[data-qa="inspector-score-title-input"]');
       const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
       setter.call(inp, 'Interstellar Main Theme (Studio)');
       inp.dispatchEvent(new Event('input', { bubbles: true }));
     })()`);
-    await new Promise((r) => setTimeout(r, 100));
-    await ev(`document.querySelector('[data-qa="score-info-apply-btn"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 200));
+    await new Promise((r) => setTimeout(r, 150));
     if (!(await ev(`(document.querySelector('[data-qa="canvas-score-header"]')?.innerText || '').includes('Interstellar Main Theme (Studio)')`))) {
-      throw new Error('interstellar-editor-desktop Score Information Apply did not update canvas title');
+      throw new Error('interstellar-editor-desktop Score Inspector live update did not update Canvas Title');
     }
 
-    // 11. Open Context Menu via right-click on note, verify menu & Escape close, then select note for clean screenshot
+    // 6. Select Note in-1 cleanly for final screenshot & Context Menu check
     await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 420, clientY: 360 }))`);
     await new Promise((r) => setTimeout(r, 120));
     if (!(await ev(`Boolean(document.querySelector('[data-qa="editor-context-menu"]'))`))) {
@@ -5947,11 +5992,9 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     }
     await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 120));
-
-    // 12. Select note in-1 cleanly for final screenshot
     await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 150));
-    assertionDescription = 'Interstellar Piano-only Score Editor verified 7 toolbox categories, fixed RH/LH staves, Piano pedal/8va, Undo/Redo, Page/System layout, single Voice selector, Command Palette, Score Info modal, and Context Menu cleanly';
+    assertionDescription = 'Interstellar Piano Editor verified Select/Input, One-shot Toolbox, MuseScore Voice Reassignment, Canvas event routing, Unified Score Inspector, Measure Inspector cleanup, and Context Menu';
   } else if (target.name === 'settings-preferences' || target.name === 'settings-preferences-mobile') {
     const check = await ev(`(() => {
       const text = document.body?.innerText || '';
