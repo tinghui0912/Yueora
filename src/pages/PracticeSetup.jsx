@@ -5,31 +5,16 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import OptionGroup from '@/components/practice/OptionGroup';
 import ReadinessRow from '@/components/practice/ReadinessRow';
 import { AppPage } from '@/components/patterns/AppPage';
+import { Surface } from '@/components/patterns/Surface';
+import { Separator } from '@/components/ui/separator';
 import { Button } from '@/components/ui/button';
 import { PRODUCT_CAPABILITIES } from '@/lib/productCapabilities';
-
-const MODES = [
-  {
-    value: 'follow',
-    label: 'Follow notes',
-    description: 'Yueora waits for each note or chord before moving on.',
-  },
-  { value: 'performance', label: 'Performance', description: 'Play through continuously at the chosen tempo.' },
-];
-const FOLLOW_INPUTS = [
-  { value: 'microphone', label: 'Microphone', description: 'Acoustic listening for played notes.' },
-  { value: 'midi', label: 'MIDI', description: 'Reads note events from a connected keyboard.' },
-];
-const PERFORMANCE_INPUTS = [
-  { value: 'none', label: 'No input', description: 'Play without recording. Nothing is listened to.' },
-  { value: 'microphone', label: 'Microphone', description: 'Captures acoustic audio for performance recording.' },
-  { value: 'midi', label: 'MIDI', description: 'Reads connected keyboard events for recording.' },
-];
-const RECORDINGS = [
-  { value: 'off', label: 'Off', description: 'Just play. Nothing is recorded.' },
-  { value: 'audio', label: 'Audio', description: 'Keep an audio recording of this performance.' },
-  { value: 'video', label: 'Video', description: 'Keep video and audio so you can watch it back.' },
-];
+import {
+  FOLLOW_INPUTS,
+  PERFORMANCE_INPUTS,
+  PERFORMANCE_RECORDINGS,
+  PRACTICE_MODES,
+} from '@/lib/practiceOptions';
 
 /**
  * Practice setup / preflight.
@@ -46,17 +31,21 @@ export default function PracticeSetup() {
 
   const score = usePrototypeStore((s) => s.scores.find((sc) => sc.id === scoreId));
   const preflight = usePrototypeStore((s) => s.preflight) || {};
+  const prefs = usePrototypeStore((s) => s.preferences) || {};
   const setPreflight = usePrototypeStore((s) => s.setPreflight);
 
-  const [mode, setMode] = useState('follow');
-  const [input, setInput] = useState('microphone');
-  const [recording, setRecording] = useState('off');
+  const initialMode = prefs.practiceMode === 'performance' ? 'performance' : 'follow';
+  const initialInput = prefs.inputSource === 'midi' ? 'midi' : 'microphone';
+  const initialRecording = prefs.performanceRecording || 'off';
+
+  const [mode, setMode] = useState(initialMode);
+  const [input, setInput] = useState(initialInput);
+  const [recording, setRecording] = useState(initialRecording);
 
   const [micStatus, setMicStatus] = useState(preflight.micGranted ? 'ready' : 'not-tested');
   const [midiStatus, setMidiStatus] = useState(preflight.midiConnected ? 'connected' : 'no-device');
   const [cameraStatus, setCameraStatus] = useState(preflight.cameraGranted ? 'ready' : 'not-tested');
   const [modelStatus, setModelStatus] = useState(preflight.modelReady ? 'ready' : 'idle');
-  const [modelProgress, setModelProgress] = useState(preflight.modelReady ? 100 : 0);
   const [cameraStream, setCameraStream] = useState(null);
   const cameraRef = useRef(null);
 
@@ -68,16 +57,10 @@ export default function PracticeSetup() {
   const needsMic = needsRecognition || needsRecordingMic;
   const inputOptions = mode === 'follow' ? FOLLOW_INPUTS : PERFORMANCE_INPUTS;
 
-  // Follow notes cannot run without an input; Performance may run with none.
-  useEffect(() => {
-    if (mode === 'follow' && input === 'none') setInput('microphone');
-  }, [mode, input]);
-
   // The recognition model is prepared for interactive score following.
   useEffect(() => {
     if (!needsRecognition) return undefined;
     setModelStatus('ready');
-    setModelProgress(100);
     setPreflight({ modelReady: true });
     return undefined;
   }, [needsRecognition, setPreflight]);
@@ -94,7 +77,7 @@ export default function PracticeSetup() {
       <AppPage size="form">
         <div className="py-16 text-center">
           <p className="type-section-title text-ink-primary">Score not found.</p>
-          <Button onClick={() => navigate('/library')} className="mt-4">Back to library</Button>
+          <Button onClick={() => navigate('/library')} className="mt-4">Back to Repertoire</Button>
         </div>
       </AppPage>
     );
@@ -208,7 +191,7 @@ export default function PracticeSetup() {
 
       <section className="mt-6">
         <h2 className="type-caption text-ink-tertiary">1. Practice Mode</h2>
-        <OptionGroup ariaLabel="Practice mode" value={mode} onChange={setMode} options={MODES} />
+        <OptionGroup ariaLabel="Practice mode" value={mode} onChange={setMode} options={PRACTICE_MODES} />
       </section>
 
       <section className="mt-6">
@@ -227,11 +210,12 @@ export default function PracticeSetup() {
             <h2 className="type-caption text-ink-tertiary">3. Performance Recording</h2>
             <span className="type-metadata text-ink-tertiary">Private by default</span>
           </div>
-          <OptionGroup ariaLabel="Recording" value={recording} onChange={setRecording} options={RECORDINGS} />
+          <OptionGroup ariaLabel="Recording" value={recording} onChange={setRecording} options={PERFORMANCE_RECORDINGS} />
         </section>
       )}
 
-      <section className="mt-6 border-t border-line-subtle pt-5">
+      <section className="mt-6">
+        <Separator className="mb-5" />
         <div className="flex items-baseline justify-between">
           <h2 className="type-caption text-ink-tertiary">
             {mode === 'performance' ? '4. Ready to play' : '3. Ready to play'}
@@ -241,109 +225,114 @@ export default function PracticeSetup() {
           </span>
         </div>
 
-        <div className="mt-2 divide-y divide-line-subtle">
-          {needsMidi && (
-            <ReadinessRow
-              label="MIDI keyboard"
-              status={
-                midiStatus === 'connected' ? 'ready'
-                  : midiStatus === 'detecting' ? 'progress'
-                    : midiStatus === 'unsupported' ? 'error'
-                      : 'idle'
-              }
-              statusText={
-                midiStatus === 'connected' ? 'Connected'
-                  : midiStatus === 'detecting' ? 'Detecting…'
-                    : midiStatus === 'unsupported' ? 'Unsupported in this browser'
-                      : 'Not connected'
-              }
-              action={
-                midiStatus === 'connected' ? null : (
-                  <Button intent="secondary" size="sm" onClick={detectMidi} disabled={midiStatus === 'detecting'}>
-                    {midiStatus === 'detecting' ? 'Detecting…' : 'Detect devices'}
-                  </Button>
-                )
-              }
-            />
-          )}
-
-          {needsMic && (
-            <ReadinessRow
-              label={micLabel}
-              detail={needsRecognition ? null : 'Used only for the recording — notes still come from MIDI.'}
-              status={
-                micStatus === 'ready' ? 'ready'
-                  : micStatus === 'requesting' ? 'progress'
-                    : micStatus === 'not-tested' ? 'idle' : 'error'
-              }
-              statusText={micStatusText}
-              action={
-                micStatus === 'ready' ? null : (
-                  <Button intent="secondary" size="sm" onClick={checkMic} disabled={micStatus === 'requesting'}>
-                    {micStatus === 'requesting' ? 'Checking…' : 'Check microphone'}
-                  </Button>
-                )
-              }
-            />
-          )}
-
-          {needsRecognition && (
-            <>
+        <Surface asChild divided border="none" tone="canvas" radius="control">
+          <div className="mt-2">
+            {needsMidi && (
               <ReadinessRow
-                label="Practice model"
-                status="ready"
-                statusText="Ready"
+                label="MIDI keyboard"
+                status={
+                  midiStatus === 'connected' ? 'ready'
+                    : midiStatus === 'detecting' ? 'progress'
+                      : midiStatus === 'unsupported' ? 'error'
+                        : 'idle'
+                }
+                statusText={
+                  midiStatus === 'connected' ? 'Connected'
+                    : midiStatus === 'detecting' ? 'Detecting…'
+                      : midiStatus === 'unsupported' ? 'Unsupported in this browser'
+                        : 'Not connected'
+                }
+                action={
+                  midiStatus === 'connected' ? null : (
+                    <Button intent="secondary" size="sm" onClick={detectMidi} disabled={midiStatus === 'detecting'}>
+                      {midiStatus === 'detecting' ? 'Detecting…' : 'Detect devices'}
+                    </Button>
+                  )
+                }
               />
+            )}
+
+            {needsMic && (
               <ReadinessRow
-                label="Recognition runtime"
-                status="ready"
-                statusText="Ready"
+                label={micLabel}
+                detail={needsRecognition ? null : 'Used only for the recording — notes still come from MIDI.'}
+                status={
+                  micStatus === 'ready' ? 'ready'
+                    : micStatus === 'requesting' ? 'progress'
+                      : micStatus === 'not-tested' ? 'idle' : 'error'
+                }
+                statusText={micStatusText}
+                action={
+                  micStatus === 'ready' ? null : (
+                    <Button intent="secondary" size="sm" onClick={checkMic} disabled={micStatus === 'requesting'}>
+                      {micStatus === 'requesting' ? 'Checking…' : 'Check microphone'}
+                    </Button>
+                  )
+                }
               />
-            </>
-          )}
+            )}
 
-          {needsCamera && (
-            <ReadinessRow
-              label="Camera"
-              status={
-                cameraStatus === 'ready' ? 'ready'
-                  : cameraStatus === 'requesting' ? 'progress'
-                    : cameraStatus === 'not-tested' ? 'idle' : 'error'
-              }
-              statusText={
-                cameraStatus === 'ready' ? 'Ready'
-                  : cameraStatus === 'requesting' ? 'Requesting…'
-                    : cameraStatus === 'denied' ? 'Permission denied'
-                      : cameraStatus === 'unavailable' ? 'Unavailable' : 'Not tested'
-              }
-              action={
-                cameraStatus === 'ready' ? null : (
-                  <Button intent="secondary" size="sm" onClick={checkCamera} disabled={cameraStatus === 'requesting'}>
-                    {cameraStatus === 'requesting' ? 'Checking…' : 'Check camera'}
-                  </Button>
-                )
-              }
-            >
-              {cameraStatus === 'ready' && (
-                <div className="mt-2 flex items-center gap-3">
-                  <video
-                    ref={cameraRef}
-                    autoPlay
-                    muted
-                    playsInline
-                    aria-label="Camera preview"
-                    className="h-16 w-24 rounded-control border border-line-subtle bg-ink-primary/10 object-cover"
-                  />
-                  <p className="type-metadata text-ink-tertiary">This is the camera Yueora will record from.</p>
-                </div>
-              )}
-            </ReadinessRow>
-          )}
+            {needsRecognition && (
+              <>
+                <ReadinessRow
+                  label="Practice model"
+                  status="ready"
+                  statusText="Ready"
+                />
+                <ReadinessRow
+                  label="Recognition runtime"
+                  status="ready"
+                  statusText="Ready"
+                />
+              </>
+            )}
 
-          <ReadinessRow label="Score sheet" status="ready" statusText="Ready" />
-        </div>
+            {needsCamera && (
+              <ReadinessRow
+                label="Camera"
+                status={
+                  cameraStatus === 'ready' ? 'ready'
+                    : cameraStatus === 'requesting' ? 'progress'
+                      : cameraStatus === 'not-tested' ? 'idle' : 'error'
+                }
+                statusText={
+                  cameraStatus === 'ready' ? 'Ready'
+                    : cameraStatus === 'requesting' ? 'Requesting…'
+                      : cameraStatus === 'denied' ? 'Permission denied'
+                        : cameraStatus === 'unavailable' ? 'Unavailable' : 'Not tested'
+                }
+                action={
+                  cameraStatus === 'ready' ? null : (
+                    <Button intent="secondary" size="sm" onClick={checkCamera} disabled={cameraStatus === 'requesting'}>
+                      {cameraStatus === 'requesting' ? 'Checking…' : 'Check camera'}
+                    </Button>
+                  )
+                }
+              >
+                {cameraStatus === 'ready' && (
+                  <div className="mt-2 flex items-center gap-3">
+                    <Surface asChild radius="control" tone="canvas">
+                      <video
+                        ref={cameraRef}
+                        autoPlay
+                        muted
+                        playsInline
+                        aria-label="Camera preview"
+                        className="h-16 w-24 object-cover"
+                      />
+                    </Surface>
+                    <p className="type-metadata text-ink-tertiary">This is the camera Yueora will record from.</p>
+                  </div>
+                )}
+              </ReadinessRow>
+            )}
 
-        <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between border-t border-line-subtle pt-4">
+            <ReadinessRow label="Score sheet" status="ready" statusText="Ready" />
+          </div>
+        </Surface>
+
+        <Separator className="mt-6" />
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between pt-4">
           <p className="type-body-small text-ink-secondary">
             {allReady ? 'Everything required is ready to go.' : 'Awaiting required device permissions…'}
           </p>

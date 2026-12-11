@@ -1,396 +1,353 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
-  ShieldCheck, Mail, KeyRound, CheckCircle2, AlertCircle, Loader2,
-  Smartphone, Laptop, ExternalLink, Clock,
+  Check,
+  Copy,
+  Monitor,
+  ShieldCheck,
+  Smartphone,
 } from 'lucide-react';
-import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import SettingsSection from '@/components/patterns/SettingsSection';
+import { Surface } from '@/components/patterns/Surface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Field } from '@/components/ui/field';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+
+const recoveryCodes = [
+  'A1B2-C3D4',
+  'E5F6-G7H8',
+  'I9J0-K1L2',
+  'M3N4-O5P6',
+  'Q7R8-S9T0',
+  'U1V2-W3X4',
+];
 
 export default function SecuritySettings() {
-  const { user } = useAuth();
   const account = usePrototypeStore((s) => s.account);
   const signOutSession = usePrototypeStore((s) => s.signOutSession);
   const signOutAllOtherSessions = usePrototypeStore((s) => s.signOutAllOtherSessions);
-  const addSecurityActivity = usePrototypeStore((s) => s.addSecurityActivity);
-  const resendEmailVerification = usePrototypeStore((s) => s.resendEmailVerification);
-  const setEmailVerified = usePrototypeStore((s) => s.setEmailVerified);
+  const setMfaMethod = usePrototypeStore((s) => s.setMfaMethod);
 
-  const email = account?.email || user?.email || 'you@example.com';
-  const isGoogleUser = Boolean(user?.google_id || user?.provider === 'google' || account?.provider === 'google');
+  const twoFactor = Boolean(account?.mfa?.totp);
+  const [pwSaved, setPwSaved] = useState(false);
+  const [curPw, setCurPw] = useState('');
+  const [newPw, setNewPw] = useState('');
+  const [setupStep, setSetupStep] = useState(0); // 0 closed, 1 qr, 2 otp, 3 codes
+  const [otp, setOtp] = useState('');
+  const [copied, setCopied] = useState(false);
 
-  // Password state
-  const [currentPassword, setCurrentPassword] = useState('');
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [passwordLoading, setPasswordLoading] = useState(false);
-  const [passwordError, setPasswordError] = useState('');
-  const [passwordSuccess, setPasswordSuccess] = useState(false);
-
-  // Email verification state
-  const [resendingVerification, setResendingVerification] = useState(false);
-  const [verificationNotice, setVerificationNotice] = useState(false);
-
-  const handleUpdatePassword = async (e) => {
+  const changePw = (e) => {
     e.preventDefault();
-    setPasswordError('');
-    setPasswordSuccess(false);
-
-    if (!currentPassword) {
-      setPasswordError('Please enter your current password.');
-      return;
-    }
-    if (newPassword.length < 8) {
-      setPasswordError('New password must be at least 8 characters long.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setPasswordError('New passwords do not match.');
-      return;
-    }
-    if (currentPassword === 'wrong') {
-      setPasswordError('Incorrect current password. Please try again.');
-      return;
-    }
-
-    setPasswordLoading(true);
-    setTimeout(() => {
-      setPasswordLoading(false);
-      setPasswordSuccess(true);
-      setCurrentPassword('');
-      setNewPassword('');
-      setConfirmPassword('');
-      addSecurityActivity({
-        type: 'password',
-        title: 'Password updated',
-        detail: 'Primary account password changed',
-      });
-      setTimeout(() => setPasswordSuccess(false), 3000);
-    }, 600);
+    setPwSaved(true);
+    setCurPw('');
+    setNewPw('');
+    setTimeout(() => setPwSaved(false), 1500);
   };
 
-  const handleResendVerification = () => {
-    setResendingVerification(true);
-    resendEmailVerification();
-    setTimeout(() => {
-      setResendingVerification(false);
-      setVerificationNotice(true);
-      setTimeout(() => setVerificationNotice(false), 3500);
-    }, 500);
+  const startEnable = () => setSetupStep(1);
+  const cancelSetup = () => {
+    setSetupStep(0);
+    setOtp('');
+  };
+  const verifyOtp = () => setSetupStep(3);
+  const finishSetup = () => {
+    setMfaMethod?.('totp', true);
+    setSetupStep(0);
+    setOtp('');
+  };
+  const disable = () => setMfaMethod?.('totp', false);
+
+  const copyCodes = () => {
+    navigator.clipboard?.writeText(recoveryCodes.join('\n'));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
   };
 
   const sessions = account?.sessions || [];
   const otherSessions = sessions.filter((s) => !s.current);
-  const securityActivity = account?.securityActivity || [];
 
   return (
-    <div className="divide-y divide-line-subtle">
-      {/* 1. Sign-in Method */}
-      <SettingsSection
-        title="Sign-in method"
-        desc="How you authenticate and access your Yueora workspace."
-      >
-        <div className="max-w-md space-y-4">
-          <div className="flex items-start gap-3 rounded-container border border-line-subtle bg-surface-panel p-4">
-            <ShieldCheck className="icon-sm text-ink-primary shrink-0 mt-0.5" />
-            <div className="min-w-0">
-              <p className="type-body-small font-medium text-ink-primary">
-                {isGoogleUser ? 'Google Authentication' : 'Email and password'}
-              </p>
-              <p className="mt-1 type-metadata text-ink-secondary">
-                {isGoogleUser
-                  ? 'Your account is secured via Google OAuth. Multi-factor authentication, security keys, and session protection are managed directly through your Google Account.'
-                  : 'Your account is authenticated via your verified email address and local account password.'}
-              </p>
-            </div>
-          </div>
-        </div>
-      </SettingsSection>
-
-      {/* 2. Password & Credentials */}
-      <SettingsSection
-        title="Password & credentials"
-        desc="Manage password updates and account recovery credentials."
-      >
-        <div className="max-w-md space-y-4">
-          {isGoogleUser ? (
-            <div className="rounded-container border border-line-subtle bg-surface-panel p-4">
-              <div className="flex items-center gap-2">
-                <KeyRound className="icon-xs text-ink-secondary shrink-0" />
-                <span className="type-body-small font-medium text-ink-primary">External credential management</span>
-              </div>
-              <p className="mt-2 type-metadata text-ink-secondary">
-                Because you sign in with Google, Yueora does not store or manage a local password for your account. You can update your credentials anytime in your Google Account dashboard.
-              </p>
-              <div className="mt-3">
-                <Button intent="secondary" size="sm" asChild>
-                  <a href="https://myaccount.google.com/security" target="_blank" rel="noreferrer">
-                    <span>Manage Google Account</span>
-                    <ExternalLink className="ml-1.5 icon-xs" />
-                  </a>
+    <>
+      <Surface asChild divided border="none" tone="panel" radius="none">
+        <div data-qa="security-settings-page">
+          <SettingsSection
+            title="Password"
+            desc="Choose a strong password you don't use elsewhere."
+          >
+            <form onSubmit={changePw} className="max-w-sm space-y-4">
+              <Field label="Current password" htmlFor="cur">
+                <Input
+                  id="cur"
+                  type="password"
+                  value={curPw}
+                  onChange={(e) => setCurPw(e.target.value)}
+                  placeholder="••••••••"
+                />
+              </Field>
+              <Field label="New password" htmlFor="new">
+                <Input
+                  id="new"
+                  type="password"
+                  value={newPw}
+                  onChange={(e) => setNewPw(e.target.value)}
+                />
+              </Field>
+              <div className="flex items-center gap-3">
+                <Button type="submit" intent="primary" size="md">
+                  Update password
                 </Button>
-              </div>
-            </div>
-          ) : (
-            <form onSubmit={handleUpdatePassword} className="rounded-container border border-line-subtle bg-surface-panel p-4 space-y-4">
-              <div className="flex items-center gap-2">
-                <KeyRound className="icon-xs text-ink-secondary shrink-0" />
-                <span className="type-body-small font-medium text-ink-primary">Change password</span>
-              </div>
-
-              {passwordError && (
-                <div role="alert" className="flex items-center gap-2 rounded-control bg-danger/10 p-2.5 text-danger type-metadata">
-                  <AlertCircle className="icon-xs shrink-0" />
-                  <span>{passwordError}</span>
-                </div>
-              )}
-
-              {passwordSuccess && (
-                <div role="status" className="flex items-center gap-2 rounded-control bg-neutral-muted p-2.5 text-ink-primary type-metadata border border-line-subtle">
-                  <CheckCircle2 className="icon-xs text-brand shrink-0" />
-                  <span>Password updated successfully.</span>
-                </div>
-              )}
-
-              <Field label="Current password" htmlFor="currentPassword" required>
-                <Input
-                  id="currentPassword"
-                  type="password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="current-password"
-                />
-              </Field>
-
-              <Field
-                label="New password"
-                htmlFor="newPassword"
-                description="Must be at least 8 characters long."
-                required
-              >
-                <Input
-                  id="newPassword"
-                  type="password"
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                />
-              </Field>
-
-              <Field label="Confirm new password" htmlFor="confirmPassword" required>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                  placeholder="••••••••"
-                  autoComplete="new-password"
-                />
-              </Field>
-
-              <div className="pt-1">
-                <Button intent="secondary" size="sm" type="submit" disabled={passwordLoading}>
-                  {passwordLoading ? (
-                    <>
-                      <Loader2 className="mr-1.5 icon-xs animate-spin" />
-                      <span>Updating password…</span>
-                    </>
-                  ) : (
-                    <span>Update password</span>
-                  )}
-                </Button>
-              </div>
-            </form>
-          )}
-        </div>
-      </SettingsSection>
-
-      {/* 3. Multi-Factor Authentication */}
-      <SettingsSection
-        title="Multi-factor authentication"
-        desc="Require a verification code when signing in from an unfamiliar device."
-      >
-        <div className="max-w-md space-y-4">
-          <div className="rounded-container border border-line-subtle bg-surface-panel p-4 space-y-3">
-            <div className="flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Smartphone className="icon-xs text-ink-secondary shrink-0" />
-                <div>
-                  <p className="type-body-small font-medium text-ink-primary">Authenticator app</p>
-                  <p className="type-metadata text-ink-tertiary">Time-based one-time passcodes (TOTP)</p>
-                </div>
-              </div>
-              <span className="type-caption font-medium text-ink-secondary">
-                {account?.mfa?.totp ? 'Enabled' : 'Not configured'}
-              </span>
-            </div>
-
-            <div className="border-t border-line-subtle pt-3 flex items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Mail className="icon-xs text-ink-secondary shrink-0" />
-                <div>
-                  <p className="type-body-small font-medium text-ink-primary">Text message (SMS)</p>
-                  <p className="type-metadata text-ink-tertiary">Codes sent to your verified mobile number</p>
-                </div>
-              </div>
-              <span className="type-caption font-medium text-ink-secondary">
-                {account?.mfa?.sms ? 'Enabled' : 'Not configured'}
-              </span>
-            </div>
-
-            <div className="border-t border-line-subtle pt-3">
-              <Button intent="secondary" size="sm" asChild>
-                <Link to="/mfa?returnTo=/settings/security">
-                  Manage MFA
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </SettingsSection>
-
-      {/* 4. Active Sessions */}
-      <SettingsSection
-        title="Active sessions"
-        desc="Devices and browsers currently signed in to your Yueora workspace."
-      >
-        <div className="max-w-md space-y-3">
-          <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
-            {sessions.map((session) => (
-              <div key={session.id} className="flex items-center justify-between gap-3 p-3.5">
-                <div className="flex items-start gap-3 min-w-0">
-                  <Laptop className="icon-xs text-ink-secondary shrink-0 mt-0.5" />
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <p className="type-body-small font-medium text-ink-primary truncate">{session.device}</p>
-                      {session.current && (
-                        <span className="rounded-control bg-neutral-muted px-2 py-0.5 type-caption text-ink-primary">
-                          This device
-                        </span>
-                      )}
-                    </div>
-                    <p className="type-metadata text-ink-tertiary truncate">
-                      {session.browser} · {session.location}
-                    </p>
-                    <p className="type-caption text-ink-tertiary mt-0.5">{session.lastActive}</p>
-                  </div>
-                </div>
-
-                {!session.current && (
-                  <Button
-                    intent="quiet"
-                    size="xs"
-                    onClick={() => signOutSession(session.id)}
-                    className="shrink-0"
-                  >
-                    Sign out
-                  </Button>
+                {pwSaved && (
+                  <span className="type-body-small text-brand">Updated</span>
                 )}
               </div>
-            ))}
-          </div>
+            </form>
+          </SettingsSection>
 
-          {otherSessions.length > 0 && (
-            <Button
-              intent="secondary"
-              size="sm"
-              onClick={signOutAllOtherSessions}
-            >
-              Sign out all other sessions
-            </Button>
-          )}
-        </div>
-      </SettingsSection>
+          <SettingsSection
+            title="Two-factor authentication"
+            desc="Add an extra layer of security to your account."
+          >
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck
+                  className={
+                    twoFactor ? 'icon-md text-brand' : 'icon-md text-ink-secondary'
+                  }
+                />
+                <span
+                  className="type-body-small text-ink-primary"
+                  data-qa="security-2fa-status"
+                >
+                  {twoFactor ? 'Enabled' : 'Disabled'}
+                </span>
+              </div>
+              {twoFactor ? (
+                <Button
+                  type="button"
+                  intent="secondary"
+                  size="sm"
+                  onClick={disable}
+                  data-qa="security-disable-2fa-button"
+                >
+                  Disable
+                </Button>
+              ) : (
+                <Button
+                  type="button"
+                  intent="primary"
+                  size="sm"
+                  onClick={startEnable}
+                  data-qa="security-enable-2fa-button"
+                >
+                  Enable 2FA
+                </Button>
+              )}
+            </div>
+          </SettingsSection>
 
-      {/* 5. Security Activity */}
-      <SettingsSection
-        title="Security activity"
-        desc="Recent sign-ins, credential changes, and security events."
-      >
-        <div className="max-w-md">
-          {securityActivity.length === 0 ? (
-            <p className="type-body-small text-ink-secondary">No recent security events.</p>
-          ) : (
-            <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
-              {securityActivity.map((activity) => (
-                <div key={activity.id} className="flex items-start gap-3 p-3.5">
-                  <Clock className="icon-xs text-ink-secondary shrink-0 mt-0.5" />
-                  <div className="min-w-0 flex-1">
-                    <p className="type-body-small font-medium text-ink-primary">{activity.title}</p>
-                    <p className="type-metadata text-ink-secondary">{activity.detail}</p>
-                    <p className="type-caption text-ink-tertiary mt-0.5">{activity.timestamp}</p>
+          <SettingsSection
+            title="Active sessions"
+            desc="Devices currently signed in to your account."
+          >
+            <Surface divided border="none" tone="panel" radius="none" padding="none">
+              {sessions.map((s) => (
+                <div
+                  key={s.id}
+                  className="flex items-center justify-between gap-3 py-3"
+                >
+                  <div className="flex items-center gap-3">
+                    {s.device?.includes('iPhone') ? (
+                      <Smartphone className="icon-md text-ink-secondary shrink-0" />
+                    ) : (
+                      <Monitor className="icon-md text-ink-secondary shrink-0" />
+                    )}
+                    <div>
+                      <p className="type-body-small font-medium text-ink-primary">
+                        {s.device} · {s.browser}
+                      </p>
+                      <p className="type-caption text-ink-secondary">
+                        {s.location}
+                      </p>
+                    </div>
                   </div>
+                  {s.current ? (
+                    <span className="type-caption text-brand shrink-0">
+                      This device
+                    </span>
+                  ) : (
+                    <Button
+                      type="button"
+                      intent="quiet"
+                      size="sm"
+                      onClick={() => signOutSession(s.id)}
+                    >
+                      Sign out
+                    </Button>
+                  )}
                 </div>
               ))}
-            </div>
-          )}
-        </div>
-      </SettingsSection>
-
-      {/* 6. Email Verification */}
-      <SettingsSection
-        title="Email verification"
-        desc="Confirmed contact address for account recovery."
-      >
-        <div className="max-w-md space-y-3">
-          <div className="flex items-center justify-between rounded-container border border-line-subtle bg-surface-panel p-4">
-            <div className="flex items-center gap-3 min-w-0">
-              <Mail className="icon-xs text-ink-secondary shrink-0" />
-              <div className="min-w-0">
-                <p className="truncate type-body-small font-medium text-ink-primary">{email}</p>
-                <p className="type-metadata text-ink-tertiary">
-                  {account?.emailVerified
-                    ? 'Verified for Yueora workspace access'
-                    : 'Your email address has not been verified yet'}
-                </p>
-              </div>
-            </div>
-            {account?.emailVerified ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-muted px-2.5 py-0.5 type-caption text-ink-primary shrink-0">
-                <CheckCircle2 className="h-3 w-3 text-brand" />
-                Verified
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 rounded-full bg-neutral-muted px-2.5 py-0.5 type-caption text-ink-secondary shrink-0">
-                Not verified
-              </span>
-            )}
-          </div>
-
-          {verificationNotice && (
-            <div role="status" className="flex items-center gap-2 rounded-control bg-neutral-muted p-2.5 text-ink-primary type-metadata border border-line-subtle">
-              <CheckCircle2 className="icon-xs text-brand shrink-0" />
-              <span>Verification email dispatched. Check your inbox.</span>
-            </div>
-          )}
-
-          <div className="flex items-center justify-between">
-            <Button
-              intent="quiet"
-              size="sm"
-              onClick={handleResendVerification}
-              disabled={resendingVerification}
-            >
-              {resendingVerification ? 'Sending…' : 'Resend verification email'}
-            </Button>
-            {import.meta.env.DEV && (
-              <button
+            </Surface>
+            {otherSessions.length > 0 && (
+              <Button
                 type="button"
-                onClick={() => setEmailVerified?.(!account?.emailVerified)}
-                className="type-caption text-ink-tertiary hover:text-ink-primary underline cursor-pointer"
+                intent="secondary"
+                size="sm"
+                className="mt-3"
+                onClick={signOutAllOtherSessions}
               >
-                {account?.emailVerified ? 'Simulate unverified' : 'Simulate verified'}
-              </button>
+                Sign out all other sessions
+              </Button>
             )}
-          </div>
+          </SettingsSection>
+
+          <SettingsSection
+            title="Security activity"
+            desc="Recent sign-ins and account changes."
+          >
+            <ul className="space-y-2 type-body-small">
+              <li className="flex justify-between gap-4">
+                <span className="text-ink-primary">New sign-in on Chrome</span>
+                <span className="type-caption text-ink-secondary">1 day ago</span>
+              </li>
+              <li className="flex justify-between gap-4">
+                <span className="text-ink-primary">Password updated</span>
+                <span className="type-caption text-ink-secondary">2 weeks ago</span>
+              </li>
+            </ul>
+          </SettingsSection>
         </div>
-      </SettingsSection>
-    </div>
+      </Surface>
+
+      {/* 2FA setup dialog */}
+      <Dialog open={setupStep > 0} onOpenChange={(o) => !o && cancelSetup()}>
+        <DialogContent className="max-w-md" data-qa="security-2fa-dialog">
+          <DialogHeader>
+            <DialogTitle>
+              {setupStep === 1
+                ? 'Set up 2FA'
+                : setupStep === 2
+                  ? 'Enter code'
+                  : 'Save recovery codes'}
+            </DialogTitle>
+          </DialogHeader>
+          {setupStep === 1 && (
+            <div className="space-y-3">
+              <p className="type-body-small text-ink-secondary">
+                Scan this QR code with an authenticator app like Authy or 1Password.
+              </p>
+              <Surface
+                tone="canvas"
+                radius="control"
+                className="mx-auto flex h-40 w-40 items-center justify-center"
+              >
+                <span className="type-caption text-ink-secondary">QR code</span>
+              </Surface>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  intent="primary"
+                  size="md"
+                  onClick={() => setSetupStep(2)}
+                  data-qa="security-2fa-next-button"
+                >
+                  Next
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+          {setupStep === 2 && (
+            <div className="space-y-3">
+              <p className="type-body-small text-ink-secondary">
+                Enter the 6-digit code from your app.
+              </p>
+              <Field label="6-digit verification code" htmlFor="security-2fa-otp">
+                <Input
+                  id="security-2fa-otp"
+                  value={otp}
+                  onChange={(e) =>
+                    setOtp(e.target.value.replace(/\D/g, '').slice(0, 6))
+                  }
+                  placeholder="123456"
+                  inputMode="numeric"
+                  data-qa="security-2fa-otp-input"
+                />
+              </Field>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  intent="secondary"
+                  size="md"
+                  onClick={cancelSetup}
+                >
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  intent="primary"
+                  size="md"
+                  onClick={verifyOtp}
+                  disabled={otp.length < 6}
+                  data-qa="security-2fa-verify-button"
+                >
+                  Verify
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+          {setupStep === 3 && (
+            <div className="space-y-3">
+              <p className="type-body-small text-ink-secondary">
+                Save these one-time recovery codes somewhere safe. You can use them
+                if you lose your device.
+              </p>
+              <Surface tone="canvas" padding="sm" radius="control">
+                <div className="space-y-1 font-mono type-body-small text-ink-primary">
+                  {recoveryCodes.map((c) => (
+                    <div key={c}>{c}</div>
+                  ))}
+                </div>
+              </Surface>
+              <Button
+                type="button"
+                intent="secondary"
+                size="sm"
+                onClick={copyCodes}
+                className="w-full"
+              >
+                {copied ? (
+                  <>
+                    <Check className="icon-xs text-brand" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="icon-xs" />
+                    <span>Copy codes</span>
+                  </>
+                )}
+              </Button>
+              <DialogFooter>
+                <Button
+                  type="button"
+                  intent="primary"
+                  size="md"
+                  onClick={finishSetup}
+                  data-qa="security-2fa-finish-button"
+                >
+                  I&apos;ve saved them — finish
+                </Button>
+              </DialogFooter>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

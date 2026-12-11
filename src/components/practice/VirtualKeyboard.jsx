@@ -14,14 +14,14 @@ export default function VirtualKeyboard({ current, showNames }) {
             className={`relative flex h-16 flex-1 items-end justify-center border-r border-line-subtle pb-1 last:border-r-0 ${k === current ? 'bg-practice-current/20' : ''}`}
           >
             {(showNames || k === current) && (
-              <span className={`text-xs ${k === current ? 'font-semibold text-practice-current' : 'text-ink-secondary/70'}`}>{k}</span>
+              <span className={`type-detail ${k === current ? 'font-semibold text-practice-current' : 'text-ink-tertiary'}`}>{k}</span>
             )}
           </div>
         ))}
         {BLACK_AFTER.map((i) => (
           <div
             key={`b-${i}`}
-            className="absolute top-0 h-10 w-[4.2%] rounded-b-sm bg-ink-primary/85"
+            className="absolute top-0 h-10 w-[4.2%] rounded-b-sm bg-ink-primary"
             style={{ left: `${((i + 1) / WHITE_KEYS.length) * 100}%`, transform: 'translateX(-50%)' }}
           />
         ))}

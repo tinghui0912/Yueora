@@ -5,130 +5,81 @@
 @layer base {
   :root {
     /* ==========================================================================
-       1. PRIMITIVE PHYSICAL PALETTE (16 Core Primitives)
-       Restrained physical foundation. Pages compose semantic tokens;
-       semantic tokens reference these primitives.
-       Direct consumption of primitive-* in application code is strictly forbidden.
+       1. YUEORA FOUNDATIONS PALETTE (WCAG AA Calibrated Warm Archive)
+       Yueora owns its visual language independently.
+       NumisCollection (efd2af4c) remains archived in scripts/fixtures/ only.
        ========================================================================== */
-    /* Neutral / Warm Paper */
-    --primitive-neutral-0: 40 25% 99%;       /* Warm White Card / Panels / Overlays (#FDFDFC) */
-    --primitive-neutral-25: 40 20% 97%;      /* Warm Archive Paper Canvas (#F9F8F6) */
-    --primitive-neutral-50: 40 18% 95%;      /* Warm Subrail, Passive Tracks (#F4F2EE) */
-    --primitive-neutral-75: 35 20% 92%;      /* Neutral Hover (#EBE7E0) */
-    --primitive-neutral-100: 35 15% 93%;     /* Neutral Muted Blocks (#F0EEEA) */
-    --primitive-neutral-200: 35 15% 88%;     /* Neutral Line Subtle: Card borders (#E5E1DC) */
-    --primitive-neutral-300: 35 12% 76%;     /* Neutral Line Strong: Control borders (#C6C1B9) */
+    /* ---- Surface semantic tokens (3 Canonical Surfaces + Subrail) ---- */
+    --surface-canvas: 40 20% 97%;
+    --surface-panel: 40 25% 99%;
+    --surface-raised: var(--surface-panel);
+    --surface-subrail: 35 20% 96%;
+    --surface-subrail-border: var(--line-subtle);
 
-    /* Ink (Dark warm contrast hierarchy) */
-    --primitive-ink-500: 30 5% 44%;          /* Ink Tertiary: readable muted metadata (>=4.5:1 on white and canvas) (#76706B) */
-    --primitive-ink-700: 30 8% 32%;          /* Ink Secondary: readable secondary copy (>7:1 on white and canvas) (#58524B) */
-    --primitive-ink-800: 30 10% 18%;         /* Ink Strong / Dark Hover (#2E2A27) */
-    --primitive-ink-900: 30 10% 12%;         /* Ink Primary: warm near-black (#221F1C) */
+    /* ---- Text hierarchy (ink — >= 4.5:1 WCAG AA on all surfaces) ---- */
+    --ink-primary: 30 10% 12%;
+    --ink-secondary: 30 10% 20%;
+    --ink-tertiary: 30 7% 38%;
 
-    /* Brand / Antique Bronze Gold */
-    --primitive-gold-100: 36 45% 90%;        /* Tinted Warm Gold Soft (#F2E8D9) */
-    --primitive-gold-500: 36 70% 45%;        /* Antique Bronze / Gold Brand (#C38322) */
-    --primitive-gold-600: 36 72% 49%;        /* Brighter Antique Gold Hover (#D39029) */
-    --primitive-gold-700: 36 70% 35%;        /* Deep Antique Bronze CTA Fill (#98661B) */
-    --primitive-gold-800: 36 72% 31%;        /* Deeper Antique Bronze Hover (#895814) */
+    /* ---- Border & control boundary hierarchy (line / control-track) ---- */
+    --line-subtle: 35 15% 88%;
+    --line-control: 35 12% 54%;
+    --line-strong: var(--line-control);
+    --control-track: 35 10% 49%;
 
-    /* Functional Status */
-    --primitive-success-500: 148 35% 36%;    /* Success confirmation & practice following (>=4.5:1 on white) */
-    --primitive-warning-500: 38 65% 45%;     /* Warning notice & practice resyncing */
-    --primitive-danger-500: 0 65% 45%;       /* Terracotta alert (>=4.5:1 on white) */
+    /* ---- Brand (Calibrated Antique Bronze Gold — >= 4.5:1 WCAG AA) ---- */
+    --brand: 36 76% 31%;
+    --brand-foreground: 40 20% 98%;
+    --brand-soft: 36 50% 90%;
+    --brand-soft-foreground: 30 10% 15%;
+    --nav-active-bg: var(--brand) / 0.1;
+
+    /* ---- Neutral muted & quiet hover ---- */
+    --neutral-muted: 35 13% 93%;
+    --neutral-hover: 35 20% 91%;
+    --neutral-hover-foreground: 30 10% 12%;
+
+    /* ---- Semantic feedback & domain practice roles ---- */
+    --danger: 0 72% 47%;
+    --danger-foreground: 0 0% 98%;
+    --success: 152 52% 29%;
+    --success-foreground: 150 20% 98%;
+    --success-soft: 152 38% 91%;
+    --warning: 33 82% 32%;
+    --warning-foreground: 40 20% 98%;
+    --warning-soft: 38 65% 91%;
+
+    /* ---- Selection & Practice active cursor ---- */
+    --selection: var(--brand-soft);
+    --practice-current: var(--brand);
+    --practice-current-foreground: var(--brand-foreground);
 
     /* ==========================================================================
-       2. SEMANTIC TOKENS (Product Meaning)
-       Pages and domain components consume these semantic tokens.
+       2. INTERNAL COMPATIBILITY LAYER
+       Temporary bridge for Radix / UI primitives ahead of C2 primitive cleanup.
+       Forbidden in application pages.
        ========================================================================== */
-    /* ---- Surface semantic aliases ---- */
-    --surface-canvas: var(--primitive-neutral-25);
-    --surface-panel: var(--primitive-neutral-0);
-    --surface-raised: var(--primitive-neutral-0);
-    --surface-subrail: var(--primitive-neutral-50);
-    --surface-subrail-border: var(--primitive-neutral-200);
+    --background: var(--surface-canvas);
+    --foreground: var(--ink-primary);
+    --card: var(--surface-panel);
+    --card-foreground: var(--ink-primary);
+    --popover: var(--surface-raised);
+    --popover-foreground: var(--ink-primary);
+    --primary: var(--brand);
+    --primary-foreground: var(--brand-foreground);
+    --secondary: var(--neutral-muted);
+    --secondary-foreground: var(--ink-primary);
+    --muted: var(--neutral-muted);
+    --muted-foreground: var(--ink-tertiary);
+    --accent: var(--brand-soft);
+    --accent-foreground: var(--brand-soft-foreground);
+    --destructive: var(--danger);
+    --destructive-foreground: var(--danger-foreground);
+    --border: var(--line-subtle);
+    --input: var(--line-control);
+    --ring: var(--brand);
 
-    /* ---- Text hierarchy (ink) ---- */
-    --ink-primary: var(--primitive-ink-900);
-    --ink-secondary: var(--primitive-ink-700);
-    --ink-tertiary: var(--primitive-ink-500);
-    --ink-subtle: var(--primitive-neutral-300);
-
-    /* ---- Border hierarchy (line) ---- */
-    --line-subtle: var(--primitive-neutral-200);
-    --line-strong: var(--primitive-neutral-300);
-
-    /* ---- Brand (Antique Bronze Gold, warm-dark text, warm gold soft) ---- */
-    --brand: var(--primitive-gold-500);
-    --brand-hover: var(--primitive-gold-600);
-    --brand-fill: var(--primitive-gold-700);
-    --brand-fill-hover: var(--primitive-gold-800);
-    --brand-fill-foreground: var(--primitive-neutral-0);
-    --brand-soft: var(--primitive-gold-100);
-    --brand-soft-foreground: var(--primitive-ink-900);
-    --brand-foreground: var(--primitive-ink-900);
-
-    /* ---- Neutral quiet & hover (Warm ivory-gray, NOT green) ---- */
-    --neutral-muted: var(--primitive-neutral-100);
-    --neutral-muted-foreground: var(--primitive-ink-700);
-    --neutral-hover: var(--primitive-neutral-75);
-    --neutral-hover-foreground: var(--primitive-ink-900);
-
-    /* ---- Semantic status ---- */
-    --success: var(--primitive-success-500);
-    --success-foreground: var(--primitive-neutral-0);
-    --warning: var(--primitive-warning-500);
-    --warning-foreground: var(--primitive-ink-900);
-    --danger: var(--primitive-danger-500);
-    --danger-foreground: var(--primitive-neutral-0);
-    --info: var(--primitive-neutral-75);
-    --info-foreground: var(--primitive-ink-900);
-
-    /* ---- Selection (Compact canvas selection alias) ---- */
-    --selection: var(--primitive-gold-100);
-
-    /* ---- Practice semantic colors (non-judgmental) ---- */
-    --practice-following: var(--primitive-success-500);
-    --practice-following-foreground: var(--primitive-neutral-0);
-    --practice-waiting: var(--primitive-ink-700);
-    --practice-waiting-foreground: var(--primitive-neutral-0);
-    --practice-resyncing: var(--primitive-warning-500);
-    --practice-resyncing-foreground: var(--primitive-ink-900);
-    --practice-current: var(--primitive-gold-500);
-    --practice-current-foreground: var(--primitive-ink-900);
-    --practice-correct: var(--primitive-success-500);
-    --practice-correct-foreground: var(--primitive-neutral-0);
-    --practice-error: var(--primitive-danger-500);
-    --practice-error-foreground: var(--primitive-neutral-0);
-
-    --gold: var(--primitive-gold-500);
-
-    /* ==========================================================================
-       3. INTERNAL COMPATIBILITY LAYER
-       Implementation detail for Radix / legacy third-party components only.
-       Forbidden in application code.
-       ========================================================================== */
-    --background: var(--primitive-neutral-25);
-    --foreground: var(--primitive-ink-900);
-    --card: var(--primitive-neutral-0);
-    --card-foreground: var(--primitive-ink-900);
-    --popover: var(--primitive-neutral-0);
-    --popover-foreground: var(--primitive-ink-900);
-    --primary: var(--primitive-gold-500);
-    --primary-foreground: var(--primitive-ink-900);
-    --secondary: var(--primitive-neutral-75);
-    --secondary-foreground: var(--primitive-ink-900);
-    --muted: var(--primitive-neutral-100);
-    --muted-foreground: var(--primitive-ink-700);
-    --accent: var(--primitive-gold-100);
-    --accent-foreground: var(--primitive-ink-900);
-    --destructive: var(--primitive-danger-500);
-    --destructive-foreground: var(--primitive-neutral-0);
-    --border: var(--primitive-neutral-200);
-    --input: var(--primitive-neutral-200);
-    --ring: var(--primitive-gold-500);
-
-    --radius: 0.625rem;
+    --radius: 0.75rem; /* 12px baseline matching NumisCollection */
     --font-heading: "Playfair Display", ui-serif, Georgia, serif;
     --font-body: "Inter", ui-sans-serif, system-ui, sans-serif;
     --font-display: "Playfair Display", ui-serif, Georgia, serif;
@@ -136,18 +87,21 @@
 
     /* ---- Radius semantic ---- */
     --radius-control: 0.625rem;
+    --radius-nav: 0.75rem;
     --radius-container: 1rem;
+    --radius-dialog: 0.75rem;
+    --radius-menu: 0.625rem;
     --radius-overlay: 0.75rem;
 
-    /* ---- Motion ---- */
+    /* ---- Motion (Reconciled with frozen Numis reference) ---- */
     --motion-fast: 150ms;
-    --motion-base: 250ms;
-    --motion-slow: 350ms;
-    --motion-easing: cubic-bezier(0.22, 1, 0.36, 1);
+    --motion-base: 200ms;
+    --motion-slow: 300ms;
 
-    /* ---- Elevation ---- */
-    --shadow-raised: 0 2px 8px -1px rgb(34 31 28 / 0.08), 0 1px 3px 0 rgb(34 31 28 / 0.04);
-    --shadow-overlay: 0 10px 25px -4px rgb(34 31 28 / 0.14), 0 4px 10px -2px rgb(34 31 28 / 0.06);
+    /* ---- Elevation (Numis reference shadow recipes) ---- */
+    --shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-raised: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+    --shadow-overlay: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
 
     /* ---- Control Heights ---- */
     --control-height-xs: 1.75rem; /* 28px */
@@ -228,18 +182,6 @@
     line-height: 1.1;
     letter-spacing: -0.02em;
   }
-  .type-experience-title {
-    font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 2rem; /* 32px mobile */
-    line-height: 1.15;
-    letter-spacing: -0.015em;
-  }
-  @media (min-width: 768px) {
-    .type-experience-title {
-      font-size: 2.5rem; /* 40px desktop */
-    }
-  }
   .type-page-title {
     font-family: var(--font-display);
     font-weight: 600;
@@ -306,23 +248,55 @@
   }
   .type-metric {
     font-family: var(--font-display);
-    font-weight: 600;
-    font-size: 1.75rem;
-    line-height: 1;
+    font-weight: 700;
+    font-size: 1.875rem; /* 30px */
+    line-height: 1.1;
     font-variant-numeric: tabular-nums;
   }
   @media (min-width: 768px) {
     .type-metric {
-      font-size: 2rem;
+      font-size: 2rem; /* 32px desktop */
     }
   }
 
-  /* ---- Elevation ---- */
-  .elevation-raised {
-    box-shadow: var(--shadow-raised);
+  /* ---- Compact UI & Workspace Semantic Roles ---- */
+  .type-detail {
+    font-family: var(--font-body);
+    font-weight: 400;
+    font-size: 0.75rem; /* 12px */
+    line-height: 1.4;
+    letter-spacing: normal;
+    text-transform: none;
   }
-  .elevation-overlay {
-    box-shadow: var(--shadow-overlay);
+  .type-workspace-title {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.875rem; /* 30px */
+    line-height: 1.2;
+    letter-spacing: -0.015em;
+  }
+  .type-stat-label {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.875rem; /* 14px */
+    line-height: 1.3;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .type-panel-title {
+    font-family: var(--font-display);
+    font-weight: 600;
+    font-size: 1.125rem; /* 18px */
+    line-height: 1.25;
+    letter-spacing: -0.01em;
+  }
+  .type-mobile-nav {
+    font-family: var(--font-body);
+    font-weight: 500;
+    font-size: 0.625rem; /* 10px */
+    line-height: 1.2;
+    letter-spacing: normal;
+    text-transform: none;
   }
 
   /* ---- Control Heights, Widths, & Min-Dimensions ---- */
@@ -363,23 +337,37 @@
   .max-w-page-standard { max-width: var(--page-width-standard); }
   .max-w-page-wide { max-width: var(--page-width-wide); }
 
-  /* ---- Staff background ---- */
-  .staff-bg {
-    background-image: repeating-linear-gradient(
-      to bottom,
-      transparent 0,
-      transparent 13px,
-      hsl(var(--border)) 13px,
-      hsl(var(--border)) 14px
-    );
-  }
-
   .no-scrollbar::-webkit-scrollbar {
     display: none;
   }
   .no-scrollbar {
     -ms-overflow-style: none;
     scrollbar-width: none;
+  }
+
+  /* ---- Container-Query Responsive Repertoire Grid ---- */
+  .repertoire-grid-container {
+    container-type: inline-size;
+  }
+  .repertoire-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+  @container (min-width: 500px) {
+    .repertoire-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 760px) {
+    .repertoire-grid {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+  @container (min-width: 1020px) {
+    .repertoire-grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
   }
 }
 

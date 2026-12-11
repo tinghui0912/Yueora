@@ -1,20 +1,17 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
-import Logo from '@/components/brand/Logo';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 
 /**
  * AuthLayout — quiet, editorial, trustworthy.
  * Covers Login, Register, Forgot Password, Reset Password, Verify Email.
  * No giant icon block, no rounded-2xl card, no heavy shadow.
  */
-export default function AuthLayout({ icon: _Icon = undefined, title, subtitle = null, footer = null, children = null }) {
+export default function AuthLayout({ icon: _Icon = undefined, title, subtitle = null, footer = null, embedded = false, children = null }) {
   return (
-    <div className="flex min-h-dvh flex-col items-center justify-center bg-surface-canvas px-4 py-12">
+    <div className={embedded ? 'flex flex-col items-center justify-center bg-surface-canvas px-4 py-6' : 'flex min-h-dvh flex-col items-center justify-center bg-surface-canvas px-4 py-12'}>
       <div className="w-full max-w-sm">
         {/* Wordmark */}
-        <Link to="/" aria-label="Yueora home" className="mb-10 flex justify-center">
-          <Logo variant="full" size="lg" />
-        </Link>
+        <BrandHomeLink variant="full" size="lg" className="mb-10 flex justify-center" data-qa="auth-brand-link" />
 
         {/* Heading */}
         <div className="mb-6">

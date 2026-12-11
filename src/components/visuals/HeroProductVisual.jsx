@@ -25,10 +25,11 @@ export default function HeroProductVisual() {
       </div>
 
       {/* 2. Recognized interactive score in personal repertoire */}
+      <div className="transition-transform duration-slow hover:translate-y-[-2px]">
       <Surface
         tone="panel"
         elevation="raised"
-        className="ml-[20%] sm:ml-[28%] p-3 sm:p-5 relative z-20 transition-transform duration-slow hover:translate-y-[-2px]"
+        className="ml-[20%] sm:ml-[28%] p-3 sm:p-5 relative z-20"
       >
         <div className="flex flex-wrap sm:flex-nowrap items-center justify-between border-b border-line-subtle pb-2 text-xs gap-1">
           <div className="flex items-center gap-1.5 min-w-0">
@@ -58,16 +59,17 @@ export default function HeroProductVisual() {
         </div>
 
         {/* Organic relationship metadata */}
-        <div className="mt-2.5 flex flex-wrap items-center gap-3 rounded-control bg-surface-canvas/60 px-2.5 py-1.5 text-xs text-ink-secondary">
+        <div className="mt-2.5 flex flex-wrap items-center gap-3 rounded-control bg-surface-canvas px-2.5 py-1.5 text-xs text-ink-secondary">
           <span className="flex items-center gap-1 text-brand font-medium">
             <PracticeGlyph className="h-3 w-3" /> Continue from bar 14
           </span>
           <span className="text-ink-tertiary">·</span>
-          <span className="flex items-center gap-1 text-ink-secondary/70">
+          <span className="flex items-center gap-1 text-ink-tertiary">
             <MemoryGlyph className="h-3 w-3" /> 1 take kept
           </span>
         </div>
       </Surface>
+      </div>
 
       {/* Musical resonance connector */}
       <svg

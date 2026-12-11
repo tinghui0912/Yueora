@@ -10,7 +10,7 @@ export default function SettingsSection({ title, desc = undefined, children = nu
   return (
     <section className="py-6 first:pt-0 last:pb-0">
       <SectionHeader title={title} description={desc} action={action} />
-      <div className="mt-4">{children}</div>
+      {children !== null && children !== false && <div className="mt-4">{children}</div>}
     </section>
   );
 }

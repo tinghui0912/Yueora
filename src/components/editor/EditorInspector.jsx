@@ -1,141 +1,239 @@
-import { Music2 } from 'lucide-react';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import React from 'react';
+import { X, Music2 } from 'lucide-react';
+import { IconButton } from '@/components/ui/icon-button';
+import { Separator } from '@/components/ui/separator';
+import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  NoteInspectorPanel,
+  RestInspectorPanel,
+  ConnectionInspectorPanel,
+  MeasureInspectorPanel,
+  StaffInspectorPanel,
+  ScoreInspectorPanel,
+  MultiSelectionInspectorPanel,
+} from './InspectorPanels';
 
-const pitches = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
-const octaves = ['3', '4', '5', '6'];
-const durations = [
-  { v: '1', label: 'Whole' },
-  { v: '2', label: 'Half' },
-  { v: '4', label: 'Quarter' },
-  { v: '8', label: 'Eighth' },
-];
-const accidentals = [
-  { v: 'none', label: '—' },
-  { v: 'sharp', label: '♯ Sharp' },
-  { v: 'flat', label: '♭ Flat' },
-  { v: 'natural', label: '♮ Natural' },
-];
-const stems = [
-  { v: 'auto', label: 'Auto' },
-  { v: 'up', label: 'Up' },
-  { v: 'down', label: 'Down' },
-];
-const voices = ['1', '2'];
-const fingers = ['—', '1', '2', '3', '4', '5'];
+/**
+ * Shared Inspector body rendered inside the Desktop collapsible dock and the
+ * Tablet/Mobile Sheet drawer. Focuses strictly on property inspection and editing.
+ *
+ * @param {Record<string, any>} props
+ */
+export function InspectorPanelBody({
+  selection,
+  notes = [],
+  measures = [],
+  piano,
+  metadata,
+  focusTempoSignal = 0,
+  onChangeNote,
+  onConvertNoteToRest,
+  onMoveToVoice,
+  onChangeMeasure,
+  onChangeStaff,
+  onChangeMetadata,
+  onOpenCustomKey,
+  onOpenCustomTime,
+  onBulkUpdateNotes,
+}) {
+  const selectedIds = selection?.ids || (selection?.id ? [selection.id] : []);
+  const selectedNotes = notes.filter((n) => selectedIds.includes(n.id));
+  const selectedMeasure =
+    selection?.kind === 'measure'
+      ? measures.find((m) => m.index === selection.measureIndex)
+      : null;
 
-export default function EditorInspector({ note, onChange }) {
-  if (!note) {
-    return (
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary/70">Inspector</p>
-        <div className="mt-4 flex flex-col items-center gap-2 py-8 text-center">
-          <Music2 className="h-6 w-6 text-ink-secondary/70" />
-          <p className="text-sm text-ink-secondary">Select a note to edit its pitch, duration, articulation and fingering.</p>
-        </div>
-      </div>
-    );
-  }
+  const staves = piano?.staves || [];
+  const selectedStaff =
+    selection?.kind === 'staff'
+      ? staves.find((s) => s.id === selection.staffId) || staves[selection.staffIndex || 0]
+      : null;
 
-  const isRest = note.type === 'rest';
-  const pitch = pitches[note.step % 7];
+  const isConnection = selection?.kind === 'tie' || selection?.kind === 'slur';
+  const connSourceNote = isConnection ? notes.find((n) => n.id === selection.sourceNoteId) : null;
+  const connTargetNote = isConnection ? notes.find((n) => n.id === selection.targetNoteId) : null;
 
   return (
-    <div>
-      <p className="text-xs font-semibold uppercase tracking-wider text-ink-secondary/70">Inspector</p>
-      <div className="mt-3 rounded-control border border-line-subtle bg-surface-panel px-3.5 py-2.5">
-        <p className="text-sm font-semibold text-ink-primary">{isRest ? 'Rest' : pitch} · {durations.find((d) => d.v === note.duration)?.label}{note.dotted ? ' (dotted)' : ''}</p>
-        <p className="text-xs text-ink-secondary mt-0.5">Staff {note.staff + 1} · Measure {note.measure + 1}</p>
-      </div>
+    <div className="space-y-3" data-qa="editor-inspector-body">
+      {selection?.kind === 'multi' && selectedNotes.length > 1 && (
+        <MultiSelectionInspectorPanel
+          selectedItems={selectedNotes}
+          onChangeDuration={(dur) => onBulkUpdateNotes(selectedIds, { duration: dur })}
+          onMoveToVoice={onMoveToVoice}
+          onChangeArticulation={(art) => onBulkUpdateNotes(selectedIds, { articulation: art })}
+        />
+      )}
 
-      <div className="mt-4 space-y-3">
-        {!isRest && (
-          <>
-            <Field label="Pitch">
-              <Select value={pitch} onValueChange={(v) => onChange({ ...note, step: pitches.indexOf(v) + (note.step >= 7 ? 7 : 0) })}>
-                <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>{pitches.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-            <Field label="Octave">
-              <Select value={String(note.octave ?? 4)} onValueChange={(v) => onChange({ ...note, octave: Number(v) })}>
-                <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>{octaves.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-            <Field label="Accidental">
-              <Select value={note.accidental || 'none'} onValueChange={(v) => onChange({ ...note, accidental: v === 'none' ? undefined : v })}>
-                <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>{accidentals.map((a) => <SelectItem key={a.v} value={a.v}>{a.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-          </>
-        )}
-        <Field label="Duration">
-          <Select value={note.duration} onValueChange={(v) => onChange({ ...note, duration: v })}>
-            <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>{durations.map((d) => <SelectItem key={d.v} value={d.v}>{d.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        <div className="flex items-center justify-between rounded-control border border-line-subtle bg-surface-panel px-3 py-2">
-          <Label className="type-label font-medium text-ink-secondary">Dotted</Label>
-          <Switch checked={!!note.dotted} onCheckedChange={(v) => onChange({ ...note, dotted: v || undefined })} />
+      {(selection?.kind === 'note' || (selection?.kind === 'multi' && selectedNotes.length === 1)) && selectedNotes[0] && (
+        selectedNotes[0].type === 'rest' ? (
+          <RestInspectorPanel
+            rest={selectedNotes[0]}
+            onChange={(updated) => onChangeNote(updated)}
+            onMoveToVoice={onMoveToVoice}
+          />
+        ) : (
+          <NoteInspectorPanel
+            note={selectedNotes[0]}
+            onChange={(updated) => onChangeNote(updated)}
+            onMoveToVoice={onMoveToVoice}
+            onConvertToRest={onConvertNoteToRest}
+          />
+        )
+      )}
+
+      {selection?.kind === 'rest' && selectedNotes[0] && (
+        <RestInspectorPanel
+          rest={selectedNotes[0]}
+          onChange={(updated) => onChangeNote(updated)}
+          onMoveToVoice={onMoveToVoice}
+        />
+      )}
+
+      {isConnection && (
+        <ConnectionInspectorPanel
+          kind={selection.kind}
+          sourceNote={connSourceNote}
+          targetNote={connTargetNote}
+        />
+      )}
+
+      {selection?.kind === 'measure' && selectedMeasure && (
+        <MeasureInspectorPanel
+          measure={selectedMeasure}
+          onChangeMeasure={onChangeMeasure}
+          onOpenCustomKey={() => onOpenCustomKey?.('measure')}
+          onOpenCustomTime={() => onOpenCustomTime?.('measure')}
+        />
+      )}
+
+      {selection?.kind === 'staff' && selectedStaff && (
+        <StaffInspectorPanel
+          staff={selectedStaff}
+          onChangeStaff={onChangeStaff}
+        />
+      )}
+
+      {selection?.kind === 'score' && (
+        <ScoreInspectorPanel
+          metadata={metadata}
+          focusTempoSignal={focusTempoSignal}
+          onChangeMetadata={onChangeMetadata}
+          onOpenCustomKey={() => onOpenCustomKey?.('score')}
+          onOpenCustomTime={() => onOpenCustomTime?.('score')}
+        />
+      )}
+
+      {(!selection || selection.kind === 'none') && (
+        <div
+          className="rounded-container border border-dashed border-line-subtle bg-surface-canvas p-5 text-center space-y-2.5"
+          data-qa="inspector-empty"
+        >
+          <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-surface-panel text-ink-tertiary">
+            <Music2 className="h-4 w-4" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="type-body-small font-medium text-ink-primary">Select an element to inspect</p>
+            <p className="type-detail text-ink-tertiary">
+              Click any note, rest, tie, slur, measure, clef, or the score title on the Piano Grand Staff.
+            </p>
+          </div>
         </div>
-        <Field label="Voice">
-          <Select value={String(note.voice ?? 1)} onValueChange={(v) => onChange({ ...note, voice: Number(v) })}>
-            <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>{voices.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        <Field label="Stem">
-          <Select value={note.stem ?? 'auto'} onValueChange={(v) => onChange({ ...note, stem: v })}>
-            <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>{stems.map((s) => <SelectItem key={s.v} value={s.v}>{s.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        {!isRest && (
-          <Field label="Fingering">
-            <Select value={note.finger ?? '—'} onValueChange={(v) => onChange({ ...note, finger: v })}>
-              <SelectTrigger className="w-full text-sm"><SelectValue /></SelectTrigger>
-              <SelectContent>{fingers.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-        )}
-        {!isRest && (
-          <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
-            <div className="flex items-center justify-between">
-              <Label className="type-label font-medium text-ink-secondary">Tie</Label>
-              <span className={`type-metadata ${note.tieTo ? 'text-brand font-medium' : 'text-ink-secondary/70'}`}>{note.tieTo ? 'Connected' : 'Not set'}</span>
-            </div>
-            <p className="mt-1 type-metadata text-ink-secondary/70">Select the Tie tool, then click this note and the next note.</p>
-          </div>
-        )}
-        {!isRest && (
-          <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
-            <div className="flex items-center justify-between">
-              <Label className="type-label font-medium text-ink-secondary">Slur</Label>
-              <span className={`type-metadata ${note.slurTo ? 'text-brand font-medium' : 'text-ink-secondary/70'}`}>{note.slurTo ? 'Connected' : 'Not set'}</span>
-            </div>
-            <p className="mt-1 type-metadata text-ink-secondary/70">Select the Slur tool, then click this note and the next note.</p>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }
 
-function Field({ label, children }) {
+/**
+ * EditorInspector — Collapsible right properties dock on Desktop (>=1280px)
+ * and controlled Sheet drawer on Tablet/Mobile (<1280px).
+ *
+ * @param {Record<string, any>} props
+ */
+export default function EditorInspector({
+  open,
+  onClose,
+  tabletOpen = false,
+  onTabletOpenChange,
+  selection,
+  notes = [],
+  measures = [],
+  piano,
+  metadata,
+  focusTempoSignal = 0,
+  onChangeNote,
+  onConvertNoteToRest,
+  onMoveToVoice,
+  onChangeMeasure,
+  onChangeStaff,
+  onChangeMetadata,
+  onOpenCustomKey,
+  onOpenCustomTime,
+  onBulkUpdateNotes,
+}) {
+  const headingByKind = {
+    note: 'Note Properties',
+    rest: 'Rest Properties',
+    tie: 'Tie Properties',
+    slur: 'Slur Properties',
+    measure: 'Measure Properties',
+    staff: 'Piano Staff & Clef',
+    score: 'Score Properties',
+    multi: `Selection (${selection?.ids?.length || 0})`,
+    none: 'Inspector',
+  };
+  const title = headingByKind[selection?.kind || 'none'] || 'Inspector';
+
+  const bodyEl = (
+    <InspectorPanelBody
+      selection={selection}
+      notes={notes}
+      measures={measures}
+      piano={piano}
+      metadata={metadata}
+      focusTempoSignal={focusTempoSignal}
+      onChangeNote={onChangeNote}
+      onConvertNoteToRest={onConvertNoteToRest}
+      onMoveToVoice={onMoveToVoice}
+      onChangeMeasure={onChangeMeasure}
+      onChangeStaff={onChangeStaff}
+      onChangeMetadata={onChangeMetadata}
+      onOpenCustomKey={onOpenCustomKey}
+      onOpenCustomTime={onOpenCustomTime}
+      onBulkUpdateNotes={onBulkUpdateNotes}
+    />
+  );
+
   return (
-    <div className="space-y-1.5">
-      <Label className="type-label font-medium text-ink-secondary">{label}</Label>
-      {children}
-    </div>
+    <>
+      {open && (
+        <>
+          <Separator orientation="vertical" className="hidden xl:block" />
+          <aside
+            className="hidden xl:flex w-[300px] shrink-0 flex-col bg-surface-panel"
+            data-qa="editor-inspector-desktop"
+          >
+            <div className="flex items-center justify-between border-b border-line-subtle px-4 py-3">
+              <h3 className="type-label font-semibold text-ink-primary">{title}</h3>
+              <IconButton icon={X} label="Collapse Inspector" tone="quiet" size="xs" onClick={onClose} />
+            </div>
+            <div className="flex-1 overflow-y-auto p-3.5">
+              {bodyEl}
+            </div>
+          </aside>
+        </>
+      )}
+
+      {/* Tablet / Mobile Properties Sheet Drawer */}
+      <Sheet open={tabletOpen} onOpenChange={onTabletOpenChange}>
+        <SheetContent side="right" className="w-[320px] sm:w-[360px] overflow-y-auto" data-qa="editor-inspector-drawer">
+          <SheetHeader className="border-b border-line-subtle pb-3 text-left">
+            <SheetTitle className="type-subsection">{title}</SheetTitle>
+          </SheetHeader>
+          <div className="pt-4">
+            {bodyEl}
+          </div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
-  ArrowLeft, Play, Pause, Flag, Timer, RotateCcw, Repeat, Settings2,
+  Play, Pause, Flag, Timer, RotateCcw, Repeat, Settings2,
   MoreHorizontal, Video, ChevronLeft, ChevronRight, X,
 } from 'lucide-react';
 import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
@@ -14,7 +14,19 @@ import TempoPopover from '@/components/practice/TempoPopover';
 import FollowFeedback from '@/components/practice/FollowFeedback';
 import VirtualKeyboard from '@/components/practice/VirtualKeyboard';
 import PracticeSettingsDialog from '@/components/practice/PracticeSettingsDialog';
+import { Toggle } from '@/components/ui/toggle';
+import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
+import {
+  PracticeWorkspaceHeader,
+  PracticeCountInOverlay,
+  PracticeRecBadge,
+  PracticeStatusBand,
+} from '@/components/practice/PracticeSessionChrome';
+import BackLink from '@/components/patterns/BackLink';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import {
@@ -357,53 +369,38 @@ export default function PracticeSession() {
   const isPlaying = phase === 'running';
 
   return (
-    <div className="flex h-dvh flex-col bg-surface-canvas select-none">
+    <Surface tone="canvas" radius="none" border="none" className="flex h-dvh flex-col select-none">
       {/* Workspace Header: softly recedes during active playing */}
-      <header
-        className={`flex items-center justify-between gap-3 border-b border-line-subtle bg-surface-panel/90 px-4 py-2.5 backdrop-blur-md transition-opacity duration-slow md:px-6 ${
-          isPlaying ? 'opacity-40 hover:opacity-100' : 'opacity-100'
-        }`}
-      >
-        <button
+      <PracticeWorkspaceHeader isPlaying={isPlaying}>
+        <BackLink
           onClick={() => (phase === 'ready' ? navigate(`/score/${scoreId}`) : setExitOpen(true))}
-          className="flex min-w-0 items-center gap-2 type-label font-medium text-ink-secondary hover:text-ink-primary transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded-control"
-        >
-          <ArrowLeft className="h-4 w-4 shrink-0" />
-          <span className="truncate type-subsection text-ink-primary">{score.title}</span>
-        </button>
+          label={score.title}
+        />
 
         <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {recording === 'video' && !selfViewHidden && (
-            <div
+            <Notice
               role="img"
               aria-label="Camera preview"
-              className="relative hidden h-9 w-14 items-center justify-center overflow-hidden rounded-control border border-line-subtle bg-ink-primary/10 sm:flex"
+              tone="neutral"
+              className="relative hidden h-9 w-14 items-center justify-center overflow-hidden sm:flex"
             >
               <Video className="h-3.5 w-3.5 text-ink-secondary" aria-hidden="true" />
-              {isPlaying && (
-                <span className="absolute left-1 top-1 flex items-center gap-1 rounded-control bg-danger px-1 py-px text-[9px] font-bold uppercase tracking-wider text-white"> {/* ds-allow: miniature simulation badge */}
-                  REC
-                </span>
-              )}
-            </div>
+              {isPlaying && <PracticeRecBadge />}
+            </Notice>
           )}
 
           {/* Session Phase Pill */}
-          <div className="flex items-center gap-1.5 rounded-full border border-line-subtle bg-neutral-muted/50 px-3 py-1 type-metadata text-ink-secondary">
-            <span
-              className={`h-2 w-2 rounded-full ${
-                isPlaying ? 'bg-brand animate-pulse' : phase === 'countin' ? 'bg-practice-current' : 'bg-ink-tertiary'
-              }`}
-            />
-            <span className="type-metadata font-medium">
-              {isPlaying ? 'Playing' : phase === 'countin' ? 'Count-in' : phase === 'paused' ? 'Paused' : 'Ready'}
-            </span>
-          </div>
+          <StatusIndicator
+            tone={isPlaying ? 'brand' : 'neutral'}
+            pulse={isPlaying}
+            label={isPlaying ? 'Playing' : phase === 'countin' ? 'Count-in' : phase === 'paused' ? 'Paused' : 'Ready'}
+          />
 
           {/* Current Bar Badge */}
-          <span className="rounded-control border border-line-subtle bg-surface-panel px-2.5 py-1 type-caption text-ink-primary">
+          <Badge variant="outline" className="type-caption">
             Bar {activeMeasure}
-          </span>
+          </Badge>
 
           <IconButton
             icon={Settings2}
@@ -413,14 +410,14 @@ export default function PracticeSession() {
             onClick={() => setSettingsOpen(true)}
           />
         </div>
-      </header>
+      </PracticeWorkspaceHeader>
 
       {/* Main Score Canvas — The Musician's Music Stand */}
       <main className="relative flex-1 overflow-auto p-3 sm:p-6 flex flex-col justify-center items-center">
         <div className="w-full max-w-4xl">
           {/* Section range selector notification bar */}
           {selecting && (
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-container border border-line-subtle bg-surface-panel p-3">
+            <Surface padding="sm" className="mb-3 flex flex-wrap items-center justify-between gap-2 p-3">
               <p className="type-metadata text-ink-primary font-medium">
                 {sectionPhase === 'start'
                   ? 'Choose starting measure on score.'
@@ -455,7 +452,7 @@ export default function PracticeSession() {
                   className="ml-1"
                 />
               </div>
-            </div>
+            </Surface>
           )}
 
           {/* Musical Score Workspace */}
@@ -476,16 +473,18 @@ export default function PracticeSession() {
             />
 
             {/* Position indicator & measure navigation */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3 type-metadata text-ink-secondary">
+            <Separator className="mt-4" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 type-metadata text-ink-secondary">
               <span>Showing bars {canvasStart}–{Math.min(totalMeasures, canvasStart + 3)} of {totalMeasures}</span>
 
               {!selecting && phase === 'paused' && measureWindowStart(activeMeasure) !== visibleMeasureStart && (
-                <button
+                <Button
+                  intent="link"
+                  size="xs"
                   onClick={() => setVisibleMeasureStart(measureWindowStart(activeMeasure))}
-                  className="text-brand font-semibold hover:underline"
                 >
                   Return to current position (Bar {activeMeasure})
-                </button>
+                </Button>
               )}
 
               {!selecting && phase !== 'running' && (
@@ -520,20 +519,12 @@ export default function PracticeSession() {
 
         {/* Count-in Overlay */}
         {phase === 'countin' && (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center bg-surface-canvas/80 backdrop-blur-xs">
-            <div className="text-center">
-              {/* ds-allow: oversized rehearsal count-in number */}
-              <p className="font-display text-7xl font-medium text-ink-primary animate-pulse">
-                {countBeat > 0 ? countBeat : '—'}
-              </p>
-              <p className="mt-2 type-metadata text-ink-secondary">One bar count-in · ♩ = {bpm}</p>
-            </div>
-          </div>
+          <PracticeCountInOverlay beat={countBeat} bpm={bpm} />
         )}
       </main>
 
       {/* Listening companion / Non-judgmental status band */}
-      <div className="border-t border-line-subtle bg-surface-panel px-4 py-2">
+      <PracticeStatusBand>
         {mode === 'follow' && phase !== 'ready' ? (
           <FollowFeedback
             current={GROUPS[activeMeasure % GROUPS.length]}
@@ -552,76 +543,73 @@ export default function PracticeSession() {
               : 'Press Space to Pause or Resume'}
           </p>
         )}
-      </div>
+      </PracticeStatusBand>
 
       {/* Bottom Transport System */}
-      <footer
-        className="border-t border-line-subtle bg-surface-panel px-4 py-3 md:px-6"
-        style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
-      >
-        <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
-          {/* Primary Transport Play / Pause */}
-          <div className="flex items-center gap-2">
-            {phase === 'ready' ? (
-              <Button
-                intent="primary"
-                size="md"
-                onClick={startSession}
-              >
-                <Play className="icon-sm fill-current" />
-                <span>Start</span>
-              </Button>
-            ) : mode === 'performance' ? (
-              <Button
-                intent="primary"
-                size="md"
-                onClick={() => setPhase((p) => (p === 'running' ? 'paused' : 'running'))}
-                disabled={phase === 'countin'}
-              >
-                {phase === 'running' ? (
-                  <>
-                    <Pause className="icon-sm fill-current" />
-                    <span>Pause</span>
-                  </>
-                ) : (
-                  <>
-                    <Play className="icon-sm fill-current" />
-                    <span>Resume</span>
-                  </>
-                )}
-              </Button>
-            ) : (
-              <Button
-                intent="secondary"
-                size="md"
-                onClick={() => setPhase((p) => (p === 'running' ? 'paused' : 'running'))}
-              >
-                {phase === 'running' ? <Pause className="icon-sm" /> : <Play className="icon-sm" />}
-                <span>{phase === 'running' ? 'Pause' : 'Resume'}</span>
-              </Button>
-            )}
-
-            <span className="type-metadata tabular-nums font-mono text-ink-secondary ml-1.5">
-              {fmtClock(elapsed)}
-            </span>
-          </div>
-
-          {/* Tempo, section range, and looping */}
-          <div className="flex items-center gap-2">
-            <TempoPopover
-              triggerLabel={tempoLocked ? 'Tempo is locked during play' : 'Tempo and metronome'}
-              trigger={
-                <button
-                  type="button"
-                  className={`flex h-9 items-center gap-1.5 rounded-control border px-3 type-label font-medium transition-colors ${
-                    metronome ? 'border-line-strong text-ink-primary' : 'border-line-subtle text-ink-secondary hover:text-ink-primary'
-                  }`}
+      <Separator />
+      <Surface asChild tone="panel" radius="none" border="none">
+        <footer className="px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:px-6">
+          <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-3">
+            {/* Primary Transport Play / Pause */}
+            <div className="flex items-center gap-2">
+              {phase === 'ready' ? (
+                <Button
+                  intent="primary"
+                  size="md"
+                  onClick={startSession}
                 >
-                  <Timer className="h-4 w-4" />
-                  <span>♩ = {bpm}</span>
-                  {metronome && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
-                </button>
-              }
+                  <Play className="icon-sm fill-current" />
+                  <span>Start</span>
+                </Button>
+              ) : mode === 'performance' ? (
+                <Button
+                  intent="primary"
+                  size="md"
+                  onClick={() => setPhase((p) => (p === 'running' ? 'paused' : 'running'))}
+                  disabled={phase === 'countin'}
+                >
+                  {phase === 'running' ? (
+                    <>
+                      <Pause className="icon-sm fill-current" />
+                      <span>Pause</span>
+                    </>
+                  ) : (
+                    <>
+                      <Play className="icon-sm fill-current" />
+                      <span>Resume</span>
+                    </>
+                  )}
+                </Button>
+              ) : (
+                <Button
+                  intent="secondary"
+                  size="md"
+                  onClick={() => setPhase((p) => (p === 'running' ? 'paused' : 'running'))}
+                >
+                  {phase === 'running' ? <Pause className="icon-sm" /> : <Play className="icon-sm" />}
+                  <span>{phase === 'running' ? 'Pause' : 'Resume'}</span>
+                </Button>
+              )}
+
+              <span className="type-metadata tabular-nums font-mono text-ink-secondary ml-1.5">
+                {fmtClock(elapsed)}
+              </span>
+            </div>
+
+            {/* Tempo, section range, and looping */}
+            <div className="flex items-center gap-2">
+              <TempoPopover
+                triggerLabel={tempoLocked ? 'Tempo is locked during play' : 'Tempo and metronome'}
+                trigger={
+                  <Button
+                    intent="secondary"
+                    size="md"
+                  >
+                    <Timer className="icon-xs" />
+                    <span>♩ = {bpm}</span>
+                    {metronome && <StatusIndicator dot tone="brand" className="h-1.5 w-1.5" />}
+                  </Button>
+                }
               scoreTempo={score.tempo}
               hasTempoChanges={false}
               tempoMode={tempoMode}
@@ -634,30 +622,34 @@ export default function PracticeSession() {
               onMetronome={setMetronome}
             />
 
-            <button
-              type="button"
-              onClick={selecting ? () => { setSectionPhase('idle'); setPendingStart(null); } : startSectionPick}
-              className={`flex h-9 items-center gap-1.5 rounded-control border px-3 type-label font-medium transition-colors ${
-                selectedRange.kind === 'section'
-                  ? 'border-brand bg-neutral-muted font-semibold text-ink-primary'
-                  : 'border-line-subtle text-ink-secondary hover:bg-neutral-hover'
-              }`}
+            <Toggle
+              pressed={selectedRange.kind === 'section'}
+              onPressedChange={() => {
+                if (selecting) {
+                  setSectionPhase('idle');
+                  setPendingStart(null);
+                } else {
+                  startSectionPick();
+                }
+              }}
+              variant="outline"
+              aria-label="Select practice section"
             >
               <span>Section{selectedRange.kind === 'section' ? ` ${selectedRange.startMeasure}–${selectedRange.endMeasure}` : ''}</span>
-            </button>
+            </Toggle>
 
             {loopAllowed && (
-              <button
-                type="button"
-                onClick={() => setLoop((l) => !l)}
-                aria-pressed={loop}
-                className={`hidden h-9 items-center gap-1.5 rounded-control border px-3 type-label font-medium sm:flex transition-colors ${
-                  loop ? 'border-brand bg-neutral-muted font-semibold text-ink-primary' : 'border-line-subtle text-ink-secondary hover:bg-neutral-hover'
-                }`}
-              >
-                <Repeat className={`h-4 w-4 ${loop ? 'text-brand' : ''}`} />
-                <span>Loop</span>
-              </button>
+              <span className="hidden sm:inline-flex">
+                <Toggle
+                  pressed={loop}
+                  onPressedChange={setLoop}
+                  variant="outline"
+                  aria-label="Loop playback"
+                >
+                  <Repeat className="icon-xs shrink-0" aria-hidden="true" />
+                  <span>Loop</span>
+                </Toggle>
+              </span>
             )}
           </div>
 
@@ -692,11 +684,12 @@ export default function PracticeSession() {
                 <DropdownMenuItem onClick={finish} disabled={!startedAt.current}>
                   <Flag className="mr-2 h-3.5 w-3.5" /> Finish &amp; preserve
                 </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            </div>
           </div>
-        </div>
-      </footer>
+        </footer>
+      </Surface>
 
       <PracticeSettingsDialog
         open={settingsOpen}
@@ -737,6 +730,6 @@ export default function PracticeSession() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-    </div>
+    </Surface>
   );
 }

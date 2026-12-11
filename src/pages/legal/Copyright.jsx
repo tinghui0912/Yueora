@@ -1,64 +1,82 @@
-import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import LegalLayout from '@/components/legal/LegalLayout';
 import PublicShell from '@/components/public/PublicShell';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { Label } from '@/components/ui/label';
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from '@/components/ui/dialog';
+import { Notice } from '@/components/patterns/Notice';
+import { Separator } from '@/components/ui/separator';
 
 export default function Copyright() {
-  const [open, setOpen] = useState(false);
-  const [sent, setSent] = useState(false);
-
   return (
     <PublicShell>
       <LegalLayout
         title="Copyright & Takedown"
-        updated="Sep 1, 2026"
-        intro="Yueora lets you upload, recognize, and share sheet music. That means copyright matters. This page explains your responsibilities and how to report a problem."
+        updated="Dec 2, 2026"
+        intro="Yueora lets you upload, recognize, and share sheet music. Copyright matters here. This page explains your responsibilities, how infringement is reported, and how counter-notices are handled."
         sections={[
-          { heading: 'Your responsibility', paragraphs: ['You’re responsible for making sure you have the rights to upload and share any score you add to Yueora. If you’re unsure whether something is copyrighted, check before uploading or sharing it.', 'Sharing a link doesn’t transfer ownership. Only share scores with people who are allowed to have them.'] },
-          { heading: 'Reporting infringement', paragraphs: ['If you believe a score on Yueora infringes your copyright, let us know. We’ll review it and may remove access.', 'Use the “Report this score” option on any shared score, or submit a takedown request using the button below.'] },
-          { heading: 'What to include', paragraphs: ['A clear description of the work you believe is infringed.', 'Where the infringing content is (a link or score title).', 'Your contact information and a good-faith statement that the use is unauthorized.'], list: ['Identification of the copyrighted work', 'Location of the allegedly infringing content', 'Your name and contact details', 'A statement that you have a good-faith belief the use is not authorized'] },
-          { heading: 'Counter-notice', paragraphs: ['If your content was removed and you believe it was in error, you can submit a counter-notice through support. We’ll review both sides before acting.'] },
-          { heading: 'Repeat infringers', paragraphs: ['We may terminate the accounts of users who repeatedly upload infringing content.'] },
+          {
+            heading: 'Your responsibility',
+            paragraphs: [
+              'You are responsible for making sure you have the rights or authorization needed to upload and share any score you add to Yueora. If you are unsure whether a work is protected by copyright, verify before uploading or sharing it.',
+              'Sharing a link does not transfer copyright or ownership. Only share scores with people who are authorized to receive them.',
+            ],
+          },
+          {
+            heading: 'Reporting infringement',
+            paragraphs: [
+              'If you believe a score or shared take on Yueora infringes your copyright, please notify us so we can review it and restrict or remove access where appropriate.',
+              'You can use the “Report this score” option on any shared score link, or follow the support channels listed below.',
+            ],
+          },
+          {
+            heading: 'What to include',
+            paragraphs: [
+              'Please provide accurate details so a claim can be evaluated cleanly:',
+            ],
+            list: [
+              'A clear identification of the copyrighted work claimed to be infringed',
+              'The location of the allegedly infringing content (such as the shared link or score title)',
+              'Your name and reliable contact details',
+              'A good-faith statement that the disputed use is not authorized by the copyright owner, its agent, or the law',
+            ],
+          },
+          {
+            heading: 'Counter-notice',
+            paragraphs: [
+              'If content you uploaded was removed due to an infringement claim and you believe it was removed by mistake or misidentification, you may contact Support to request a review.',
+            ],
+          },
+          {
+            heading: 'Repeat infringers',
+            paragraphs: [
+              'In accordance with our Terms of Service, Yueora may restrict sharing or terminate accounts belonging to users who repeatedly upload or share infringing material.',
+            ],
+          },
         ]}
       >
-        <div className="border-t border-line-subtle pt-6">
-          <p className="type-body-small text-ink-secondary">Need to report copyrighted material?</p>
-          <Button className="mt-3" onClick={() => { setOpen(true); setSent(false); }}>Submit a takedown request</Button>
-        </div>
+        <Separator />
+        <Notice tone="neutral" padding="md" className="mt-6" data-qa="copyright-takedown-notice">
+          <p className="type-subsection text-ink-primary">Takedown &amp; counter-notice requests</p>
+          <p className="mt-1.5 type-body-small text-ink-secondary">
+            Direct online takedown intake and designated copyright-agent contact details are not yet published in this preview environment.
+            If you need to report content or inquire about a removal, please reach out through our existing Support page or browse Help Center guidance.
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            <Button intent="secondary" size="md" asChild>
+              <Link
+                to="/contact?category=other&subject=Copyright%20%26%20Takedown"
+                data-qa="copyright-contact-support"
+              >
+                Contact Us
+              </Link>
+            </Button>
+            <Button intent="quiet" size="md" asChild>
+              <Link to="/help" data-qa="copyright-help-link">
+                Visit Help Center
+              </Link>
+            </Button>
+          </div>
+        </Notice>
       </LegalLayout>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Takedown request</DialogTitle></DialogHeader>
-          {sent ? (
-            <div className="py-6 text-center">
-              <p className="font-medium">Request received</p>
-              <p className="mt-1 type-metadata text-ink-tertiary">We’ll review it and follow up by email.</p>
-            </div>
-          ) : (
-            <div className="space-y-3">
-              <div className="space-y-1.5"><Label htmlFor="work">Copyrighted work</Label><Input id="work" placeholder="Title of the work" /></div>
-              <div className="space-y-1.5"><Label htmlFor="loc">Where is it?</Label><Input id="loc" placeholder="Link or score title" /></div>
-              <div className="space-y-1.5"><Label htmlFor="details">Details</Label><Textarea id="details" rows={3} placeholder="Why this is infringing" /></div>
-              <div className="space-y-1.5"><Label htmlFor="email">Your email</Label><Input id="email" type="email" /></div>
-            </div>
-          )}
-          <DialogFooter>
-            {sent ? <Button onClick={() => setOpen(false)}>Done</Button> : (
-              <>
-                <Button intent="secondary" onClick={() => setOpen(false)}>Cancel</Button>
-                <Button onClick={() => setSent(true)}>Submit</Button>
-              </>
-            )}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </PublicShell>
   );
 }

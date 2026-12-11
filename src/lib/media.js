@@ -37,7 +37,7 @@ export async function uploadRecording(blob, filename) {
 
 /** Resolves a temporary, signed playback URL for a stored recording. */
 export async function signedUrlFor(fileUri) {
-  if (!fileUri) return null;
+  if (!fileUri || fileUri.startsWith('mock://')) return null;
   const result = await base44.integrations.Core.CreateFileSignedUrl({ file_uri: fileUri, expires_in: 3600 });
   return result?.signed_url || null;
 }

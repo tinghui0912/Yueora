@@ -6,6 +6,7 @@ import ExternalShell from '@/components/external/ExternalShell';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Surface } from '@/components/patterns/Surface';
 import { toast } from '@/components/ui/use-toast';
 
 export default function VerifyEmail() {
@@ -64,9 +65,9 @@ export default function VerifyEmail() {
   return (
     <ExternalShell>
       <div className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center md:px-8">
-        <div className="flex h-12 w-12 items-center justify-center rounded-full border border-line-subtle bg-surface-panel text-brand">
-          <MailCheck className="icon-xl" aria-hidden="true" />
-        </div>
+        <Surface tone="canvas" radius="control" className="flex h-12 w-12 items-center justify-center">
+          <MailCheck className="icon-xl text-brand" aria-hidden="true" />
+        </Surface>
         <h1 className="mt-5 type-page-title text-ink-primary">Check your email</h1>
         <p className="mt-2 type-body-small text-ink-secondary">
           We sent a 6-digit code to {email || 'your email'}. Enter it below to verify your account.
@@ -95,9 +96,9 @@ export default function VerifyEmail() {
           {cooldown > 0 ? (
             <span className="text-ink-tertiary">Resend in {cooldown}s</span>
           ) : (
-            <button type="button" onClick={resend} disabled={sending} className="flex items-center gap-1.5 text-brand hover:underline disabled:opacity-50">
+            <Button type="button" intent="link" size="sm" onClick={resend} disabled={sending}>
               {sending ? <><Loader2 className="icon-xs animate-spin" /> Sending…</> : <><RefreshCw className="icon-xs" /> Resend code</>}
-            </button>
+            </Button>
           )}
           <span>·</span>
           <Link to="/login" className="hover:text-ink-primary hover:underline">Back to log in</Link>

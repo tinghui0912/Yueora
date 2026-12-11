@@ -1,10 +1,11 @@
 import * as React from 'react';
+import { Link } from 'react-router-dom';
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
 const surfaceVariants = cva(
-  'rounded-container transition-[box-shadow,transform,background-color,border-color] duration-base',
+  '',
   {
     variants: {
       tone: {
@@ -12,14 +13,24 @@ const surfaceVariants = cva(
         canvas: 'bg-surface-canvas',
         raised: 'bg-surface-raised',
       },
+      radius: {
+        container: 'rounded-container',
+        control: 'rounded-control',
+        none: '',
+      },
       elevation: {
         none: '',
         raised: 'shadow-raised',
         overlay: 'shadow-overlay',
       },
       border: {
-        true: 'border border-line-subtle',
-        false: 'border-0',
+        subtle: 'border border-line-subtle/50',
+        brand: 'border-2 border-brand',
+        none: 'border-0',
+      },
+      divided: {
+        true: 'divide-y divide-line-subtle overflow-hidden',
+        false: '',
       },
       padding: {
         none: 'p-0',
@@ -28,13 +39,16 @@ const surfaceVariants = cva(
         lg: 'p-6 sm:p-8',
       },
       interactive: {
-        true: 'hover:border-brand/40 hover:shadow-raised hover:-translate-y-1 cursor-pointer transition-all duration-300',
+        false: '',
+        true: 'hover:border-brand/30 hover:shadow-lg hover:shadow-brand/5 transition-all duration-300',
       },
     },
     defaultVariants: {
       tone: 'panel',
+      radius: 'container',
       elevation: 'none',
-      border: true,
+      border: 'subtle',
+      divided: false,
       padding: 'none',
       interactive: false,
     },
@@ -44,8 +58,10 @@ const surfaceVariants = cva(
 /**
  * @typedef {React.HTMLAttributes<HTMLDivElement> & {
  *   tone?: 'panel' | 'canvas' | 'raised';
+ *   radius?: 'container' | 'control' | 'none';
  *   elevation?: 'none' | 'raised' | 'overlay';
- *   border?: boolean;
+ *   border?: 'subtle' | 'brand' | 'none';
+ *   divided?: boolean;
  *   padding?: 'none' | 'sm' | 'md' | 'lg';
  *   interactive?: boolean;
  *   asChild?: boolean;
@@ -59,8 +75,10 @@ export const Surface = React.forwardRef(
     {
       className = '',
       tone = 'panel',
+      radius = 'container',
       elevation = 'none',
-      border = true,
+      border = 'subtle',
+      divided = false,
       padding = 'none',
       interactive = false,
       asChild = false,
@@ -70,12 +88,13 @@ export const Surface = React.forwardRef(
     ref
   ) => {
     const Comp = asChild ? Slot : 'div';
+    const isInteractive = Boolean(interactive);
 
     return (
       <Comp
         ref={ref}
         className={cn(
-          surfaceVariants({ tone, elevation, border, padding, interactive, className })
+          surfaceVariants({ tone, radius, elevation, border, divided, padding, interactive: isInteractive, className })
         )}
         {...props}
       >
@@ -86,5 +105,22 @@ export const Surface = React.forwardRef(
 );
 
 Surface.displayName = 'Surface';
+
+/**
+ * StretchedSurfaceLink — accessible keyboard-focusable stretched link inside interactive Surface panels.
+ * @param {import('react-router-dom').LinkProps} props
+ */
+export function StretchedSurfaceLink({ className = '', to, ...props }) {
+  return (
+    <Link
+      to={to}
+      className={cn(
+        'absolute inset-0 z-0 rounded-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand focus-visible:ring-offset-2',
+        className
+      )}
+      {...props}
+    />
+  );
+}
 
 export default Surface;

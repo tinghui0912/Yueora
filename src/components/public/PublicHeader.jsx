@@ -3,8 +3,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
+import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicMobileMenu from '@/components/external/PublicMobileMenu';
-import Logo from '@/components/brand/Logo';
+import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { Button } from '@/components/ui/button';
 
 /**
@@ -18,11 +20,14 @@ import { Button } from '@/components/ui/button';
  * - header-owned expanding mobile dropdown panel
  */
 export default function PublicHeader() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user, logout } = useAuth();
+  const account = usePrototypeStore((s) => s.account);
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const shouldReduceMotion = useReducedMotion();
+
+  const isHelp = location.pathname === '/help' || location.pathname.startsWith('/help/');
 
   useEffect(() => {
     const handleScroll = () => {
@@ -40,54 +45,46 @@ export default function PublicHeader() {
 
   const isHome = location.pathname === '/';
 
-  const HeaderTag = shouldReduceMotion ? 'header' : motion.header;
-  const headerMotionProps = shouldReduceMotion
-    ? {}
-    : {
-        initial: { y: -80, opacity: 0 },
-        animate: { y: 0, opacity: 1 },
-        transition: { duration: 0.7, ease: [0.22, 1, 0.36, 1] },
-      };
-
   return (
-    <HeaderTag
-      {...headerMotionProps}
+    <motion.header
+      initial={shouldReduceMotion ? false : { y: -80, opacity: 0 }}
+      animate={{ y: 0, opacity: 1 }}
+      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
       className={`fixed top-0 inset-x-0 z-50 transition-colors duration-500 ${
         scrolled || mobileOpen
-          ? 'border-b border-line-subtle/80 bg-surface-canvas/90 backdrop-blur-xl'
+          ? 'border-b border-line-subtle bg-surface-canvas backdrop-blur-xl'
           : 'border-b border-transparent bg-transparent'
       }`}
     >
       <nav className="mx-auto flex h-16 md:h-20 max-w-7xl items-center justify-between px-4 sm:px-6 md:px-10">
         {/* Brand Logo */}
-        <Link
-          to="/"
-          aria-label="Yueora home"
-          className="inline-flex shrink-0 items-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full py-1"
-        >
-          <Logo variant="full" size="md" />
-        </Link>
+        <BrandHomeLink
+          variant="full"
+          size="md"
+          data-qa="public-header-brand-link"
+          className="shrink-0 rounded-full py-1"
+        />
 
         {/* Primary Navigation — Focused on understanding the product */}
         <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-8 lg:gap-9 md:flex">
+          <div className="hidden items-center gap-4 lg:gap-7 xl:gap-8 md:flex">
             {isHome ? (
               <>
                 <a
                   href="#lifecycle"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   The Lifecycle
                 </a>
                 <a
                   href="#practice"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Practice
                 </a>
                 <a
                   href="#repertoire"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Repertoire
                 </a>
@@ -96,19 +93,19 @@ export default function PublicHeader() {
               <>
                 <Link
                   to="/#lifecycle"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   The Lifecycle
                 </Link>
                 <Link
                   to="/#practice"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Practice
                 </Link>
                 <Link
                   to="/#repertoire"
-                  className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
                 >
                   Repertoire
                 </Link>
@@ -117,17 +114,30 @@ export default function PublicHeader() {
 
             <Link
               to="/about"
-              className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
             >
               About
             </Link>
 
             <Link
               to="/pricing"
-              className="text-sm tracking-wide text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
             >
               Pricing
             </Link>
+
+            {!isAuthenticated && (
+              <Link
+                to="/help"
+                aria-current={isHelp ? 'page' : undefined}
+                data-qa="public-desktop-help-link"
+                className={`whitespace-nowrap type-body-small transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full ${
+                  isHelp ? 'font-medium text-brand' : 'text-ink-secondary'
+                }`}
+              >
+                Help Center
+              </Link>
+            )}
           </div>
 
           <div className="mx-2 hidden h-4 w-px bg-line-subtle md:block" aria-hidden="true" />
@@ -135,23 +145,39 @@ export default function PublicHeader() {
           {/* Action Area — UGC desktop Nav CTA scale: 40px high, 20px padding */}
           <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
             {isAuthenticated ? (
-              <Button asChild intent="primary" size="lg" className="hidden sm:inline-flex shrink-0">
-                <Link to="/practice">
-                  Open Yueora
-                </Link>
-              </Button>
+              <>
+                <span className="hidden sm:inline-flex shrink-0">
+                  <Button asChild intent="primary" size="lg">
+                    <Link to="/practice" data-qa="public-open-yueora-link">
+                      Open Yueora
+                    </Link>
+                  </Button>
+                </span>
+                <UserAccountMenu
+                  isAuthenticated={isAuthenticated}
+                  user={user}
+                  account={account}
+                  logout={logout}
+                  testId="public-account-trigger"
+                  signOutTestId="public-signout-button"
+                />
+              </>
             ) : (
               <>
-                <Button asChild intent="quiet" size="lg" className="hidden md:inline-flex">
-                  <Link to="/login">
-                    Log in
-                  </Link>
-                </Button>
-                <Button asChild intent="primary" size="lg" className="hidden sm:inline-flex shrink-0">
-                  <Link to="/register?returnTo=%2Fadd-score">
-                    Start playing
-                  </Link>
-                </Button>
+                <span className="hidden md:inline-flex shrink-0">
+                  <Button asChild intent="quiet" size="lg">
+                    <Link to="/login">
+                      Log in
+                    </Link>
+                  </Button>
+                </span>
+                <span className="hidden sm:inline-flex shrink-0">
+                  <Button asChild intent="primary" size="lg">
+                    <Link to="/register?returnTo=%2Fadd-score">
+                      Start playing
+                    </Link>
+                  </Button>
+                </span>
               </>
             )}
 
@@ -171,6 +197,6 @@ export default function PublicHeader() {
 
       {/* Header-owned expanding mobile panel */}
       <PublicMobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} />
-    </HeaderTag>
+    </motion.header>
   );
 }

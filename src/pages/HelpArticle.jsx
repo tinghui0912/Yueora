@@ -1,91 +1,322 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, ThumbsUp, ThumbsDown, LifeBuoy, Flag } from 'lucide-react';
+import { ChevronRight, Info, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
-import PublicShell from '@/components/public/PublicShell';
+import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
+import CountBadge from '@/components/patterns/CountBadge';
 import { Surface } from '@/components/patterns/Surface';
-import ContactSupportDialog from '@/components/help/ContactSupportDialog';
+import { Notice } from '@/components/patterns/Notice';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import { MarketingSection } from '@/components/public/MarketingSection';
+import { Separator } from '@/components/ui/separator';
 
-export default function HelpArticle() {
-  const { slug } = useParams();
-  const article = getHelpArticle(slug);
-  const [feedback, setFeedback] = useState(null);
-  const [supportOpen, setSupportOpen] = useState(false);
-  const [supportTopic, setSupportTopic] = useState('');
+function renderStepContent(item) {
+  if (typeof item === 'string') {
+    return <p className="min-w-0 type-body text-ink-secondary">{item}</p>;
+  }
+  return (
+    <div className="min-w-0 space-y-1.5">
+      {item.title && <p className="type-subsection text-ink-primary">{item.title}</p>}
+      {item.detail && <p className="type-body text-ink-secondary">{item.detail}</p>}
+    </div>
+  );
+}
 
-  const openContact = (topic = '') => {
-    setSupportTopic(topic);
-    setSupportOpen(true);
-  };
+function renderSectionBody(section, totalSections) {
+  const sectionId = `section-${section.id}`;
+  const isSingleOverview = totalSections === 1 && Array.isArray(section.paragraphs) && !section.bullets && !section.steps;
 
-  if (!article) {
+  if (section.id === 'before-you-start' || section.id === 'good-to-know') {
     return (
-      <PublicShell>
-        <AppPage size="form" className="pt-28 md:pt-32 pb-16 text-center">
-          <h1 className="type-section-title text-ink-primary">Article not found</h1>
-          <Link to="/help" className="mt-4 inline-block type-body-small text-brand hover:underline">Back to help center</Link>
-        </AppPage>
-      </PublicShell>
+      <div id={sectionId} key={section.id} className="scroll-mt-24">
+        <Notice tone="muted" padding="md">
+          <div className="flex items-center gap-2">
+            <Info aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+            <h2 className="type-subsection text-ink-primary">{section.heading}</h2>
+          </div>
+          {Array.isArray(section.paragraphs) && section.paragraphs.length > 0 && (
+            <div className="mt-2.5 space-y-2 type-body-small text-ink-secondary">
+              {section.paragraphs.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
+          )}
+          {Array.isArray(section.bullets) && section.bullets.length > 0 && (
+            <ul className="mt-2.5 list-disc pl-5 space-y-1.5 type-body-small text-ink-secondary">
+              {section.bullets.map((bullet, i) => (
+                <li key={i}>{bullet}</li>
+              ))}
+            </ul>
+          )}
+        </Notice>
+      </div>
     );
   }
 
   return (
-    <PublicShell>
-      <AppPage size="form" className="pt-28 md:pt-32 pb-12">
-        <nav className="flex items-center gap-1.5 type-body-small text-ink-tertiary">
-          <Link to="/help" className="hover:text-ink-primary">Help</Link>
-          <ChevronRight className="h-3.5 w-3.5" />
-          <span className="text-ink-secondary">{article.category}</span>
-        </nav>
+    <section id={sectionId} key={section.id} className="scroll-mt-24 space-y-3">
+      {!isSingleOverview && (
+        <h2 className="type-section-title text-ink-primary">{section.heading}</h2>
+      )}
 
-        <h1 className="mt-4 type-page-title text-ink-primary">{article.title}</h1>
-        <p className="mt-2 type-metadata text-ink-tertiary">Updated {article.updated}</p>
-
-        <div className="mt-8 space-y-4 type-body text-ink-secondary">
-          {article.body.map((p, i) => <p key={i}>{p}</p>)}
-        </div>
-
-        {article.related.length > 0 && (
-          <div className="mt-10 border-t border-line-subtle pt-6">
-            <p className="type-caption text-ink-tertiary">Related articles</p>
-            <ul className="mt-3 divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
-              {article.related.map((r) => {
-                const a = getHelpArticle(r);
-                if (!a) return null;
-                return (
-                  <li key={r}>
-                    <Link to={`/help/${r}`} className="flex items-center justify-between px-4 py-3 hover:bg-neutral-hover transition-colors">
-                      <span className="type-body-small font-medium text-ink-primary">{a.title}</span>
-                      <ChevronRight className="h-4 w-4 text-ink-tertiary" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+      {Array.isArray(section.paragraphs) && section.paragraphs.length > 0 && (
+        isSingleOverview || section.id === 'problem' ? (
+          <Surface tone="panel" padding="lg">
+            {isSingleOverview && section.heading && (
+              <h2 className="sr-only">{section.heading}</h2>
+            )}
+            <div className="space-y-4 type-body text-ink-secondary">
+              {section.paragraphs.map((p, i) => (
+                <p key={i}>{p}</p>
+              ))}
+            </div>
+          </Surface>
+        ) : (
+          <div className="space-y-4 type-body text-ink-secondary">
+            {section.paragraphs.map((p, i) => (
+              <p key={i}>{p}</p>
+            ))}
           </div>
+        )
+      )}
+
+      {Array.isArray(section.bullets) && section.bullets.length > 0 && (
+        <Surface tone="panel" padding="lg">
+          <ul className="list-disc pl-5 space-y-2.5 type-body text-ink-secondary">
+            {section.bullets.map((bullet, i) => (
+              <li key={i}>{bullet}</li>
+            ))}
+          </ul>
+        </Surface>
+      )}
+
+      {Array.isArray(section.steps) && section.steps.length > 0 && (
+        <Surface asChild divided tone="panel">
+          <ol>
+            {section.steps.map((step, i) => (
+              <li key={i} className="flex items-start gap-4 px-5 py-4 sm:px-6 sm:py-5">
+                <CountBadge tone="informational" className="mt-0.5 shrink-0">
+                  {i + 1}
+                </CountBadge>
+                {renderStepContent(step)}
+              </li>
+            ))}
+          </ol>
+        </Surface>
+      )}
+    </section>
+  );
+}
+
+export default function HelpArticle() {
+  const { slug } = useParams();
+  const article = getHelpArticle(slug);
+  const [feedbackBySlug, setFeedbackBySlug] = useState({});
+
+  const feedback = feedbackBySlug[slug] || null;
+  const setFeedback = (val) => {
+    setFeedbackBySlug((prev) => ({ ...prev, [slug]: val }));
+  };
+
+  if (!article) {
+    return (
+      <HelpCenterShell>
+        <AppPage size="form" className="py-16" data-qa="help-article-not-found">
+          <Surface tone="panel" padding="lg" className="text-center">
+            <h1 className="type-section-title text-ink-primary">Article not found</h1>
+            <p className="mt-2 type-body-small text-ink-secondary">
+              The help article you opened could not be found or may have moved.
+            </p>
+            <Button intent="primary" size="md" asChild className="mt-5">
+              <Link to="/help">Back to Help Center</Link>
+            </Button>
+          </Surface>
+        </AppPage>
+      </HelpCenterShell>
+    );
+  }
+
+  const sections = (Array.isArray(article.sections) ? article.sections : []).filter(
+    (s) =>
+      (Array.isArray(s.paragraphs) && s.paragraphs.length > 0) ||
+      (Array.isArray(s.bullets) && s.bullets.length > 0) ||
+      (Array.isArray(s.steps) && s.steps.length > 0)
+  );
+
+  const tocSections = sections.map((s) => ({
+    id: `section-${s.id}`,
+    label: s.heading,
+  }));
+  const showToc = tocSections.length >= 3;
+
+  const relatedArticles = (article.related || [])
+    .filter((relSlug) => relSlug !== article.slug)
+    .map((relSlug) => getHelpArticle(relSlug))
+    .filter(Boolean)
+    .slice(0, 3);
+
+  const articleMainColumn = (
+    <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
+      <article className="space-y-8" data-qa="help-article-body">
+        {article.summary && (
+          <Surface tone="panel" padding="lg" data-qa="help-article-summary">
+            <p className="type-body text-ink-primary">{article.summary}</p>
+          </Surface>
         )}
 
-        <Surface className="mt-8" padding="md">
-          <p className="type-body-small font-medium text-ink-primary">Was this helpful?</p>
-          <div className="mt-3 flex items-center gap-2">
-            <Button intent={feedback === 'up' ? 'primary' : 'secondary'} size="sm" onClick={() => setFeedback('up')}><ThumbsUp className="mr-1.5" /> Yes</Button>
-            <Button intent={feedback === 'down' ? 'primary' : 'secondary'} size="sm" onClick={() => setFeedback('down')}><ThumbsDown className="mr-1.5" /> No</Button>
-            {feedback && <span className="type-body-small text-ink-tertiary">Thanks for the feedback.</span>}
-          </div>
-          <div className="mt-4 flex flex-wrap gap-2">
-            <Button intent="secondary" size="sm" onClick={() => openContact()}><LifeBuoy className="mr-1.5" /> Contact support</Button>
-            <Button intent="quiet" size="sm" onClick={() => openContact(`Problem report: ${article.title}`)}><Flag className="mr-1.5" /> Report a problem</Button>
-          </div>
-        </Surface>
-      </AppPage>
+        {sections.map((section) => renderSectionBody(section, sections.length))}
+      </article>
 
-      <ContactSupportDialog
-        open={supportOpen}
-        onOpenChange={setSupportOpen}
-        defaultTopic={supportTopic}
-      />
-    </PublicShell>
+      {relatedArticles.length > 0 && (
+        <section
+          className="mt-12"
+          aria-labelledby="help-related-heading"
+          data-qa="help-article-related"
+        >
+          <Separator className="mb-8" />
+          <h2 id="help-related-heading" className="type-panel-title text-ink-primary">
+            Related Articles
+          </h2>
+          <Surface asChild divided tone="panel" className="mt-3.5">
+            <ul>
+              {relatedArticles.map((a) => (
+                <li key={a.slug}>
+                  <InteractiveRow asChild>
+                    <Link
+                      to={`/help/${a.slug}`}
+                      className="flex items-center justify-between gap-4 px-5 py-4"
+                      data-qa="help-related-link"
+                    >
+                      <div className="min-w-0 space-y-0.5">
+                        <p className="type-body-small font-medium text-ink-primary">{a.title}</p>
+                        {a.excerpt && (
+                          <p className="type-metadata text-ink-secondary">{a.excerpt}</p>
+                        )}
+                      </div>
+                      <ChevronRight aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+                    </Link>
+                  </InteractiveRow>
+                </li>
+              ))}
+            </ul>
+          </Surface>
+        </section>
+      )}
+
+      <Surface tone="panel" padding="lg" className="mt-8" data-qa="help-article-feedback">
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="min-w-0">
+            <h2 className="type-subsection text-ink-primary">Was this helpful?</h2>
+            {feedback ? (
+              <p role="status" className="mt-1 type-body-small text-ink-tertiary" data-qa="help-feedback-status">
+                Thanks — feedback is noted for this session.
+              </p>
+            ) : (
+              <p className="mt-0.5 type-metadata text-ink-secondary">
+                Let us know if this answered your question.
+              </p>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              intent={feedback === 'up' ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={feedback === 'up'}
+              onClick={() => setFeedback('up')}
+              data-qa="help-feedback-yes"
+            >
+              <ThumbsUp aria-hidden="true" />
+              <span>Yes</span>
+            </Button>
+            <Button
+              intent={feedback === 'down' ? 'primary' : 'secondary'}
+              size="sm"
+              aria-pressed={feedback === 'down'}
+              onClick={() => setFeedback('down')}
+              data-qa="help-feedback-no"
+            >
+              <ThumbsDown aria-hidden="true" />
+              <span>No</span>
+            </Button>
+          </div>
+        </div>
+      </Surface>
+    </div>
+  );
+
+  return (
+    <HelpCenterShell>
+      <AppPage size="full" padding="none">
+        <MarketingSection tone="panel" border="b" className="py-8 sm:py-10 md:py-12">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+            <nav
+              aria-label="Breadcrumb"
+              data-qa="help-article-breadcrumb"
+              className="flex flex-wrap items-center gap-1.5 type-body-small text-ink-tertiary"
+            >
+              <Link
+                to="/help"
+                data-qa="help-breadcrumb-home"
+                className="font-medium text-ink-secondary hover:text-brand"
+              >
+                Help Center
+              </Link>
+              <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
+              <span className="min-w-0 break-words text-ink-primary">{article.title}</span>
+            </nav>
+
+            <header className="mt-5 max-w-3xl">
+              {article.updated && (
+                <p className="type-metadata text-ink-tertiary" data-qa="help-article-updated">
+                  Updated {article.updated}
+                </p>
+              )}
+              <h1 className="mt-2.5 type-marketing-title text-ink-primary">{article.title}</h1>
+              {article.excerpt && (
+                <p className="mt-3 type-marketing-body text-ink-secondary">{article.excerpt}</p>
+              )}
+            </header>
+          </div>
+        </MarketingSection>
+
+        <MarketingSection className="py-10 md:py-14">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+            {showToc ? (
+              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12 items-start">
+                <aside className="min-w-0 lg:order-2 lg:col-span-4 lg:sticky lg:top-24">
+                  <nav aria-label="On this page" data-qa="help-article-toc">
+                    <Surface tone="panel" padding="md">
+                      <p className="type-caption text-ink-tertiary">On this page</p>
+                      <ul className="mt-2.5 space-y-1">
+                        {tocSections.map((sec) => (
+                          <li key={sec.id}>
+                            <InteractiveRow asChild>
+                              <a
+                                href={`#${sec.id}`}
+                                className="flex items-center justify-between gap-2 px-2.5 py-2 type-body-small font-medium text-ink-secondary"
+                              >
+                                <span>{sec.label}</span>
+                                <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
+                              </a>
+                            </InteractiveRow>
+                          </li>
+                        ))}
+                      </ul>
+                    </Surface>
+                  </nav>
+                </aside>
+                <div className="min-w-0 lg:order-1 lg:col-span-8">
+                  {articleMainColumn}
+                </div>
+              </div>
+            ) : (
+              articleMainColumn
+            )}
+          </div>
+        </MarketingSection>
+      </AppPage>
+    </HelpCenterShell>
   );
 }

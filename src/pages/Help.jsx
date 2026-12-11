@@ -1,94 +1,282 @@
-import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Search, ChevronRight, LifeBuoy } from 'lucide-react';
-import { Input } from '@/components/ui/input';
-import { Button } from '@/components/ui/button';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { ChevronRight, LifeBuoy, Search, X } from 'lucide-react';
 import { helpArticles, helpCategories } from '@/lib/mockData';
-import PublicShell from '@/components/public/PublicShell';
+import { getHelpArticleGroups, searchHelpArticles } from '@/lib/help';
+import HelpCenterShell from '@/components/help/HelpCenterShell';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
-import ContactSupportDialog from '@/components/help/ContactSupportDialog';
+import { InteractiveRow } from '@/components/patterns/InteractiveRow';
+import { MarketingSection } from '@/components/public/MarketingSection';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { cn } from '@/lib/utils';
+
+const SUGGESTED_QUERIES = [
+  { label: 'Supported formats', query: 'supported formats' },
+  { label: 'Recognition failed', query: 'recognition failed' },
+  { label: 'Practice setup', query: 'practice setup' },
+  { label: 'Plan limits', query: 'plan limits' },
+];
 
 export default function Help() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState('Getting started');
-  const [supportOpen, setSupportOpen] = useState(false);
+  const searchInputRef = useRef(null);
+  const searchSectionRef = useRef(null);
 
-  const results = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return helpArticles.filter((a) => a.category === active);
-    return helpArticles.filter((a) => a.title.toLowerCase().includes(q) || a.excerpt.toLowerCase().includes(q) || a.category.toLowerCase().includes(q));
-  }, [query, active]);
+  useEffect(() => {
+    if (location.search.includes('topic=')) {
+      navigate('/help', { replace: true });
+    }
+  }, [location.search, navigate]);
 
-  const grouped = useMemo(() => {
-    const map = {};
-    results.forEach((a) => { (map[a.category] = map[a.category] || []).push(a); });
-    return map;
-  }, [results]);
+  useEffect(() => {
+    if (location.hash === '#help-search') {
+      const timer = window.setTimeout(() => {
+        searchSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        searchInputRef.current?.focus({ preventScroll: true });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [location.hash]);
+
+  const trimmedQuery = query.trim();
+  const isSearching = Boolean(trimmedQuery);
+
+  const displayedArticles = useMemo(
+    () => (isSearching ? searchHelpArticles(helpArticles, trimmedQuery) : helpArticles),
+    [isSearching, trimmedQuery]
+  );
+
+  const articleGroups = useMemo(
+    () => getHelpArticleGroups(helpCategories, helpArticles),
+    []
+  );
+
+  const handleClearSearch = () => {
+    setQuery('');
+    searchInputRef.current?.focus({ preventScroll: true });
+  };
 
   return (
-    <PublicShell>
-      <AppPage size="form" className="pt-28 md:pt-32 pb-12">
-        <h1 className="type-page-title text-ink-primary">Help center</h1>
-        <p className="mt-1 type-body text-ink-secondary">Find guides, tips, and answers about Yueora.</p>
+    <HelpCenterShell>
+      <AppPage size="full" padding="none" data-qa="help-center-page">
+        {/* 1. Search-First Hero */}
+        <MarketingSection tone="panel" border="b" className="py-12 md:py-20">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+            <div className="mx-auto max-w-2xl text-center">
+              <p className="type-eyebrow text-ink-tertiary">Yueora Help Center</p>
+              <h1 className="mt-3 type-marketing-title text-ink-primary">How can we help?</h1>
+              <p className="mt-3 type-marketing-body text-ink-secondary">
+                Find answers, learn how Yueora works, and get back to making music.
+              </p>
 
-        <div className="relative mt-6">
-          <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-tertiary" />
-          <Input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search articles…" className="pl-9" />
-        </div>
-
-        {!query && (
-          <div className="mt-4 flex flex-wrap gap-1.5">
-            {helpCategories.map((c) => (
-              <button
-                key={c}
-                onClick={() => setActive(c)}
-                className={`rounded-control px-3 py-1.5 type-body-small transition-colors ${
-                  active === c ? 'bg-neutral-muted font-semibold text-ink-primary' : 'text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary'
-                }`}
+              <form
+                id="help-search"
+                ref={searchSectionRef}
+                role="search"
+                aria-label="Search Help Center"
+                className="relative mt-7 scroll-mt-24 text-left"
+                onSubmit={(e) => e.preventDefault()}
               >
-                {c}
-              </button>
-            ))}
-          </div>
-        )}
+                <label htmlFor="help-search-input" className="sr-only">
+                  Search for a question or problem
+                </label>
+                <Search
+                  aria-hidden="true"
+                  className="pointer-events-none absolute left-3.5 inset-y-0 my-auto icon-sm text-ink-tertiary"
+                />
+                <Input
+                  ref={searchInputRef}
+                  id="help-search-input"
+                  type="search"
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape' && query) {
+                      e.preventDefault();
+                      setQuery('');
+                    }
+                  }}
+                  placeholder="Search for a question or problem..."
+                  aria-label="Search for a question or problem"
+                  data-qa="help-search-input"
+                  className={cn('pl-10', query && 'pr-10')}
+                />
+                {query && (
+                  <div className="absolute right-1.5 inset-y-0 flex items-center">
+                    <IconButton
+                      type="button"
+                      icon={X}
+                      label="Clear search"
+                      tone="quiet"
+                      size="sm"
+                      onClick={handleClearSearch}
+                      data-qa="help-search-clear"
+                    />
+                  </div>
+                )}
+              </form>
 
-        <div className="mt-8 space-y-8">
-          {Object.keys(grouped).length === 0 ? (
-            <div className="flex flex-col items-center gap-2 py-12 text-center">
-              <Search className="h-7 w-7 text-ink-tertiary" />
-              <p className="type-body-small text-ink-secondary">No articles match “{query}”.</p>
-            </div>
-          ) : (
-            helpCategories.filter((c) => grouped[c]).map((c) => (
-              <section key={c}>
-                <h2 className="mb-2 type-caption text-ink-tertiary">{c}</h2>
-                <ul className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
-                  {grouped[c].map((a) => (
-                    <li key={a.slug}>
-                      <Link to={`/help/${a.slug}`} className="flex w-full items-center gap-3 px-4 py-3 text-left hover:bg-neutral-hover transition-colors">
-                        <span className="min-w-0 flex-1">
-                          <span className="block type-body-small font-medium text-ink-primary">{a.title}</span>
-                          <span className="mt-0.5 block type-body-small text-ink-secondary">{a.excerpt}</span>
-                        </span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-ink-tertiary" />
-                      </Link>
-                    </li>
+              {!isSearching && (
+                <div
+                  className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5"
+                  aria-label="Suggested searches"
+                >
+                  <span className="type-metadata text-ink-tertiary">Try:</span>
+                  {SUGGESTED_QUERIES.map((chip) => (
+                    <Button
+                      key={chip.query}
+                      type="button"
+                      intent="quiet"
+                      size="xs"
+                      onClick={() => setQuery(chip.query)}
+                      data-qa="help-search-suggestion"
+                    >
+                      {chip.label}
+                    </Button>
                   ))}
-                </ul>
-              </section>
-            ))
-          )}
-        </div>
+                </div>
+              )}
+            </div>
+          </div>
+        </MarketingSection>
 
-        <Surface className="mt-10" padding="md">
-          <h2 className="type-section-title font-medium text-ink-primary">Still need help?</h2>
-          <p className="mt-0.5 type-body-small text-ink-secondary">Reach out and we’ll get back to you.</p>
-          <Button className="mt-3" onClick={() => setSupportOpen(true)}><LifeBuoy className="mr-1.5" /> Contact support</Button>
-        </Surface>
+        {/* 2. Categorized Article Index / Search Results */}
+        <MarketingSection className="py-12 md:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+            <div className="mx-auto max-w-2xl">
+              {isSearching ? (
+                <section aria-label="Search results" data-qa="help-search-results">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
+                    <h2 className="type-section-title text-ink-primary">
+                      {displayedArticles.length}{' '}
+                      {displayedArticles.length === 1 ? 'result' : 'results'} for &ldquo;{trimmedQuery}&rdquo;
+                    </h2>
+                    <Button
+                      type="button"
+                      intent="quiet"
+                      size="xs"
+                      onClick={handleClearSearch}
+                      data-qa="help-search-clear-inline"
+                    >
+                      Clear search
+                    </Button>
+                  </div>
+
+                  {displayedArticles.length > 0 ? (
+                    <Surface asChild divided tone="panel">
+                      <ul>
+                        {displayedArticles.map((article) => (
+                          <li key={article.slug}>
+                            <InteractiveRow asChild>
+                              <Link
+                                to={`/help/${article.slug}`}
+                                className="flex items-center justify-between gap-4 px-5 py-4"
+                                data-qa="help-article-link"
+                              >
+                                <div className="min-w-0 space-y-0.5">
+                                  <p className="type-body-small font-medium text-ink-primary">
+                                    {article.title}
+                                  </p>
+                                  {article.excerpt && (
+                                    <p className="type-metadata text-ink-secondary">
+                                      {article.excerpt}
+                                    </p>
+                                  )}
+                                </div>
+                                <ChevronRight
+                                  aria-hidden="true"
+                                  className="icon-sm shrink-0 text-ink-tertiary"
+                                />
+                              </Link>
+                            </InteractiveRow>
+                          </li>
+                        ))}
+                      </ul>
+                    </Surface>
+                  ) : (
+                    <Surface padding="lg" tone="panel" className="text-center" data-qa="help-search-empty">
+                      <p className="type-subsection text-ink-primary">No articles found.</p>
+                      <p className="mt-1.5 type-body-small text-ink-secondary">
+                        Try different keywords or clear your search to browse all articles.
+                      </p>
+                      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                        <Button
+                          type="button"
+                          intent="secondary"
+                          size="sm"
+                          onClick={handleClearSearch}
+                          data-qa="help-empty-clear-button"
+                        >
+                          Clear search
+                        </Button>
+                      </div>
+                    </Surface>
+                  )}
+                </section>
+              ) : (
+                <div className="space-y-10 sm:space-y-12" data-qa="help-articles-directory">
+                  {articleGroups.map((group) => {
+                    const headingId = `help-category-${group.category
+                      .toLowerCase()
+                      .replace(/[^a-z0-9]+/g, '-')
+                      .replace(/^-|-$/g, '')}`;
+                    return (
+                      <section
+                        key={group.category}
+                        aria-labelledby={headingId}
+                        data-qa="help-article-group"
+                      >
+                        <h2 id={headingId} className="type-section-title text-ink-primary">
+                          {group.category}
+                        </h2>
+                        <ul className="mt-4 space-y-2.5" data-qa="help-articles-list">
+                          {group.articles.map((article) => (
+                            <li key={article.slug}>
+                              <Link
+                                to={`/help/${article.slug}`}
+                                className="inline-block py-0.5 type-body text-ink-primary underline underline-offset-4 hover:text-brand"
+                                data-qa="help-article-link"
+                              >
+                                {article.title}
+                              </Link>
+                            </li>
+                          ))}
+                        </ul>
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        </MarketingSection>
+
+        {/* 3. Still Need Help CTA */}
+        <MarketingSection tone="panel" border="t" className="py-12 md:py-16">
+          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+            <div className="mx-auto flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h2 className="type-section-title text-ink-primary">Still need help?</h2>
+                <p className="mt-1 type-body text-ink-secondary">
+                  Can&apos;t find what you&apos;re looking for? Our team is here to help.
+                </p>
+              </div>
+              <Button intent="primary" size="md" asChild className="shrink-0 self-start sm:self-auto">
+                <Link to="/contact" data-qa="help-contact-us">
+                  <LifeBuoy aria-hidden="true" />
+                  <span>Contact Us</span>
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </MarketingSection>
       </AppPage>
-
-      <ContactSupportDialog open={supportOpen} onOpenChange={setSupportOpen} />
-    </PublicShell>
+    </HelpCenterShell>
   );
 }

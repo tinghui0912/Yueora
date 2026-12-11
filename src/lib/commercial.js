@@ -17,6 +17,231 @@ const clone = (v) => (typeof structuredClone === 'function' ? structuredClone(v)
 export const INTERVALS = ['monthly', 'yearly'];
 export const PLAN_ORDER = ['free', 'plus', 'pro'];
 
+export const PLAN_CATALOG_META = {
+  free: {
+    displayOrder: 0,
+    eyebrow: 'Starter',
+    badge: null,
+    description: 'A personal starter library to begin your musical journey calmly.',
+  },
+  plus: {
+    displayOrder: 1,
+    eyebrow: 'Regular Musician',
+    badge: 'Most Popular',
+    description: 'For active players who build a solid repertoire and value practice insights.',
+  },
+  pro: {
+    displayOrder: 2,
+    eyebrow: 'Devoted Repertoire',
+    badge: 'Unlimited',
+    description: 'For devoted musicians who play regularly, preserve takes, and archive recordings.',
+  },
+};
+
+/**
+ * Builds the canonical shared Plan Catalog from the unified `plans` source of truth.
+ * Guarantees `/pricing`, `/plans`, Landing Preview, and `/checkout` never duplicate pricing.
+ *
+ * @param {Record<string, any>} [customPlans=canonicalPlans]
+ */
+export function buildPlanCatalog(customPlans = canonicalPlans) {
+  const source = customPlans && typeof customPlans === 'object' ? customPlans : canonicalPlans;
+  return PLAN_ORDER.map((planId, idx) => {
+    const raw = source?.[planId] || canonicalPlans?.[planId] || null;
+    const meta = PLAN_CATALOG_META[planId] || { displayOrder: idx, eyebrow: 'Plan', badge: null, description: '' };
+    const hasValidPricing =
+      raw &&
+      typeof raw.priceMonthly === 'number' &&
+      Number.isFinite(raw.priceMonthly) &&
+      typeof raw.priceYearly === 'number' &&
+      Number.isFinite(raw.priceYearly);
+
+    if (!raw || !hasValidPricing) {
+      return {
+        planId,
+        id: planId,
+        name: raw?.name || planId,
+        description: meta.description,
+        eyebrow: meta.eyebrow,
+        badge: meta.badge,
+        price: { monthly: null, yearly: null },
+        currency: 'USD',
+        billingIntervals: INTERVALS,
+        features: [],
+        entitlements: {},
+        usageLimits: { scores: null, imports: null, storage: null },
+        displayOrder: meta.displayOrder,
+        availability: 'unavailable',
+        raw: null,
+      };
+    }
+
+    const features = [
+      `${raw.scores} in your library`,
+      raw.imports,
+      `${raw.storage} storage`,
+      `${raw.sharing} sharing`,
+      raw.practice ? 'Acoustic score listener & practice stand' : null,
+      raw.analytics ? 'Practice insights & progress journal' : null,
+      raw.export ? 'Full recording downloads' : null,
+    ].filter(Boolean);
+
+    return {
+      planId,
+      id: raw.id || planId,
+      name: raw.name,
+      description: meta.description,
+      eyebrow: meta.eyebrow,
+      badge: meta.badge,
+      price: {
+        monthly: raw.priceMonthly,
+        yearly: raw.priceYearly,
+      },
+      currency: 'USD',
+      billingIntervals: INTERVALS,
+      features,
+      entitlements: {
+        scores: raw.scores,
+        imports: raw.imports,
+        storage: raw.storage,
+        sharing: raw.sharing,
+        analytics: Boolean(raw.analytics),
+        export: Boolean(raw.export),
+        practice: Boolean(raw.practice),
+      },
+      usageLimits: {
+        scores: raw.scores,
+        imports: raw.imports,
+        storage: raw.storage,
+      },
+      displayOrder: meta.displayOrder,
+      availability: 'available',
+      raw,
+    };
+  });
+}
+
+/**
+ * Determines purchase eligibility and Upgrade / Switch action from catalog displayOrder
+ * and normalized subscription state (never from alphabetical sorting).
+ *
+ * @param {string} targetPlanId
+ * @param {'monthly' | 'yearly'} targetInterval
+ * @param {{ status: string, planId: string | null, billingInterval: 'monthly' | 'yearly' | null }} normalizedSub
+ * @param {ReturnType<typeof buildPlanCatalog>} [catalog]
+ */
+export function determinePlanTransition(
+  targetPlanId,
+  targetInterval,
+  normalizedSub,
+  catalog = buildPlanCatalog()
+) {
+  const targetEntry = catalog.find((item) => item.planId === targetPlanId);
+  if (!targetEntry || targetEntry.availability !== 'available') {
+    return {
+      actionType: 'unavailable',
+      ctaLabel: 'Unavailable',
+      isCurrent: false,
+      canTransition: false,
+      requiresCheckout: false,
+    };
+  }
+
+  if (!normalizedSub || normalizedSub.status === 'loading' || normalizedSub.status === 'unavailable') {
+    return {
+      actionType: 'unavailable',
+      ctaLabel: 'Plan unavailable',
+      isCurrent: false,
+      canTransition: false,
+      requiresCheckout: false,
+    };
+  }
+
+  const normalizedTargetInterval = targetInterval === 'yearly' ? 'yearly' : 'monthly';
+  const currentEntry = normalizedSub.planId
+    ? catalog.find((item) => item.planId === normalizedSub.planId)
+    : null;
+
+  if (normalizedSub.status === 'canceled' || normalizedSub.status === 'incomplete_expired') {
+    if (targetPlanId === 'free') {
+      return {
+        actionType: 'choose',
+        ctaLabel: 'Continue with Free',
+        isCurrent: false,
+        canTransition: true,
+        requiresCheckout: false,
+      };
+    }
+    return {
+      actionType: 'choose',
+      ctaLabel: `Choose ${targetEntry.name}`,
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: true,
+    };
+  }
+
+  if (normalizedSub.status === 'free' || normalizedSub.planId === 'free') {
+    if (targetPlanId === 'free') {
+      return {
+        actionType: 'current',
+        ctaLabel: 'Current plan',
+        isCurrent: true,
+        canTransition: false,
+        requiresCheckout: false,
+      };
+    }
+    return {
+      actionType: 'upgrade',
+      ctaLabel: `Upgrade to ${targetEntry.name}`,
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: true,
+    };
+  }
+
+  const currentOrder = currentEntry?.displayOrder ?? -1;
+  const targetOrder = targetEntry.displayOrder;
+
+  if (targetPlanId === normalizedSub.planId) {
+    const activeInterval = normalizedSub.billingInterval || 'monthly';
+    if (targetPlanId !== 'free' && normalizedTargetInterval !== activeInterval) {
+      return {
+        actionType: 'switch',
+        ctaLabel: `Switch to ${intervalLabel(normalizedTargetInterval)}`,
+        isCurrent: false,
+        canTransition: true,
+        requiresCheckout: false,
+      };
+    }
+    return {
+      actionType: 'current',
+      ctaLabel: 'Current plan',
+      isCurrent: true,
+      canTransition: false,
+      requiresCheckout: false,
+    };
+  }
+
+  if (targetOrder > currentOrder) {
+    return {
+      actionType: 'upgrade',
+      ctaLabel: `Upgrade to ${targetEntry.name}`,
+      isCurrent: false,
+      canTransition: true,
+      requiresCheckout: false,
+    };
+  }
+
+  return {
+    actionType: 'switch',
+    ctaLabel: `Switch to ${targetEntry.name}`,
+    isCurrent: false,
+    canTransition: true,
+    requiresCheckout: false,
+  };
+}
+
 export function intervalLabel(interval) {
   return interval === 'yearly' ? 'Yearly' : 'Monthly';
 }
@@ -54,8 +279,12 @@ export function yearlySavingPercent(plan) {
   return Math.round(((full - plan.priceYearly) / full) * 100);
 }
 
+export function paymentPath(planId, interval) {
+  return `/payment?plan=${encodeURIComponent(planId)}&interval=${encodeURIComponent(interval)}`;
+}
+
 export function checkoutPath(planId, interval) {
-  return `/checkout?plan=${encodeURIComponent(planId)}&interval=${encodeURIComponent(interval)}`;
+  return paymentPath(planId, interval);
 }
 
 /**
@@ -71,71 +300,6 @@ export function readCheckoutQuery(search, plans) {
   if (planId === 'free') return { planId, interval, plan, reason: 'The Free plan does not need a checkout.' };
   if (!INTERVALS.includes(interval)) return { planId, interval, plan, reason: 'That billing interval is not available.' };
   return { planId, interval, plan, reason: null };
-}
-
-/** A long, clearly-fake confirmation reference for the demo journey. */
-export function demoReference() {
-  const stamp = Date.now().toString(36).toUpperCase().slice(-6);
-  return `YUE-${stamp}`;
-}
-
-export function addBillingPeriod(date, interval) {
-  const next = new Date(date);
-  if (interval === 'yearly') next.setFullYear(next.getFullYear() + 1);
-  else next.setMonth(next.getMonth() + 1);
-  return next;
-}
-
-export function formatDate(date) {
-  return new Date(date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
-/**
- * Canonical checkout state mutation for completing a demo purchase.
- * Pure state transition function consumed by prototypeStore completeDemoCheckout.
- */
-export function applyDemoCheckout(state, { planId, interval, sessionKey }) {
-  const plan = state.plans?.[planId];
-  if (!plan || planId === 'free') return state;
-  if (state.checkout?.sessionKey === sessionKey) return state;
-
-  const now = new Date();
-  const amount = planPrice(plan, interval);
-  const reference = demoReference();
-  const renewal = formatDate(addBillingPeriod(now, interval));
-
-  return {
-    ...state,
-    subscription: {
-      ...state.subscription,
-      plan: planId,
-      status: 'active',
-      billingInterval: interval,
-      renewal,
-      cancelAt: null,
-      pendingPlan: null,
-    },
-    billingHistory: [
-      {
-        id: `demo-${Date.now()}`,
-        date: formatDate(now),
-        amount: `$${amount}.00`,
-        plan: `${plan.name} ${interval === 'yearly' ? 'yearly' : 'monthly'}`,
-        invoice: reference,
-        demo: true,
-      },
-      ...(state.billingHistory || []),
-    ],
-    checkout: {
-      status: 'complete',
-      reference,
-      planId,
-      interval,
-      amount,
-      completedAt: now.toISOString(),
-      sessionKey,
-    },
-  };
 }
 
 /**
@@ -188,6 +352,13 @@ export function migratePrototypeState(persistedState, version) {
   if (!merged.preflight) merged.preflight = { modelReady: false, micGranted: false, midiConnected: false, cameraGranted: false };
   if (merged.subscription && merged.subscription.renewal === 'Sep 15, 2026') {
     merged.subscription.renewal = 'Nov 15, 2026';
+  }
+  // Remove any legacy local mock card / client-crafted fake invoice records from persisted state
+  if (merged.subscription && merged.subscription.payment) {
+    merged.subscription.payment = null;
+  }
+  if (Array.isArray(merged.billingHistory)) {
+    merged.billingHistory = merged.billingHistory.filter((item) => !item?.demo && !String(item?.invoice || '').startsWith('YUE-2026-'));
   }
   if (Array.isArray(merged.scores)) {
     merged.scores = merged.scores.map((s) => {

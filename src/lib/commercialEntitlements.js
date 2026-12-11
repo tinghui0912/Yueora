@@ -186,3 +186,454 @@ export function canDuplicateScore(scores = [], imports = [], planOrId, customPla
 export function canRestoreScore(scores = [], imports = [], planOrId, customPlans = canonicalPlans) {
   return canCreateOrImportScore(scores, imports, planOrId, customPlans);
 }
+
+/**
+ * Canonical normalized internal subscription states prepared for Stripe Webhook & Portal parity.
+ */
+export const SUBSCRIPTION_STATUSES = /** @type {const} */ ([
+  'free',
+  'trialing',
+  'active',
+  'cancel_at_period_end',
+  'past_due',
+  'unpaid',
+  'canceled',
+  'incomplete',
+  'incomplete_expired',
+  'paused',
+  'loading',
+  'unavailable',
+]);
+
+/**
+ * Normalizes raw store or Stripe-synced subscription data into one unified Yueora subscription model.
+ * Never defaults missing/unknown state to 'active' or 'free'.
+ *
+ * @param {Record<string, any> | null | undefined} rawSubscription
+ * @param {Record<string, any>} [customPlans]
+ * @param {{ isLoading?: boolean }} [options]
+ * @returns {{
+ *   status: 'free' | 'trialing' | 'active' | 'cancel_at_period_end' | 'past_due' | 'unpaid' | 'canceled' | 'incomplete' | 'incomplete_expired' | 'paused' | 'loading' | 'unavailable',
+ *   planId: string | null,
+ *   planName: string | null,
+ *   planLabel: string,
+ *   badgeLabel: string | null,
+ *   billingInterval: 'monthly' | 'yearly' | null,
+ *   renewal: string | null,
+ *   cancelAt: string | null,
+ *   trialEndsAt: string | null,
+ *   pendingPlan: string | null,
+ *   pendingBillingInterval: 'monthly' | 'yearly' | null,
+ *   pendingEffectiveAt: string | null,
+ *   hasPaidAccess: boolean,
+ *   isFree: boolean,
+ *   isLoading: boolean,
+ *   isAvailable: boolean,
+ *   usage: { scores: number, imports: number, storage: string },
+ * }}
+ */
+export function normalizeSubscription(
+  rawSubscription,
+  customPlans = canonicalPlans,
+  options = {}
+) {
+  const safeUsage = {
+    scores: Number(rawSubscription?.usage?.scores ?? 0),
+    imports: Number(rawSubscription?.usage?.imports ?? 0),
+    storage: typeof rawSubscription?.usage?.storage === 'string' ? rawSubscription.usage.storage : '0 MB',
+  };
+
+  if (options?.isLoading || rawSubscription?.status === 'loading') {
+    return {
+      status: 'loading',
+      planId: null,
+      planName: null,
+      planLabel: 'Checking plan',
+      badgeLabel: null,
+      billingInterval: null,
+      renewal: null,
+      cancelAt: null,
+      trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
+      hasPaidAccess: false,
+      isFree: false,
+      isLoading: true,
+      isAvailable: false,
+      usage: safeUsage,
+    };
+  }
+
+  if (
+    !rawSubscription ||
+    typeof rawSubscription !== 'object' ||
+    typeof rawSubscription.plan !== 'string' ||
+    !rawSubscription.plan.trim()
+  ) {
+    return {
+      status: 'unavailable',
+      planId: null,
+      planName: null,
+      planLabel: 'Plan unavailable',
+      badgeLabel: null,
+      billingInterval: null,
+      renewal: null,
+      cancelAt: null,
+      trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
+      hasPaidAccess: false,
+      isFree: false,
+      isLoading: false,
+      isAvailable: false,
+      usage: safeUsage,
+    };
+  }
+
+  const normalizedId = normalizePlanId(rawSubscription.plan);
+  const resolvedPlan = customPlans?.[normalizedId] || canonicalPlans?.[normalizedId] || null;
+  if (!resolvedPlan) {
+    return {
+      status: 'unavailable',
+      planId: null,
+      planName: null,
+      planLabel: 'Plan unavailable',
+      badgeLabel: null,
+      billingInterval: null,
+      renewal: null,
+      cancelAt: null,
+      trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
+      hasPaidAccess: false,
+      isFree: false,
+      isLoading: false,
+      isAvailable: false,
+      usage: safeUsage,
+    };
+  }
+
+  const rawStatus = typeof rawSubscription.status === 'string'
+    ? rawSubscription.status.trim().toLowerCase()
+    : '';
+  const planName = resolvedPlan.name || 'Free';
+  const planLabel = `${planName} plan`;
+  const billingInterval =
+    rawSubscription.billingInterval === 'yearly'
+      ? 'yearly'
+      : rawSubscription.billingInterval === 'monthly'
+        ? 'monthly'
+        : null;
+  const renewal = typeof rawSubscription.renewal === 'string' ? rawSubscription.renewal : null;
+  const cancelAt = typeof rawSubscription.cancelAt === 'string' ? rawSubscription.cancelAt : null;
+  const trialEndsAt = typeof rawSubscription.trialEndsAt === 'string'
+    ? rawSubscription.trialEndsAt
+    : (rawStatus === 'trialing' || rawStatus === 'trial' ? renewal : null);
+  const pendingPlan =
+    typeof rawSubscription.pendingPlan === 'string' && rawSubscription.pendingPlan.trim()
+      ? normalizePlanId(rawSubscription.pendingPlan)
+      : null;
+  const pendingBillingInterval =
+    rawSubscription.pendingBillingInterval === 'yearly'
+      ? 'yearly'
+      : rawSubscription.pendingBillingInterval === 'monthly'
+        ? 'monthly'
+        : null;
+  const pendingEffectiveAt =
+    typeof rawSubscription.pendingEffectiveAt === 'string'
+      ? rawSubscription.pendingEffectiveAt
+      : null;
+
+  let status = /** @type {any} */ ('unavailable');
+  if (rawStatus === 'unavailable' || rawStatus === 'error') {
+    return {
+      status: 'unavailable',
+      planId: null,
+      planName: null,
+      planLabel: 'Plan unavailable',
+      badgeLabel: null,
+      billingInterval: null,
+      renewal: null,
+      cancelAt: null,
+      trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
+      hasPaidAccess: false,
+      isFree: false,
+      isLoading: false,
+      isAvailable: false,
+      usage: safeUsage,
+    };
+  } else if (rawStatus === 'past_due') {
+    status = 'past_due';
+  } else if (rawStatus === 'unpaid') {
+    status = 'unpaid';
+  } else if (rawStatus === 'incomplete_expired') {
+    status = 'incomplete_expired';
+  } else if (rawStatus === 'incomplete') {
+    status = 'incomplete';
+  } else if (rawStatus === 'paused') {
+    status = 'paused';
+  } else if (rawStatus === 'expired' || rawStatus === 'canceled' || rawStatus === 'cancelled') {
+    status = 'canceled';
+  } else if (
+    rawStatus === 'cancelling' ||
+    rawStatus === 'cancel_at_period_end' ||
+    rawSubscription.cancelAtPeriodEnd === true ||
+    rawSubscription.cancel_at_period_end === true ||
+    (Boolean(cancelAt) && normalizedId !== 'free')
+  ) {
+    status = 'cancel_at_period_end';
+  } else if (rawStatus === 'trialing' || rawStatus === 'trial') {
+    status = 'trialing';
+  } else if (normalizedId === 'free' && (!rawStatus || rawStatus === 'free' || rawStatus === 'active')) {
+    status = 'free';
+  } else if (rawStatus === 'active' || (normalizedId !== 'free' && !rawStatus)) {
+    // Explicit active status (or explicit plan without conflicting status string)
+    status = rawStatus === 'active' ? 'active' : 'unavailable';
+  } else if (SUBSCRIPTION_STATUSES.includes(/** @type {any} */ (rawStatus))) {
+    status = rawStatus;
+  }
+
+  if (status === 'unavailable') {
+    return {
+      status: 'unavailable',
+      planId: null,
+      planName: null,
+      planLabel: 'Plan unavailable',
+      badgeLabel: null,
+      billingInterval: null,
+      renewal: null,
+      cancelAt: null,
+      trialEndsAt: null,
+      pendingPlan: null,
+      pendingBillingInterval: null,
+      pendingEffectiveAt: null,
+      hasPaidAccess: false,
+      isFree: false,
+      isLoading: false,
+      isAvailable: false,
+      usage: safeUsage,
+    };
+  }
+
+  const badgeByStatus = {
+    free: null,
+    active: null,
+    trialing: 'Trial',
+    cancel_at_period_end: 'Ending',
+    past_due: 'Payment due',
+    unpaid: 'Unpaid',
+    canceled: rawStatus === 'expired' ? 'Expired' : 'Canceled',
+    incomplete: 'Pending',
+    incomplete_expired: 'Expired',
+    paused: 'Paused',
+  };
+
+  const isFree = status === 'free';
+  const hasPaidAccess =
+    normalizedId !== 'free' &&
+    (status === 'active' || status === 'trialing' || status === 'cancel_at_period_end' || status === 'past_due');
+
+  return {
+    status,
+    planId: normalizedId,
+    planName,
+    planLabel,
+    badgeLabel: badgeByStatus[status] || null,
+    billingInterval,
+    renewal,
+    cancelAt: cancelAt || renewal,
+    trialEndsAt,
+    pendingPlan,
+    pendingBillingInterval,
+    pendingEffectiveAt,
+    hasPaidAccess,
+    isFree,
+    isLoading: false,
+    isAvailable: true,
+    usage: safeUsage,
+  };
+}
+
+/**
+ * Computes the single authoritative primary Subscription action across UserAccountMenu and Sidebar.
+ * Enforces Section 2.2.C & Section 4 routing and CTA conventions.
+ *
+ * @param {ReturnType<typeof normalizeSubscription>} normalized
+ * @param {'menu' | 'sidebar'} [surface='menu']
+ * @returns {{ label: string | null, to: string | null }}
+ */
+export function getSubscriptionAction(normalized, surface = 'menu') {
+  if (!normalized || normalized.status === 'loading' || normalized.status === 'unavailable') {
+    return { label: null, to: null };
+  }
+  if (normalized.status === 'free') {
+    return {
+      label: surface === 'sidebar' ? 'Explore plans' : 'Upgrade plan',
+      to: '/plans',
+    };
+  }
+  if (normalized.status === 'canceled' || normalized.status === 'incomplete_expired') {
+    return {
+      label: 'Choose a plan',
+      to: '/plans',
+    };
+  }
+  if (surface === 'sidebar') {
+    return {
+      label: 'View plan',
+      to: '/plans',
+    };
+  }
+  return {
+    label: normalized.planId === 'pro' ? null : 'Upgrade plan',
+    to: normalized.planId === 'pro' ? null : '/plans',
+  };
+}
+
+/**
+ * Derives calm, factual Sidebar and Account Menu subscription display metadata.
+ * Handles all lifecycle states without inventing or assuming a plan tier on missing data.
+ *
+ * @param {Record<string, any> | null | undefined} subscription
+ * @param {Record<string, any>} [customPlans]
+ * @param {{ isLoading?: boolean }} [options]
+ * @returns {{
+ *   state: string,
+ *   normalizedStatus: ReturnType<typeof normalizeSubscription>['status'],
+ *   planId: string | null,
+ *   planLabel: string,
+ *   badgeLabel: string | null,
+ *   description: string | null,
+ *   actionLabel: string | null,
+ *   actionTo: string | null,
+ *   showUpgradePitch: boolean,
+ * }}
+ */
+export function getSidebarSubscriptionSummary(
+  subscription,
+  customPlans = canonicalPlans,
+  options = {}
+) {
+  const norm = normalizeSubscription(subscription, customPlans, options);
+  const action = getSubscriptionAction(norm, 'sidebar');
+
+  if (norm.status === 'loading') {
+    return {
+      state: 'loading',
+      normalizedStatus: 'loading',
+      planId: null,
+      planLabel: norm.planLabel,
+      badgeLabel: null,
+      description: 'Loading subscription status…',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: false,
+    };
+  }
+
+  if (norm.status === 'unavailable') {
+    return {
+      state: 'unavailable',
+      normalizedStatus: 'unavailable',
+      planId: null,
+      planLabel: norm.planLabel,
+      badgeLabel: null,
+      description: 'Subscription details are currently unavailable.',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: false,
+    };
+  }
+
+  if (norm.status === 'canceled' || norm.status === 'incomplete_expired') {
+    return {
+      state: 'expired',
+      normalizedStatus: norm.status,
+      planId: norm.planId,
+      planLabel: norm.planLabel,
+      badgeLabel: norm.badgeLabel,
+      description: 'Paid period ended. Choose a plan to continue.',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: false,
+    };
+  }
+
+  if (norm.status === 'past_due' || norm.status === 'unpaid') {
+    return {
+      state: 'past_due',
+      normalizedStatus: norm.status,
+      planId: norm.planId,
+      planLabel: norm.planLabel,
+      badgeLabel: norm.badgeLabel,
+      description: 'Payment failed. Update your billing method.',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: false,
+    };
+  }
+
+  if (norm.status === 'cancel_at_period_end') {
+    return {
+      state: 'cancelling',
+      normalizedStatus: norm.status,
+      planId: norm.planId,
+      planLabel: norm.planLabel,
+      badgeLabel: norm.badgeLabel,
+      description: norm.cancelAt ? `Active until ${norm.cancelAt}` : 'Ends at period end',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: false,
+    };
+  }
+
+  if (norm.status === 'trialing') {
+    return {
+      state: 'trial',
+      normalizedStatus: norm.status,
+      planId: norm.planId,
+      planLabel: norm.planLabel,
+      badgeLabel: norm.badgeLabel,
+      description: norm.trialEndsAt ? `Trial until ${norm.trialEndsAt}` : 'Trial active',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: false,
+    };
+  }
+
+  if (norm.status === 'free') {
+    return {
+      state: 'free',
+      normalizedStatus: norm.status,
+      planId: 'free',
+      planLabel: norm.planLabel,
+      badgeLabel: null,
+      description: 'Unlock more scores and practice insights.',
+      actionLabel: action.label,
+      actionTo: action.to,
+      showUpgradePitch: true,
+    };
+  }
+
+  return {
+    state: 'paid',
+    normalizedStatus: norm.status,
+    planId: norm.planId,
+    planLabel: norm.planLabel,
+    badgeLabel: norm.badgeLabel,
+    description: norm.status === 'paused'
+      ? 'Subscription paused'
+      : norm.status === 'incomplete'
+        ? 'Awaiting confirmation'
+        : null,
+    actionLabel: action.label,
+    actionTo: action.to,
+    showUpgradePitch: false,
+  };
+}

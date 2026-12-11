@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, Download, MoreHorizontal, Trash2, Wand2, Lock } from 'lucide-react';
 import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import { canDownloadRecording } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import { signedUrlFor, slugify, downloadBlob } from '@/lib/media';
 import { fmtClock, visibilityLabel } from '@/lib/practiceUtils';
 import SyncPlayback from '@/components/performances/SyncPlayback';
@@ -14,6 +15,8 @@ import SectionHeader from '@/components/patterns/SectionHeader';
 import StateMessage from '@/components/patterns/StateMessage';
 import AppPage from '@/components/patterns/AppPage';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Separator } from '@/components/ui/separator';
 import {
   Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle,
 } from '@/components/ui/dialog';
@@ -31,6 +34,8 @@ const fullDate = (iso) => {
 
 export default function PerformanceDetail() {
   const { performanceId } = useParams();
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const navigate = useNavigate();
   const { toast } = useToast();
 
@@ -84,7 +89,7 @@ export default function PerformanceDetail() {
             tone="neutral"
             title="This performance is not here"
             description="It may have been deleted, or the link belongs to something else."
-            primaryAction={<Button asChild><Link to="/performances">Back to Performances</Link></Button>}
+            primaryAction={<Button asChild><Link to="/performances">Back to Preserved Takes</Link></Button>}
           />
         </div>
       </AppPage>
@@ -99,7 +104,7 @@ export default function PerformanceDetail() {
             tone="neutral"
             title="You do not have access to this performance"
             description="The owner has not shared this recording with you, or access was revoked."
-            primaryAction={<Button asChild><Link to="/performances">Back to Performances</Link></Button>}
+            primaryAction={<Button asChild><Link to="/performances">Back to Preserved Takes</Link></Button>}
           />
         </div>
       </AppPage>
@@ -160,9 +165,7 @@ export default function PerformanceDetail() {
           {isOwner && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="rounded-control border border-line-subtle p-2.5 text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary transition-colors" aria-label="More actions">
-                  <MoreHorizontal className="h-4 w-4" />
-                </button>
+                <IconButton icon={MoreHorizontal} label="More actions" tone="outline" size="sm" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-52">
                 <DropdownMenuItem onClick={() => setConfirmDelete(true)}>
@@ -207,7 +210,8 @@ export default function PerformanceDetail() {
       </section>
 
       {isOwner ? (
-        <div className="mt-8 border-t border-line-subtle pt-6">
+        <div className="mt-8">
+          <Separator className="mb-6" />
           <PerformanceSharing
             performance={performance}
             members={members}
@@ -218,7 +222,8 @@ export default function PerformanceDetail() {
           />
         </div>
       ) : (
-        <div className="mt-8 border-t border-line-subtle pt-6">
+        <div className="mt-8">
+          <Separator className="mb-6" />
           <SectionHeader title="Access" />
           <p className="mt-2 type-body-small text-ink-secondary">
             This performance was shared with you by {ownerName}. Your access to the score is separate and unchanged.
@@ -226,7 +231,8 @@ export default function PerformanceDetail() {
         </div>
       )}
 
-      <div className="mt-8 border-t border-line-subtle pt-6">
+      <div className="mt-8">
+        <Separator className="mb-6" />
         <PerformanceComments performance={performance} />
       </div>
 
@@ -276,7 +282,7 @@ export default function PerformanceDetail() {
               Not now
             </Button>
             <Button asChild onClick={() => setDownloadUpgradeModal(false)}>
-              <Link to={checkoutPath('pro', 'monthly')}>
+              <Link to={checkoutPath('pro', 'monthly')} state={{ returnTo }}>
                 Upgrade to Pro · $6 / mo
               </Link>
             </Button>

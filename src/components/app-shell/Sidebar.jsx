@@ -1,82 +1,299 @@
-import { NavLink, useNavigate } from 'react-router-dom';
-import { Plus, Inbox } from 'lucide-react';
-import { usePrototypeStore } from '@/stores/prototypeStore';
-import Logo from '@/components/brand/Logo';
+import { Link, useLocation } from 'react-router-dom';
+import { Inbox, PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
-import { SidebarNavItem } from './SidebarNavItem';
-import { SidebarSectionLabel } from './SidebarSectionLabel';
+import { getActiveWorkspace } from '@/lib/navigation';
+import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
+import { useAuth } from '@/lib/AuthContext';
+import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
+import { Badge } from '@/components/ui/badge';
+import { Surface } from '@/components/patterns/Surface';
+import {
+  Tooltip,
+  TooltipProvider,
+  TooltipTrigger,
+  TooltipContent,
+} from '@/components/ui/tooltip';
+import { SidebarNavItem } from './SidebarNavItem';
+import SearchTrigger from './SearchTrigger';
+import UserAccountMenu from './UserAccountMenu';
+import NotificationsPopover from './NotificationsPopover';
 
-export default function Sidebar() {
-  const navigate = useNavigate();
-  const imports = usePrototypeStore((s) => s.imports);
-  const activeImports = imports.filter((i) => i.status === 'processing' || i.status === 'needs_review').length;
+/**
+ * Sidebar — Desktop Sidebar-first Application Shell rail.
+ * Organized into 4 areas:
+ * A. Brand & Collapse Toggle
+ * B. Global Actions (Global Search + Add score)
+ * C. Primary Workspaces (Practice, Repertoire, Imports, Preserved Takes)
+ * D. Account & Global Utilities (Subscription state + Account Menu + Notifications)
+ */
+export default function Sidebar({
+  collapsed = false,
+  onToggleCollapse = undefined,
+  onOpenSearch = undefined,
+  subscriptionLoading = false,
+}) {
+  const location = useLocation();
+  const { pathname } = location;
+  const activeWorkspace = getActiveWorkspace(pathname);
+  const returnTo = getCurrentInternalLocation(location);
+  const { user, isAuthenticated, logout } = useAuth();
+  const account = usePrototypeStore((s) => s.account);
+  const subscription = usePrototypeStore((s) => s.subscription);
+  const plans = usePrototypeStore((s) => s.plans);
+
+  const subSummary = getSidebarSubscriptionSummary(subscription, plans, {
+    isLoading: subscriptionLoading,
+  });
 
   return (
-    <div className="flex h-full flex-col px-4 py-5 select-none">
-      {/* Brand Header */}
-      <div className="px-2 pt-1">
-        <NavLink to="/practice" aria-label="Yueora Practice" className="inline-flex focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded">
-          <Logo variant="full" size="md" />
-        </NavLink>
-      </div>
+    <TooltipProvider delayDuration={150}>
+      <div
+        className={`flex h-full flex-col select-none ${collapsed ? 'px-2.5 py-5' : 'p-5'}`}
+        data-qa="desktop-sidebar-content"
+        data-collapsed={collapsed ? 'true' : 'false'}
+      >
+        {/* A. Brand Area */}
+        <div className="shrink-0">
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <BrandHomeLink
+                    variant="mark"
+                    size="sm"
+                    aria-label="Yueora Practice"
+                    data-qa="sidebar-brand-link"
+                    className="h-control-md w-control-md justify-center rounded-control"
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Yueora</TooltipContent>
+              </Tooltip>
 
-      {/* Add score - refined secondary action */}
-      <div className="mt-6 px-1">
-        <Button
-          intent="secondary"
-          size="md"
-          className="w-full justify-center"
-          onClick={() => navigate('/add-score')}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    icon={PanelLeftOpen}
+                    size="sm"
+                    tone="quiet"
+                    label="Expand sidebar"
+                    data-qa="sidebar-collapse-toggle"
+                    onClick={onToggleCollapse}
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Expand sidebar</TooltipContent>
+              </Tooltip>
+            </div>
+          ) : (
+            <div className="flex items-start justify-between gap-2">
+              <div className="min-w-0">
+                <BrandHomeLink
+                  variant="full"
+                  size="sidebar"
+                  aria-label="Yueora Practice"
+                  data-qa="sidebar-brand-link"
+                />
+                <p data-qa="sidebar-descriptor" className="mt-1 type-detail text-ink-tertiary">
+                  Musical sanctuary
+                </p>
+              </div>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    icon={PanelLeftClose}
+                    size="sm"
+                    tone="quiet"
+                    label="Collapse sidebar"
+                    data-qa="sidebar-collapse-toggle"
+                    onClick={onToggleCollapse}
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Collapse sidebar</TooltipContent>
+              </Tooltip>
+            </div>
+          )}
+        </div>
+
+        {/* B. Global Actions */}
+        <div className={`shrink-0 mt-5 ${collapsed ? 'flex flex-col items-center gap-2' : 'space-y-2.5'}`}>
+          {collapsed ? (
+            <>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton
+                    icon={Search}
+                    size="md"
+                    tone="outline"
+                    label="Search scores, composers (⌘K)"
+                    data-qa="desktop-search-trigger"
+                    onClick={onOpenSearch}
+                  />
+                </TooltipTrigger>
+                <TooltipContent side="right">Search scores, composers (⌘K)</TooltipContent>
+              </Tooltip>
+
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <IconButton tone="primary" size="md" label="Add score" asChild>
+                    <Link to="/add-score" data-qa="desktop-add-score">
+                      <Plus aria-hidden="true" />
+                    </Link>
+                  </IconButton>
+                </TooltipTrigger>
+                <TooltipContent side="right">Add score</TooltipContent>
+              </Tooltip>
+            </>
+          ) : (
+            <>
+              <SearchTrigger
+                label="Search scores…"
+                shortcut="⌘K"
+                onClick={onOpenSearch}
+                data-qa="desktop-search-trigger"
+                className="w-full sm:w-full xl:w-full 2xl:w-full"
+              />
+
+              <Button intent="primary" size="md" asChild className="w-full">
+                <Link to="/add-score" data-qa="desktop-add-score">
+                  <Plus className="icon-sm" aria-hidden="true" />
+                  <span>Add score</span>
+                </Link>
+              </Button>
+            </>
+          )}
+        </div>
+
+        {/* C. Primary Navigation */}
+        <nav
+          className="mt-6 min-h-0 flex-1 overflow-y-auto space-y-1"
+          aria-label="Primary workspaces"
         >
-          <Plus className="text-brand" />
-          <span>Add sheet or file</span>
-        </Button>
-      </div>
-
-      {/* Primary musical spaces */}
-      <div className="mt-6">
-        <SidebarSectionLabel>Spaces</SidebarSectionLabel>
-        <nav className="mt-2 space-y-1">
           <SidebarNavItem
             to="/practice"
             icon={PracticeGlyph}
             label="Practice"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'practice'}
           />
           <SidebarNavItem
             to="/library"
             icon={RepertoireGlyph}
             label="Repertoire"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'repertoire'}
+          />
+          <SidebarNavItem
+            to="/imports"
+            icon={Inbox}
+            label="Imports"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'imports'}
           />
           <SidebarNavItem
             to="/performances"
             icon={MemoryGlyph}
             label="Preserved Takes"
+            collapsed={collapsed}
+            isActive={activeWorkspace === 'performances'}
           />
         </nav>
-      </div>
 
-      {/* Studio / Preparation */}
-      <div className="mt-6 border-t border-line-subtle pt-4">
-        <SidebarSectionLabel>Studio</SidebarSectionLabel>
-        <div className="mt-2 space-y-1">
-          <SidebarNavItem
-            to="/imports"
-            icon={Inbox}
-            label="Recognition Queue"
-            badge={
-              activeImports > 0 ? (
-                <span className="h-2 w-2 rounded-full bg-brand" aria-label={`${activeImports} active imports`} />
-              ) : null
-            }
-          />
+        {/* D. Account & Global Utilities */}
+        <div className="shrink-0 border-t border-line-subtle/50 pt-4">
+          {collapsed ? (
+            <div className="flex flex-col items-center gap-2">
+              <NotificationsPopover
+                side="right"
+                align="end"
+                tooltipLabel="Notifications"
+                testId="desktop-notifications-trigger"
+                badgeTestId="desktop-notification-badge"
+              />
+              <UserAccountMenu
+                collapsed
+                side="right"
+                align="end"
+                tooltipLabel="Account menu"
+                user={user}
+                account={account}
+                subscription={subscription}
+                plans={plans}
+                subscriptionLoading={subscriptionLoading}
+                isAuthenticated={isAuthenticated}
+                logout={logout}
+                testId="desktop-account-trigger"
+                signOutTestId="desktop-signout-button"
+              />
+            </div>
+          ) : (
+            <>
+              <Surface
+                tone="canvas"
+                padding="sm"
+                radius="control"
+                border="subtle"
+                data-qa="sidebar-subscription-area"
+                data-subscription-state={subSummary.state}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className="type-label font-medium text-ink-primary truncate"
+                    data-qa="sidebar-subscription-plan"
+                  >
+                    {subSummary.planLabel}
+                  </span>
+                  {subSummary.badgeLabel && (
+                    <Badge variant="outline" shape="pill">
+                      {subSummary.badgeLabel}
+                    </Badge>
+                  )}
+                </div>
+                {subSummary.description && (
+                  <p className="mt-1 type-metadata text-ink-secondary">
+                    {subSummary.description}
+                  </p>
+                )}
+                {subSummary.actionLabel && (
+                  <Link
+                    to={subSummary.actionTo}
+                    state={subSummary.actionTo === '/plans' ? { returnTo } : undefined}
+                    data-qa="sidebar-subscription-action"
+                    className="mt-2 inline-flex items-center type-metadata font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
+                  >
+                    {subSummary.actionLabel}
+                  </Link>
+                )}
+              </Surface>
+
+              <div className="mt-3 flex items-center justify-between gap-2">
+                <UserAccountMenu
+                  variant="sidebar"
+                  side="top"
+                  align="start"
+                  user={user}
+                  account={account}
+                  subscription={subscription}
+                  plans={plans}
+                  subscriptionLoading={subscriptionLoading}
+                  isAuthenticated={isAuthenticated}
+                  logout={logout}
+                  testId="desktop-account-trigger"
+                  signOutTestId="desktop-signout-button"
+                />
+                <NotificationsPopover
+                  side="right"
+                  align="end"
+                  testId="desktop-notifications-trigger"
+                  badgeTestId="desktop-notification-badge"
+                />
+              </div>
+            </>
+          )}
         </div>
       </div>
-
-      {/* Brand motto / warmth */}
-      <div className="mt-auto px-3 type-metadata text-ink-secondary/80">
-        <p className="font-display italic">A personal musical journey.</p>
-      </div>
-    </div>
+    </TooltipProvider>
   );
 }
