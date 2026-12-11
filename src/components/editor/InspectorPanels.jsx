@@ -3,11 +3,14 @@ import {
   NOTE_DURATIONS,
   REST_DURATIONS,
   ACCIDENTALS,
-  CLEF_TOOLS,
+  PIANO_CLEF_TOOLS,
   TIME_SIGNATURE_TOOLS,
   KEY_SIGNATURE_TOOLS,
   BARLINE_TOOLS,
+  DYNAMICS_TOOLS,
   ARTICULATION_TOOLS,
+  ORNAMENT_TOOLS,
+  PIANO_TECHNIQUE_TOOLS,
   VOICE_OPTIONS,
 } from '@/lib/editorConfig';
 import { stepToPitchName } from '@/lib/editorScoreMock';
@@ -25,7 +28,7 @@ import {
 } from '@/components/ui/select';
 
 const PITCHES = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
-const OCTAVES = ['2', '3', '4', '5', '6'];
+const OCTAVES = ['1', '2', '3', '4', '5', '6', '7'];
 const STEMS = [
   { v: 'auto', label: 'Auto' },
   { v: 'up', label: 'Up' },
@@ -38,6 +41,10 @@ const BEAMS = [
   { v: 'end', label: 'End beam' },
 ];
 const FINGERS = ['—', '1', '2', '3', '4', '5'];
+
+const PEDAL_OPTIONS = PIANO_TECHNIQUE_TOOLS.filter((t) => t.kind === 'pedal');
+const OTTAVA_OPTIONS = PIANO_TECHNIQUE_TOOLS.filter((t) => t.kind === 'ottava');
+const STANDARD_KEYS = KEY_SIGNATURE_TOOLS.filter((k) => !k.id.includes('custom') && !k.id.includes('change'));
 
 export function InspectorField({ label, children }) {
   return (
@@ -60,6 +67,7 @@ export function InspectorSwitchRow({ label, checked, onCheckedChange, qa = undef
 export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
   const pitch = stepToPitchName(note.step);
   const durationLabel = NOTE_DURATIONS.find((d) => d.id === note.duration)?.label || 'Quarter Note';
+  const handLabel = note.staff === 1 ? 'LH (Left Hand)' : 'RH (Right Hand)';
 
   return (
     <div className="space-y-3" data-qa="inspector-note">
@@ -71,7 +79,7 @@ export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
           <Badge variant="secondary" shape="pill">Voice {note.voice ?? 1}</Badge>
         </div>
         <p className="type-detail text-ink-secondary mt-0.5">
-          Staff {(note.staff ?? 0) + 1} · Measure {(note.measure ?? 0) + 1}
+          {handLabel} · Measure {(note.measure ?? 0) + 1}
           {note.dotted ? ' · Dotted' : note.doubleDotted ? ' · Double Dotted' : ''}
         </p>
       </div>
@@ -155,26 +163,52 @@ export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
 
         <InspectorField label="Fingering">
           <Select value={note.finger ?? '—'} onValueChange={(v) => onChange({ ...note, finger: v === '—' ? undefined : v })}>
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-note-finger"><SelectValue /></SelectTrigger>
             <SelectContent>{FINGERS.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
           </Select>
         </InspectorField>
       </div>
 
-      <InspectorField label="Articulation">
-        <Select
-          value={note.articulation || 'none'}
-          onValueChange={(v) => onChange({ ...note, articulation: v === 'none' ? undefined : v })}
-        >
-          <SelectTrigger className="w-full type-body-small" data-qa="inspector-note-articulation"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">— None</SelectItem>
-            {ARTICULATION_TOOLS.map((art) => (
-              <SelectItem key={art.id} value={art.id}>{art.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </InspectorField>
+      {note.finger && (
+        <InspectorSwitchRow
+          label="Parenthesized Fingering (n)"
+          checked={note.fingerParenthesized}
+          onCheckedChange={(v) => onChange({ ...note, fingerParenthesized: v || undefined })}
+          qa="inspector-note-finger-paren"
+        />
+      )}
+
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Articulation">
+          <Select
+            value={note.articulation || 'none'}
+            onValueChange={(v) => onChange({ ...note, articulation: v === 'none' ? undefined : v })}
+          >
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-note-articulation"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None</SelectItem>
+              {ARTICULATION_TOOLS.map((art) => (
+                <SelectItem key={art.id} value={art.id}>{art.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+
+        <InspectorField label="Ornament">
+          <Select
+            value={note.ornament || 'none'}
+            onValueChange={(v) => onChange({ ...note, ornament: v === 'none' ? undefined : v })}
+          >
+            <SelectTrigger className="w-full type-body-small" data-qa="inspector-note-ornament"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None</SelectItem>
+              {ORNAMENT_TOOLS.filter((o) => o.id !== 'grace').map((orn) => (
+                <SelectItem key={orn.id} value={orn.id}>{orn.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      </div>
 
       <div className="grid grid-cols-2 gap-2">
         <InspectorField label="Stem Direction">
@@ -209,6 +243,14 @@ export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
         />
       </div>
 
+      <InspectorField label="Lyrics / Note Annotation">
+        <Input
+          value={note.lyric || note.noteText || ''}
+          placeholder="Optional syllable or expression..."
+          onChange={(e) => onChange({ ...note, lyric: e.target.value || undefined })}
+        />
+      </InspectorField>
+
       {onDelete && (
         <Button intent="danger" size="xs" className="w-full" onClick={() => onDelete(note.id)}>
           Delete note
@@ -220,12 +262,14 @@ export function NoteInspectorPanel({ note, onChange, onDelete = undefined }) {
 
 export function RestInspectorPanel({ rest, onChange, onDelete = undefined }) {
   const durationLabel = REST_DURATIONS.find((d) => d.id === rest.duration)?.label || 'Quarter Rest';
+  const handLabel = rest.staff === 1 ? 'LH (Left Hand)' : 'RH (Right Hand)';
+
   return (
     <div className="space-y-3" data-qa="inspector-rest">
       <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
         <p className="type-body-small font-semibold text-ink-primary">{durationLabel}</p>
         <p className="type-detail text-ink-secondary mt-0.5">
-          Staff {(rest.staff ?? 0) + 1} · Measure {(rest.measure ?? 0) + 1} · Offset x={rest.x ?? 40}
+          {handLabel} · Measure {(rest.measure ?? 0) + 1} · Offset x={rest.x ?? 40}
         </p>
       </div>
 
@@ -272,65 +316,150 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
         </p>
       </div>
 
-      <InspectorField label="Time Signature">
-        <Select
-          value={measure.timeSignature || 'inherit'}
-          onValueChange={(v) => onChangeMeasure(measure.index, { timeSignature: v === 'inherit' ? null : v })}
-        >
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="inherit">Inherit from previous</SelectItem>
-            {TIME_SIGNATURE_TOOLS.filter((t) => t.id !== 'custom-time').map((t) => (
-              <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </InspectorField>
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Time Signature">
+          <Select
+            value={measure.timeSignature || 'inherit'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { timeSignature: v === 'inherit' ? null : v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="inherit">Inherit</SelectItem>
+              {TIME_SIGNATURE_TOOLS.filter((t) => t.id !== 'custom-time').map((t) => (
+                <SelectItem key={t.id} value={t.id}>{t.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
 
-      <InspectorField label="Barline Type">
-        <Select
-          value={measure.barline || 'single'}
-          onValueChange={(v) => onChangeMeasure(measure.index, { barline: v })}
-        >
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            {BARLINE_TOOLS.map((b) => <SelectItem key={b.id} value={b.id}>{b.label}</SelectItem>)}
-          </SelectContent>
-        </Select>
-      </InspectorField>
+        <InspectorField label="Key Change">
+          <Select
+            value={measure.keySignature || 'inherit'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { keySignature: v === 'inherit' ? null : v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="inherit">Inherit</SelectItem>
+              {STANDARD_KEYS.map((k) => (
+                <SelectItem key={k.id} value={k.id}>{k.id}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      </div>
 
-      <InspectorField label="Repeat / Navigation">
-        <Select
-          value={measure.repeat || 'none'}
-          onValueChange={(v) => onChangeMeasure(measure.index, { repeat: v === 'none' ? null : v })}
-        >
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="none">None</SelectItem>
-            <SelectItem value="volta-1">1st Ending</SelectItem>
-            <SelectItem value="volta-2">2nd Ending</SelectItem>
-            <SelectItem value="segno">Segno (𝄋)</SelectItem>
-            <SelectItem value="coda">Coda (𝄌)</SelectItem>
-            <SelectItem value="dc">D.C.</SelectItem>
-            <SelectItem value="ds">D.S.</SelectItem>
-            <SelectItem value="fine">Fine</SelectItem>
-          </SelectContent>
-        </Select>
-      </InspectorField>
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Barline Type">
+          <Select
+            value={measure.barline || 'single'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { barline: v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {BARLINE_TOOLS.map((b) => <SelectItem key={b.id} value={b.id}>{b.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </InspectorField>
 
-      <InspectorField label="Measure Width">
-        <Select
-          value={String(measure.widthWeight || 1)}
-          onValueChange={(v) => onChangeMeasure(measure.index, { widthWeight: Number(v) })}
-        >
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="0.85">Compact (85%)</SelectItem>
-            <SelectItem value="1">Standard (100%)</SelectItem>
-            <SelectItem value="1.25">Spacious (125%)</SelectItem>
-          </SelectContent>
-        </Select>
-      </InspectorField>
+        <InspectorField label="Repeat / Nav">
+          <Select
+            value={measure.repeat || 'none'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { repeat: v === 'none' ? null : v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">None</SelectItem>
+              <SelectItem value="volta-1">1st Ending</SelectItem>
+              <SelectItem value="volta-2">2nd Ending</SelectItem>
+              <SelectItem value="segno">Segno (𝄋)</SelectItem>
+              <SelectItem value="coda">Coda (𝄌)</SelectItem>
+              <SelectItem value="dc">D.C.</SelectItem>
+              <SelectItem value="ds">D.S.</SelectItem>
+              <SelectItem value="fine">Fine</SelectItem>
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Dynamic">
+          <Select
+            value={measure.dynamic || 'none'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { dynamic: v === 'none' ? null : v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None</SelectItem>
+              {DYNAMICS_TOOLS.filter((d) => !['cresc', 'dim', 'hairpin'].includes(d.id)).map((d) => (
+                <SelectItem key={d.id} value={d.id}>{d.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+
+        <InspectorField label="Piano Pedal">
+          <Select
+            value={measure.pedal || 'none'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { pedal: v === 'none' ? null : v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None</SelectItem>
+              {PEDAL_OPTIONS.map((p) => (
+                <SelectItem key={p.id} value={p.id}>{p.shortLabel}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Ottava Line">
+          <Select
+            value={measure.ottava || 'none'}
+            onValueChange={(v) => onChangeMeasure(measure.index, { ottava: v === 'none' ? null : v })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">— None</SelectItem>
+              {OTTAVA_OPTIONS.map((o) => (
+                <SelectItem key={o.id} value={o.id}>{o.label}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </InspectorField>
+
+        <InspectorField label="Measure Width">
+          <Select
+            value={String(measure.widthWeight || 1)}
+            onValueChange={(v) => onChangeMeasure(measure.index, { widthWeight: Number(v) })}
+          >
+            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="0.85">Compact (85%)</SelectItem>
+              <SelectItem value="1">Standard (100%)</SelectItem>
+              <SelectItem value="1.25">Spacious (125%)</SelectItem>
+            </SelectContent>
+          </Select>
+        </InspectorField>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2">
+        <InspectorField label="Tempo Text">
+          <Input
+            value={measure.tempoMark || ''}
+            placeholder="e.g. rit., a tempo"
+            onChange={(e) => onChangeMeasure(measure.index, { tempoMark: e.target.value || null })}
+          />
+        </InspectorField>
+        <InspectorField label="Rehearsal / Chord">
+          <Input
+            value={measure.chordSymbol || ''}
+            placeholder="e.g. Am7"
+            onChange={(e) => onChangeMeasure(measure.index, { chordSymbol: e.target.value || null })}
+          />
+        </InspectorField>
+      </div>
 
       <div className="grid grid-cols-2 gap-1.5 pt-1">
         <Button intent="secondary" size="xs" onClick={() => onMeasureAction('add-before')} data-qa="inspector-add-before">
@@ -350,54 +479,29 @@ export function MeasureInspectorPanel({ measure, onChangeMeasure, onMeasureActio
   );
 }
 
-export function StaffInspectorPanel({ part, staff, onChangeStaff }) {
+export function StaffInspectorPanel({ staff, onChangeStaff }) {
+  const handSummary = staff.role === 'lh' || staff.index === 1 ? 'LH (Left Hand)' : 'RH (Right Hand)';
+
   return (
     <div className="space-y-3" data-qa="inspector-staff">
       <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
-        <p className="type-body-small font-semibold text-ink-primary">{part.name} · {staff.name}</p>
-        <p className="type-detail text-ink-secondary mt-0.5">Staff {staff.index + 1} · {staff.clef} clef</p>
+        <p className="type-body-small font-semibold text-ink-primary">Piano · {staff.name}</p>
+        <p className="type-detail text-ink-secondary mt-0.5">
+          {handSummary} · {staff.clef === 'bass' ? 'Bass' : 'Treble'} clef
+        </p>
       </div>
-
-      <InspectorField label="Staff Name">
-        <Input
-          value={staff.name}
-          onChange={(e) => onChangeStaff(part.id, staff.id, { name: e.target.value })}
-        />
-      </InspectorField>
 
       <InspectorField label="Clef">
         <Select
           value={staff.clef}
-          onValueChange={(v) => onChangeStaff(part.id, staff.id, { clef: v })}
+          onValueChange={(v) => onChangeStaff(staff.id, { clef: v })}
         >
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full type-body-small" data-qa="inspector-staff-clef"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {CLEF_TOOLS.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
+            {PIANO_CLEF_TOOLS.map((c) => <SelectItem key={c.id} value={c.id}>{c.label}</SelectItem>)}
           </SelectContent>
         </Select>
       </InspectorField>
-
-      <InspectorField label="Transposition">
-        <Select
-          value={staff.transposition || 'Concert pitch'}
-          onValueChange={(v) => onChangeStaff(part.id, staff.id, { transposition: v })}
-        >
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="Concert pitch">Concert pitch</SelectItem>
-            <SelectItem value="Octave up (8va)">Octave up (8va)</SelectItem>
-            <SelectItem value="Octave down (8vb)">Octave down (8vb)</SelectItem>
-            <SelectItem value="B♭ (+M2)">B♭ (+M2)</SelectItem>
-            <SelectItem value="F (+P5)">F (+P5)</SelectItem>
-          </SelectContent>
-        </Select>
-      </InspectorField>
-
-      <InspectorSwitchRow
-        label="Staff Visibility"
-        checked={staff.visible !== false}
-        onCheckedChange={(v) => onChangeStaff(part.id, staff.id, { visible: v })}
-      />
 
       <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2">
         <p className="type-label font-medium text-ink-secondary">Voice Configuration</p>
@@ -405,65 +509,6 @@ export function StaffInspectorPanel({ part, staff, onChangeStaff }) {
           Active voices: {(staff.voices || [1, 2, 3, 4]).join(', ')}
         </p>
       </div>
-    </div>
-  );
-}
-
-export function PartInspectorPanel({ part, canRemove, onChangePart, onRemovePart }) {
-  return (
-    <div className="space-y-3" data-qa="inspector-part">
-      <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
-        <p className="type-body-small font-semibold text-ink-primary">{part.name}</p>
-        <p className="type-detail text-ink-secondary mt-0.5">
-          {part.family} · {part.staves?.length || 1} {(part.staves?.length || 1) === 1 ? 'staff' : 'staves'}
-        </p>
-      </div>
-
-      <InspectorField label="Instrument Name">
-        <Input value={part.name} onChange={(e) => onChangePart(part.id, { name: e.target.value })} />
-      </InspectorField>
-
-      <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2 flex items-center justify-between">
-        <span className="type-label font-medium text-ink-secondary">Instrument Family</span>
-        <span className="type-body-small text-ink-primary">{part.family}</span>
-      </div>
-
-      <InspectorField label="Transposition">
-        <Select value={part.transposition || 'Concert pitch'} onValueChange={(v) => onChangePart(part.id, { transposition: v })}>
-          <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="Concert pitch">Concert pitch</SelectItem>
-            <SelectItem value="B♭ (+M2)">B♭ (+M2)</SelectItem>
-            <SelectItem value="E♭ (+M6)">E♭ (+M6)</SelectItem>
-            <SelectItem value="F (+P5)">F (+P5)</SelectItem>
-            <SelectItem value="Unpitched">Unpitched</SelectItem>
-          </SelectContent>
-        </Select>
-      </InspectorField>
-
-      <div className="space-y-1.5">
-        <InspectorSwitchRow
-          label="Mute"
-          checked={part.mute}
-          onCheckedChange={(v) => onChangePart(part.id, { mute: v })}
-        />
-        <InspectorSwitchRow
-          label="Solo"
-          checked={part.solo}
-          onCheckedChange={(v) => onChangePart(part.id, { solo: v })}
-        />
-        <InspectorSwitchRow
-          label="Part Visibility"
-          checked={part.visible !== false}
-          onCheckedChange={(v) => onChangePart(part.id, { visible: v })}
-        />
-      </div>
-
-      {canRemove && (
-        <Button intent="danger" size="xs" className="w-full" onClick={() => onRemovePart(part.id)}>
-          Remove Instrument
-        </Button>
-      )}
     </div>
   );
 }
@@ -499,7 +544,7 @@ export function ScoreInspectorPanel({ metadata, onChangeMetadata, onOpenScoreInf
         <Select value={metadata.initialKey} onValueChange={(v) => onChangeMetadata({ initialKey: v })}>
           <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
           <SelectContent>
-            {KEY_SIGNATURE_TOOLS.filter((k) => !k.id.includes('custom') && !k.id.includes('change')).map((k) => (
+            {STANDARD_KEYS.map((k) => (
               <SelectItem key={k.id} value={k.id}>{k.label}</SelectItem>
             ))}
           </SelectContent>

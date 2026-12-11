@@ -1,13 +1,11 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronRight, Plus, Trash2, Eye, EyeOff, ArrowUp, ArrowDown } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import {
   TOOLBOX_CATEGORIES,
-  CLEF_TOOLS,
-  CLEF_APPLY_TARGETS,
+  PIANO_CLEF_TOOLS,
   KEY_SIGNATURE_TOOLS,
   TIME_SIGNATURE_TOOLS,
-  ACCIDENTALS,
   MEASURE_ACTION_TOOLS,
   BARLINE_TOOLS,
   REPEAT_TOOLS,
@@ -15,33 +13,31 @@ import {
   TEMPO_TOOLS,
   ARTICULATION_TOOLS,
   ORNAMENT_TOOLS,
+  FINGERING_NUMBERS,
+  PIANO_TECHNIQUE_TOOLS,
   TEXT_LYRIC_TOOLS,
 } from '@/lib/editorConfig';
 import { NotationGlyph } from './NotationGlyph';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 
 /**
- * EditorToolbox — Left 8-category professional notation toolbox inspired by
- * Steinberg Dorico & MuseScore Studio Palettes, structured cleanly for Yueora.
+ * EditorToolbox — Seven-category Piano-only notation palette for Yueora
+ * Professional Score Editor. Zero category numbering, zero panel count badges,
+ * zero multi-instrument controls.
+ *
+ * @param {Record<string, any>} props
  */
 export default function EditorToolbox({
   metadata,
-  parts = [],
-  activeStaffIndex = 0,
+  piano,
   activeToolboxTool = null,
+  fingerParenthesized = false,
+  onToggleFingerParenthesized,
   onOpenScoreInfo,
-  onOpenInstrumentPicker,
-  onRemoveInstrument,
-  onAddStaffToPart,
-  onRemoveStaffFromPart,
-  onToggleStaffVisibility,
-  onReorderParts,
-  onSelectPart,
+  onSelectStaff,
   onApplyClef,
   onSelectKeySignature,
   onSelectTimeSignature,
-  onSelectAccidental,
   onMeasureAction,
   onApplyBarline,
   onApplyRepeat,
@@ -49,11 +45,17 @@ export default function EditorToolbox({
   onApplyTempo,
   onApplyArticulation,
   onApplyOrnament,
+  onApplyFingering,
+  onApplyPianoTechnique,
   onApplyTextTool,
 }) {
-  const [expanded, setExpanded] = useState(() => new Set(['metadata', 'clefs']));
-  const [clefTarget, setClefTarget] = useState('staff');
-  const [cat8Tab, setCat8Tab] = useState('articulations');
+  const [expanded, setExpanded] = useState(() => new Set(['metadata', 'staves-clefs']));
+  const [pianoTextTab, setPianoTextTab] = useState('fingering');
+
+  const staves = piano?.staves || [
+    { id: 'staff-rh', index: 0, role: 'rh', name: 'Right Hand', clef: 'treble' },
+    { id: 'staff-lh', index: 1, role: 'lh', name: 'Left Hand', clef: 'bass' },
+  ];
 
   const toggleCat = (id) => {
     setExpanded((prev) => {
@@ -89,10 +91,10 @@ export default function EditorToolbox({
     <div className="space-y-1.5" data-qa="editor-toolbox">
       <div className="flex items-center justify-between px-1 pb-1">
         <p className="type-caption text-ink-tertiary">Notation Toolbox</p>
-        <Badge variant="outline" shape="pill">8 Panels</Badge>
+        <span className="type-detail text-ink-tertiary">Piano</span>
       </div>
 
-      {TOOLBOX_CATEGORIES.map((cat, idx) => {
+      {TOOLBOX_CATEGORIES.map((cat) => {
         const isOpen = expanded.has(cat.id);
         return (
           <div
@@ -108,7 +110,7 @@ export default function EditorToolbox({
               className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left transition-colors hover:bg-neutral-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
               <span className="truncate type-label font-medium text-ink-primary">
-                {idx + 1}. {cat.label}
+                {cat.label}
               </span>
               {isOpen ? (
                 <ChevronDown className="h-3.5 w-3.5 shrink-0 text-ink-tertiary" aria-hidden="true" />
@@ -119,7 +121,7 @@ export default function EditorToolbox({
 
             {isOpen && (
               <div className="border-t border-line-subtle px-2.5 py-2.5 space-y-2.5">
-                {/* Category 1: Score & Metadata */}
+                {/* 1. Score & Metadata */}
                 {cat.id === 'metadata' && (
                   <div className="space-y-2">
                     <Button
@@ -146,154 +148,42 @@ export default function EditorToolbox({
                   </div>
                 )}
 
-                {/* Category 2: Instruments & Staves */}
-                {cat.id === 'instruments' && (
-                  <div className="space-y-2">
-                    <Button
-                      intent="primary"
-                      size="xs"
-                      className="w-full"
-                      onClick={onOpenInstrumentPicker}
-                      data-qa="toolbox-add-instrument-btn"
-                    >
-                      <Plus className="icon-xs" aria-hidden="true" />
-                      <span>Add Instrument</span>
-                    </Button>
-
-                    <div className="space-y-1.5">
-                      {parts.map((part, pIdx) => (
-                        <div
-                          key={part.id}
-                          className="rounded-control border border-line-subtle bg-surface-canvas p-2 space-y-1.5"
+                {/* 2. Piano Staves & Clefs */}
+                {cat.id === 'staves-clefs' && (
+                  <div className="space-y-2" data-qa="toolbox-piano-staves">
+                    {staves.map((staff) => (
+                      <div
+                        key={staff.id}
+                        className="rounded-control border border-line-subtle bg-surface-canvas p-2 space-y-1.5"
+                        data-qa={`toolbox-staff-${staff.role}`}
+                      >
+                        <button
+                          type="button"
+                          onClick={() => onSelectStaff(staff)}
+                          className="flex w-full items-center justify-between gap-2 text-left hover:text-brand"
                         >
-                          <div className="flex items-center justify-between gap-1">
-                            <button
-                              type="button"
-                              onClick={() => onSelectPart(part.id)}
-                              className="truncate type-label font-semibold text-ink-primary hover:text-brand"
-                            >
-                              {part.name}
-                            </button>
-                            <div className="flex items-center gap-0.5">
-                              <button
-                                type="button"
-                                onClick={() => onReorderParts(pIdx, -1)}
-                                disabled={pIdx === 0}
-                                aria-label={`Move ${part.name} up`}
-                                className="rounded p-1 text-ink-tertiary hover:bg-neutral-hover disabled:opacity-30"
-                              >
-                                <ArrowUp className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onReorderParts(pIdx, 1)}
-                                disabled={pIdx === parts.length - 1}
-                                aria-label={`Move ${part.name} down`}
-                                className="rounded p-1 text-ink-tertiary hover:bg-neutral-hover disabled:opacity-30"
-                              >
-                                <ArrowDown className="h-3 w-3" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => onRemoveInstrument(part.id)}
-                                disabled={parts.length <= 1}
-                                aria-label={`Remove ${part.name}`}
-                                className="rounded p-1 text-ink-tertiary hover:text-danger disabled:opacity-30"
-                              >
-                                <Trash2 className="h-3 w-3" />
-                              </button>
-                            </div>
-                          </div>
-                          <p className="type-detail text-ink-tertiary">
-                            {part.family} · {part.transposition}
-                          </p>
-                          <div className="space-y-1">
-                            {part.staves.map((st, sIdx) => (
-                              <div key={st.id} className="flex items-center justify-between type-caption text-ink-secondary">
-                                <span>
-                                  Staff {sIdx + 1}: {st.clef === 'treble' ? 'Treble Staff' : st.clef === 'bass' ? 'Bass Staff' : `${st.clef} Staff`}
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => onToggleStaffVisibility(part.id, st.id)}
-                                  aria-label={`Toggle visibility for ${st.name}`}
-                                  className="rounded p-0.5 text-ink-tertiary hover:text-ink-primary"
-                                >
-                                  {st.visible !== false ? <Eye className="h-3 w-3" /> : <EyeOff className="h-3 w-3" />}
-                                </button>
-                              </div>
-                            ))}
-                          </div>
-                          <div className="flex flex-wrap gap-1 pt-1">
-                            <button
-                              type="button"
-                              onClick={() => onAddStaffToPart(part.id, 'treble')}
-                              className="rounded border border-line-subtle bg-surface-panel px-1.5 py-0.5 type-detail text-ink-secondary hover:bg-neutral-hover"
-                            >
-                              + Add Staff
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onRemoveStaffFromPart(part.id)}
-                              disabled={part.staves.length <= 1}
-                              className="rounded border border-line-subtle bg-surface-panel px-1.5 py-0.5 type-detail text-ink-secondary hover:bg-neutral-hover disabled:opacity-40"
-                            >
-                              Remove Staff
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => onAddStaffToPart(part.id, 'grand')}
-                              className="rounded border border-line-subtle bg-surface-panel px-1.5 py-0.5 type-detail text-ink-secondary hover:bg-neutral-hover"
-                            >
-                              Grand Staff
-                            </button>
-                          </div>
+                          <span className="type-label font-semibold text-ink-primary">{staff.name}</span>
+                          <span className="type-caption text-ink-tertiary">{staff.role}</span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-1">
+                          {PIANO_CLEF_TOOLS.map((clef) =>
+                            renderTileButton({
+                              id: `${staff.id}-${clef.id}`,
+                              label: clef.label.replace(' Clef', ''),
+                              glyph: clef.glyph,
+                              active: staff.clef === clef.id,
+                              onClick: () => onApplyClef(clef.id, staff.id),
+                              qa: `toolbox-clef-${staff.role}-${clef.id}`,
+                            })
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                {/* Category 3: Clefs */}
-                {cat.id === 'clefs' && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-2 gap-1.5">
-                      {CLEF_TOOLS.map((clef) =>
-                        renderTileButton({
-                          id: clef.id,
-                          label: clef.label.replace(' Clef', ''),
-                          glyph: clef.glyph,
-                          active: activeToolboxTool === `clef:${clef.id}`,
-                          onClick: () => onApplyClef(clef.id, activeStaffIndex, clefTarget),
-                          qa: `toolbox-clef-${clef.id}`,
-                        })
-                      )}
-                    </div>
-                    <div className="space-y-1">
-                      <p className="type-detail text-ink-tertiary">Apply clef to:</p>
-                      <div className="flex flex-wrap gap-1">
-                        {CLEF_APPLY_TARGETS.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => setClefTarget(t.id)}
-                            className={cn(
-                              'rounded-control border px-1.5 py-0.5 type-detail transition-colors',
-                              clefTarget === t.id
-                                ? 'border-brand bg-brand-soft text-brand-soft-foreground'
-                                : 'border-line-subtle text-ink-secondary hover:bg-neutral-hover'
-                            )}
-                          >
-                            {t.label}
-                          </button>
-                        ))}
                       </div>
-                    </div>
+                    ))}
                   </div>
                 )}
 
-                {/* Category 4: Key & Meter */}
-                {cat.id === 'key-meter' && (
+                {/* 3. Key & Time */}
+                {cat.id === 'key-time' && (
                   <div className="space-y-2.5">
                     <div className="space-y-1">
                       <p className="type-detail text-ink-tertiary">Key Signatures</p>
@@ -325,25 +215,10 @@ export default function EditorToolbox({
                         )}
                       </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className="type-detail text-ink-tertiary">Note Accidentals (Selected Note)</p>
-                      <div className="grid grid-cols-2 gap-1">
-                        {ACCIDENTALS.map((acc) =>
-                          renderTileButton({
-                            id: acc.id,
-                            label: acc.label,
-                            glyph: acc.glyph,
-                            active: activeToolboxTool === `acc:${acc.id}`,
-                            onClick: () => onSelectAccidental(acc.id),
-                            qa: `toolbox-acc-${acc.id}`,
-                          })
-                        )}
-                      </div>
-                    </div>
                   </div>
                 )}
 
-                {/* Category 5: Measures & Barlines */}
+                {/* 4. Measures & Barlines (+ separated Repeats & Navigation) */}
                 {cat.id === 'measures' && (
                   <div className="space-y-2.5">
                     <div className="space-y-1">
@@ -361,7 +236,7 @@ export default function EditorToolbox({
                         )}
                       </div>
                     </div>
-                    <div className="space-y-1">
+                    <div className="space-y-1 border-t border-line-subtle pt-2">
                       <p className="type-detail text-ink-tertiary">Barlines</p>
                       <div className="grid grid-cols-2 gap-1">
                         {BARLINE_TOOLS.map((bar) =>
@@ -376,26 +251,25 @@ export default function EditorToolbox({
                         )}
                       </div>
                     </div>
+                    <div className="space-y-1 border-t border-line-subtle pt-2">
+                      <p className="type-detail text-ink-tertiary">Repeats &amp; Navigation</p>
+                      <div className="grid grid-cols-2 gap-1">
+                        {REPEAT_TOOLS.map((rep) =>
+                          renderTileButton({
+                            id: rep.id,
+                            label: rep.label,
+                            glyph: rep.glyph,
+                            active: activeToolboxTool === `repeat:${rep.id}`,
+                            onClick: () => onApplyRepeat(rep.id),
+                            qa: `toolbox-repeat-${rep.id}`,
+                          })
+                        )}
+                      </div>
+                    </div>
                   </div>
                 )}
 
-                {/* Category 6: Repeats */}
-                {cat.id === 'repeats' && (
-                  <div className="grid grid-cols-2 gap-1.5">
-                    {REPEAT_TOOLS.map((rep) =>
-                      renderTileButton({
-                        id: rep.id,
-                        label: rep.label,
-                        glyph: rep.glyph,
-                        active: activeToolboxTool === `repeat:${rep.id}`,
-                        onClick: () => onApplyRepeat(rep.id),
-                        qa: `toolbox-repeat-${rep.id}`,
-                      })
-                    )}
-                  </div>
-                )}
-
-                {/* Category 7: Dynamics & Tempo */}
+                {/* 5. Dynamics & Tempo */}
                 {cat.id === 'dynamics-tempo' && (
                   <div className="space-y-2.5">
                     <div className="space-y-1">
@@ -413,12 +287,21 @@ export default function EditorToolbox({
                         )}
                       </div>
                     </div>
-                    <div className="space-y-1">
-                      <p className="type-detail text-ink-tertiary">
-                        Mid-score Tempo Markings (Initial: ♩ = {metadata.initialTempo})
-                      </p>
+                    <div className="space-y-1.5 border-t border-line-subtle pt-2">
+                      <p className="type-detail text-ink-tertiary">Initial Score Tempo</p>
+                      {TEMPO_TOOLS.filter((t) => t.isInitial).map((t) =>
+                        renderTileButton({
+                          id: t.id,
+                          label: `♩ = ${metadata.initialTempo} (Edit Initial)`,
+                          glyph: t.glyph,
+                          active: false,
+                          onClick: () => onApplyTempo(t),
+                          qa: `toolbox-tempo-${t.id}`,
+                        })
+                      )}
+                      <p className="pt-1 type-detail text-ink-tertiary">Mid-score Tempo Markings</p>
                       <div className="grid grid-cols-2 gap-1">
-                        {TEMPO_TOOLS.map((t) =>
+                        {TEMPO_TOOLS.filter((t) => !t.isInitial).map((t) =>
                           renderTileButton({
                             id: t.id,
                             label: t.label,
@@ -433,33 +316,11 @@ export default function EditorToolbox({
                   </div>
                 )}
 
-                {/* Category 8: Articulations, Ornaments & Text (3 sub-tabs) */}
-                {cat.id === 'articulations-text' && (
-                  <div className="space-y-2">
-                    <div className="grid grid-cols-3 gap-1 rounded-control bg-neutral-muted p-0.5">
-                      {[
-                        { id: 'articulations', label: 'Artic.' },
-                        { id: 'ornaments', label: 'Ornam.' },
-                        { id: 'text', label: 'Text' },
-                      ].map((tab) => (
-                        <button
-                          key={tab.id}
-                          type="button"
-                          onClick={() => setCat8Tab(tab.id)}
-                          data-qa={`toolbox-cat8-tab-${tab.id}`}
-                          className={cn(
-                            'rounded-control px-1.5 py-1 type-detail font-medium transition-colors',
-                            cat8Tab === tab.id
-                              ? 'bg-surface-panel text-ink-primary shadow-control'
-                              : 'text-ink-tertiary hover:text-ink-primary'
-                          )}
-                        >
-                          {tab.label}
-                        </button>
-                      ))}
-                    </div>
-
-                    {cat8Tab === 'articulations' && (
+                {/* 6. Articulations & Ornaments */}
+                {cat.id === 'articulations-ornaments' && (
+                  <div className="space-y-2.5">
+                    <div className="space-y-1">
+                      <p className="type-detail text-ink-tertiary">Articulations</p>
                       <div className="grid grid-cols-2 gap-1">
                         {ARTICULATION_TOOLS.map((art) =>
                           renderTileButton({
@@ -472,9 +333,9 @@ export default function EditorToolbox({
                           })
                         )}
                       </div>
-                    )}
-
-                    {cat8Tab === 'ornaments' && (
+                    </div>
+                    <div className="space-y-1 border-t border-line-subtle pt-2">
+                      <p className="type-detail text-ink-tertiary">Ornaments</p>
                       <div className="grid grid-cols-2 gap-1">
                         {ORNAMENT_TOOLS.map((orn) =>
                           renderTileButton({
@@ -487,9 +348,102 @@ export default function EditorToolbox({
                           })
                         )}
                       </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* 7. Piano Techniques & Text (3 internal subsections) */}
+                {cat.id === 'piano-text' && (
+                  <div className="space-y-2.5">
+                    <div className="grid grid-cols-3 gap-1 rounded-control bg-neutral-muted p-0.5">
+                      {[
+                        { id: 'fingering', label: 'Fingering' },
+                        { id: 'techniques', label: 'Pedal / 8va' },
+                        { id: 'text', label: 'Text' },
+                      ].map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          onClick={() => setPianoTextTab(tab.id)}
+                          data-qa={`toolbox-piano-tab-${tab.id}`}
+                          className={cn(
+                            'rounded-control px-1.5 py-1 type-detail font-medium transition-colors',
+                            pianoTextTab === tab.id
+                              ? 'bg-surface-panel text-ink-primary shadow-control'
+                              : 'text-ink-tertiary hover:text-ink-primary'
+                          )}
+                        >
+                          {tab.label}
+                        </button>
+                      ))}
+                    </div>
+
+                    {pianoTextTab === 'fingering' && (
+                      <div className="space-y-2">
+                        <div className="grid grid-cols-5 gap-1">
+                          {FINGERING_NUMBERS.map((num) => (
+                            <button
+                              key={num}
+                              type="button"
+                              onClick={() => onApplyFingering(num)}
+                              data-qa={`toolbox-finger-${num}`}
+                              className={cn(
+                                'flex h-8 items-center justify-center rounded-control border type-body-small font-semibold transition-colors',
+                                activeToolboxTool === `finger:${num}`
+                                  ? 'border-brand bg-brand-soft text-brand-soft-foreground'
+                                  : 'border-line-subtle bg-surface-canvas text-ink-primary hover:bg-neutral-hover'
+                              )}
+                            >
+                              {fingerParenthesized ? `(${num})` : num}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={onToggleFingerParenthesized}
+                          aria-pressed={fingerParenthesized}
+                          data-qa="toolbox-finger-paren-toggle"
+                          className={cn(
+                            'flex w-full items-center justify-between rounded-control border px-2.5 py-1.5 type-detail transition-colors',
+                            fingerParenthesized
+                              ? 'border-brand bg-brand-soft text-brand-soft-foreground'
+                              : 'border-line-subtle bg-surface-canvas text-ink-secondary hover:bg-neutral-hover'
+                          )}
+                        >
+                          <span>Parenthesized (n)</span>
+                          <span className="font-semibold">{fingerParenthesized ? 'On' : 'Off'}</span>
+                        </button>
+                        <div className="grid grid-cols-2 gap-1">
+                          {TEXT_LYRIC_TOOLS.filter((t) => t.id === 'rh' || t.id === 'lh').map((t) =>
+                            renderTileButton({
+                              id: t.id,
+                              label: t.id === 'rh' ? 'R.H.' : 'L.H.',
+                              glyph: t.glyph,
+                              active: activeToolboxTool === `txt:${t.id}`,
+                              onClick: () => onApplyTextTool(t.id),
+                              qa: `toolbox-hand-${t.id}`,
+                            })
+                          )}
+                        </div>
+                      </div>
                     )}
 
-                    {cat8Tab === 'text' && (
+                    {pianoTextTab === 'techniques' && (
+                      <div className="grid grid-cols-2 gap-1">
+                        {PIANO_TECHNIQUE_TOOLS.map((tech) =>
+                          renderTileButton({
+                            id: tech.id,
+                            label: tech.shortLabel,
+                            glyph: tech.glyph,
+                            active: activeToolboxTool === `tech:${tech.id}`,
+                            onClick: () => onApplyPianoTechnique(tech),
+                            qa: `toolbox-tech-${tech.id}`,
+                          })
+                        )}
+                      </div>
+                    )}
+
+                    {pianoTextTab === 'text' && (
                       <div className="grid grid-cols-2 gap-1">
                         {TEXT_LYRIC_TOOLS.map((txt) =>
                           renderTileButton({

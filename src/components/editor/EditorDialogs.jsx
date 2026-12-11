@@ -1,12 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
-  INSTRUMENT_CATALOG,
   KEY_SIGNATURE_TOOLS,
   TIME_SIGNATURE_TOOLS,
   EDITOR_COMMANDS,
   EDITOR_SHORTCUT_GROUPS,
 } from '@/lib/editorConfig';
-import { cn } from '@/lib/utils';
 import {
   Dialog,
   DialogContent,
@@ -174,84 +172,6 @@ export function ScoreInformationDialog({ open, onOpenChange, metadata, onApply }
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-export function InstrumentPickerDialog({ open, onOpenChange, onAddInstrument }) {
-  const [query, setQuery] = useState('');
-  const [family, setFamily] = useState('All');
-  const families = ['All', 'Keyboard', 'Strings', 'Woodwinds', 'Brass', 'Vocal', 'Percussion'];
-
-  const filtered = INSTRUMENT_CATALOG.filter((item) => {
-    const matchFamily = family === 'All' || item.family === family;
-    const q = query.trim().toLowerCase();
-    const matchQuery = !q || item.name.toLowerCase().includes(q) || item.family.toLowerCase().includes(q);
-    return matchFamily && matchQuery;
-  });
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg" data-qa="instrument-picker-dialog">
-        <DialogHeader>
-          <DialogTitle>Add Instrument</DialogTitle>
-          <DialogDescription>
-            Choose an instrument to add to this score prototype’s stave list.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-3">
-          <Input
-            placeholder="Search instruments (Violin, Flute, Clarinet...)"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            data-qa="instrument-search-input"
-          />
-          <div className="flex flex-wrap gap-1.5">
-            {families.map((fam) => (
-              <button
-                key={fam}
-                type="button"
-                onClick={() => setFamily(fam)}
-                className={cn(
-                  'rounded-full border px-2.5 py-1 type-caption font-medium transition-colors',
-                  family === fam
-                    ? 'border-brand bg-brand-soft text-brand-soft-foreground'
-                    : 'border-line-subtle bg-surface-panel text-ink-secondary hover:bg-neutral-hover'
-                )}
-              >
-                {fam}
-              </button>
-            ))}
-          </div>
-
-          <div className="max-h-60 space-y-1.5 overflow-y-auto pr-1">
-            {filtered.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between gap-2 rounded-control border border-line-subtle bg-surface-canvas px-3 py-2"
-              >
-                <div className="min-w-0">
-                  <p className="type-body-small font-medium text-ink-primary">{item.name}</p>
-                  <p className="type-detail text-ink-tertiary">
-                    {item.family} · {item.defaultStaves.length} {item.defaultStaves.length === 1 ? 'staff' : 'staves'} · {item.transposition}
-                  </p>
-                </div>
-                <Button
-                  intent="secondary"
-                  size="xs"
-                  onClick={() => {
-                    onAddInstrument(item);
-                    onOpenChange(false);
-                  }}
-                >
-                  Add
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
       </DialogContent>
     </Dialog>
   );

@@ -1,26 +1,17 @@
-import React from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
+import { getKeySignatureAccidentals } from '@/lib/editorScoreMock';
 
-const MEASURES_PER_SYSTEM = 4;
-const STAFF_LEFT = 54;
-const SYSTEM_HEADER_W = 58;
-const MEASURES_START_X = STAFF_LEFT + SYSTEM_HEADER_W;
-const MEASURE_W = 160;
+const STAFF_LEFT = 46;
 const LINE_GAP = 8.5;
 const STAFF_HEIGHT = LINE_GAP * 4;
-const SYSTEM_STAFF_GAP = 94;
-const SYSTEM_TOP_FIRST = 56;
-const SYSTEM_HEIGHT = 216;
-const FOLIO_WIDTH = MEASURES_START_X + MEASURES_PER_SYSTEM * MEASURE_W + 28;
+const SYSTEM_STAFF_GAP = 108;
+const SYSTEM_TOP_FIRST = 62;
+const SYSTEM_HEIGHT = 258;
 
 const CLEF_GLYPH = {
   treble: '𝄞',
-  'treble-8va': '𝄞',
   bass: '𝄢',
-  'bass-8vb': '𝄢',
-  alto: '𝄡',
-  tenor: '𝄡',
-  percussion: '𝄁',
 };
 
 const ACCIDENTAL_TEXT = {
@@ -34,22 +25,31 @@ const ACCIDENTAL_TEXT = {
 const DURATION_HOLLOW = new Set(['1', '2']);
 const DURATION_FLAGS = { '8': 1, '16': 2, '32': 3 };
 
+// Standard key signature accidental line steps (Treble & Bass)
+const SHARP_STEPS_TREBLE = [12, 9, 13, 10, 7];
+const FLAT_STEPS_TREBLE = [8, 11, 7, 10, 6];
+const SHARP_STEPS_BASS = [10, 7, 11, 8, 5];
+const FLAT_STEPS_BASS = [6, 9, 5, 8, 4];
+
 /**
- * ProfessionalScoreCanvas — Multi-system SVG engraving preview surface for
- * Yueora Professional Score Editor. Supports direct hit selection for Notes,
- * Rests, Measures, Staves, Parts, and Score metadata, Shift multi-select,
- * right-click context menus, simulated playhead cursor, and lossless SVG zoom.
+ * ProfessionalScoreCanvas — Responsive Piano-only Grand Staff SVG engraving
+ * surface for Yueora Professional Score Editor. Supports both A4 Page View
+ * (multi-measure systems) and responsive System View (reflows 1–4 measures/row
+ * based on viewport width), direct hit selection (Note, Rest, Measure, Staff,
+ * Score), Shift multi-select, right-click context menus, ledger lines, pedal,
+ * ottava, fingerings, and lossless vector zoom.
  *
  * @param {Record<string, any>} props
  */
 export default function ProfessionalScoreCanvas({
   metadata,
-  parts = [],
+  piano,
   measures = [],
   notes = [],
   selection = { kind: 'none', ids: [] },
   activeTool = 'select',
   activeVoice = 1,
+  layoutMode = 'page',
   zoom = 1,
   activeMeasureNumber = 1,
   activeIssueMeasure = null,
@@ -63,20 +63,58 @@ export default function ProfessionalScoreCanvas({
   onCanvasAddElement,
   onDeleteNote,
 }) {
-  const primaryPart = parts[0] || {
-    id: 'part-piano',
-    name: 'Piano',
-    visible: true,
-    staves: [
-      { id: 'staff-0', index: 0, clef: 'treble', visible: true },
-      { id: 'staff-1', index: 1, clef: 'bass', visible: true },
-    ],
-  };
+  const containerRef = useRef(null);
+  const [measuredWidth, setMeasuredWidth] = useState(780);
 
-  const staves = primaryPart.staves?.filter((s) => s.visible !== false) || [];
-  const systemsCount = Math.max(1, Math.ceil(measures.length / MEASURES_PER_SYSTEM));
-  const svgHeight = SYSTEM_TOP_FIRST + systemsCount * SYSTEM_HEIGHT + 16;
-  const scaledWidth = Math.round(FOLIO_WIDTH * zoom);
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return undefined;
+    const updateWidth = () => {
+      const next = Math.round(el.getBoundingClientRect().width);
+      if (next > 120) setMeasuredWidth(next);
+    };
+    updateWidth();
+    const ro = new ResizeObserver(updateWidth);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const staves = piano?.staves?.length === 2
+    ? piano.staves
+    : [
+        { id: 'staff-rh', index: 0, role: 'rh', name: 'Right Hand', clef: 'treble' },
+        { id: 'staff-lh', index: 1, role: 'lh', name: 'Left Hand', clef: 'bass' },
+      ];
+
+  const keyAccidentalsCount = getKeySignatureAccidentals(metadata.initialKey);
+  const absKeys = Math.abs(keyAccidentalsCount);
+  const systemHeaderW = Math.max(54, 40 + absKeys * 7 + 18);
+  const measuresStartX = STAFF_LEFT + systemHeaderW;
+
+  const isSystemView = layoutMode === 'system';
+
+  // Reflow system density cleanly without tiny CSS transforms
+  let measuresPerSystem = 4;
+  if (isSystemView) {
+    if (measuredWidth < 420) measuresPerSystem = 1;
+    else if (measuredWidth < 680) measuresPerSystem = 2;
+    else if (measuredWidth < 960) measuresPerSystem = 3;
+    else measuresPerSystem = 4;
+  }
+
+  const systemPadRight = 22;
+  const availableSvgWidth = isSystemView
+    ? Math.max(280, Math.min(820, measuredWidth - (measuredWidth < 640 ? 22 : 48)))
+    : 780;
+
+  const measureW = isSystemView
+    ? Math.max(150, Math.floor((availableSvgWidth - measuresStartX - systemPadRight) / measuresPerSystem))
+    : 160;
+
+  const folioWidth = measuresStartX + measuresPerSystem * measureW + systemPadRight;
+  const systemsCount = Math.max(1, Math.ceil(measures.length / measuresPerSystem));
+  const svgHeight = SYSTEM_TOP_FIRST + systemsCount * SYSTEM_HEIGHT + 22;
+  const scaledWidth = Math.round(folioWidth * zoom);
   const scaledHeight = Math.round(svgHeight * zoom);
 
   const selectedNoteSet = new Set(
@@ -93,12 +131,18 @@ export default function ProfessionalScoreCanvas({
     return top + (8 - step) * (LINE_GAP / 2) + LINE_GAP * 2;
   };
 
+  // Scale horizontal measure coordinate proportionally when measureW differs from 160
+  const scaleMeasureX = (rawX = 40) => {
+    const clamped = Math.max(18, Math.min(144, rawX));
+    return Math.round((clamped / 160) * measureW);
+  };
+
   const getNotePosition = (note) => {
     const mIdx = Math.max(0, note.measure || 0);
-    const sysIdx = Math.floor(mIdx / MEASURES_PER_SYSTEM);
-    const colIdx = mIdx % MEASURES_PER_SYSTEM;
-    const staffIdx = Math.min(Math.max(0, note.staff || 0), Math.max(0, staves.length - 1));
-    const x = MEASURES_START_X + colIdx * MEASURE_W + Math.max(18, Math.min(MEASURE_W - 16, note.x ?? 40));
+    const sysIdx = Math.floor(mIdx / measuresPerSystem);
+    const colIdx = mIdx % measuresPerSystem;
+    const staffIdx = note.staff === 1 ? 1 : 0;
+    const x = measuresStartX + colIdx * measureW + Math.max(18, Math.min(measureW - 14, scaleMeasureX(note.x ?? 40)));
     const y = getNoteY(sysIdx, staffIdx, note.step ?? 4);
     return { x, y, sysIdx, colIdx, staffIdx };
   };
@@ -108,21 +152,22 @@ export default function ProfessionalScoreCanvas({
     if (activeTool === 'note' || activeTool === 'rest') {
       const svg = e.currentTarget;
       const rect = svg.getBoundingClientRect();
-      const ox = ((e.clientX - rect.left) * FOLIO_WIDTH) / rect.width;
+      const ox = ((e.clientX - rect.left) * folioWidth) / rect.width;
       const oy = ((e.clientY - rect.top) * svgHeight) / rect.height;
       const sysIdx = Math.max(0, Math.min(systemsCount - 1, Math.floor((oy - 20) / SYSTEM_HEIGHT)));
       const localY = oy - (SYSTEM_TOP_FIRST + sysIdx * SYSTEM_HEIGHT);
-      const staffIdx = staves.length > 1 && localY > SYSTEM_STAFF_GAP / 2 + 12 ? 1 : 0;
-      const colIdx = Math.max(0, Math.min(MEASURES_PER_SYSTEM - 1, Math.floor((ox - MEASURES_START_X) / MEASURE_W)));
-      const mIdx = Math.min(measures.length - 1, sysIdx * MEASURES_PER_SYSTEM + colIdx);
-      const relX = Math.max(18, Math.min(MEASURE_W - 18, Math.round(ox - MEASURES_START_X - colIdx * MEASURE_W)));
+      const staffIdx = localY > SYSTEM_STAFF_GAP / 2 + 12 ? 1 : 0;
+      const colIdx = Math.max(0, Math.min(measuresPerSystem - 1, Math.floor((ox - measuresStartX) / measureW)));
+      const mIdx = Math.min(measures.length - 1, sysIdx * measuresPerSystem + colIdx);
+      const relPx = ox - measuresStartX - colIdx * measureW;
+      const normX = Math.max(18, Math.min(142, Math.round((relPx / measureW) * 160)));
       const staffTop = getSystemStaffTop(sysIdx, staffIdx);
-      const step = Math.max(0, Math.min(9, Math.round(8 - (oy - staffTop - LINE_GAP * 2) / (LINE_GAP / 2))));
+      const step = Math.max(-2, Math.min(16, Math.round(8 - (oy - staffTop - LINE_GAP * 2) / (LINE_GAP / 2))));
       onCanvasAddElement?.({
         staff: staffIdx,
         measure: mIdx,
-        x: relX,
-        step: activeTool === 'rest' ? 4 : step,
+        x: normX,
+        step: activeTool === 'rest' ? 6 : step,
         type: activeTool === 'rest' ? 'rest' : 'note',
       });
       return;
@@ -130,31 +175,28 @@ export default function ProfessionalScoreCanvas({
     onSelectEntity?.({ kind: 'none', ids: [] });
   };
 
-  const keyAccidentalsCount =
-    metadata.initialKey?.includes('1♯') ? 1 :
-    metadata.initialKey?.includes('2♯') ? 2 :
-    metadata.initialKey?.includes('1♭') ? -1 :
-    metadata.initialKey?.includes('2♭') ? -2 : 0;
-
   return (
     <div
-      className="mx-auto w-fit"
+      ref={containerRef}
+      className={cn(isSystemView ? 'w-full' : 'mx-auto w-fit')}
       data-qa="editor-score-folio"
     >
       <div
         className={cn(
           'rounded-container border border-line-subtle bg-surface-panel shadow-control transition-colors',
+          isSystemView && 'mx-auto w-full max-w-4xl',
           selection.kind === 'score' && !previewMode && 'border-brand ring-1 ring-brand'
         )}
       >
         <div
           className={cn(
-            'relative px-6 pt-8 pb-6 sm:px-10',
+            'relative',
+            isSystemView ? 'px-2.5 pt-5 pb-4 sm:px-6 sm:pt-7 sm:pb-6' : 'px-6 pt-8 pb-6 sm:px-10',
             showMargins && !previewMode && 'border-b border-line-subtle/40'
           )}
         >
-          {/* Optional page margin guides */}
-          {showMargins && !previewMode && (
+          {/* Optional page margin guides (desktop / page view) */}
+          {showMargins && !previewMode && !isSystemView && (
             <div
               aria-hidden="true"
               className="pointer-events-none absolute inset-4 rounded-control border border-dashed border-line-subtle/70"
@@ -175,7 +217,7 @@ export default function ProfessionalScoreCanvas({
             {metadata.subtitle && (
               <p className="mt-1 type-body-small text-ink-secondary">{metadata.subtitle}</p>
             )}
-            <div className="mt-3 flex flex-wrap items-end justify-between gap-3 text-left">
+            <div className="mt-3 flex flex-wrap items-end justify-between gap-2 text-left">
               <div className="type-metadata text-ink-secondary">
                 <span className="font-medium text-ink-primary">
                   ♩ = {metadata.initialTempo}
@@ -187,19 +229,16 @@ export default function ProfessionalScoreCanvas({
                 {metadata.arranger && (
                   <p className="type-detail text-ink-tertiary">{metadata.arranger}</p>
                 )}
-                {metadata.lyricist && metadata.lyricist !== '—' && (
-                  <p className="type-detail text-ink-tertiary">Words: {metadata.lyricist}</p>
-                )}
               </div>
             </div>
           </button>
 
-          {/* Engraved Multi-System SVG */}
-          <div className="mt-4 flex justify-center">
+          {/* Engraved Piano Grand Staff Multi-System SVG */}
+          <div className="mt-4 flex justify-center overflow-x-auto">
             <svg
               width={scaledWidth}
               height={scaledHeight}
-              viewBox={`0 0 ${FOLIO_WIDTH} ${svgHeight}`}
+              viewBox={`0 0 ${folioWidth} ${svgHeight}`}
               onClick={handleSvgClick}
               className={cn(
                 'select-none overflow-visible',
@@ -207,60 +246,36 @@ export default function ProfessionalScoreCanvas({
               )}
               data-qa="professional-score-svg"
             >
-              {/* Systems loop */}
               {Array.from({ length: systemsCount }).map((_, sysIdx) => {
-                const startMeasureIdx = sysIdx * MEASURES_PER_SYSTEM;
-                const systemMeasures = measures.slice(startMeasureIdx, startMeasureIdx + MEASURES_PER_SYSTEM);
+                const startMeasureIdx = sysIdx * measuresPerSystem;
+                const systemMeasures = measures.slice(startMeasureIdx, startMeasureIdx + measuresPerSystem);
                 const firstStaffTop = getSystemStaffTop(sysIdx, 0);
-                const lastStaffTop = getSystemStaffTop(sysIdx, Math.max(0, staves.length - 1));
+                const lastStaffTop = getSystemStaffTop(sysIdx, 1);
                 const braceBottom = lastStaffTop + STAFF_HEIGHT;
 
                 return (
                   <g key={`sys-${sysIdx}`} data-qa={`score-system-${sysIdx + 1}`}>
-                    {/* Clickable Part label on first system */}
+                    {/* Fixed Piano label on System 1 (non-instrument single Grand Staff) */}
                     {sysIdx === 0 && (
-                      <g
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          if (!previewMode) onSelectEntity?.({ kind: 'part', id: primaryPart.id });
-                        }}
-                        className="cursor-pointer"
-                        data-qa="canvas-part-label"
+                      <text
+                        x={16}
+                        y={firstStaffTop + 63}
+                        textAnchor="middle"
+                        fontSize="10"
+                        fontWeight="600"
+                        fill="hsl(var(--ink-secondary))"
                       >
-                        {selection.kind === 'part' && !previewMode && (
-                          <rect
-                            x={0}
-                            y={firstStaffTop + 48}
-                            width={38}
-                            height={22}
-                            rx={4}
-                            fill="hsl(var(--brand-soft))"
-                            stroke="hsl(var(--brand))"
-                            strokeWidth={1}
-                          />
-                        )}
-                        <text
-                          x={19}
-                          y={firstStaffTop + 63}
-                          textAnchor="middle"
-                          fontSize="10.5"
-                          fontWeight="600"
-                          fill={selection.kind === 'part' ? 'hsl(var(--brand))' : 'hsl(var(--ink-secondary))'}
-                        >
-                          {primaryPart.name}
-                        </text>
-                      </g>
+                        Piano
+                      </text>
                     )}
 
-                    {/* System brace / left vertical connector */}
-                    {staves.length > 1 && (
-                      <path
-                        d={`M ${STAFF_LEFT - 6} ${firstStaffTop} C ${STAFF_LEFT - 14} ${firstStaffTop + 26}, ${STAFF_LEFT - 8} ${(firstStaffTop + braceBottom) / 2 - 4}, ${STAFF_LEFT - 16} ${(firstStaffTop + braceBottom) / 2} C ${STAFF_LEFT - 8} ${(firstStaffTop + braceBottom) / 2 + 4}, ${STAFF_LEFT - 14} ${braceBottom - 26}, ${STAFF_LEFT - 6} ${braceBottom}`}
-                        fill="none"
-                        stroke="hsl(var(--ink-primary))"
-                        strokeWidth={1.6}
-                      />
-                    )}
+                    {/* Grand Staff Piano Brace + Left Barline */}
+                    <path
+                      d={`M ${STAFF_LEFT - 5} ${firstStaffTop} C ${STAFF_LEFT - 14} ${firstStaffTop + 26}, ${STAFF_LEFT - 8} ${(firstStaffTop + braceBottom) / 2 - 4}, ${STAFF_LEFT - 16} ${(firstStaffTop + braceBottom) / 2} C ${STAFF_LEFT - 8} ${(firstStaffTop + braceBottom) / 2 + 4}, ${STAFF_LEFT - 14} ${braceBottom - 26}, ${STAFF_LEFT - 5} ${braceBottom}`}
+                      fill="none"
+                      stroke="hsl(var(--ink-primary))"
+                      strokeWidth={1.7}
+                    />
                     <line
                       x1={STAFF_LEFT}
                       x2={STAFF_LEFT}
@@ -270,18 +285,18 @@ export default function ProfessionalScoreCanvas({
                       strokeWidth={1.4}
                     />
                     <line
-                      x1={MEASURES_START_X}
-                      x2={MEASURES_START_X}
+                      x1={measuresStartX}
+                      x2={measuresStartX}
                       y1={firstStaffTop}
                       y2={braceBottom}
                       stroke="hsl(var(--line-control) / 0.55)"
                       strokeWidth={0.8}
                     />
 
-                    {/* Measure highlight boxes & measure-level annotations */}
+                    {/* Measure regions & measure-level annotations */}
                     {systemMeasures.map((m, colIdx) => {
-                      const mx = MEASURES_START_X + colIdx * MEASURE_W;
-                      const mHeight = braceBottom - firstStaffTop + 16;
+                      const mx = measuresStartX + colIdx * measureW;
+                      const mHeight = braceBottom - firstStaffTop + 18;
                       const isMeasureSelected = selection.kind === 'measure' && selection.measureIndex === m.index;
                       const isPlaybackCurrent = isPlaying && playbackMeasure === m.number;
                       const isIssue = activeIssueMeasure === m.number;
@@ -314,8 +329,8 @@ export default function ProfessionalScoreCanvas({
                         >
                           <rect
                             x={mx}
-                            y={firstStaffTop - 8}
-                            width={MEASURE_W}
+                            y={firstStaffTop - 9}
+                            width={measureW}
                             height={mHeight}
                             rx={3}
                             fill={
@@ -339,7 +354,6 @@ export default function ProfessionalScoreCanvas({
                             strokeWidth={1.2}
                           />
 
-                          {/* Simulated playback cursor vertical line */}
                           {isPlaybackCurrent && (
                             <line
                               x1={mx + 22}
@@ -403,10 +417,66 @@ export default function ProfessionalScoreCanvas({
                             </text>
                           )}
 
-                          {/* Chord Symbol */}
-                          {m.chordSymbol && (
+                          {/* Ottava bracket / loco (8va/15ma above RH; 8vb/15mb below LH) */}
+                          {(m.ottava === '8va' || m.ottava === '15ma') && (
+                            <g>
+                              <text
+                                x={mx + 14}
+                                y={firstStaffTop - 14}
+                                fontSize="9.5"
+                                fontStyle="italic"
+                                fontWeight="700"
+                                fill="hsl(var(--ink-primary))"
+                              >
+                                {m.ottava}
+                              </text>
+                              <path
+                                d={`M ${mx + 38} ${firstStaffTop - 17} H ${mx + measureW - 6} V ${firstStaffTop - 12}`}
+                                fill="none"
+                                stroke="hsl(var(--ink-primary))"
+                                strokeWidth={1}
+                                strokeDasharray="3 2.5"
+                              />
+                            </g>
+                          )}
+                          {(m.ottava === '8vb' || m.ottava === '15mb') && (
+                            <g>
+                              <text
+                                x={mx + 14}
+                                y={braceBottom + 56}
+                                fontSize="9.5"
+                                fontStyle="italic"
+                                fontWeight="700"
+                                fill="hsl(var(--ink-primary))"
+                              >
+                                {m.ottava}
+                              </text>
+                              <path
+                                d={`M ${mx + 38} ${braceBottom + 52} H ${mx + measureW - 6} V ${braceBottom + 47}`}
+                                fill="none"
+                                stroke="hsl(var(--ink-primary))"
+                                strokeWidth={1}
+                                strokeDasharray="3 2.5"
+                              />
+                            </g>
+                          )}
+                          {m.ottava === 'loco' && (
                             <text
-                              x={mx + 22}
+                              x={mx + 14}
+                              y={firstStaffTop - 14}
+                              fontSize="9"
+                              fontStyle="italic"
+                              fontWeight="600"
+                              fill="hsl(var(--ink-secondary))"
+                            >
+                              loco
+                            </text>
+                          )}
+
+                          {/* Chord Symbol (shifts right if R.H. / L.H. handHint shares header space) */}
+                          {m.chordSymbol && !m.ottava && (
+                            <text
+                              x={mx + (m.handHint ? 48 : 22)}
                               y={firstStaffTop - 11}
                               fontSize="10"
                               fontWeight="600"
@@ -416,11 +486,11 @@ export default function ProfessionalScoreCanvas({
                             </text>
                           )}
 
-                          {/* Volta bracket if present */}
-                          {m.repeat === 'volta-1' || m.repeat === 'volta-2' ? (
+                          {/* Volta bracket */}
+                          {(m.repeat === 'volta-1' || m.repeat === 'volta-2') && (
                             <g>
                               <path
-                                d={`M ${mx + 2} ${firstStaffTop - 14} V ${firstStaffTop - 26} H ${mx + MEASURE_W - 2}`}
+                                d={`M ${mx + 2} ${firstStaffTop - 14} V ${firstStaffTop - 26} H ${mx + measureW - 2}`}
                                 fill="none"
                                 stroke="hsl(var(--ink-primary))"
                                 strokeWidth={1.1}
@@ -429,21 +499,35 @@ export default function ProfessionalScoreCanvas({
                                 {m.repeat === 'volta-1' ? '1.' : '2.'}
                               </text>
                             </g>
-                          ) : null}
+                          )}
 
-                          {/* Segno / Coda / Fine badge */}
+                          {/* Navigation badges (Segno / Coda / Fine / D.C. / D.S.) */}
                           {(m.repeat === 'segno' || m.repeat === 'coda' || m.repeat === 'fine' || m.repeat === 'dc' || m.repeat === 'ds') && (
-                            <text x={mx + MEASURE_W - 14} y={firstStaffTop - 14} textAnchor="end" fontSize="11" fontWeight="700" fill="hsl(var(--ink-primary))">
+                            <text x={mx + measureW - 10} y={firstStaffTop - 14} textAnchor="end" fontSize="10.5" fontWeight="700" fill="hsl(var(--ink-primary))">
                               {m.repeat === 'segno' ? '𝄋' : m.repeat === 'coda' ? '𝄌' : m.repeat.toUpperCase()}
                             </text>
                           )}
 
-                          {/* Dynamic marking placed between staves */}
-                          {m.dynamic && (
+                          {/* Dynamic or Hairpin cleanly centered between RH & LH staves */}
+                          {m.hairpin === 'cresc' ? (
+                            <path
+                              d={`M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 2} M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10}`}
+                              fill="none"
+                              stroke="hsl(var(--ink-primary))"
+                              strokeWidth={1.1}
+                            />
+                          ) : m.hairpin === 'dim' ? (
+                            <path
+                              d={`M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 2} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6} M ${mx + 22} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10} L ${mx + measureW - 18} ${firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 6}`}
+                              fill="none"
+                              stroke="hsl(var(--ink-primary))"
+                              strokeWidth={1.1}
+                            />
+                          ) : m.dynamic ? (
                             <text
-                              x={mx + 22}
-                              y={staves.length > 1 ? firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 4 : firstStaffTop + STAFF_HEIGHT + 20}
-                              fontSize="12"
+                              x={mx + 20}
+                              y={firstStaffTop + STAFF_HEIGHT + (SYSTEM_STAFF_GAP - STAFF_HEIGHT) / 2 + 10}
+                              fontSize="11.5"
                               fontStyle="italic"
                               fontFamily="serif"
                               fontWeight="700"
@@ -451,16 +535,72 @@ export default function ProfessionalScoreCanvas({
                             >
                               {m.dynamic}
                             </text>
+                          ) : null}
+
+                          {/* Hand Distribution Hint (R.H. above RH staff; L.H. just above LH staff) */}
+                          {m.handHint && (
+                            <text
+                              x={mx + 22}
+                              y={m.handHint === 'L.H.' ? lastStaffTop - 8 : firstStaffTop - 11}
+                              fontSize="9"
+                              fontWeight="700"
+                              fill="hsl(var(--ink-secondary))"
+                            >
+                              {m.handHint}
+                            </text>
+                          )}
+
+                          {/* Sustain Pedal & Una Corda cleanly below LH ledger lines/stems */}
+                          {m.pedal === 'ped-start' && (
+                            <text
+                              x={mx + 8}
+                              y={braceBottom + 46}
+                              fontSize="11.5"
+                              fontStyle="italic"
+                              fontFamily="serif"
+                              fontWeight="700"
+                              fill="hsl(var(--ink-primary))"
+                            >
+                              Ped.
+                            </text>
+                          )}
+                          {m.pedal === 'ped-stop' && (
+                            <text
+                              x={mx + measureW - 16}
+                              y={braceBottom + 49}
+                              fontSize="15"
+                              fontWeight="700"
+                              fill="hsl(var(--ink-primary))"
+                            >
+                              *
+                            </text>
+                          )}
+                          {(m.pedal === 'una-corda' || m.pedal === 'tre-corde') && (
+                            <text
+                              x={mx + 8}
+                              y={braceBottom + 46}
+                              fontSize="9.5"
+                              fontStyle="italic"
+                              fontFamily="serif"
+                              fontWeight="600"
+                              fill="hsl(var(--ink-secondary))"
+                            >
+                              {m.pedal === 'una-corda' ? 'una corda' : 'tre corde'}
+                            </text>
                           )}
                         </g>
                       );
                     })}
 
-                    {/* Staves inside system */}
+                    {/* Two Fixed Piano Staves: RH (0) + LH (1) */}
                     {staves.map((staff, sIdx) => {
                       const stTop = getSystemStaffTop(sysIdx, sIdx);
                       const isStaffSelected = selection.kind === 'staff' && selection.staffId === staff.id;
-                      const clefChar = CLEF_GLYPH[staff.clef] || '𝄞';
+                      const clefChar = CLEF_GLYPH[staff.clef] || (sIdx === 0 ? '𝄞' : '𝄢');
+                      const keySteps =
+                        staff.clef === 'bass'
+                          ? keyAccidentalsCount > 0 ? SHARP_STEPS_BASS : FLAT_STEPS_BASS
+                          : keyAccidentalsCount > 0 ? SHARP_STEPS_TREBLE : FLAT_STEPS_TREBLE;
 
                       return (
                         <g key={`sys-${sysIdx}-staff-${staff.id}`}>
@@ -469,7 +609,7 @@ export default function ProfessionalScoreCanvas({
                             <rect
                               x={STAFF_LEFT}
                               y={stTop - 4}
-                              width={systemMeasures.length * MEASURE_W}
+                              width={measuresStartX - STAFF_LEFT + systemMeasures.length * measureW}
                               height={STAFF_HEIGHT + 8}
                               rx={3}
                               fill="hsl(var(--brand) / 0.08)"
@@ -478,12 +618,12 @@ export default function ProfessionalScoreCanvas({
                             />
                           )}
 
-                          {/* 5 horizontal staff lines */}
+                          {/* 5 Horizontal Staff Lines */}
                           {Array.from({ length: 5 }).map((_, li) => (
                             <line
                               key={`line-${li}`}
                               x1={STAFF_LEFT}
-                              x2={MEASURES_START_X + systemMeasures.length * MEASURE_W}
+                              x2={measuresStartX + systemMeasures.length * measureW}
                               y1={stTop + li * LINE_GAP}
                               y2={stTop + li * LINE_GAP}
                               stroke="hsl(var(--line-control) / 0.65)"
@@ -491,7 +631,7 @@ export default function ProfessionalScoreCanvas({
                             />
                           ))}
 
-                          {/* Clickable Clef & Staff header zone -> Staff Inspector */}
+                          {/* Clickable Clef & Staff header zone -> Staff Inspector (>=40px tall hit target) */}
                           <g
                             onClick={(e) => {
                               e.stopPropagation();
@@ -501,53 +641,52 @@ export default function ProfessionalScoreCanvas({
                             data-qa={`canvas-staff-${staff.index}`}
                           >
                             <rect
-                              x={STAFF_LEFT + 2}
-                              y={stTop - 2}
-                              width={24}
-                              height={STAFF_HEIGHT + 4}
+                              x={STAFF_LEFT}
+                              y={stTop - 4}
+                              width={32}
+                              height={STAFF_HEIGHT + 8}
                               rx={3}
                               fill={isStaffSelected && !previewMode ? 'hsl(var(--brand-soft))' : 'transparent'}
                             />
                             <text
                               x={STAFF_LEFT + 5}
-                              y={stTop + (staff.clef?.startsWith('bass') ? 27 : 31)}
-                              fontSize={staff.clef?.startsWith('bass') ? '21' : '27'}
+                              y={stTop + (staff.clef === 'bass' ? 27 : 31)}
+                              fontSize={staff.clef === 'bass' ? '21' : '27'}
                               fill="hsl(var(--ink-primary))"
                             >
                               {clefChar}
                             </text>
-                            {(staff.clef === 'treble-8va' || staff.clef === 'bass-8vb') && (
-                              <text x={STAFF_LEFT + 13} y={stTop + (staff.clef === 'treble-8va' ? -2 : STAFF_HEIGHT + 10)} fontSize="8.5" fontWeight="700" fill="hsl(var(--ink-secondary))">
-                                8
-                              </text>
-                            )}
                           </g>
 
-                          {/* Key signature indicators inside dedicated System Header */}
-                          {keyAccidentalsCount !== 0 && Array.from({ length: Math.abs(keyAccidentalsCount) }).map((_, ki) => (
-                            <text
-                              key={`ks-${ki}`}
-                              x={STAFF_LEFT + 26 + ki * 7}
-                              y={stTop + (keyAccidentalsCount > 0 ? 10 + ki * 7 : 22 - ki * 7)}
-                              fontSize="12"
-                              fill="hsl(var(--ink-primary))"
-                            >
-                              {keyAccidentalsCount > 0 ? '♯' : '♭'}
-                            </text>
-                          ))}
+                          {/* Key signature indicators (up to 5♯ / 5♭) */}
+                          {absKeys > 0 && Array.from({ length: Math.min(5, absKeys) }).map((_, ki) => {
+                            const accStep = keySteps[ki] ?? 8;
+                            const accY = getNoteY(sysIdx, sIdx, accStep) + 4;
+                            return (
+                              <text
+                                key={`ks-${ki}`}
+                                x={STAFF_LEFT + 26 + ki * 6.5}
+                                y={accY}
+                                fontSize="11.5"
+                                fill="hsl(var(--ink-primary))"
+                              >
+                                {keyAccidentalsCount > 0 ? '♯' : '♭'}
+                              </text>
+                            );
+                          })}
 
-                          {/* Initial Time Signature inside dedicated System Header (System 1) */}
+                          {/* Initial Time Signature on System 1 */}
                           {sysIdx === 0 && (() => {
                             const initMeter = metadata.initialTime || '3/4';
                             const [initNum, initDen] = initMeter.includes('/') ? initMeter.split('/') : [initMeter, ''];
-                            const tx = STAFF_LEFT + 34 + Math.abs(keyAccidentalsCount) * 6;
+                            const tx = STAFF_LEFT + 32 + absKeys * 6.5;
                             return (
                               <g>
-                                <text x={tx} y={stTop + 16} fontSize="15" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
+                                <text x={tx} y={stTop + 16} fontSize="14.5" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                   {initNum}
                                 </text>
                                 {initDen && (
-                                  <text x={tx} y={stTop + 32} fontSize="15" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
+                                  <text x={tx} y={stTop + 32} fontSize="14.5" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                     {initDen}
                                   </text>
                                 )}
@@ -555,44 +694,41 @@ export default function ProfessionalScoreCanvas({
                             );
                           })()}
 
-                          {/* Mid-score Time Signature overrides + Barlines per measure */}
+                          {/* Mid-score overrides + Barlines per measure */}
                           {systemMeasures.map((m, colIdx) => {
-                            const mEndX = MEASURES_START_X + (colIdx + 1) * MEASURE_W;
-                            const mStartX = MEASURES_START_X + colIdx * MEASURE_W;
+                            const mEndX = measuresStartX + (colIdx + 1) * measureW;
+                            const mStartX = measuresStartX + colIdx * measureW;
                             const showMidMeter = Boolean(m.timeSignature && m.index > 0);
                             const meterText = m.timeSignature || '';
                             const [num, den] = meterText.includes('/') ? meterText.split('/') : [meterText, ''];
+                            const midKeyCount = m.keySignature && m.index > 0 ? getKeySignatureAccidentals(m.keySignature) : 0;
 
                             return (
                               <g key={`bar-${m.index}-${staff.id}`}>
+                                {midKeyCount !== 0 && (
+                                  <text
+                                    x={mStartX + 4}
+                                    y={stTop + 18}
+                                    fontSize="11"
+                                    fontWeight="600"
+                                    fill="hsl(var(--ink-primary))"
+                                  >
+                                    {midKeyCount > 0 ? `${midKeyCount}♯` : `${Math.abs(midKeyCount)}♭`}
+                                  </text>
+                                )}
                                 {showMidMeter && (
                                   <g>
-                                    <text
-                                      x={mStartX + 6}
-                                      y={stTop + 16}
-                                      fontSize="14"
-                                      fontWeight="700"
-                                      fontFamily="serif"
-                                      fill="hsl(var(--ink-primary))"
-                                    >
+                                    <text x={mStartX + (midKeyCount ? 20 : 6)} y={stTop + 16} fontSize="14" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                       {num}
                                     </text>
                                     {den && (
-                                      <text
-                                        x={mStartX + 6}
-                                        y={stTop + 32}
-                                        fontSize="14"
-                                        fontWeight="700"
-                                        fontFamily="serif"
-                                        fill="hsl(var(--ink-primary))"
-                                      >
+                                      <text x={mStartX + (midKeyCount ? 20 : 6)} y={stTop + 32} fontSize="14" fontWeight="700" fontFamily="serif" fill="hsl(var(--ink-primary))">
                                         {den}
                                       </text>
                                     )}
                                   </g>
                                 )}
 
-                                {/* Repeat Start at measure start */}
                                 {m.barline === 'repeat-start' && (
                                   <g>
                                     <line x1={mStartX + 2} x2={mStartX + 2} y1={stTop} y2={stTop + STAFF_HEIGHT} stroke="hsl(var(--ink-primary))" strokeWidth={2.4} />
@@ -601,7 +737,6 @@ export default function ProfessionalScoreCanvas({
                                   </g>
                                 )}
 
-                                {/* End Barlines */}
                                 {m.barline === 'final' ? (
                                   <g>
                                     <line x1={mEndX - 4} x2={mEndX - 4} y1={stTop} y2={stTop + STAFF_HEIGHT} stroke="hsl(var(--ink-primary))" strokeWidth={1} />
@@ -663,7 +798,7 @@ export default function ProfessionalScoreCanvas({
                 );
               })}
 
-              {/* Horizontal Beam Connectors for grouped consecutive beamed notes */}
+              {/* Horizontal Beam Connectors */}
               {notes.map((n, idx) => {
                 if (n.type === 'rest' || n.beam !== 'start') return null;
                 const p1 = getNotePosition(n);
@@ -677,7 +812,8 @@ export default function ProfessionalScoreCanvas({
                 }
                 if (!endNote) return null;
                 const p2 = getNotePosition(endNote);
-                const stemUp = n.stem ? n.stem === 'up' : n.step < 5;
+                if (p1.sysIdx !== p2.sysIdx) return null;
+                const stemUp = n.stem ? n.stem === 'up' : n.step < 8;
                 const x1 = p1.x + (stemUp ? 4.3 : -4.3);
                 const x2 = p2.x + (stemUp ? 4.3 : -4.3);
                 const y1 = p1.y + (stemUp ? -24 : 24);
@@ -692,22 +828,32 @@ export default function ProfessionalScoreCanvas({
                 );
               })}
 
-              {/* Individual Notes & Rests */}
+              {/* Individual Notes & Rests (with Ledger Lines & >=40px Touch Hit Areas) */}
               {notes.map((n) => {
                 if (n.measure >= measures.length) return null;
-                const { x, y } = getNotePosition(n);
+                const { x, y, sysIdx, staffIdx } = getNotePosition(n);
                 const isSel = selectedNoteSet.has(n.id) && !previewMode;
                 const isRest = n.type === 'rest';
                 const isWhole = n.duration === '1';
                 const isHollow = DURATION_HOLLOW.has(n.duration);
                 const flagsCount = n.beam ? 0 : DURATION_FLAGS[n.duration] || 0;
-                const stemUp = n.stem ? n.stem === 'up' : n.step < 5;
+                const stemUp = n.stem ? n.stem === 'up' : n.step < 8;
                 const voiceColor =
                   isSel
                     ? 'hsl(var(--brand))'
                     : highlightVoices && (n.voice || activeVoice) > 1
                       ? 'hsl(var(--success))'
                       : 'hsl(var(--ink-primary))';
+
+                // Ledger lines when outside the 5 staff lines (step 4..12)
+                const ledgerSteps = [];
+                if (!isRest) {
+                  if (n.step <= 2) {
+                    for (let l = 2; l >= n.step; l -= 2) ledgerSteps.push(l);
+                  } else if (n.step >= 14) {
+                    for (let l = 14; l <= n.step; l += 2) ledgerSteps.push(l);
+                  }
+                }
 
                 return (
                   <g
@@ -742,9 +888,9 @@ export default function ProfessionalScoreCanvas({
                     {/* Selection bounding ring */}
                     {isSel && (
                       <rect
-                        x={x - 10}
+                        x={x - 11}
                         y={y - 28}
-                        width={20}
+                        width={22}
                         height={54}
                         rx={4}
                         fill="hsl(var(--brand) / 0.1)"
@@ -753,8 +899,24 @@ export default function ProfessionalScoreCanvas({
                       />
                     )}
 
-                    {/* Larger invisible hit area */}
-                    <rect x={x - 10} y={y - 24} width={20} height={48} fill="transparent" />
+                    {/* Larger invisible touch-friendly hit area (>=34x48px) */}
+                    <rect x={x - 17} y={y - 24} width={34} height={48} fill="transparent" />
+
+                    {/* Ledger Lines */}
+                    {ledgerSteps.map((ls) => {
+                      const ly = getNoteY(sysIdx, staffIdx, ls);
+                      return (
+                        <line
+                          key={`ledger-${ls}`}
+                          x1={x - 8}
+                          x2={x + 8}
+                          y1={ly}
+                          y2={ly}
+                          stroke="hsl(var(--ink-primary))"
+                          strokeWidth={1.05}
+                        />
+                      );
+                    })}
 
                     {isRest ? (
                       <g fill={voiceColor} stroke={voiceColor}>
@@ -772,7 +934,6 @@ export default function ProfessionalScoreCanvas({
                       </g>
                     ) : (
                       <g>
-                        {/* Arpeggio wavy vertical line */}
                         {n.ornament === 'arpeggio' && (
                           <path
                             d={`M ${x - 10} ${y - 9} Q ${x - 13} ${y - 4}, ${x - 10} ${y} Q ${x - 7} ${y + 4}, ${x - 10} ${y + 9}`}
@@ -782,14 +943,12 @@ export default function ProfessionalScoreCanvas({
                           />
                         )}
 
-                        {/* Accidental */}
                         {n.accidental && ACCIDENTAL_TEXT[n.accidental] && (
                           <text x={x - 13} y={y + 4} fontSize="13" fill={voiceColor}>
                             {ACCIDENTAL_TEXT[n.accidental]}
                           </text>
                         )}
 
-                        {/* Notehead (grace notes slightly smaller) */}
                         <ellipse
                           cx={x}
                           cy={y}
@@ -801,7 +960,6 @@ export default function ProfessionalScoreCanvas({
                           strokeWidth={isHollow ? 1.5 : 1}
                         />
 
-                        {/* Augmentation dot(s) */}
                         {n.dotted && <circle cx={x + 8} cy={y - 1} r={1.4} fill={voiceColor} />}
                         {n.doubleDotted && (
                           <>
@@ -810,7 +968,6 @@ export default function ProfessionalScoreCanvas({
                           </>
                         )}
 
-                        {/* Stem & flags */}
                         {!isWhole && (
                           <line
                             x1={x + (stemUp ? 4.3 : -4.3)}
@@ -835,7 +992,6 @@ export default function ProfessionalScoreCanvas({
                           />
                         ))}
 
-                        {/* Articulations */}
                         {n.articulation === 'staccato' && <circle cx={x} cy={y + (stemUp ? 8 : -8)} r={1.4} fill={voiceColor} />}
                         {n.articulation === 'staccatissimo' && <path d={`M ${x - 1.5} ${y - 11} L ${x + 1.5} ${y - 11} L ${x} ${y - 6} Z`} fill={voiceColor} />}
                         {n.articulation === 'tenuto' && <line x1={x - 4.5} x2={x + 4.5} y1={y + (stemUp ? 8 : -8)} y2={y + (stemUp ? 8 : -8)} stroke={voiceColor} strokeWidth={1.5} />}
@@ -848,22 +1004,26 @@ export default function ProfessionalScoreCanvas({
                           </g>
                         )}
 
-                        {/* Ornaments */}
                         {n.ornament === 'trill' && <text x={x} y={y - 14} textAnchor="middle" fontSize="10" fontWeight="700" fontStyle="italic" fontFamily="serif" fill={voiceColor}>tr</text>}
                         {n.ornament === 'mordent' && <path d={`M ${x - 5} ${y - 12} L ${x - 2} ${y - 15} L ${x + 1} ${y - 12} L ${x + 4} ${y - 15} L ${x + 6} ${y - 12}`} fill="none" stroke={voiceColor} strokeWidth={1.1} />}
                         {n.ornament === 'turn' && <text x={x} y={y - 13} textAnchor="middle" fontSize="11" fill={voiceColor}>∽</text>}
 
-                        {/* Fingering */}
+                        {/* Fingering (plain or parenthesized) */}
                         {n.finger && n.finger !== '—' && (
                           <text x={x} y={y + (stemUp ? -28 : 34)} textAnchor="middle" fontSize="8.5" fontWeight="600" fill="hsl(var(--ink-tertiary))">
-                            {n.finger}
+                            {n.fingerParenthesized ? `(${n.finger})` : n.finger}
                           </text>
                         )}
 
-                        {/* Lyric */}
                         {n.lyric && (
-                          <text x={x} y={y + 42} textAnchor="middle" fontSize="9.5" fontStyle="italic" fill="hsl(var(--ink-secondary))">
+                          <text x={x} y={y + 28} textAnchor="middle" fontSize="9.5" fontStyle="italic" fill="hsl(var(--ink-secondary))">
                             {n.lyric}
+                          </text>
+                        )}
+
+                        {n.noteText && (
+                          <text x={x} y={y + (stemUp ? 22 : -18)} textAnchor="middle" fontSize="8.5" fontStyle="italic" fill="hsl(var(--ink-secondary))">
+                            {n.noteText}
                           </text>
                         )}
                       </g>
@@ -878,7 +1038,7 @@ export default function ProfessionalScoreCanvas({
           <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-line-subtle/50 type-detail text-ink-tertiary">
             <span>{metadata.copyright}</span>
             <span>
-              {measures.length} measures · {metadata.initialTime} · {metadata.initialKey}
+              {measures.length} measures · Piano · {metadata.initialTime} · {metadata.initialKey}
             </span>
           </div>
         </div>

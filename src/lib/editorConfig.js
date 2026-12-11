@@ -1,6 +1,6 @@
 /**
  * Central tool configuration, taxonomy, command palette entries, and keyboard shortcut reference
- * for the Yueora Professional Score Editor prototype.
+ * for the Yueora Professional Piano Score Editor prototype (Piano-only).
  */
 
 export const NOTE_DURATIONS = [
@@ -24,9 +24,9 @@ export const REST_DURATIONS = [
 export const RHYTHM_MODIFIERS = [
   { id: 'dot1', label: 'Single Dotted', shortLabel: 'Dot', shortcut: '.', glyph: 'dot-single' },
   { id: 'dot2', label: 'Double Dotted', shortLabel: '2x Dot', shortcut: 'Shift+.', glyph: 'dot-double' },
-  { id: 'tuplet', label: 'Tuplets', shortLabel: 'Tuplet', shortcut: 'Ctrl+T', glyph: 'tuplet' },
-  { id: 'triplet', label: 'Triplets', shortLabel: 'Triplet', shortcut: 'Ctrl+3', glyph: 'triplet' },
-  { id: 'quintuplet', label: 'Quintuplets', shortLabel: '5-tuplet', shortcut: 'Ctrl+5', glyph: 'quintuplet' },
+  { id: 'tuplet', label: 'Tuplet', shortLabel: 'Tuplet', shortcut: 'Ctrl+T', glyph: 'tuplet' },
+  { id: 'triplet', label: 'Triplet', shortLabel: 'Triplet', shortcut: 'Ctrl+3', glyph: 'triplet' },
+  { id: 'quintuplet', label: 'Quintuplet', shortLabel: '5-tuplet', shortcut: 'Ctrl+5', glyph: 'quintuplet' },
 ];
 
 export const ACCIDENTALS = [
@@ -52,30 +52,26 @@ export const VOICE_OPTIONS = [
   { id: 4, label: 'Voice 4', shortLabel: 'V4', shortcut: 'Ctrl+Alt+4' },
 ];
 
-export const CLEF_TOOLS = [
-  { id: 'treble', label: 'Treble Clef', glyph: 'clef-treble', description: 'G clef on 2nd line' },
-  { id: 'bass', label: 'Bass Clef', glyph: 'clef-bass', description: 'F clef on 4th line' },
-  { id: 'alto', label: 'Alto Clef', glyph: 'clef-alto', description: 'C clef on 3rd line' },
-  { id: 'tenor', label: 'Tenor Clef', glyph: 'clef-tenor', description: 'C clef on 4th line' },
-  { id: 'percussion', label: 'Percussion Clef', glyph: 'clef-percussion', description: 'Unpitched staff clef' },
-  { id: 'treble-8va', label: 'Octave Treble Clef', glyph: 'clef-treble-8va', description: 'Treble 8va alta / bassa' },
-  { id: 'bass-8vb', label: 'Octave Bass Clef', glyph: 'clef-bass-8vb', description: 'Bass 8vb bassa' },
-];
-
-export const CLEF_APPLY_TARGETS = [
-  { id: 'measure', label: 'From selected measure' },
-  { id: 'system', label: 'Current system' },
-  { id: 'staff', label: 'Entire staff' },
+// Strictly piano-only standard clefs
+export const PIANO_CLEF_TOOLS = [
+  { id: 'treble', label: 'Treble Clef', glyph: 'clef-treble', description: 'Standard upper-staff G clef' },
+  { id: 'bass', label: 'Bass Clef', glyph: 'clef-bass', description: 'Standard lower-staff F clef' },
 ];
 
 export const KEY_SIGNATURE_TOOLS = [
-  { id: 'C / Am', label: 'C Major / A Minor', glyph: 'key-c', accidentals: 0 },
-  { id: 'G / Em (1♯)', label: 'Sharp Keys', glyph: 'key-sharp', accidentals: 1 },
-  { id: 'F / Dm (1♭)', label: 'Flat Keys', glyph: 'key-flat', accidentals: -1 },
-  { id: 'D / Bm (2♯)', label: '2 Sharps (D / Bm)', glyph: 'key-sharp', accidentals: 2 },
-  { id: 'B♭ / Gm (2♭)', label: '2 Flats (B♭ / Gm)', glyph: 'key-flat', accidentals: -2 },
-  { id: 'custom-key', label: 'Custom Key Signature', glyph: 'key-custom', accidentals: null },
-  { id: 'change-key', label: 'Change Key Signature', glyph: 'key-change', accidentals: null },
+  { id: 'C / Am', label: 'C Major / A Minor (0)', group: 'natural', glyph: 'key-c', accidentals: 0 },
+  { id: 'G / Em (1♯)', label: 'G Major / E Minor (1♯)', group: 'sharp', glyph: 'key-sharp', accidentals: 1 },
+  { id: 'D / Bm (2♯)', label: 'D Major / B Minor (2♯)', group: 'sharp', glyph: 'key-sharp', accidentals: 2 },
+  { id: 'A / F♯m (3♯)', label: 'A Major / F♯ Minor (3♯)', group: 'sharp', glyph: 'key-sharp', accidentals: 3 },
+  { id: 'E / C♯m (4♯)', label: 'E Major / C♯ Minor (4♯)', group: 'sharp', glyph: 'key-sharp', accidentals: 4 },
+  { id: 'B / G♯m (5♯)', label: 'B Major / G♯ Minor (5♯)', group: 'sharp', glyph: 'key-sharp', accidentals: 5 },
+  { id: 'F / Dm (1♭)', label: 'F Major / D Minor (1♭)', group: 'flat', glyph: 'key-flat', accidentals: -1 },
+  { id: 'B♭ / Gm (2♭)', label: 'B♭ Major / G Minor (2♭)', group: 'flat', glyph: 'key-flat', accidentals: -2 },
+  { id: 'E♭ / Cm (3♭)', label: 'E♭ Major / C Minor (3♭)', group: 'flat', glyph: 'key-flat', accidentals: -3 },
+  { id: 'A♭ / Fm (4♭)', label: 'A♭ Major / F Minor (4♭)', group: 'flat', glyph: 'key-flat', accidentals: -4 },
+  { id: 'D♭ / B♭m (5♭)', label: 'D♭ Major / B♭ Minor (5♭)', group: 'flat', glyph: 'key-flat', accidentals: -5 },
+  { id: 'custom-key', label: 'Custom Key Signature', group: 'action', glyph: 'key-custom', accidentals: null },
+  { id: 'change-key', label: 'Mid-score Key Change', group: 'action', glyph: 'key-change', accidentals: null },
 ];
 
 export const TIME_SIGNATURE_TOOLS = [
@@ -99,22 +95,18 @@ export const MEASURE_ACTION_TOOLS = [
   { id: 'duplicate', label: 'Duplicate Measure', glyph: 'measure-duplicate' },
   { id: 'clear', label: 'Clear Measure', glyph: 'measure-clear' },
   { id: 'delete', label: 'Delete Measure', glyph: 'measure-delete' },
-  { id: 'measure-properties', label: 'Measure Properties', glyph: 'measure-props' },
 ];
 
 export const BARLINE_TOOLS = [
   { id: 'single', label: 'Single Barline', glyph: 'bar-single' },
   { id: 'double', label: 'Double Barline', glyph: 'bar-double' },
   { id: 'final', label: 'Final Barline', glyph: 'bar-final' },
-  { id: 'repeat-start', label: 'Start Repeat', glyph: 'bar-repeat-start' },
-  { id: 'repeat-end', label: 'End Repeat', glyph: 'bar-repeat-end' },
   { id: 'dashed', label: 'Dashed Barline', glyph: 'bar-dashed' },
 ];
 
 export const REPEAT_TOOLS = [
   { id: 'repeat-start', label: 'Start Repeat', glyph: 'bar-repeat-start' },
   { id: 'repeat-end', label: 'End Repeat', glyph: 'bar-repeat-end' },
-  { id: 'repeat-both', label: 'Repeat Both Directions', glyph: 'repeat-both' },
   { id: 'volta-1', label: 'First Ending', glyph: 'volta-1' },
   { id: 'volta-2', label: 'Second Ending', glyph: 'volta-2' },
   { id: 'segno', label: 'Segno', glyph: 'segno' },
@@ -139,17 +131,16 @@ export const DYNAMICS_TOOLS = [
 ];
 
 export const TEMPO_TOOLS = [
-  { id: 'bpm', label: 'BPM', glyph: 'tempo-bpm', bpm: 72 },
-  { id: 'metronome', label: 'Metronome Mark', glyph: 'tempo-metronome', bpm: 72 },
-  { id: 'Largo', label: 'Largo', glyph: 'tempo-text', bpm: 46 },
-  { id: 'Adagio', label: 'Adagio', glyph: 'tempo-text', bpm: 58 },
-  { id: 'Andante', label: 'Andante', glyph: 'tempo-text', bpm: 72 },
-  { id: 'Moderato', label: 'Moderato', glyph: 'tempo-text', bpm: 96 },
-  { id: 'Allegro', label: 'Allegro', glyph: 'tempo-text', bpm: 126 },
-  { id: 'Presto', label: 'Presto', glyph: 'tempo-text', bpm: 168 },
-  { id: 'rit.', label: 'Ritardando', glyph: 'tempo-gradual', bpm: null },
-  { id: 'accel.', label: 'Accelerando', glyph: 'tempo-gradual', bpm: null },
-  { id: 'a tempo', label: 'A Tempo', glyph: 'tempo-reset', bpm: null },
+  { id: 'bpm', label: 'Initial BPM / Metronome', glyph: 'tempo-bpm', isInitial: true },
+  { id: 'Largo', label: 'Largo', glyph: 'tempo-text' },
+  { id: 'Adagio', label: 'Adagio', glyph: 'tempo-text' },
+  { id: 'Andante', label: 'Andante', glyph: 'tempo-text' },
+  { id: 'Moderato', label: 'Moderato', glyph: 'tempo-text' },
+  { id: 'Allegro', label: 'Allegro', glyph: 'tempo-text' },
+  { id: 'Presto', label: 'Presto', glyph: 'tempo-text' },
+  { id: 'rit.', label: 'Ritardando', glyph: 'tempo-gradual' },
+  { id: 'accel.', label: 'Accelerando', glyph: 'tempo-gradual' },
+  { id: 'a tempo', label: 'A Tempo', glyph: 'tempo-reset' },
 ];
 
 export const ARTICULATION_TOOLS = [
@@ -171,6 +162,20 @@ export const ORNAMENT_TOOLS = [
   { id: 'tremolo', label: 'Tremolo', glyph: 'orn-tremolo' },
 ];
 
+export const FINGERING_NUMBERS = ['1', '2', '3', '4', '5'];
+
+export const PIANO_TECHNIQUE_TOOLS = [
+  { id: 'ped-start', label: 'Pedal Start (Ped.)', shortLabel: 'Ped.', kind: 'pedal', glyph: 'ped-start' },
+  { id: 'ped-stop', label: 'Pedal Release (*)', shortLabel: '*', kind: 'pedal', glyph: 'ped-stop' },
+  { id: 'una-corda', label: 'Una corda', shortLabel: 'una corda', kind: 'pedal', glyph: 'ped-una' },
+  { id: 'tre-corde', label: 'Tre corde', shortLabel: 'tre corde', kind: 'pedal', glyph: 'ped-tre' },
+  { id: '8va', label: '8va', shortLabel: '8va', kind: 'ottava', glyph: 'ottava-8va' },
+  { id: '8vb', label: '8vb', shortLabel: '8vb', kind: 'ottava', glyph: 'ottava-8vb' },
+  { id: '15ma', label: '15ma', shortLabel: '15ma', kind: 'ottava', glyph: 'ottava-15ma' },
+  { id: '15mb', label: '15mb', shortLabel: '15mb', kind: 'ottava', glyph: 'ottava-15mb' },
+  { id: 'loco', label: 'Loco', shortLabel: 'loco', kind: 'ottava', glyph: 'ottava-loco' },
+];
+
 export const TEXT_LYRIC_TOOLS = [
   { id: 'lyrics', label: 'Lyrics', glyph: 'txt-lyrics' },
   { id: 'chord-symbol', label: 'Chord Symbols', glyph: 'txt-chord' },
@@ -178,56 +183,48 @@ export const TEXT_LYRIC_TOOLS = [
   { id: 'expression', label: 'Expression Text', glyph: 'txt-expression' },
   { id: 'staff-text', label: 'Staff Text', glyph: 'txt-staff' },
   { id: 'system-text', label: 'System Text', glyph: 'txt-system' },
-  { id: 'fingering', label: 'Fingering', glyph: 'txt-fingering' },
   { id: 'roman', label: 'Roman Numerals', glyph: 'txt-roman' },
+  { id: 'rh', label: 'R.H. Indication', glyph: 'txt-rh' },
+  { id: 'lh', label: 'L.H. Indication', glyph: 'txt-lh' },
 ];
 
-export const INSTRUMENT_CATALOG = [
-  { id: 'piano', name: 'Piano', family: 'Keyboard', defaultStaves: ['treble', 'bass'], transposition: 'Concert pitch' },
-  { id: 'violin', name: 'Violin', family: 'Strings', defaultStaves: ['treble'], transposition: 'Concert pitch' },
-  { id: 'viola', name: 'Viola', family: 'Strings', defaultStaves: ['alto'], transposition: 'Concert pitch' },
-  { id: 'cello', name: 'Cello', family: 'Strings', defaultStaves: ['bass'], transposition: 'Concert pitch' },
-  { id: 'flute', name: 'Flute', family: 'Woodwinds', defaultStaves: ['treble'], transposition: 'Concert pitch' },
-  { id: 'clarinet', name: 'Clarinet in B♭', family: 'Woodwinds', defaultStaves: ['treble'], transposition: 'B♭ (+M2)' },
-  { id: 'trumpet', name: 'Trumpet in B♭', family: 'Brass', defaultStaves: ['treble'], transposition: 'B♭ (+M2)' },
-  { id: 'voice', name: 'Voice', family: 'Vocal', defaultStaves: ['treble'], transposition: 'Concert pitch' },
-  { id: 'percussion', name: 'Percussion', family: 'Percussion', defaultStaves: ['percussion'], transposition: 'Unpitched' },
-];
-
+// Seven clean Piano Toolbox categories (no UI numbering)
 export const TOOLBOX_CATEGORIES = [
   { id: 'metadata', label: 'Score & Metadata' },
-  { id: 'instruments', label: 'Instruments & Staves' },
-  { id: 'clefs', label: 'Clefs' },
-  { id: 'key-meter', label: 'Key & Meter' },
+  { id: 'staves-clefs', label: 'Piano Staves & Clefs' },
+  { id: 'key-time', label: 'Key & Time' },
   { id: 'measures', label: 'Measures & Barlines' },
-  { id: 'repeats', label: 'Repeats' },
   { id: 'dynamics-tempo', label: 'Dynamics & Tempo' },
-  { id: 'articulations-text', label: 'Articulations, Ornaments & Text' },
+  { id: 'articulations-ornaments', label: 'Articulations & Ornaments' },
+  { id: 'piano-text', label: 'Piano Techniques & Text' },
 ];
 
 export const EDITOR_COMMANDS = [
-  { id: 'cmd-add-measure', label: 'Add Measure', category: 'Measures & Barlines', shortcut: 'Ctrl+B', description: 'Insert an empty measure after the current selection.' },
-  { id: 'cmd-change-clef', label: 'Change Clef', category: 'Clefs', shortcut: 'K', description: 'Switch or insert a Treble, Bass, Alto, or Tenor clef.' },
-  { id: 'cmd-key-sig', label: 'Insert Key Signature', category: 'Key & Meter', shortcut: 'Shift+K', description: 'Update the score or local key signature.' },
-  { id: 'cmd-time-sig', label: 'Change Time Signature', category: 'Key & Meter', shortcut: 'Shift+M', description: 'Change meter such as 3/4, 4/4, or 6/8.' },
-  { id: 'cmd-add-tempo', label: 'Add Tempo', category: 'Dynamics & Tempo', shortcut: 'Alt+T', description: 'Attach a mid-score tempo expression or metronome mark.' },
-  { id: 'cmd-add-staccato', label: 'Add Staccato', category: 'Articulations', shortcut: 'Shift+S', description: 'Apply or toggle staccato articulation on the active note.' },
-  { id: 'cmd-change-voice', label: 'Change Voice', category: 'Voices', shortcut: 'Ctrl+Alt+1–4', description: 'Cycle between Voice 1 and Voice 4 for contrapuntal layers.' },
-  { id: 'cmd-add-repeat', label: 'Add Repeat', category: 'Repeats', shortcut: 'R', description: 'Place a start/end repeat barline or navigation mark.' },
-  { id: 'cmd-score-info', label: 'Score Information', category: 'Score & Metadata', shortcut: 'Ctrl+I', description: 'Edit Title, Subtitle, Composer, Lyricist, and initial defaults.' },
-  { id: 'cmd-add-instrument', label: 'Add Instrument', category: 'Instruments & Staves', shortcut: 'I', description: 'Open the Instrument Picker to add a part or staff.' },
-  { id: 'cmd-fit-page', label: 'Zoom Fit Page', category: 'View', shortcut: 'Ctrl+0', description: 'Fit the full score page inside the workspace viewport.' },
-  { id: 'cmd-toggle-margins', label: 'Show / Hide Page Margins', category: 'View', shortcut: 'Ctrl+M', description: 'Toggle archival layout margin guides on the score page.' },
+  { id: 'cmd-add-measure', label: 'Add Measure', category: 'Measures & Barlines', shortcut: 'Ctrl+B', description: 'Insert an empty piano measure after the active measure.' },
+  { id: 'cmd-change-clef', label: 'Change Clef', category: 'Piano Staves & Clefs', shortcut: '', description: 'Toggle Treble or Bass clef on the selected piano staff.' },
+  { id: 'cmd-key-sig', label: 'Change Key Signature', category: 'Key & Time', shortcut: '', description: 'Update the score key signature.' },
+  { id: 'cmd-time-sig', label: 'Change Time Signature', category: 'Key & Time', shortcut: '', description: 'Change meter such as 3/4, 4/4, or 6/8.' },
+  { id: 'cmd-add-tempo', label: 'Add Tempo', category: 'Dynamics & Tempo', shortcut: '', description: 'Attach a mid-score tempo marking to the active measure.' },
+  { id: 'cmd-add-staccato', label: 'Add Staccato', category: 'Articulations & Ornaments', shortcut: '', description: 'Toggle staccato articulation on selected note(s).' },
+  { id: 'cmd-add-pedal', label: 'Add Pedal Mark', category: 'Piano Techniques & Text', shortcut: '', description: 'Place a sustain pedal start (Ped.) marking under the active measure.' },
+  { id: 'cmd-release-pedal', label: 'Add Pedal Release', category: 'Piano Techniques & Text', shortcut: '', description: 'Place a pedal release asterisk (*) under the active measure.' },
+  { id: 'cmd-add-ottava', label: 'Add 8va / 8vb', category: 'Piano Techniques & Text', shortcut: '', description: 'Apply an 8va / 8vb octave bracket on the active measure.' },
+  { id: 'cmd-add-fingering', label: 'Add Fingering', category: 'Piano Techniques & Text', shortcut: '', description: 'Attach a piano finger number (1–5) to selected note(s).' },
+  { id: 'cmd-change-voice', label: 'Change Voice', category: 'Note Input', shortcut: '', description: 'Cycle between Voice 1 and Voice 4 layers.' },
+  { id: 'cmd-add-repeat', label: 'Add Repeat', category: 'Measures & Barlines', shortcut: '', description: 'Place an end repeat barline on the active measure.' },
+  { id: 'cmd-score-info', label: 'Score Information', category: 'Score & Metadata', shortcut: '', description: 'Edit Title, Subtitle, Composer, Lyricist, and initial score settings.' },
+  { id: 'cmd-fit-page', label: 'Fit Page', category: 'View', shortcut: '', description: 'Switch to Page View and fit the page within the canvas.' },
+  { id: 'cmd-toggle-margins', label: 'Toggle Margins', category: 'View', shortcut: '', description: 'Show or hide archival page margin guides in Page View.' },
 ];
 
+// Only expose shortcuts that are actively wired on desktop
 export const EDITOR_SHORTCUT_GROUPS = [
   {
     group: 'Note Input',
     items: [
-      { keys: 'N', action: 'Toggle Note Input mode' },
-      { keys: '0', action: 'Toggle Rest Input mode' },
-      { keys: 'C', action: 'Chord stack mode' },
-      { keys: 'T / S', action: 'Tie / Slur selected notes' },
+      { keys: 'Esc', action: 'Select & Edit mode' },
+      { keys: 'N', action: 'Note Input mode' },
+      { keys: '0', action: 'Rest Input mode' },
     ],
   },
   {
@@ -238,48 +235,21 @@ export const EDITOR_SHORTCUT_GROUPS = [
       { keys: '5', action: 'Quarter note / rest' },
       { keys: '4', action: 'Eighth note / rest' },
       { keys: '3 / 2', action: '16th / 32nd note / rest' },
-      { keys: '. / Shift+.', action: 'Single / Double dotted' },
     ],
   },
   {
     group: 'Undo / Redo',
     items: [
-      { keys: 'Ctrl+Z', action: 'Undo last prototype edit' },
+      { keys: 'Ctrl+Z', action: 'Undo last edit' },
       { keys: 'Ctrl+Y', action: 'Redo undone edit' },
     ],
   },
   {
-    group: 'Copy / Paste',
+    group: 'Editing & Navigation',
     items: [
-      { keys: 'Ctrl+C', action: 'Copy selected notes' },
-      { keys: 'Ctrl+V', action: 'Paste copied notes' },
-    ],
-  },
-  {
-    group: 'Delete',
-    items: [
-      { keys: 'Del / Backspace', action: 'Delete selected note or rest' },
-      { keys: 'Ctrl+Del', action: 'Delete selected measure (with confirmation)' },
-    ],
-  },
-  {
-    group: 'Voice Selection',
-    items: [
-      { keys: 'Ctrl+Alt+1..4', action: 'Switch active layer Voice 1–4' },
-    ],
-  },
-  {
-    group: 'Zoom',
-    items: [
-      { keys: 'Ctrl++ / Ctrl+-', action: 'Zoom In / Zoom Out' },
-      { keys: 'Ctrl+0', action: 'Fit Page / Reset zoom' },
-    ],
-  },
-  {
-    group: 'Playback',
-    items: [
-      { keys: 'Space', action: 'Play / Pause simulated cursor' },
-      { keys: '← / →', action: 'Previous / Next measure' },
+      { keys: 'Ctrl+K', action: 'Open Command Palette' },
+      { keys: 'Del / Backspace', action: 'Delete selected element or measure' },
+      { keys: 'Space', action: 'Play / Pause simulated playback cursor' },
     ],
   },
 ];

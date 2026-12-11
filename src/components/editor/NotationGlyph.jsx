@@ -196,26 +196,12 @@ function renderGlyphBody(name) {
         </>
       );
     case 'clef-treble':
-    case 'clef-treble-8va':
       return (
         <text x="12" y="18.5" textAnchor="middle" fontSize="19" fill="currentColor">𝄞</text>
       );
     case 'clef-bass':
-    case 'clef-bass-8vb':
       return (
         <text x="12" y="17.5" textAnchor="middle" fontSize="16" fill="currentColor">𝄢</text>
-      );
-    case 'clef-alto':
-    case 'clef-tenor':
-      return (
-        <text x="12" y="17.5" textAnchor="middle" fontSize="15" fill="currentColor">𝄡</text>
-      );
-    case 'clef-percussion':
-      return (
-        <>
-          <rect x="8.5" y="6" width="2.2" height="12" fill="currentColor" />
-          <rect x="13.3" y="6" width="2.2" height="12" fill="currentColor" />
-        </>
       );
     case 'key-c':
       return <text x="12" y="15.5" textAnchor="middle" fontSize="11" fontWeight="600" fill="currentColor">0♯</text>;
@@ -425,6 +411,28 @@ function renderGlyphBody(name) {
       return <text x="12" y="16" textAnchor="middle" fontSize="11" fontWeight="700" fill="currentColor">1–5</text>;
     case 'txt-roman':
       return <text x="12" y="15.5" textAnchor="middle" fontSize="9.5" fontWeight="600" fontFamily="serif" fill="currentColor">IV</text>;
+    case 'txt-rh':
+      return <text x="12" y="15.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="currentColor">R.H.</text>;
+    case 'txt-lh':
+      return <text x="12" y="15.5" textAnchor="middle" fontSize="9.5" fontWeight="700" fill="currentColor">L.H.</text>;
+    case 'ped-start':
+      return <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="700" fontStyle="italic" fontFamily="serif" fill="currentColor">Ped.</text>;
+    case 'ped-stop':
+      return <text x="12" y="18" textAnchor="middle" fontSize="16" fontWeight="700" fill="currentColor">*</text>;
+    case 'ped-una':
+      return <text x="12" y="15" textAnchor="middle" fontSize="8" fontWeight="600" fontStyle="italic" fontFamily="serif" fill="currentColor">u.c.</text>;
+    case 'ped-tre':
+      return <text x="12" y="15" textAnchor="middle" fontSize="8" fontWeight="600" fontStyle="italic" fontFamily="serif" fill="currentColor">t.c.</text>;
+    case 'ottava-8va':
+      return <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="700" fontStyle="italic" fill="currentColor">8va</text>;
+    case 'ottava-8vb':
+      return <text x="12" y="15.5" textAnchor="middle" fontSize="10" fontWeight="700" fontStyle="italic" fill="currentColor">8vb</text>;
+    case 'ottava-15ma':
+      return <text x="12" y="15" textAnchor="middle" fontSize="8.5" fontWeight="700" fontStyle="italic" fill="currentColor">15ma</text>;
+    case 'ottava-15mb':
+      return <text x="12" y="15" textAnchor="middle" fontSize="8.5" fontWeight="700" fontStyle="italic" fill="currentColor">15mb</text>;
+    case 'ottava-loco':
+      return <text x="12" y="15" textAnchor="middle" fontSize="8.5" fontWeight="600" fontStyle="italic" fill="currentColor">loco</text>;
     default:
       return (
         <>

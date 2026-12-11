@@ -186,12 +186,17 @@ assert(pricingCode.includes('value="monthly"') && pricingCode.includes('value="y
 assert(pricingCode.includes('useState(false)'), 'Pricing preserves default monthly billing state');
 assert(pricingCode.includes('yearlySavingPercent') && pricingCode.includes('monthlyEquivalent'), 'Pricing retains annual savings & monthly equivalent commercial helpers');
 
-// 6.4 Editor preserves Regular SegmentedControl + modular Professional Score Editor architecture
+// 6.4 Editor preserves Regular SegmentedControl + Piano-only modular Professional Score Editor architecture
 const editorCode = fs.readFileSync('src/pages/Editor.jsx', 'utf8');
 const editorConfigCode = fs.readFileSync('src/lib/editorConfig.js', 'utf8');
+const editorScoreMockCode = fs.readFileSync('src/lib/editorScoreMock.js', 'utf8');
 const editorToolboxCode = fs.readFileSync('src/components/editor/EditorToolbox.jsx', 'utf8');
 const editorHeaderCode = fs.readFileSync('src/components/editor/EditorHeader.jsx', 'utf8');
 const editorInspectorCode = fs.readFileSync('src/components/editor/EditorInspector.jsx', 'utf8');
+const editorInspectorPanelsCode = fs.readFileSync('src/components/editor/InspectorPanels.jsx', 'utf8');
+const editorToolbarCode = fs.readFileSync('src/components/editor/NoteInputToolbar.jsx', 'utf8');
+const editorTransportCode = fs.readFileSync('src/components/editor/EditorTransportBar.jsx', 'utf8');
+const editorDialogsCode = fs.readFileSync('src/components/editor/EditorDialogs.jsx', 'utf8');
 assert(editorCode.includes('<SegmentedControl value={view} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl for primary workspace view mode');
 assert(editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"'), 'Editor preserves score/original/split view values');
 assert(editorCode.includes("useState('score')"), 'Editor preserves default view="score"');
@@ -202,21 +207,34 @@ assert(
   editorCode.includes('<ProfessionalScoreCanvas') &&
   editorCode.includes('<EditorInspector') &&
   editorCode.includes('<EditorTransportBar') &&
-  editorCode.includes('InspectorMobileTrigger') &&
+  !editorCode.includes('InspectorMobileTrigger') &&
+  !editorCode.includes('InstrumentPickerDialog') &&
+  editorCode.includes('layoutMode') &&
   editorHeaderCode.includes('Prototype Preview') &&
   editorHeaderCode.includes('Unsaved Preview Changes') &&
   !editorHeaderCode.includes('Saved locally') &&
   editorConfigCode.includes('Thirty-second Note') &&
   editorConfigCode.includes('Thirty-second Rest') &&
-  editorConfigCode.includes('Quintuplets') &&
+  editorConfigCode.includes('Quintuplet') &&
   editorConfigCode.includes('Double Sharp') &&
+  editorConfigCode.includes('PIANO_CLEF_TOOLS') &&
+  editorConfigCode.includes('PIANO_TECHNIQUE_TOOLS') &&
+  !editorConfigCode.includes('INSTRUMENT_CATALOG') &&
+  !editorConfigCode.includes('Alto Clef') &&
+  editorScoreMockCode.includes("id: 'staff-rh'") &&
+  editorScoreMockCode.includes("id: 'staff-lh'") &&
   editorToolboxCode.includes('TOOLBOX_CATEGORIES') &&
+  !editorToolboxCode.includes('Add Instrument') &&
+  editorToolbarCode.includes('VOICE_OPTIONS') &&
+  !editorTransportCode.includes('VOICE_OPTIONS') &&
+  !editorDialogsCode.includes('InstrumentPickerDialog') &&
   editorInspectorCode.includes('MultiSelectionInspectorPanel') &&
   editorInspectorCode.includes('MeasureInspectorPanel') &&
   editorInspectorCode.includes('StaffInspectorPanel') &&
-  editorInspectorCode.includes('PartInspectorPanel') &&
+  !editorInspectorCode.includes('PartInspectorPanel') &&
+  !editorInspectorPanelsCode.includes('PartInspectorPanel') &&
   editorInspectorCode.includes('ScoreInspectorPanel'),
-  'Editor delivers full modular Professional Score Editor (5 zones, 8 toolbox categories, 8 context inspector states, 6 notes/rests, voices 1-4, honest prototype status)'
+  'Editor delivers responsive Piano-only Professional Score Editor (7 toolbox categories, fixed RH/LH staves, Piano pedal/8va/fingering, single Voice selector in toolbar, Page/System layout, zero multi-instrument or dead triggers)'
 );
 
 // 6.5 PreferencesSettings uses compact Settings Field/NativeSelect controls for Practice Mode, Input source, Performance Recording, and Language (without copying setup OptionGroup or removed Score display)
