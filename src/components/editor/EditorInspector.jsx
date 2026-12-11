@@ -1,12 +1,12 @@
 import React from 'react';
 import { X, Music2 } from 'lucide-react';
 import { IconButton } from '@/components/ui/icon-button';
-import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import {
   NoteInspectorPanel,
   RestInspectorPanel,
+  ConnectionInspectorPanel,
   MeasureInspectorPanel,
   StaffInspectorPanel,
   ScoreInspectorPanel,
@@ -15,7 +15,7 @@ import {
 
 /**
  * Shared Inspector body rendered inside the Desktop collapsible dock and the
- * Tablet/Mobile Sheet drawer. Canonical full-property editor for Piano Grand Staff entities.
+ * Tablet/Mobile Sheet drawer. Focuses strictly on property inspection and editing.
  *
  * @param {Record<string, any>} props
  */
@@ -26,9 +26,7 @@ export function InspectorPanelBody({
   piano,
   metadata,
   focusTempoSignal = 0,
-  onSelectEntity,
   onChangeNote,
-  onDeleteNote,
   onConvertNoteToRest,
   onMoveToVoice,
   onChangeMeasure,
@@ -37,8 +35,6 @@ export function InspectorPanelBody({
   onOpenCustomKey,
   onOpenCustomTime,
   onBulkUpdateNotes,
-  onBulkDeleteNotes,
-  onCopySelected,
 }) {
   const selectedIds = selection?.ids || (selection?.id ? [selection.id] : []);
   const selectedNotes = notes.filter((n) => selectedIds.includes(n.id));
@@ -53,6 +49,10 @@ export function InspectorPanelBody({
       ? staves.find((s) => s.id === selection.staffId) || staves[selection.staffIndex || 0]
       : null;
 
+  const isConnection = selection?.kind === 'tie' || selection?.kind === 'slur';
+  const connSourceNote = isConnection ? notes.find((n) => n.id === selection.sourceNoteId) : null;
+  const connTargetNote = isConnection ? notes.find((n) => n.id === selection.targetNoteId) : null;
+
   return (
     <div className="space-y-3" data-qa="editor-inspector-body">
       {selection?.kind === 'multi' && selectedNotes.length > 1 && (
@@ -61,8 +61,6 @@ export function InspectorPanelBody({
           onChangeDuration={(dur) => onBulkUpdateNotes(selectedIds, { duration: dur })}
           onMoveToVoice={onMoveToVoice}
           onChangeArticulation={(art) => onBulkUpdateNotes(selectedIds, { articulation: art })}
-          onCopy={onCopySelected}
-          onDeleteSelected={() => onBulkDeleteNotes(selectedIds)}
         />
       )}
 
@@ -72,7 +70,6 @@ export function InspectorPanelBody({
             rest={selectedNotes[0]}
             onChange={(updated) => onChangeNote(updated)}
             onMoveToVoice={onMoveToVoice}
-            onDelete={onDeleteNote}
           />
         ) : (
           <NoteInspectorPanel
@@ -80,7 +77,6 @@ export function InspectorPanelBody({
             onChange={(updated) => onChangeNote(updated)}
             onMoveToVoice={onMoveToVoice}
             onConvertToRest={onConvertNoteToRest}
-            onDelete={onDeleteNote}
           />
         )
       )}
@@ -90,7 +86,14 @@ export function InspectorPanelBody({
           rest={selectedNotes[0]}
           onChange={(updated) => onChangeNote(updated)}
           onMoveToVoice={onMoveToVoice}
-          onDelete={onDeleteNote}
+        />
+      )}
+
+      {isConnection && (
+        <ConnectionInspectorPanel
+          kind={selection.kind}
+          sourceNote={connSourceNote}
+          targetNote={connTargetNote}
         />
       )}
 
@@ -122,7 +125,7 @@ export function InspectorPanelBody({
 
       {(!selection || selection.kind === 'none') && (
         <div
-          className="rounded-container border border-dashed border-line-subtle bg-surface-canvas p-5 text-center space-y-3"
+          className="rounded-container border border-dashed border-line-subtle bg-surface-canvas p-5 text-center space-y-2.5"
           data-qa="inspector-empty"
         >
           <div className="mx-auto flex h-9 w-9 items-center justify-center rounded-full bg-surface-panel text-ink-tertiary">
@@ -131,18 +134,9 @@ export function InspectorPanelBody({
           <div className="space-y-1">
             <p className="type-body-small font-medium text-ink-primary">Select an element to inspect</p>
             <p className="type-detail text-ink-tertiary">
-              Click any note, rest, measure, clef, or title on the Piano Grand Staff.
+              Click any note, rest, tie, slur, measure, clef, or the score title on the Piano Grand Staff.
             </p>
           </div>
-          <Button
-            intent="secondary"
-            size="xs"
-            className="w-full"
-            onClick={() => onSelectEntity?.({ kind: 'score', id: 'score-root' })}
-            data-qa="inspector-open-score-btn"
-          >
-            Open Score Properties
-          </Button>
         </div>
       )}
     </div>
@@ -166,9 +160,7 @@ export default function EditorInspector({
   piano,
   metadata,
   focusTempoSignal = 0,
-  onSelectEntity,
   onChangeNote,
-  onDeleteNote,
   onConvertNoteToRest,
   onMoveToVoice,
   onChangeMeasure,
@@ -177,12 +169,12 @@ export default function EditorInspector({
   onOpenCustomKey,
   onOpenCustomTime,
   onBulkUpdateNotes,
-  onBulkDeleteNotes,
-  onCopySelected,
 }) {
   const headingByKind = {
     note: 'Note Properties',
     rest: 'Rest Properties',
+    tie: 'Tie Properties',
+    slur: 'Slur Properties',
     measure: 'Measure Properties',
     staff: 'Piano Staff & Clef',
     score: 'Score Properties',
@@ -199,9 +191,7 @@ export default function EditorInspector({
       piano={piano}
       metadata={metadata}
       focusTempoSignal={focusTempoSignal}
-      onSelectEntity={onSelectEntity}
       onChangeNote={onChangeNote}
-      onDeleteNote={onDeleteNote}
       onConvertNoteToRest={onConvertNoteToRest}
       onMoveToVoice={onMoveToVoice}
       onChangeMeasure={onChangeMeasure}
@@ -210,8 +200,6 @@ export default function EditorInspector({
       onOpenCustomKey={onOpenCustomKey}
       onOpenCustomTime={onOpenCustomTime}
       onBulkUpdateNotes={onBulkUpdateNotes}
-      onBulkDeleteNotes={onBulkDeleteNotes}
-      onCopySelected={onCopySelected}
     />
   );
 

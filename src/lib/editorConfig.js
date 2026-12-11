@@ -121,7 +121,6 @@ export const MEASURE_ACTION_TOOLS = [
   { id: 'insert-multiple', label: 'Insert Multiple Measures', glyph: 'measure-multi' },
   { id: 'duplicate', label: 'Duplicate Measure', glyph: 'measure-duplicate' },
   { id: 'clear', label: 'Clear Measure', glyph: 'measure-clear' },
-  { id: 'delete', label: 'Delete Measure', glyph: 'measure-delete' },
 ];
 
 export const BARLINE_TOOLS = [
@@ -221,9 +220,8 @@ export const PAGE_LAYOUT_PRESETS = [
   { id: 'Letter Landscape', size: 'Letter', orientation: 'Landscape', width: 940, measuresPerSystem: 5, label: 'Letter Landscape' },
 ];
 
-// Seven clean Piano Toolbox categories (no UI numbering)
+// Six Piano Notation Toolbox categories (notation tools only)
 export const TOOLBOX_CATEGORIES = [
-  { id: 'metadata', label: 'Score & Metadata' },
   { id: 'staves-clefs', label: 'Piano Staves & Clefs' },
   { id: 'key-time', label: 'Key & Time' },
   { id: 'measures', label: 'Measures & Barlines' },

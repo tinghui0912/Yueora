@@ -71,7 +71,6 @@ export function NoteInspectorPanel({
   onChange,
   onMoveToVoice,
   onConvertToRest = undefined,
-  onDelete = undefined,
 }) {
   const pitch = stepToPitchName(note.step);
   const durationLabel = NOTE_DURATIONS.find((d) => d.id === note.duration)?.label || 'Quarter Note';
@@ -259,23 +258,18 @@ export function NoteInspectorPanel({
         />
       </InspectorField>
 
-      <div className="grid grid-cols-2 gap-2 pt-1">
-        {onConvertToRest && (
-          <Button intent="secondary" size="xs" onClick={onConvertToRest} data-qa="inspector-convert-to-rest">
+      {onConvertToRest && (
+        <div className="pt-1">
+          <Button intent="secondary" size="xs" className="w-full" onClick={onConvertToRest} data-qa="inspector-convert-to-rest">
             Convert to Rest
           </Button>
-        )}
-        {onDelete && (
-          <Button intent="danger" size="xs" onClick={() => onDelete(note.id)} data-qa="inspector-delete-note">
-            Delete note
-          </Button>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }
 
-export function RestInspectorPanel({ rest, onChange, onMoveToVoice, onDelete = undefined }) {
+export function RestInspectorPanel({ rest, onChange, onMoveToVoice }) {
   const durationLabel = REST_DURATIONS.find((d) => d.id === rest.duration)?.label || 'Quarter Rest';
   const handLabel = rest.staff === 1 ? 'LH (Left Hand)' : 'RH (Right Hand)';
 
@@ -311,12 +305,44 @@ export function RestInspectorPanel({ rest, onChange, onMoveToVoice, onDelete = u
           </SelectContent>
         </Select>
       </InspectorField>
+    </div>
+  );
+}
 
-      {onDelete && (
-        <Button intent="danger" size="xs" className="w-full" onClick={() => onDelete(rest.id)} data-qa="inspector-delete-rest">
-          Delete rest
-        </Button>
-      )}
+export function ConnectionInspectorPanel({ kind = 'tie', sourceNote, targetNote }) {
+  const isSlur = kind === 'slur';
+  const formatEndpoint = (note) => {
+    if (!note) return 'Unknown endpoint';
+    const pitch = `${stepToPitchName(note.step)}${note.octave ?? 4}`;
+    const hand = note.staff === 1 ? 'LH' : 'RH';
+    return `${pitch} · ${hand} · Measure ${(note.measure ?? 0) + 1} · V${note.voice ?? 1}`;
+  };
+
+  return (
+    <div className="space-y-3" data-qa={isSlur ? 'inspector-slur' : 'inspector-tie'}>
+      <div className="rounded-control border border-line-subtle bg-surface-canvas px-3.5 py-2.5">
+        <p className="type-body-small font-semibold text-ink-primary">
+          {isSlur ? 'Slur Phrase' : 'Tie Connection'}
+        </p>
+        <p className="type-detail text-ink-secondary mt-0.5">
+          {isSlur ? 'Connects notes with legato phrasing.' : 'Sustains duration across tied noteheads.'}
+        </p>
+      </div>
+
+      <div className="space-y-2 rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
+        <div>
+          <p className="type-caption text-ink-tertiary">Source Note</p>
+          <p className="type-body-small font-medium text-ink-primary">{formatEndpoint(sourceNote)}</p>
+        </div>
+        <div className="border-t border-line-subtle pt-2">
+          <p className="type-caption text-ink-tertiary">Destination Note</p>
+          <p className="type-body-small font-medium text-ink-primary">{formatEndpoint(targetNote)}</p>
+        </div>
+      </div>
+
+      <p className="type-detail text-ink-tertiary">
+        Use the Delete tool in the top toolbar (or Del key) to remove only this {isSlur ? 'slur' : 'tie'}.
+      </p>
     </div>
   );
 }
@@ -762,8 +788,6 @@ export function MultiSelectionInspectorPanel({
   onChangeDuration,
   onMoveToVoice,
   onChangeArticulation,
-  onCopy,
-  onDeleteSelected,
 }) {
   const hasNotes = selectedItems.some((n) => n.type !== 'rest');
   const hasRests = selectedItems.some((n) => n.type === 'rest');
@@ -831,11 +855,6 @@ export function MultiSelectionInspectorPanel({
           </p>
         </div>
       )}
-
-      <div className="grid grid-cols-2 gap-2 pt-1">
-        <Button intent="secondary" size="xs" onClick={onCopy}>Copy</Button>
-        <Button intent="danger" size="xs" onClick={onDeleteSelected}>Bulk Delete</Button>
-      </div>
     </div>
   );
 }

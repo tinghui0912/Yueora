@@ -186,7 +186,7 @@ assert(pricingCode.includes('value="monthly"') && pricingCode.includes('value="y
 assert(pricingCode.includes('useState(false)'), 'Pricing preserves default monthly billing state');
 assert(pricingCode.includes('yearlySavingPercent') && pricingCode.includes('monthlyEquivalent'), 'Pricing retains annual savings & monthly equivalent commercial helpers');
 
-// 6.4 Editor preserves Regular SegmentedControl + Piano-only modular Professional Score Editor architecture
+// 6.4 Editor preserves Regular SegmentedControl (conditional on original source) + Unified Persistent Toolbar + Independent Tie/Slur Selection
 const editorCode = fs.readFileSync('src/pages/Editor.jsx', 'utf8');
 const editorConfigCode = fs.readFileSync('src/lib/editorConfig.js', 'utf8');
 const editorScoreMockCode = fs.readFileSync('src/lib/editorScoreMock.js', 'utf8');
@@ -196,9 +196,11 @@ const editorInspectorCode = fs.readFileSync('src/components/editor/EditorInspect
 const editorInspectorPanelsCode = fs.readFileSync('src/components/editor/InspectorPanels.jsx', 'utf8');
 const editorToolbarCode = fs.readFileSync('src/components/editor/NoteInputToolbar.jsx', 'utf8');
 const editorTransportCode = fs.readFileSync('src/components/editor/EditorTransportBar.jsx', 'utf8');
+const editorCanvasCode = fs.readFileSync('src/components/editor/ProfessionalScoreCanvas.jsx', 'utf8');
+const editorContextMenuCode = fs.readFileSync('src/components/editor/EditorContextMenu.jsx', 'utf8');
 const editorDialogsCode = fs.readFileSync('src/components/editor/EditorDialogs.jsx', 'utf8');
-assert(editorCode.includes('<SegmentedControl value={view} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl for primary workspace view mode');
-assert(editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"'), 'Editor preserves score/original/split view values');
+assert(editorCode.includes('<SegmentedControl value={effectiveView} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl conditionally when original source exists');
+assert(editorCode.includes('hasOriginalSource') && editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"') && editorCode.includes('Compare') && !editorCode.includes('Side by side'), 'Editor Compare Bar is gated by hasOriginalSource and renames Side by side to Compare');
 assert(editorCode.includes("useState('score')"), 'Editor preserves default view="score"');
 assert(
   editorCode.includes('<EditorHeader') &&
@@ -207,53 +209,80 @@ assert(
   editorCode.includes('<ProfessionalScoreCanvas') &&
   editorCode.includes('<EditorInspector') &&
   editorCode.includes('<EditorTransportBar') &&
-  !editorCode.includes('InspectorMobileTrigger') &&
-  !editorCode.includes('InstrumentPickerDialog') &&
-  !editorCode.includes('ScoreInformationDialog') &&
+  !editorCode.includes('onResetPrototype') &&
+  !editorCode.includes('Reset prototype state') &&
+  !editorCode.includes('ExportPrototypeDialog') &&
+  !editorCode.includes('SharingDialog') &&
+  !editorCode.includes('handleDeleteNote') &&
+  !editorCode.includes('onBulkDeleteNotes') &&
   editorCode.includes("useState('select')") &&
   editorCode.includes("useState('note')") &&
   editorCode.includes('pendingOneShotPlacement') &&
   editorCode.includes('moveSelectionToVoice') &&
+  editorCode.includes("selection.kind === 'tie'") &&
+  editorCode.includes("selection.kind === 'slur'") &&
   editorCode.includes('layoutMode') &&
   !editorHeaderCode.includes('<Badge') &&
   !editorHeaderCode.includes('STATUS_BADGES') &&
-  !editorHeaderCode.includes('editor-mode-badge') &&
-  !editorHeaderCode.includes('editor-status-badge') &&
-  !editorHeaderCode.includes('Saved locally') &&
-  !editorHeaderCode.includes('editor-desktop-inspector-toggle') &&
-  !editorHeaderCode.includes('editor-tablet-inspector-trigger') &&
-  !editorHeaderCode.includes('PanelRight') &&
+  !editorHeaderCode.includes('onResetPrototype') &&
+  !editorHeaderCode.includes('onCopy') &&
+  !editorHeaderCode.includes('onPaste') &&
+  !editorHeaderCode.includes('onDelete') &&
+  !editorHeaderCode.includes('onOpenExport') &&
+  !editorHeaderCode.includes('onOpenShare') &&
+  !editorHeaderCode.includes('Show / Hide Page Margins') &&
+  !editorHeaderCode.includes('<span>Score Properties</span>') &&
+  editorHeaderCode.includes('md:hidden') &&
   editorConfigCode.includes('Thirty-second Note') &&
-  editorConfigCode.includes('Thirty-second Rest') &&
-  editorConfigCode.includes('Quintuplet') &&
   editorConfigCode.includes('Double Sharp') &&
   editorConfigCode.includes('7♯') &&
   editorConfigCode.includes('7♭') &&
   editorConfigCode.includes('PIANO_CLEF_TOOLS') &&
   editorConfigCode.includes('PIANO_TECHNIQUE_TOOLS') &&
+  !editorConfigCode.includes("id: 'metadata'") &&
+  !editorConfigCode.includes("label: 'Delete Measure'") &&
   !editorConfigCode.includes('INSTRUMENT_CATALOG') &&
   !editorConfigCode.includes('Alto Clef') &&
   editorScoreMockCode.includes("id: 'staff-rh'") &&
   editorScoreMockCode.includes("id: 'staff-lh'") &&
   editorToolboxCode.includes('TOOLBOX_CATEGORIES') &&
+  !editorToolboxCode.includes('Edit Score Properties') &&
+  !editorToolboxCode.includes('toolbox-metadata-summary-card') &&
+  !editorToolboxCode.includes('toolbox-initial-tempo-link') &&
   !editorToolboxCode.includes('Add Instrument') &&
   editorToolbarCode.includes('VOICE_OPTIONS') &&
+  editorToolbarCode.includes('renderClipboardGroup') &&
+  !editorToolbarCode.includes('renderInputTypeSegmented') &&
+  !editorToolbarCode.includes('REST_DURATIONS') &&
   !editorToolbarCode.includes('Convert to Rest') &&
+  editorCanvasCode.includes("selection.kind === kind") &&
+  !editorCanvasCode.includes('const targetId = n.tieTo || n.slurTo') &&
   editorInspectorPanelsCode.includes('Convert to Rest') &&
+  editorInspectorPanelsCode.includes('ConnectionInspectorPanel') &&
+  !editorInspectorPanelsCode.includes('Delete note') &&
+  !editorInspectorPanelsCode.includes('Delete rest') &&
+  !editorInspectorPanelsCode.includes('Bulk Delete') &&
+  !editorContextMenuCode.includes('delete-measure') &&
+  !editorContextMenuCode.includes('delete-note') &&
   !editorTransportCode.includes('VOICE_OPTIONS') &&
+  editorTransportCode.includes('Continuous View') &&
+  !editorTransportCode.includes('System View') &&
+  !editorTransportCode.includes('Clean preview mode') &&
+  editorTransportCode.includes('transport-zoom-popover') &&
+  !editorDialogsCode.includes('ExportPrototypeDialog') &&
   !editorDialogsCode.includes('InstrumentPickerDialog') &&
   !editorDialogsCode.includes('ScoreInformationDialog') &&
   editorDialogsCode.includes('CustomKeyDialog') &&
   editorDialogsCode.includes('CustomTimeDialog') &&
   editorDialogsCode.includes('InsertMultipleMeasuresDialog') &&
   editorInspectorCode.includes('MultiSelectionInspectorPanel') &&
+  editorInspectorCode.includes('ConnectionInspectorPanel') &&
   editorInspectorCode.includes('MeasureInspectorPanel') &&
   editorInspectorCode.includes('StaffInspectorPanel') &&
-  !editorInspectorCode.includes('PartInspectorPanel') &&
-  !editorInspectorPanelsCode.includes('PartInspectorPanel') &&
+  !editorInspectorCode.includes('Open Score Properties') &&
   !editorInspectorPanelsCode.includes('Insert Before') &&
   editorInspectorCode.includes('ScoreInspectorPanel'),
-  'Editor delivers Mode-aware Select/Input + One-shot Toolbox + MuseScore Voice Reassignment + Unified Score Inspector + Custom 0–7 Keys/Time + Piano-only architecture'
+  'Editor delivers Simplified Header, Persistent Unified Toolbar, Unified Delete, Independent Tie/Slur Selection, Continuous View & Zoom Popover, and Conditional Compare Bar'
 );
 
 // 6.5 PreferencesSettings uses compact Settings Field/NativeSelect controls for Practice Mode, Input source, Performance Recording, and Language (without copying setup OptionGroup or removed Score display)
@@ -344,7 +373,7 @@ assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('
 assert(importDetailCode.includes('validateSelectedFiles') && importDetailCode.includes('cancelImport') && importDetailCode.includes("replaceTarget?.scope === 'all'"), 'ImportDetail validates replaced source files, supports Cancel import, and distinguishes single-page vs whole-source replace');
 assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemainingIssuesSkipped'), 'RecognitionReview requires explicit confirmation before skipping unreviewed issues');
 assert(reviewCode.includes('setScanPage') && reviewCode.includes('totalPages'), 'RecognitionReview supports multi-page original scan navigation synced to active issue');
-assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && editorDialogsCode.includes('Prototype Preview') && !editorHeaderCode.includes('Saved'), 'Editor preserves review return context, explicit prototype preview dialog disclosure, and avoids misleading server Saved claims');
+assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && !editorHeaderCode.includes('Saved') && !editorCode.includes('ExportPrototypeDialog'), 'Editor preserves review return context, removes Export dialog from Editor, and avoids misleading server Saved claims');
 assert(storeCode.includes('transitionKey') && storeCode.includes('setRecognitionIssueStatus') && storeCode.includes('saveScoreNotes'), 'PrototypeStore deduplicates import notifications and persists review/editor state cleanly');
 
 // Global Action Architecture (Add Score is a global action, never a workspace or page-header primary CTA)

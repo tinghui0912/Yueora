@@ -18,25 +18,21 @@ import {
   TEXT_LYRIC_TOOLS,
 } from '@/lib/editorConfig';
 import { NotationGlyph } from './NotationGlyph';
-import { Button } from '@/components/ui/button';
 
 /**
- * EditorToolbox — Seven-category Piano-only Create & Apply palette.
+ * EditorToolbox — Six-category Piano-only notation Create & Apply palette.
  * Follows One-shot First semantics: buttons execute immediate commands or start
  * a single-use placement (never sticky multi-placement modes or persistent
- * active tool highlights). Category 1 (Score & Metadata) is strictly read-only
- * navigation into Score Properties Inspector.
+ * active tool highlights). Contains strictly notation editing tools.
  *
  * @param {Record<string, any>} props
  */
 export default function EditorToolbox({
-  metadata,
   piano,
   selectedStaffId = null,
   selectedMeasureNumber = null,
   fingerParenthesized = false,
   onToggleFingerParenthesized,
-  onOpenScoreInspector,
   onSelectStaff,
   onApplyClef,
   onApplyKeySignature,
@@ -55,7 +51,7 @@ export default function EditorToolbox({
   onApplyPianoTechnique,
   onApplyTextTool,
 }) {
-  const [expanded, setExpanded] = useState(() => new Set(['metadata', 'staves-clefs']));
+  const [expanded, setExpanded] = useState(() => new Set(['staves-clefs']));
   const [pianoTextTab, setPianoTextTab] = useState('fingering');
 
   const staves = piano?.staves || [
@@ -127,39 +123,7 @@ export default function EditorToolbox({
 
             {isOpen && (
               <div className="border-t border-line-subtle px-2.5 py-2.5 space-y-2.5">
-                {/* 1. Score & Metadata (Read-only summary -> navigates to Score Properties Inspector) */}
-                {cat.id === 'metadata' && (
-                  <div className="space-y-2" data-qa="toolbox-metadata-readonly">
-                    <Button
-                      intent="secondary"
-                      size="xs"
-                      className="w-full"
-                      onClick={onOpenScoreInspector}
-                      data-qa="toolbox-score-info-btn"
-                    >
-                      Edit Score Properties
-                    </Button>
-                    <button
-                      type="button"
-                      onClick={onOpenScoreInspector}
-                      className="w-full space-y-1 rounded-control border border-line-subtle bg-surface-canvas p-2 text-left type-detail text-ink-secondary transition-colors hover:bg-neutral-hover"
-                      data-qa="toolbox-metadata-summary-card"
-                    >
-                      <MetaRow label="Title" value={metadata.title} />
-                      <MetaRow label="Subtitle" value={metadata.subtitle || '—'} />
-                      <MetaRow label="Composer" value={metadata.composer} />
-                      <MetaRow label="Lyricist" value={metadata.lyricist || '—'} />
-                      <MetaRow label="Arranger" value={metadata.arranger || '—'} />
-                      <MetaRow label="Copyright" value={metadata.copyright || '—'} />
-                      <MetaRow label="Initial Tempo" value={`♩ = ${metadata.initialTempo}`} />
-                      <MetaRow label="Initial Key" value={metadata.initialKey} />
-                      <MetaRow label="Initial Time" value={metadata.initialTime} />
-                      <MetaRow label="Page Settings" value={metadata.pageLayout} />
-                    </button>
-                  </div>
-                )}
-
-                {/* 2. Piano Staves & Clefs (Select target RH/LH staff + One-shot Clef command) */}
+                {/* 1. Piano Staves & Clefs (Select target RH/LH staff + One-shot Clef command) */}
                 {cat.id === 'staves-clefs' && (
                   <div className="space-y-2" data-qa="toolbox-piano-staves">
                     <div className="space-y-1">
@@ -322,17 +286,7 @@ export default function EditorToolbox({
                       </div>
                     </div>
                     <div className="space-y-1.5 border-t border-line-subtle pt-2">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className="type-detail text-ink-tertiary">Mid-score Tempo</p>
-                        <button
-                          type="button"
-                          onClick={onOpenScoreInspector}
-                          className="rounded px-1.5 py-0.5 type-detail text-brand transition-colors hover:bg-neutral-hover"
-                          data-qa="toolbox-initial-tempo-link"
-                        >
-                          Initial BPM (♩={metadata.initialTempo})
-                        </button>
-                      </div>
+                      <p className="type-detail text-ink-tertiary">Mid-score Tempo</p>
                       <div className="grid grid-cols-2 gap-1">
                         {TEMPO_TOOLS.map((t) =>
                           renderActionTile({
@@ -475,15 +429,6 @@ export default function EditorToolbox({
           </div>
         );
       })}
-    </div>
-  );
-}
-
-function MetaRow({ label, value }) {
-  return (
-    <div className="flex w-full items-center justify-between gap-2 px-1 py-0.5">
-      <span className="shrink-0 text-ink-tertiary">{label}</span>
-      <span className="truncate font-medium text-ink-primary">{value}</span>
     </div>
   );
 }

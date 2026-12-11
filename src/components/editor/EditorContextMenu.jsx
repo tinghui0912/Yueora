@@ -38,7 +38,6 @@ export default function EditorContextMenu({ context, onClose, onAction }) {
         { id: 'duplicate', label: 'Duplicate' },
         { id: 'clear', label: 'Clear Measure' },
         { id: 'measure-properties', label: 'Properties' },
-        { id: 'delete-measure', label: 'Delete', danger: true },
       ]
     : isStaff
       ? [
@@ -53,7 +52,6 @@ export default function EditorContextMenu({ context, onClose, onAction }) {
             ? []
             : [{ id: 'convert-to-rest', label: 'Convert to Rest' }]),
           { id: 'edit-note', label: 'Properties' },
-          { id: 'delete-note', label: 'Delete', danger: true },
         ];
 
   const clampedLeft = Math.min(context.x || 200, (typeof window !== 'undefined' ? window.innerWidth : 1200) - 230);

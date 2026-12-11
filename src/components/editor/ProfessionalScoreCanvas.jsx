@@ -50,6 +50,9 @@ export default function ProfessionalScoreCanvas({
   selection = { kind: 'none', ids: [] },
   editorMode = 'select',
   inputType = 'note',
+  connectionMode = null,
+  tiePending = null,
+  slurPending = null,
   pendingOneShotPlacement = null,
   activeVoiceByStaff = { 0: 1, 1: 1 },
   layoutMode = 'page',
@@ -250,6 +253,31 @@ export default function ProfessionalScoreCanvas({
     onSelectEntity?.({ kind: 'none', ids: [] });
   };
 
+  // Independent Tie and Slur connection list (both can coexist on the same source Note)
+  const connectionSelectable =
+    editorMode === 'select' && !previewMode && !pendingOneShotPlacement && !connectionMode;
+
+  const evalQuad = (t, a, b, c) => (1 - t) * (1 - t) * a + 2 * (1 - t) * t * b + t * t * c;
+  const subCtrl = (t0, t1, a, b, c) => (1 - t0) * (1 - t1) * a + (t0 * (1 - t1) + t1 * (1 - t0)) * b + t0 * t1 * c;
+
+  const noteById = new Map(notes.map((n) => [n.id, n]));
+  const connections = [];
+  for (const n of notes) {
+    if (n.type === 'rest') continue;
+    if (n.tieTo) {
+      const target = noteById.get(n.tieTo);
+      if (target && target.id !== n.id) {
+        connections.push({ kind: 'tie', source: n, target });
+      }
+    }
+    if (n.slurTo) {
+      const target = noteById.get(n.slurTo);
+      if (target && target.id !== n.id) {
+        connections.push({ kind: 'slur', source: n, target });
+      }
+    }
+  }
+
   return (
     <div
       ref={containerRef}
@@ -283,7 +311,7 @@ export default function ProfessionalScoreCanvas({
             />
           )}
 
-          {/* Active One-shot Placement Guide Banner */}
+          {/* Active One-shot Placement or Tie/Slur Connection Guide Banner */}
           {pendingOneShotPlacement && !previewMode && (
             <div
               className="mb-3 rounded-control border border-brand bg-brand-soft px-3 py-2 type-detail font-medium text-brand-soft-foreground text-center"
@@ -292,13 +320,27 @@ export default function ProfessionalScoreCanvas({
               Click a measure on the canvas to place &ldquo;{pendingOneShotPlacement.label}&rdquo; once (Esc to cancel)
             </div>
           )}
+          {!pendingOneShotPlacement && connectionMode && !previewMode && (
+            <div
+              className="mb-3 rounded-control border border-brand bg-brand-soft px-3 py-2 type-detail font-medium text-brand-soft-foreground text-center"
+              data-qa="canvas-connection-banner"
+            >
+              {connectionMode === 'tie'
+                ? tiePending
+                  ? 'Select destination note to complete tie (Esc to cancel)'
+                  : 'Select source note to start tie (Esc to cancel)'
+                : slurPending
+                  ? 'Select destination note to complete slur phrase (Esc to cancel)'
+                  : 'Select source note to start slur phrase (Esc to cancel)'}
+            </div>
+          )}
 
           {/* Score Title & Editorial Header (Click selects Score Inspector) */}
           <button
             type="button"
             onClick={(e) => {
               e.stopPropagation();
-              if (!previewMode && !pendingOneShotPlacement) {
+              if (!previewMode && !pendingOneShotPlacement && !connectionMode) {
                 onSelectEntity?.({ kind: 'score', id: 'score-root' });
               }
             }}
@@ -905,30 +947,6 @@ export default function ProfessionalScoreCanvas({
                 );
               })}
 
-              {/* Ties and Slurs */}
-              {notes.filter((n) => n.type !== 'rest').map((n) => {
-                if (!n.tieTo && !n.slurTo) return null;
-                const targetId = n.tieTo || n.slurTo;
-                const target = notes.find((t) => t.id === targetId);
-                if (!target) return null;
-                const p1 = getNotePosition(n);
-                const p2 = getNotePosition(target);
-                if (p1.sysIdx !== p2.sysIdx) return null;
-                const midX = (p1.x + p2.x) / 2;
-                const curveOffset = n.slurTo ? -17 : -11;
-                const midY = Math.min(p1.y, p2.y) + curveOffset;
-                return (
-                  <path
-                    key={`arc-${n.id}`}
-                    d={`M ${p1.x} ${p1.y - 5} Q ${midX} ${midY} ${p2.x} ${p2.y - 5}`}
-                    fill="none"
-                    stroke="hsl(var(--ink-primary))"
-                    strokeWidth={n.slurTo ? 1.25 : 1.1}
-                    className="pointer-events-none"
-                  />
-                );
-              })}
-
               {/* Horizontal Beam Connectors */}
               {notes.map((n, idx) => {
                 if (n.type === 'rest' || n.beam !== 'start') return null;
@@ -1160,6 +1178,80 @@ export default function ProfessionalScoreCanvas({
                         )}
                       </g>
                     )}
+                  </g>
+                );
+              })}
+
+              {/* Independent Ties and Slurs (rendered with wider SVG curve hit area clear of endpoint notes) */}
+              {connections.map(({ kind, source, target }) => {
+                const p1 = getNotePosition(source);
+                const p2 = getNotePosition(target);
+                if (p1.sysIdx !== p2.sysIdx) return null;
+                const midX = (p1.x + p2.x) / 2;
+                const curveOffset = kind === 'slur' ? -19 : -11;
+                const y0 = p1.y - 5;
+                const y2 = p2.y - 5;
+                const midY = Math.min(p1.y, p2.y) + curveOffset;
+                const dVisible = `M ${p1.x} ${y0} Q ${midX} ${midY} ${p2.x} ${y2}`;
+
+                const t0 = 0.18;
+                const t1 = 0.82;
+                const h0x = evalQuad(t0, p1.x, midX, p2.x);
+                const h0y = evalQuad(t0, y0, midY, y2);
+                const h1x = subCtrl(t0, t1, p1.x, midX, p2.x);
+                const h1y = subCtrl(t0, t1, y0, midY, y2);
+                const h2x = evalQuad(t1, p1.x, midX, p2.x);
+                const h2y = evalQuad(t1, y0, midY, y2);
+                const dHit = `M ${h0x} ${h0y} Q ${h1x} ${h1y} ${h2x} ${h2y}`;
+
+                const isSelected =
+                  !previewMode &&
+                  selection.kind === kind &&
+                  selection.sourceNoteId === source.id &&
+                  selection.targetNoteId === target.id;
+
+                return (
+                  <g
+                    key={`conn-${kind}-${source.id}-${target.id}`}
+                    data-qa={`canvas-${kind}-${source.id}-${target.id}`}
+                    data-selected={isSelected ? 'true' : undefined}
+                    className={connectionSelectable ? 'cursor-pointer' : undefined}
+                    onClick={(e) => {
+                      if (!connectionSelectable) return;
+                      e.stopPropagation();
+                      onSelectEntity?.({
+                        kind,
+                        sourceNoteId: source.id,
+                        targetNoteId: target.id,
+                      });
+                    }}
+                  >
+                    {isSelected && (
+                      <path
+                        d={dVisible}
+                        fill="none"
+                        stroke="hsl(var(--brand) / 0.25)"
+                        strokeWidth={6}
+                        strokeLinecap="round"
+                        className="pointer-events-none"
+                      />
+                    )}
+                    <path
+                      d={dVisible}
+                      fill="none"
+                      stroke={isSelected ? 'hsl(var(--brand))' : 'hsl(var(--ink-primary))'}
+                      strokeWidth={isSelected ? 2.2 : kind === 'slur' ? 1.25 : 1.1}
+                      className="pointer-events-none"
+                    />
+                    <path
+                      d={dHit}
+                      fill="none"
+                      stroke="transparent"
+                      strokeWidth={14}
+                      strokeLinecap="butt"
+                      pointerEvents={connectionSelectable ? 'stroke' : 'none'}
+                      data-qa={`canvas-${kind}-hit-${source.id}-${target.id}`}
+                    />
                   </g>
                 );
               })}

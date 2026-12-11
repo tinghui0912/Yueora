@@ -391,47 +391,6 @@ export function KeyboardShortcutsDialog({ open, onOpenChange }) {
   );
 }
 
-export function ExportPrototypeDialog({ open, onOpenChange, scoreTitle }) {
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md" data-qa="editor-export-dialog">
-        <DialogHeader>
-          <DialogTitle>Export Score</DialogTitle>
-          <DialogDescription>
-            Engraving &amp; notation exchange formats for &ldquo;{scoreTitle}&rdquo;.
-          </DialogDescription>
-        </DialogHeader>
-
-        <Notice tone="muted" padding="md">
-          Prototype Preview — full MusicXML, PDF engraving export, and MIDI rendering require the server engraving service and are disabled in this preview.
-        </Notice>
-
-        <div className="space-y-2">
-          {[
-            { name: 'MusicXML (.musicxml / .mxl)', status: 'Planned' },
-            { name: 'Engraved PDF Folio', status: 'Planned' },
-            { name: 'Standard MIDI (.mid)', status: 'Planned' },
-          ].map((fmt) => (
-            <div
-              key={fmt.name}
-              className="flex items-center justify-between rounded-control border border-line-subtle bg-surface-canvas px-3 py-2.5"
-            >
-              <span className="type-body-small font-medium text-ink-primary">{fmt.name}</span>
-              <Badge variant="outline" shape="pill">{fmt.status}</Badge>
-            </div>
-          ))}
-        </div>
-
-        <DialogFooter>
-          <Button intent="primary" size="sm" onClick={() => onOpenChange(false)}>
-            Close
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
 export function DeleteMeasureDialog({ open, onOpenChange, measureNumber, onConfirm }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

@@ -8,6 +8,7 @@ import {
   AlertCircle,
   ScanLine,
   ArrowLeft,
+  Columns2,
 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { getScoreNotation } from '@/lib/scoreNotation';
@@ -27,15 +28,12 @@ import {
   InsertMultipleMeasuresDialog,
   CommandPaletteDialog,
   KeyboardShortcutsDialog,
-  ExportPrototypeDialog,
   DeleteMeasureDialog,
 } from '@/components/editor/EditorDialogs';
-import SharingDialog from '@/components/sharing/SharingDialog';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
-import { Badge } from '@/components/ui/badge';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -77,6 +75,7 @@ export default function Editor() {
 
   const score = usePrototypeStore((s) => s.getScoreOrDraft(scoreId));
   const storedScoreNotes = usePrototypeStore((s) => s.scoreNotes?.[scoreId] ?? null);
+  const imports = usePrototypeStore((s) => s.imports) || [];
 
   // Recognition review return context
   const importId = searchParams.get('import') || location.state?.importId || null;
@@ -85,6 +84,17 @@ export default function Editor() {
     searchParams.get('returnTo') ||
     location.state?.returnTo ||
     (importId ? `/review/${importId}${activeIssueId ? `?issue=${encodeURIComponent(activeIssueId)}` : ''}` : null);
+
+  const linkedImport = useMemo(
+    () => imports.find((i) => i.scoreId === scoreId && i.source && i.source !== 'MusicXML') || null,
+    [imports, scoreId]
+  );
+  const hasOriginalSource = Boolean(
+    importId ||
+    linkedImport ||
+    score?.originalSource ||
+    (Array.isArray(score?.sourceFiles) && score.sourceFiles.length > 0)
+  );
 
   const issues = usePrototypeStore((s) => (importId ? s.recognitionIssues[importId] || [] : []));
   const setIssueStatus = usePrototypeStore((s) => s.setRecognitionIssueStatus);
@@ -134,6 +144,7 @@ export default function Editor() {
     return getResponsiveDefaultLayout();
   });
   const currentBucketRef = useRef(getViewportBucket());
+  const [isMobileViewport, setIsMobileViewport] = useState(() => getViewportBucket() === 'mobile');
 
   const [zoom, setZoom] = useState(1);
   const [showMargins, setShowMargins] = useState(true);
@@ -157,8 +168,6 @@ export default function Editor() {
   const [insertMultipleIdx, setInsertMultipleIdx] = useState(null);
   const [commandOpen, setCommandOpen] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
-  const [exportOpen, setExportOpen] = useState(false);
-  const [sharingOpen, setSharingOpen] = useState(false);
   const [deleteMeasureIdx, setDeleteMeasureIdx] = useState(null);
   const [toolboxSheetOpen, setToolboxSheetOpen] = useState(false);
   const [inspectorSheetOpen, setInspectorSheetOpen] = useState(false);
@@ -179,12 +188,13 @@ export default function Editor() {
     } catch {
       // ignore
     }
-    setStatusFeedback(`Switched to ${nextMode === 'system' ? 'System View' : 'Page View'}`);
+    setStatusFeedback(`Switched to ${nextMode === 'system' ? 'Continuous View' : 'Page View'}`);
   };
 
   useEffect(() => {
     const handleResize = () => {
       const nextBucket = getViewportBucket();
+      setIsMobileViewport(nextBucket === 'mobile');
       if (nextBucket !== currentBucketRef.current) {
         currentBucketRef.current = nextBucket;
         try {
@@ -250,6 +260,14 @@ export default function Editor() {
         }
         return { kind: 'multi', ids: kept };
       }
+      if (curr.kind === 'tie') {
+        const src = previous.notes.find((n) => n.id === curr.sourceNoteId);
+        return src && src.tieTo === curr.targetNoteId ? curr : { kind: 'none', ids: [] };
+      }
+      if (curr.kind === 'slur') {
+        const src = previous.notes.find((n) => n.id === curr.sourceNoteId);
+        return src && src.slurTo === curr.targetNoteId ? curr : { kind: 'none', ids: [] };
+      }
       if (curr.kind === 'measure' && (curr.measureIndex ?? 0) >= previous.measures.length) {
         return { kind: 'none', ids: [] };
       }
@@ -282,6 +300,8 @@ export default function Editor() {
       if (hasNotes && hasRests) return 'mixed';
       return hasRests ? 'rest' : 'note';
     }
+    if (selection.kind === 'tie') return 'tie';
+    if (selection.kind === 'slur') return 'slur';
     if (selection.kind === 'measure') return 'measure';
     if (selection.kind === 'staff') return 'staff';
     if (selection.kind === 'score') return 'score';
@@ -292,7 +312,9 @@ export default function Editor() {
     selectionContext === 'note' ||
     selectionContext === 'rest' ||
     selectionContext === 'mixed' ||
-    selectionContext === 'measure';
+    selectionContext === 'tie' ||
+    selectionContext === 'slur' ||
+    (selectionContext === 'measure' && doc.measures.length > 1);
 
   // Open Score Properties Inspector directly (never opens duplicate Draft+Apply modal)
   const openScoreInspector = (focusTempo = false) => {
@@ -316,7 +338,7 @@ export default function Editor() {
 
     const revealInspector = () => {
       setDesktopInspectorOpen(true);
-      if (typeof window !== 'undefined' && window.innerWidth >= 768 && window.innerWidth < 1280 && !shiftKey) {
+      if (typeof window !== 'undefined' && window.innerWidth < 1280 && !shiftKey) {
         openInspectorDrawer();
       }
     };
@@ -555,43 +577,63 @@ export default function Editor() {
     moveSelectionToVoice(targetVoice);
   };
 
-  const handleDeleteNote = (id) => {
-    commitDoc(
-      (prev) => ({ ...prev, notes: prev.notes.filter((n) => n.id !== id) }),
-      'Deleted element'
-    );
-    setSelection({ kind: 'none', ids: [] });
-    setDesktopInspectorOpen(false);
-  };
-
   const handleDeleteSelection = () => {
     if (selectedNoteIds.size > 0) {
       const count = selectedNoteIds.size;
       commitDoc(
-        (prev) => ({ ...prev, notes: prev.notes.filter((n) => !selectedNoteIds.has(n.id)) }),
+        (prev) => ({
+          ...prev,
+          notes: prev.notes
+            .filter((n) => !selectedNoteIds.has(n.id))
+            .map((n) => ({
+              ...n,
+              tieTo: n.tieTo && selectedNoteIds.has(n.tieTo) ? undefined : n.tieTo,
+              slurTo: n.slurTo && selectedNoteIds.has(n.slurTo) ? undefined : n.slurTo,
+            })),
+        }),
         `Deleted ${count} selected element(s)`
       );
       setSelection({ kind: 'none', ids: [] });
       setDesktopInspectorOpen(false);
+      setInspectorSheetOpen(false);
+      return;
+    }
+    if (selection.kind === 'tie') {
+      const { sourceNoteId, targetNoteId } = selection;
+      commitDoc(
+        (prev) => ({
+          ...prev,
+          notes: prev.notes.map((n) =>
+            n.id === sourceNoteId && n.tieTo === targetNoteId ? { ...n, tieTo: undefined } : n
+          ),
+        }),
+        'Removed selected tie connection'
+      );
+      setSelection({ kind: 'none', ids: [] });
+      setDesktopInspectorOpen(false);
+      setInspectorSheetOpen(false);
+      return;
+    }
+    if (selection.kind === 'slur') {
+      const { sourceNoteId, targetNoteId } = selection;
+      commitDoc(
+        (prev) => ({
+          ...prev,
+          notes: prev.notes.map((n) =>
+            n.id === sourceNoteId && n.slurTo === targetNoteId ? { ...n, slurTo: undefined } : n
+          ),
+        }),
+        'Removed selected slur phrase'
+      );
+      setSelection({ kind: 'none', ids: [] });
+      setDesktopInspectorOpen(false);
+      setInspectorSheetOpen(false);
       return;
     }
     if (selection.kind === 'measure') {
-      if (doc.measures.length <= 1) {
-        notifyFeedback('Cannot delete the only remaining measure.', true);
-        return;
-      }
+      if (doc.measures.length <= 1) return;
       setDeleteMeasureIdx(selection.measureIndex);
-      return;
     }
-    if (selection.kind === 'staff') {
-      notifyFeedback('Piano Right Hand and Left Hand staves are fixed and cannot be deleted.', true);
-      return;
-    }
-    if (selection.kind === 'score') {
-      notifyFeedback('Scores cannot be deleted from inside the editor.', true);
-      return;
-    }
-    notifyFeedback('Select an element or measure to delete.', true);
   };
 
   const handleCopy = () => {
@@ -713,13 +755,19 @@ export default function Editor() {
       return;
     }
     if (actionId === 'clear') {
-      commitDoc(
-        (prev) => ({
+      commitDoc((prev) => {
+        const clearedIds = new Set(prev.notes.filter((n) => n.measure === targetIdx).map((n) => n.id));
+        return {
           ...prev,
-          notes: prev.notes.filter((n) => n.measure !== targetIdx),
-        }),
-        `Cleared Measure ${targetIdx + 1}`
-      );
+          notes: prev.notes
+            .filter((n) => n.measure !== targetIdx)
+            .map((n) => ({
+              ...n,
+              tieTo: n.tieTo && clearedIds.has(n.tieTo) ? undefined : n.tieTo,
+              slurTo: n.slurTo && clearedIds.has(n.slurTo) ? undefined : n.slurTo,
+            })),
+        };
+      }, `Cleared Measure ${targetIdx + 1}`);
     }
   };
 
@@ -747,9 +795,15 @@ export default function Editor() {
     const idxToRemove = deleteMeasureIdx;
     commitDoc((prev) => {
       const nextMeasures = prev.measures.filter((_, idx) => idx !== idxToRemove);
+      const removedIds = new Set(prev.notes.filter((n) => n.measure === idxToRemove).map((n) => n.id));
       const nextNotes = prev.notes
         .filter((n) => n.measure !== idxToRemove)
-        .map((n) => (n.measure > idxToRemove ? { ...n, measure: n.measure - 1 } : n));
+        .map((n) => ({
+          ...n,
+          measure: n.measure > idxToRemove ? n.measure - 1 : n.measure,
+          tieTo: n.tieTo && removedIds.has(n.tieTo) ? undefined : n.tieTo,
+          slurTo: n.slurTo && removedIds.has(n.slurTo) ? undefined : n.slurTo,
+        }));
       return {
         ...prev,
         measures: reindexMeasures(nextMeasures),
@@ -757,6 +811,8 @@ export default function Editor() {
       };
     }, `Deleted Measure ${idxToRemove + 1}`);
     setSelection({ kind: 'none', ids: [] });
+    setDesktopInspectorOpen(false);
+    setInspectorSheetOpen(false);
     setPlaybackMeasure(Math.max(1, Math.min(doc.measures.length - 1, playbackMeasure)));
     setDeleteMeasureIdx(null);
   };
@@ -1185,7 +1241,6 @@ export default function Editor() {
       else if (actionId === 'insert-multiple') handleMeasureAction('insert-multiple', ctx.measureIndex);
       else if (actionId === 'duplicate') handleMeasureAction('duplicate', ctx.measureIndex);
       else if (actionId === 'clear') handleMeasureAction('clear', ctx.measureIndex);
-      else if (actionId === 'delete-measure') handleMeasureAction('delete', ctx.measureIndex);
       else if (actionId === 'measure-properties') {
         setSelection({ kind: 'measure', measureIndex: ctx.measureIndex });
         setDesktopInspectorOpen(true);
@@ -1228,8 +1283,6 @@ export default function Editor() {
       }
     } else if (actionId === 'convert-to-rest') {
       handleConvertNoteToRest([noteId]);
-    } else if (actionId === 'delete-note') {
-      handleDeleteNote(noteId);
     }
   };
 
@@ -1266,10 +1319,14 @@ export default function Editor() {
   const selectedMeasureNumber = selection.kind === 'measure' ? (selection.measureIndex ?? 0) + 1 : null;
   const selectedStaffId = selection.kind === 'staff' ? selection.staffId : null;
   const currentStaffVoice = activeVoiceByStaff[activeInputStaff] || 1;
+  const effectiveView = !hasOriginalSource
+    ? 'score'
+    : isMobileViewport && view === 'split'
+      ? 'original'
+      : view;
 
   const renderToolbox = () => (
     <EditorToolbox
-      metadata={doc.metadata}
       piano={doc.piano}
       selectedStaffId={selectedStaffId}
       selectedMeasureNumber={selectedMeasureNumber}
@@ -1289,10 +1346,6 @@ export default function Editor() {
           }
           return next;
         });
-      }}
-      onOpenScoreInspector={() => {
-        setToolboxSheetOpen(false);
-        openScoreInspector(false);
       }}
       onSelectStaff={(staff) => {
         handleSelectEntity({ kind: 'staff', staffId: staff.id, staffIndex: staff.index });
@@ -1385,37 +1438,17 @@ export default function Editor() {
           previewMode={previewMode}
           canUndo={past.length > 0}
           canRedo={future.length > 0}
-          hasSelection={selectionContext !== 'none'}
-          canDeleteSelection={canDeleteSelection}
-          hasClipboard={clipboard.length > 0}
-          canShare={!score._pending}
           toolboxOpen={toolboxSheetOpen}
           onOpenScoreInspector={() => openScoreInspector(false)}
           onUndo={handleUndo}
           onRedo={handleRedo}
-          onCopy={handleCopy}
-          onPaste={handlePaste}
-          onDelete={handleDeleteSelection}
           onOpenCommandPalette={() => setCommandOpen(true)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onTogglePreview={() => setPreviewMode((v) => !v)}
-          onOpenExport={() => setExportOpen(true)}
-          onOpenShare={() => setSharingOpen(true)}
           onToggleToolbox={openToolboxDrawer}
-          onToggleMargins={() => setShowMargins((v) => !v)}
-          onResetPrototype={() => {
-            setDoc(initialDoc);
-            setPast([]);
-            setFuture([]);
-            setSelection({ kind: 'none', ids: [] });
-            setDesktopInspectorOpen(false);
-            setEditorMode('select');
-            setPendingOneShotPlacement(null);
-            setStatusFeedback('Reset editor to initial prototype state');
-          }}
         />
 
-        {/* B. Responsive Contextual Toolbar (Select | Input [Note | Rest] + MuseScore Voice) */}
+        {/* B. Persistent Unified Top Toolbar (Identical across Select & Input) */}
         {!previewMode && (
           <NoteInputToolbar
             editorMode={editorMode}
@@ -1427,13 +1460,14 @@ export default function Editor() {
             activeBeam={activeBeam}
             chordMode={chordMode}
             graceMode={graceMode}
+            connectionMode={connectionMode}
             activeVoice={currentStaffVoice}
             activeInputStaff={activeInputStaff}
             selectionContext={selectionContext}
             selectedItems={selectedItems}
             canUndo={past.length > 0}
             canRedo={future.length > 0}
-            hasSelection={selectionContext !== 'none'}
+            hasClipboard={clipboard.length > 0}
             canDeleteSelection={canDeleteSelection}
             onSelectMode={(nextMode, extraTool) => {
               setPendingOneShotPlacement(null);
@@ -1446,35 +1480,17 @@ export default function Editor() {
               setConnectionMode(null);
               setEditorMode(nextMode);
             }}
-            onSelectInputType={(nextType) => {
-              setEditorMode('input');
-              setInputType(nextType);
-            }}
-            onSelectNoteDuration={(dur) => {
+            onSelectDuration={(dur) => {
               if (editorMode === 'input') {
-                setActiveNoteDuration(dur);
+                if (inputType === 'rest') setActiveRestDuration(dur);
+                else setActiveNoteDuration(dur);
                 return;
               }
-              if (selectedItems.length > 0 && !selectedItems.some((n) => n.type === 'rest')) {
+              if (selectedItems.length > 0) {
                 commitDoc((prev) => ({
                   ...prev,
                   notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, duration: dur } : n)),
-                }), 'Updated selected note duration');
-              }
-            }}
-            onSelectRestDuration={(dur) => {
-              // Strictly updates next Rest Input or existing Rest selection — NEVER implicitly converts Notes!
-              if (editorMode === 'input') {
-                setActiveRestDuration(dur);
-                return;
-              }
-              if (selectedItems.length > 0 && selectedItems.every((n) => n.type === 'rest')) {
-                commitDoc((prev) => ({
-                  ...prev,
-                  notes: prev.notes.map((n) => (selectedNoteIds.has(n.id) ? { ...n, duration: dur } : n)),
-                }), 'Updated selected rest duration');
-              } else {
-                notifyFeedback('Rest duration cannot convert notes directly; use Convert to Rest.', true);
+                }), 'Updated selected element duration');
               }
             }}
             onToggleRhythm={handleToggleRhythm}
@@ -1497,11 +1513,14 @@ export default function Editor() {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onCopy={handleCopy}
+            onPaste={handlePaste}
             onDelete={handleDeleteSelection}
-            onOpenMobileInspector={openInspectorDrawer}
-            onOpenToolbox={openToolboxDrawer}
           />
         )}
+
+        <span className="sr-only" aria-live="polite" data-qa="editor-status-feedback">
+          {statusFeedback}
+        </span>
 
         {/* Recognition Issue Review Bar */}
         {activeIssue && (
@@ -1533,43 +1552,53 @@ export default function Editor() {
           </>
         )}
 
-        {/* Workspace Recognition Compare Bar */}
-        <Surface tone="canvas" radius="none" border="none" className="flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 sm:px-4">
-          <div className="flex max-w-full items-center gap-2 overflow-x-auto no-scrollbar">
-            <SegmentedControl value={view} onValueChange={setView} size="regular" aria-label="View mode">
-              <SegmentedControlItem value="score">
-                <Music2 className="icon-sm" />
-                <span>Score</span>
-              </SegmentedControlItem>
-              <SegmentedControlItem value="original">
-                <ScanLine className="icon-sm" />
-                <span>Original</span>
-              </SegmentedControlItem>
-              <SegmentedControlItem value="split">
-                <ChevronLeft className="icon-sm" />
-                <span>Side by side</span>
-              </SegmentedControlItem>
-            </SegmentedControl>
-          </div>
+        {/* Workspace Recognition Compare Bar — shown ONLY when an actual scan/recognition source exists */}
+        {hasOriginalSource && !previewMode && (
+          <>
+            <Surface
+              tone="canvas"
+              radius="none"
+              border="none"
+              className="flex flex-wrap items-center justify-between gap-2 px-3 py-1 sm:px-4"
+              data-qa="editor-compare-bar"
+            >
+              <div className="flex max-w-full items-center gap-2 overflow-x-auto no-scrollbar">
+                <SegmentedControl value={effectiveView} onValueChange={setView} size="regular" aria-label="View mode">
+                  <SegmentedControlItem value="score">
+                    <Music2 className="icon-sm" />
+                    <span>Score</span>
+                  </SegmentedControlItem>
+                  <SegmentedControlItem value="original">
+                    <ScanLine className="icon-sm" />
+                    <span>Original</span>
+                  </SegmentedControlItem>
+                  {!isMobileViewport && (
+                    <SegmentedControlItem value="split">
+                      <Columns2 className="icon-sm" />
+                      <span>Compare</span>
+                    </SegmentedControlItem>
+                  )}
+                </SegmentedControl>
+              </div>
 
-          <div className="hidden items-center gap-2 sm:flex">
-            {statusFeedback ? (
-              <span className="inline-flex items-center gap-1.5 type-caption text-brand" data-qa="editor-status-feedback">
-                <Check className="icon-xs" aria-hidden="true" />
-                <span>{statusFeedback}</span>
-              </span>
-            ) : (
-              <span className="type-detail text-ink-tertiary">
-                {editorMode === 'input'
-                  ? `Click Piano Grand Staff to enter a ${inputType} (${activeInputStaff === 1 ? 'LH' : 'RH'} · Voice ${currentStaffVoice})`
-                  : 'Select an element to inspect, or switch to Input mode'}
-              </span>
-            )}
-            {tiePending && <Badge variant="secondary" shape="pill">Tie pending…</Badge>}
-            {slurPending && <Badge variant="secondary" shape="pill">Slur pending…</Badge>}
-          </div>
-        </Surface>
-        <Separator />
+              <div className="hidden items-center gap-2 sm:flex">
+                {statusFeedback ? (
+                  <span className="inline-flex items-center gap-1.5 type-caption text-brand">
+                    <Check className="icon-xs" aria-hidden="true" />
+                    <span>{statusFeedback}</span>
+                  </span>
+                ) : (
+                  <span className="type-detail text-ink-tertiary">
+                    {editorMode === 'input'
+                      ? `Click Piano Grand Staff to enter a ${inputType} (${activeInputStaff === 1 ? 'LH' : 'RH'} · Voice ${currentStaffVoice})`
+                      : 'Select an element to inspect, or switch to Input mode'}
+                  </span>
+                )}
+              </div>
+            </Surface>
+            <Separator />
+          </>
+        )}
 
         {/* Main 3-Column Editor Workspace */}
         <div className="flex min-h-0 flex-1 overflow-hidden">
@@ -1594,7 +1623,7 @@ export default function Editor() {
             className="min-w-0 flex-1 overflow-auto p-3 sm:p-6"
             data-qa="editor-center-canvas"
           >
-            {view === 'original' ? (
+            {effectiveView === 'original' ? (
               <Surface padding="sm" className="mx-auto max-w-md">
                 <MockScanPage
                   seed={scoreId + '-orig'}
@@ -1607,7 +1636,7 @@ export default function Editor() {
                   Original scan (preview) · Page {scanPageNumber}
                 </p>
               </Surface>
-            ) : view === 'split' ? (
+            ) : effectiveView === 'split' ? (
               <div className="flex flex-col gap-4 xl:flex-row">
                 <div className="xl:w-80 xl:shrink-0">
                   <p className="mb-2 type-caption text-ink-tertiary">Original Scan</p>
@@ -1631,6 +1660,9 @@ export default function Editor() {
                     selection={selection}
                     editorMode={editorMode}
                     inputType={inputType}
+                    connectionMode={connectionMode}
+                    tiePending={tiePending}
+                    slurPending={slurPending}
                     pendingOneShotPlacement={pendingOneShotPlacement}
                     activeVoiceByStaff={activeVoiceByStaff}
                     layoutMode={layoutMode}
@@ -1659,6 +1691,9 @@ export default function Editor() {
                 selection={selection}
                 editorMode={editorMode}
                 inputType={inputType}
+                connectionMode={connectionMode}
+                tiePending={tiePending}
+                slurPending={slurPending}
                 pendingOneShotPlacement={pendingOneShotPlacement}
                 activeVoiceByStaff={activeVoiceByStaff}
                 layoutMode={layoutMode}
@@ -1695,9 +1730,7 @@ export default function Editor() {
               piano={doc.piano}
               metadata={doc.metadata}
               focusTempoSignal={focusTempoSignal}
-              onSelectEntity={handleSelectEntity}
               onChangeNote={handleUpdateNote}
-              onDeleteNote={handleDeleteNote}
               onConvertNoteToRest={() => handleConvertNoteToRest()}
               onMoveToVoice={moveSelectionToVoice}
               onChangeMeasure={(idx, patch) =>
@@ -1731,16 +1764,6 @@ export default function Editor() {
                   notes: prev.notes.map((n) => (set.has(n.id) ? { ...n, ...patch } : n)),
                 }), `Updated ${ids.length} selected element(s)`);
               }}
-              onBulkDeleteNotes={(ids) => {
-                const set = new Set(ids);
-                commitDoc((prev) => ({
-                  ...prev,
-                  notes: prev.notes.filter((n) => !set.has(n.id)),
-                }), `Deleted ${ids.length} selected element(s)`);
-                setSelection({ kind: 'none', ids: [] });
-                setDesktopInspectorOpen(false);
-              }}
-              onCopySelected={handleCopy}
             />
           )}
         </div>
@@ -1757,7 +1780,6 @@ export default function Editor() {
           totalPages={Math.max(1, Math.ceil(doc.measures.length / 8))}
           showMargins={showMargins}
           highlightVoices={highlightVoices}
-          previewMode={previewMode}
           onTogglePlay={() => setIsPlaying((p) => !p)}
           onStopPlay={() => {
             setIsPlaying(false);
@@ -1777,11 +1799,11 @@ export default function Editor() {
           onChangeLayoutMode={handleChangeLayoutMode}
           onZoomIn={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))}
           onZoomOut={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}
+          onSetZoom={(val) => setZoom(val)}
           onFitPage={() => setZoom(0.85)}
           onFitWidth={() => setZoom(1.05)}
           onToggleMargins={setShowMargins}
           onToggleHighlightVoices={setHighlightVoices}
-          onTogglePreview={setPreviewMode}
         />
 
         {/* Custom Configuration & Confirmation Dialogs */}
@@ -1843,20 +1865,12 @@ export default function Editor() {
           onOpenChange={setShortcutsOpen}
         />
 
-        <ExportPrototypeDialog
-          open={exportOpen}
-          onOpenChange={setExportOpen}
-          scoreTitle={doc.metadata.title}
-        />
-
         <DeleteMeasureDialog
           open={deleteMeasureIdx !== null}
           onOpenChange={(v) => !v && setDeleteMeasureIdx(null)}
           measureNumber={(deleteMeasureIdx ?? 0) + 1}
           onConfirm={confirmDeleteMeasure}
         />
-
-        <SharingDialog open={sharingOpen} onOpenChange={setSharingOpen} score={score} />
 
         <EditorContextMenu
           context={contextMenu}

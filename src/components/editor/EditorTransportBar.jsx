@@ -5,6 +5,7 @@ import {
   Square,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   ZoomIn,
   ZoomOut,
   SlidersHorizontal,
@@ -20,12 +21,23 @@ import {
   PopoverTrigger,
   PopoverContent,
 } from '@/components/ui/popover';
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from '@/components/ui/tooltip';
+
+const ZOOM_PRESETS = [
+  { label: '75%', value: 0.75 },
+  { label: '100%', value: 1 },
+  { label: '125%', value: 1.25 },
+  { label: '150%', value: 1.5 },
+];
 
 /**
  * EditorTransportBar — Bottom playback simulation, measure navigation, tempo,
- * Page/System layout toggle, lossless SVG zoom controls, and engraving view
- * settings. Voice selection lives strictly in NoteInputToolbar (zero duplicate
- * Voice selector here).
+ * single Page/Continuous layout toggle, lossless SVG zoom controls with Fit Page /
+ * Fit Width inside the Zoom Popover, and display-only View Settings.
  *
  * @param {Record<string, any>} props
  */
@@ -40,7 +52,6 @@ export default function EditorTransportBar({
   totalPages = 1,
   showMargins = true,
   highlightVoices = false,
-  previewMode = false,
   onTogglePlay,
   onStopPlay,
   onPrevMeasure,
@@ -49,11 +60,11 @@ export default function EditorTransportBar({
   onChangeLayoutMode,
   onZoomIn,
   onZoomOut,
+  onSetZoom,
   onFitPage,
   onFitWidth,
   onToggleMargins,
   onToggleHighlightVoices,
-  onTogglePreview,
 }) {
   const seconds = Math.max(0, (playbackMeasure - 1) * 3);
   const timeDisplay = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -65,7 +76,7 @@ export default function EditorTransportBar({
         tone="panel"
         radius="none"
         border="none"
-        className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4"
+        className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4"
         data-qa="editor-transport-bar"
       >
         {/* Left: Play / Pause / Stop / Playback Position */}
@@ -105,7 +116,7 @@ export default function EditorTransportBar({
             disabled={playbackMeasure <= 1}
             data-qa="transport-prev-measure"
           />
-          <span className="min-w-16 sm:min-w-24 text-center type-metadata font-medium text-ink-primary" data-qa="transport-measure-readout">
+          <span className="min-w-14 sm:min-w-24 text-center type-metadata font-medium text-ink-primary" data-qa="transport-measure-readout">
             <span className="sm:hidden">m.{playbackMeasure}/{totalMeasures}</span>
             <span className="hidden sm:inline">Measure {playbackMeasure} / {totalMeasures}</span>
           </span>
@@ -130,48 +141,112 @@ export default function EditorTransportBar({
           </span>
         </div>
 
-        {/* Right: Layout Mode (Page / System), Zoom, Page Readout, View Settings */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        {/* Right: Single Layout Mode Toggle (Page / Continuous), Zoom Popover, View Settings */}
+        <div className="flex items-center gap-1 sm:gap-2">
           <div
-            className="hidden sm:flex items-center gap-0.5 rounded-control border border-line-subtle bg-surface-canvas p-0.5"
+            className="flex items-center gap-0.5 rounded-control border border-line-subtle bg-surface-canvas p-0.5"
             role="group"
             aria-label="Canvas layout mode"
             data-qa="transport-layout-mode"
           >
-            <Button
-              intent={layoutMode === 'page' ? 'primary' : 'quiet'}
-              size="xs"
-              onClick={() => onChangeLayoutMode('page')}
-              data-qa="layout-mode-page"
-            >
-              Page View
-            </Button>
-            <Button
-              intent={layoutMode === 'system' ? 'primary' : 'quiet'}
-              size="xs"
-              onClick={() => onChangeLayoutMode('system')}
-              data-qa="layout-mode-system"
-            >
-              System View
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  intent={layoutMode === 'page' ? 'primary' : 'quiet'}
+                  size="xs"
+                  onClick={() => onChangeLayoutMode('page')}
+                  data-qa="layout-mode-page"
+                >
+                  <span className="sm:hidden">Page</span>
+                  <span className="hidden sm:inline">Page View</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Page: respects the page layout and page boundaries</TooltipContent>
+            </Tooltip>
+
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  intent={layoutMode === 'system' ? 'primary' : 'quiet'}
+                  size="xs"
+                  onClick={() => onChangeLayoutMode('system')}
+                  data-qa="layout-mode-system"
+                >
+                  <span className="sm:hidden">Continuous</span>
+                  <span className="hidden sm:inline">Continuous View</span>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Continuous: reflows systems based on available canvas width</TooltipContent>
+            </Tooltip>
           </div>
 
-          <div className="flex items-center gap-0.5 sm:gap-1">
-            <IconButton icon={ZoomOut} label="Zoom out" tone="quiet" size="xs" onClick={onZoomOut} data-qa="transport-zoom-out" />
-            <span className="min-w-9 text-center type-metadata font-medium text-ink-secondary" data-qa="transport-zoom-label">
-              {Math.round(zoom * 100)}%
-            </span>
-            <IconButton icon={ZoomIn} label="Zoom in" tone="quiet" size="xs" onClick={onZoomIn} data-qa="transport-zoom-in" />
-            <span className="hidden lg:inline-flex">
-              <Button intent="quiet" size="xs" onClick={onFitPage} data-qa="transport-fit-page">
-                Fit Page
-              </Button>
-            </span>
-            <span className="hidden xl:inline-flex">
-              <Button intent="quiet" size="xs" onClick={onFitWidth} data-qa="transport-fit-width">
-                Fit Width
-              </Button>
-            </span>
+          <div className="flex items-center gap-0.5">
+            <IconButton
+              icon={ZoomOut}
+              label="Zoom out"
+              tone="quiet"
+              size="xs"
+              onClick={onZoomOut}
+              data-qa="transport-zoom-out"
+            />
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  intent="quiet"
+                  size="xs"
+                  data-qa="transport-zoom-popover-trigger"
+                  aria-label="Zoom presets and fit options"
+                >
+                  <span className="tabular-nums" data-qa="transport-zoom-label">
+                    {Math.round(zoom * 100)}%
+                  </span>
+                  <ChevronDown className="h-3 w-3 text-ink-tertiary" aria-hidden="true" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="end" className="w-44" data-qa="transport-zoom-popover">
+                <div className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={onFitPage}
+                    data-qa="transport-fit-page"
+                    className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
+                  >
+                    <span>Fit Page</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onFitWidth}
+                    data-qa="transport-fit-width"
+                    className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
+                  >
+                    <span>Fit Width</span>
+                  </button>
+                  <Separator className="my-1" />
+                  {ZOOM_PRESETS.map((preset) => (
+                    <button
+                      key={preset.label}
+                      type="button"
+                      onClick={() => onSetZoom?.(preset.value)}
+                      data-qa={`transport-zoom-preset-${preset.value}`}
+                      className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
+                    >
+                      <span>{preset.label}</span>
+                      {Math.round(zoom * 100) === Math.round(preset.value * 100) && (
+                        <span className="type-detail font-medium text-brand">Active</span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </PopoverContent>
+            </Popover>
+            <IconButton
+              icon={ZoomIn}
+              label="Zoom in"
+              tone="quiet"
+              size="xs"
+              onClick={onZoomIn}
+              data-qa="transport-zoom-in"
+            />
           </div>
 
           <span className="hidden xl:inline type-detail text-ink-tertiary">
@@ -188,33 +263,9 @@ export default function EditorTransportBar({
                 data-qa="transport-view-settings"
               />
             </PopoverTrigger>
-            <PopoverContent align="end" className="w-64">
+            <PopoverContent align="end" className="w-60" data-qa="transport-view-settings-popover">
               <div className="space-y-3 p-1">
-                <p className="type-label font-semibold text-ink-primary">Score Canvas Settings</p>
-
-                <div className="space-y-1.5">
-                  <Label className="type-detail text-ink-tertiary">Layout Mode</Label>
-                  <div className="grid grid-cols-2 gap-1.5">
-                    <Button
-                      intent={layoutMode === 'page' ? 'primary' : 'secondary'}
-                      size="xs"
-                      onClick={() => onChangeLayoutMode('page')}
-                      data-qa="popover-layout-page"
-                    >
-                      Page View
-                    </Button>
-                    <Button
-                      intent={layoutMode === 'system' ? 'primary' : 'secondary'}
-                      size="xs"
-                      onClick={() => onChangeLayoutMode('system')}
-                      data-qa="popover-layout-system"
-                    >
-                      System View
-                    </Button>
-                  </div>
-                </div>
-
-                <Separator />
+                <p className="type-label font-semibold text-ink-primary">Display Settings</p>
 
                 <div className="flex items-center justify-between">
                   <Label className="type-body-small text-ink-secondary">Show page margins</Label>
@@ -223,10 +274,6 @@ export default function EditorTransportBar({
                 <div className="flex items-center justify-between">
                   <Label className="type-body-small text-ink-secondary">Color voices 2–4</Label>
                   <Switch checked={highlightVoices} onCheckedChange={onToggleHighlightVoices} />
-                </div>
-                <div className="flex items-center justify-between">
-                  <Label className="type-body-small text-ink-secondary">Clean preview mode</Label>
-                  <Switch checked={previewMode} onCheckedChange={onTogglePreview} />
                 </div>
               </div>
             </PopoverContent>

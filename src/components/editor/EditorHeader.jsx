@@ -2,19 +2,12 @@ import React from 'react';
 import {
   Undo2,
   Redo2,
-  Copy,
-  Clipboard,
-  Trash2,
   Search,
   Keyboard,
   Eye,
   Pencil,
-  Download,
-  Share2,
   MoreHorizontal,
-  SlidersHorizontal,
   PanelLeft,
-  RotateCcw,
 } from 'lucide-react';
 import BackLink from '@/components/patterns/BackLink';
 import { Button } from '@/components/ui/button';
@@ -31,9 +24,16 @@ import {
   DropdownMenuTrigger,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
 
+/**
+ * EditorHeader — Document-level header actions only:
+ * Back, Score Title (opens Score Properties), History (Undo/Redo),
+ * Command Search, Keyboard Shortcuts (single entry per breakpoint), and Preview.
+ * Copy / Paste / Delete live in the Top Toolbar.
+ *
+ * @param {Record<string, any>} props
+ */
 export default function EditorHeader({
   backTarget = '/library',
   backLabel = 'Back',
@@ -41,25 +41,14 @@ export default function EditorHeader({
   previewMode = false,
   canUndo = false,
   canRedo = false,
-  hasSelection = false,
-  canDeleteSelection = false,
-  hasClipboard = false,
-  canShare = true,
   toolboxOpen = false,
   onOpenScoreInspector,
   onUndo,
   onRedo,
-  onCopy,
-  onPaste,
-  onDelete,
   onOpenCommandPalette,
   onOpenShortcuts,
   onTogglePreview,
-  onOpenExport,
-  onOpenShare,
   onToggleToolbox,
-  onToggleMargins,
-  onResetPrototype,
 }) {
   return (
     <div>
@@ -90,7 +79,7 @@ export default function EditorHeader({
           </div>
         </div>
 
-        {/* Right: Responsive Tools, History, Clipboard, Search, Shortcuts, Preview, Export, Share, More */}
+        {/* Right: Responsive Toolbox Trigger, History, Command Search, Shortcuts, Preview */}
         <div className="flex shrink-0 items-center gap-1">
           {/* Mobile & Tablet Toolbox Drawer Trigger (<1280px) */}
           <span className="inline-flex xl:hidden">
@@ -104,40 +93,39 @@ export default function EditorHeader({
             />
           </span>
 
+          {/* Undo / Redo on Tablet & Desktop (>=768px; Mobile Undo/Redo lives in Top Toolbar) */}
           <div className="hidden items-center gap-0.5 md:flex">
             <Tooltip>
               <TooltipTrigger asChild>
-                <IconButton icon={Undo2} size="sm" tone="quiet" label="Undo" onClick={onUndo} disabled={!canUndo} data-qa="editor-undo-btn" />
+                <IconButton
+                  icon={Undo2}
+                  size="sm"
+                  tone="quiet"
+                  label="Undo"
+                  onClick={onUndo}
+                  disabled={!canUndo}
+                  data-qa="editor-undo-btn"
+                />
               </TooltipTrigger>
               <TooltipContent>Undo (Ctrl+Z)</TooltipContent>
             </Tooltip>
             <Tooltip>
               <TooltipTrigger asChild>
-                <IconButton icon={Redo2} size="sm" tone="quiet" label="Redo" onClick={onRedo} disabled={!canRedo} data-qa="editor-redo-btn" />
+                <IconButton
+                  icon={Redo2}
+                  size="sm"
+                  tone="quiet"
+                  label="Redo"
+                  onClick={onRedo}
+                  disabled={!canRedo}
+                  data-qa="editor-redo-btn"
+                />
               </TooltipTrigger>
               <TooltipContent>Redo (Ctrl+Y)</TooltipContent>
             </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton icon={Copy} size="sm" tone="quiet" label="Copy" onClick={onCopy} disabled={!hasSelection} data-qa="editor-copy-btn" />
-              </TooltipTrigger>
-              <TooltipContent>Copy (Ctrl+C)</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton icon={Clipboard} size="sm" tone="quiet" label="Paste" onClick={onPaste} disabled={!hasClipboard} data-qa="editor-paste-btn" />
-              </TooltipTrigger>
-              <TooltipContent>Paste (Ctrl+V)</TooltipContent>
-            </Tooltip>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <IconButton icon={Trash2} size="sm" tone="quiet" label="Delete selected" onClick={onDelete} disabled={!canDeleteSelection} data-qa="editor-delete-btn" />
-              </TooltipTrigger>
-              <TooltipContent>Delete Selection (Del)</TooltipContent>
-            </Tooltip>
           </div>
 
-          <span className="hidden sm:inline-flex">
+          <span className="hidden md:inline-flex">
             <Tooltip>
               <TooltipTrigger asChild>
                 <Button intent="quiet" size="xs" onClick={onOpenCommandPalette} data-qa="editor-command-search-btn">
@@ -149,7 +137,7 @@ export default function EditorHeader({
             </Tooltip>
           </span>
 
-          <span className="hidden lg:inline-flex">
+          <span className="hidden md:inline-flex">
             <Tooltip>
               <TooltipTrigger asChild>
                 <IconButton
@@ -182,79 +170,34 @@ export default function EditorHeader({
             </Tooltip>
           </span>
 
-          <span className="hidden lg:inline-flex">
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  intent="secondary"
-                  size="xs"
-                  onClick={onOpenExport}
-                  data-qa="editor-export-btn"
-                >
-                  <Download className="icon-xs" aria-hidden="true" />
-                  <span>Export</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Export formats (Prototype Preview)</TooltipContent>
-            </Tooltip>
-          </span>
-
-          {canShare && (
-            <span className="hidden md:inline-flex">
-              <Button
-                intent="secondary"
-                size="xs"
-                onClick={onOpenShare}
-                data-qa="editor-share-btn"
-              >
-                <Share2 className="icon-xs" aria-hidden="true" />
-                <span>Share</span>
-              </Button>
-            </span>
-          )}
-
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <IconButton icon={MoreHorizontal} size="sm" tone="quiet" label="More editor actions" data-qa="editor-more-menu" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onClick={onOpenScoreInspector}>
-                <Pencil className="icon-xs" aria-hidden="true" />
-                <span>Score Properties</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpenCommandPalette} className="sm:hidden">
-                <Search className="icon-xs" aria-hidden="true" />
-                <span>Search Commands</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onTogglePreview} className="md:hidden">
-                <Eye className="icon-xs" aria-hidden="true" />
-                <span>{previewMode ? 'Exit Preview' : 'Engraving Preview'}</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onToggleMargins}>
-                <SlidersHorizontal className="icon-xs" aria-hidden="true" />
-                <span>Show / Hide Page Margins</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpenShortcuts}>
-                <Keyboard className="icon-xs" aria-hidden="true" />
-                <span>Keyboard Shortcuts</span>
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={onOpenExport}>
-                <Download className="icon-xs" aria-hidden="true" />
-                <span>Export (Prototype Preview)</span>
-              </DropdownMenuItem>
-              {canShare && (
-                <DropdownMenuItem onClick={onOpenShare} className="md:hidden">
-                  <Share2 className="icon-xs" aria-hidden="true" />
-                  <span>Share score</span>
+          {/* Mobile-only Overflow Menu (<768px) — zero duplicate items at Tablet/Desktop */}
+          <span className="inline-flex md:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconButton
+                  icon={MoreHorizontal}
+                  size="sm"
+                  tone="quiet"
+                  label="More editor actions"
+                  data-qa="editor-mobile-overflow-menu"
+                />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuItem onClick={onOpenCommandPalette}>
+                  <Search className="icon-xs" aria-hidden="true" />
+                  <span>Search Commands</span>
                 </DropdownMenuItem>
-              )}
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onResetPrototype}>
-                <RotateCcw className="icon-xs" aria-hidden="true" />
-                <span>Reset prototype state</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+                <DropdownMenuItem onClick={onOpenShortcuts}>
+                  <Keyboard className="icon-xs" aria-hidden="true" />
+                  <span>Keyboard Shortcuts</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onTogglePreview}>
+                  <Eye className="icon-xs" aria-hidden="true" />
+                  <span>{previewMode ? 'Exit Preview' : 'Preview'}</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </span>
         </div>
       </Surface>
       <Separator />
