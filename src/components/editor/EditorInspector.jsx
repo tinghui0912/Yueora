@@ -1,141 +1,192 @@
+import React from 'react';
 import { Music2 } from 'lucide-react';
-import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
+import { Button } from '@/components/ui/button';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
+  NoteInspectorPanel,
+  RestInspectorPanel,
+  MeasureInspectorPanel,
+  StaffInspectorPanel,
+  PartInspectorPanel,
+  ScoreInspectorPanel,
+  MultiSelectionInspectorPanel,
+} from './InspectorPanels';
 
-const pitches = ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
-const octaves = ['3', '4', '5', '6'];
-const durations = [
-  { v: '1', label: 'Whole' },
-  { v: '2', label: 'Half' },
-  { v: '4', label: 'Quarter' },
-  { v: '8', label: 'Eighth' },
-];
-const accidentals = [
-  { v: 'none', label: '—' },
-  { v: 'sharp', label: '♯ Sharp' },
-  { v: 'flat', label: '♭ Flat' },
-  { v: 'natural', label: '♮ Natural' },
-];
-const stems = [
-  { v: 'auto', label: 'Auto' },
-  { v: 'up', label: 'Up' },
-  { v: 'down', label: 'Down' },
-];
-const voices = ['1', '2'];
-const fingers = ['—', '1', '2', '3', '4', '5'];
-
-export default function EditorInspector({ note, onChange }) {
-  if (!note) {
+/**
+ * EditorInspector — Context-aware Right Inspector hosting all 8 selection states:
+ * A: No Selection, B: Note, C: Rest, D: Measure, E: Staff, F: Part, G: Score, H: Multi-selection.
+ * Also preserves backwards compatibility if called standalone with { note, onChange }.
+ */
+export default function EditorInspector({
+  selection = undefined,
+  note = null,
+  onChange = undefined,
+  notes = [],
+  measures = [],
+  parts = [],
+  metadata = null,
+  onSelectEntity = undefined,
+  onUpdateNote = undefined,
+  onDeleteNote = undefined,
+  onChangeMeasure = undefined,
+  onMeasureAction = undefined,
+  onChangeStaff = undefined,
+  onChangePart = undefined,
+  onRemovePart = undefined,
+  onChangeMetadata = undefined,
+  onOpenScoreInfo = undefined,
+  onBatchDuration = undefined,
+  onBatchVoice = undefined,
+  onBatchArticulation = undefined,
+  onCopySelected = undefined,
+  onDeleteSelected = undefined,
+}) {
+  // Legacy standalone mode (e.g. direct { note, onChange } usage)
+  if (!selection && note && onChange) {
     return (
-      <div>
+      <div className="space-y-3">
         <p className="type-caption text-ink-tertiary">Inspector</p>
-        <div className="mt-4 flex flex-col items-center gap-2 py-8 text-center">
-          <Music2 className="h-6 w-6 text-ink-tertiary" />
-          <p className="type-body-small text-ink-secondary">Select a note to edit its pitch, duration, articulation and fingering.</p>
-        </div>
+        {note.type === 'rest' ? (
+          <RestInspectorPanel rest={note} onChange={onChange} />
+        ) : (
+          <NoteInspectorPanel note={note} onChange={onChange} />
+        )}
       </div>
     );
   }
 
-  const isRest = note.type === 'rest';
-  const pitch = pitches[note.step % 7];
+  const sel = selection || { kind: 'none', ids: [] };
+  const selectedIds = sel.ids || [];
+  const selectedItems = notes.filter((n) => selectedIds.includes(n.id));
+  const singleNote = selectedItems[0] || note || null;
+
+  const headingByKind = {
+    none: 'Inspector',
+    note: 'Note Properties',
+    rest: 'Rest Properties',
+    measure: 'Measure Properties',
+    staff: 'Staff Properties',
+    part: 'Instrument / Part',
+    score: 'Score Properties',
+    multi: 'Multi-Selection',
+  };
 
   return (
-    <div>
-      <p className="type-caption text-ink-tertiary">Inspector</p>
-      <div className="mt-3 rounded-control border border-line-subtle bg-surface-panel px-3.5 py-2.5">
-        <p className="type-body-small font-semibold text-ink-primary">{isRest ? 'Rest' : pitch} · {durations.find((d) => d.v === note.duration)?.label}{note.dotted ? ' (dotted)' : ''}</p>
-        <p className="type-detail text-ink-secondary mt-0.5">Staff {note.staff + 1} · Measure {note.measure + 1}</p>
+    <div className="space-y-3" data-qa="editor-context-inspector">
+      <div className="flex items-center justify-between gap-2">
+        <p className="type-caption text-ink-tertiary">{headingByKind[sel.kind] || 'Inspector'}</p>
+        {sel.kind !== 'none' && onSelectEntity && (
+          <Button intent="link" size="xs" onClick={() => onSelectEntity({ kind: 'none', ids: [] })}>
+            Clear
+          </Button>
+        )}
       </div>
 
-      <div className="mt-4 space-y-3">
-        {!isRest && (
-          <>
-            <Field label="Pitch">
-              <Select value={pitch} onValueChange={(v) => onChange({ ...note, step: pitches.indexOf(v) + (note.step >= 7 ? 7 : 0) })}>
-                <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-                <SelectContent>{pitches.map((p) => <SelectItem key={p} value={p}>{p}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-            <Field label="Octave">
-              <Select value={String(note.octave ?? 4)} onValueChange={(v) => onChange({ ...note, octave: Number(v) })}>
-                <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-                <SelectContent>{octaves.map((o) => <SelectItem key={o} value={o}>{o}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-            <Field label="Accidental">
-              <Select value={note.accidental || 'none'} onValueChange={(v) => onChange({ ...note, accidental: v === 'none' ? undefined : v })}>
-                <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-                <SelectContent>{accidentals.map((a) => <SelectItem key={a.v} value={a.v}>{a.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </Field>
-          </>
-        )}
-        <Field label="Duration">
-          <Select value={note.duration} onValueChange={(v) => onChange({ ...note, duration: v })}>
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-            <SelectContent>{durations.map((d) => <SelectItem key={d.v} value={d.v}>{d.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        <div className="flex items-center justify-between rounded-control border border-line-subtle bg-surface-panel px-3 py-2">
-          <Label className="type-label font-medium text-ink-secondary">Dotted</Label>
-          <Switch checked={!!note.dotted} onCheckedChange={(v) => onChange({ ...note, dotted: v || undefined })} />
+      {/* State H: Multi-selection */}
+      {(sel.kind === 'multi' || selectedItems.length > 1) && (
+        <MultiSelectionInspectorPanel
+          selectedItems={selectedItems}
+          onChangeDuration={onBatchDuration}
+          onChangeVoice={onBatchVoice}
+          onChangeArticulation={onBatchArticulation}
+          onCopy={onCopySelected}
+          onDeleteSelected={onDeleteSelected}
+        />
+      )}
+
+      {/* State B / C: Single Note or Rest */}
+      {(sel.kind === 'note' || sel.kind === 'rest') && selectedItems.length <= 1 && singleNote && (
+        singleNote.type === 'rest' ? (
+          <RestInspectorPanel
+            rest={singleNote}
+            onChange={onUpdateNote || onChange}
+            onDelete={onDeleteNote}
+          />
+        ) : (
+          <NoteInspectorPanel
+            note={singleNote}
+            onChange={onUpdateNote || onChange}
+            onDelete={onDeleteNote}
+          />
+        )
+      )}
+
+      {/* State D: Measure */}
+      {sel.kind === 'measure' && measures[sel.measureIndex] && (
+        <MeasureInspectorPanel
+          measure={measures[sel.measureIndex]}
+          onChangeMeasure={onChangeMeasure}
+          onMeasureAction={onMeasureAction}
+        />
+      )}
+
+      {/* State E: Staff */}
+      {sel.kind === 'staff' && (() => {
+        const ownerPart = parts.find((p) => p.staves.some((s) => s.id === sel.staffId)) || parts[0];
+        const staff = ownerPart?.staves.find((s) => s.id === sel.staffId) || ownerPart?.staves[0];
+        if (!ownerPart || !staff) return null;
+        return (
+          <StaffInspectorPanel
+            part={ownerPart}
+            staff={staff}
+            onChangeStaff={onChangeStaff}
+          />
+        );
+      })()}
+
+      {/* State F: Part / Instrument */}
+      {sel.kind === 'part' && (() => {
+        const part = parts.find((p) => p.id === sel.id) || parts[0];
+        if (!part) return null;
+        return (
+          <PartInspectorPanel
+            part={part}
+            canRemove={parts.length > 1}
+            onChangePart={onChangePart}
+            onRemovePart={onRemovePart}
+          />
+        );
+      })()}
+
+      {/* State G: Score */}
+      {sel.kind === 'score' && metadata && (
+        <ScoreInspectorPanel
+          metadata={metadata}
+          onChangeMetadata={onChangeMetadata}
+          onOpenScoreInfo={onOpenScoreInfo}
+        />
+      )}
+
+      {/* State A: No Selection */}
+      {(sel.kind === 'none' || (!singleNote && (sel.kind === 'note' || sel.kind === 'rest'))) && (
+        <div className="space-y-4 py-6 text-center" data-qa="inspector-empty">
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-full bg-neutral-muted text-ink-tertiary">
+            <Music2 className="h-5 w-5" aria-hidden="true" />
+          </div>
+          <div className="space-y-1">
+            <p className="type-body-small font-medium text-ink-primary">No Selection</p>
+            <p className="type-detail text-ink-secondary">
+              Select a note, measure or staff to edit its properties.
+            </p>
+          </div>
+          {onSelectEntity && (
+            <div className="flex flex-wrap justify-center gap-1.5 pt-2">
+              <Button intent="secondary" size="xs" onClick={() => onSelectEntity({ kind: 'score', id: 'score-root' })}>
+                Score Properties
+              </Button>
+              {parts[0] && (
+                <Button intent="secondary" size="xs" onClick={() => onSelectEntity({ kind: 'part', id: parts[0].id })}>
+                  Part: {parts[0].name}
+                </Button>
+              )}
+              {measures[0] && (
+                <Button intent="secondary" size="xs" onClick={() => onSelectEntity({ kind: 'measure', measureIndex: 0 })}>
+                  Measure 1
+                </Button>
+              )}
+            </div>
+          )}
         </div>
-        <Field label="Voice">
-          <Select value={String(note.voice ?? 1)} onValueChange={(v) => onChange({ ...note, voice: Number(v) })}>
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-            <SelectContent>{voices.map((v) => <SelectItem key={v} value={v}>{v}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        <Field label="Stem">
-          <Select value={note.stem ?? 'auto'} onValueChange={(v) => onChange({ ...note, stem: v })}>
-            <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-            <SelectContent>{stems.map((s) => <SelectItem key={s.v} value={s.v}>{s.label}</SelectItem>)}</SelectContent>
-          </Select>
-        </Field>
-        {!isRest && (
-          <Field label="Fingering">
-            <Select value={note.finger ?? '—'} onValueChange={(v) => onChange({ ...note, finger: v })}>
-              <SelectTrigger className="w-full type-body-small"><SelectValue /></SelectTrigger>
-              <SelectContent>{fingers.map((f) => <SelectItem key={f} value={f}>{f}</SelectItem>)}</SelectContent>
-            </Select>
-          </Field>
-        )}
-        {!isRest && (
-          <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
-            <div className="flex items-center justify-between">
-              <Label className="type-label font-medium text-ink-secondary">Tie</Label>
-              <span className={`type-metadata ${note.tieTo ? 'text-brand font-medium' : 'text-ink-tertiary'}`}>{note.tieTo ? 'Connected' : 'Not set'}</span>
-            </div>
-            <p className="mt-1 type-metadata text-ink-tertiary">Select the Tie tool, then click this note and the next note.</p>
-          </div>
-        )}
-        {!isRest && (
-          <div className="rounded-control border border-line-subtle bg-surface-panel px-3 py-2.5">
-            <div className="flex items-center justify-between">
-              <Label className="type-label font-medium text-ink-secondary">Slur</Label>
-              <span className={`type-metadata ${note.slurTo ? 'text-brand font-medium' : 'text-ink-tertiary'}`}>{note.slurTo ? 'Connected' : 'Not set'}</span>
-            </div>
-            <p className="mt-1 type-metadata text-ink-tertiary">Select the Slur tool, then click this note and the next note.</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, children }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="type-label font-medium text-ink-secondary">{label}</Label>
-      {children}
+      )}
     </div>
   );
 }

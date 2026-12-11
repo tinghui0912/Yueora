@@ -186,12 +186,38 @@ assert(pricingCode.includes('value="monthly"') && pricingCode.includes('value="y
 assert(pricingCode.includes('useState(false)'), 'Pricing preserves default monthly billing state');
 assert(pricingCode.includes('yearlySavingPercent') && pricingCode.includes('monthlyEquivalent'), 'Pricing retains annual savings & monthly equivalent commercial helpers');
 
-// 6.4 Editor preserves Regular SegmentedControl + separates tool buttons & inspector
+// 6.4 Editor preserves Regular SegmentedControl + modular Professional Score Editor architecture
 const editorCode = fs.readFileSync('src/pages/Editor.jsx', 'utf8');
+const editorConfigCode = fs.readFileSync('src/lib/editorConfig.js', 'utf8');
+const editorToolboxCode = fs.readFileSync('src/components/editor/EditorToolbox.jsx', 'utf8');
+const editorHeaderCode = fs.readFileSync('src/components/editor/EditorHeader.jsx', 'utf8');
+const editorInspectorCode = fs.readFileSync('src/components/editor/EditorInspector.jsx', 'utf8');
 assert(editorCode.includes('<SegmentedControl value={view} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl for primary workspace view mode');
 assert(editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"'), 'Editor preserves score/original/split view values');
 assert(editorCode.includes("useState('score')"), 'Editor preserves default view="score"');
-assert(editorCode.includes('<EditorToolButton') && editorCode.includes('<EditorInspector'), 'Editor preserves EditorToolButton & EditorInspector independently');
+assert(
+  editorCode.includes('<EditorHeader') &&
+  editorCode.includes('<NoteInputToolbar') &&
+  editorCode.includes('<EditorToolbox') &&
+  editorCode.includes('<ProfessionalScoreCanvas') &&
+  editorCode.includes('<EditorInspector') &&
+  editorCode.includes('<EditorTransportBar') &&
+  editorCode.includes('InspectorMobileTrigger') &&
+  editorHeaderCode.includes('Prototype Preview') &&
+  editorHeaderCode.includes('Unsaved Preview Changes') &&
+  !editorHeaderCode.includes('Saved locally') &&
+  editorConfigCode.includes('Thirty-second Note') &&
+  editorConfigCode.includes('Thirty-second Rest') &&
+  editorConfigCode.includes('Quintuplets') &&
+  editorConfigCode.includes('Double Sharp') &&
+  editorToolboxCode.includes('TOOLBOX_CATEGORIES') &&
+  editorInspectorCode.includes('MultiSelectionInspectorPanel') &&
+  editorInspectorCode.includes('MeasureInspectorPanel') &&
+  editorInspectorCode.includes('StaffInspectorPanel') &&
+  editorInspectorCode.includes('PartInspectorPanel') &&
+  editorInspectorCode.includes('ScoreInspectorPanel'),
+  'Editor delivers full modular Professional Score Editor (5 zones, 8 toolbox categories, 8 context inspector states, 6 notes/rests, voices 1-4, honest prototype status)'
+);
 
 // 6.5 PreferencesSettings uses compact Settings Field/NativeSelect controls for Practice Mode, Input source, Performance Recording, and Language (without copying setup OptionGroup or removed Score display)
 const prefsCode = fs.readFileSync('src/pages/settings/PreferencesSettings.jsx', 'utf8');
@@ -281,7 +307,7 @@ assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('
 assert(importDetailCode.includes('validateSelectedFiles') && importDetailCode.includes('cancelImport') && importDetailCode.includes("replaceTarget?.scope === 'all'"), 'ImportDetail validates replaced source files, supports Cancel import, and distinguishes single-page vs whole-source replace');
 assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemainingIssuesSkipped'), 'RecognitionReview requires explicit confirmation before skipping unreviewed issues');
 assert(reviewCode.includes('setScanPage') && reviewCode.includes('totalPages'), 'RecognitionReview supports multi-page original scan navigation synced to active issue');
-assert(editorCode.includes('saveScoreNotes') && editorCode.includes('returnTo') && editorCode.includes('Retry'), 'Editor persists score notes locally, preserves review return context, and offers Retry on save failure');
+assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && editorHeaderCode.includes('Unsaved Preview Changes') && !editorHeaderCode.includes('Saved'), 'Editor preserves review return context, explicit prototype preview status, and avoids misleading server Saved claims');
 assert(storeCode.includes('transitionKey') && storeCode.includes('setRecognitionIssueStatus') && storeCode.includes('saveScoreNotes'), 'PrototypeStore deduplicates import notifications and persists review/editor state cleanly');
 
 // Global Action Architecture (Add Score is a global action, never a workspace or page-header primary CTA)

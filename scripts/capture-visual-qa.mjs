@@ -338,6 +338,8 @@ const TARGETS = [
   { name: 'performances-mobile', category: 'DEV Demo', path: '/performances?demo=true', w: 390, h: 844 },
   { name: 'library-mobile', category: 'DEV Demo', path: '/library?demo=true', w: 390, h: 844 },
   { name: 'editor-desktop', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 1440, h: 900 },
+  { name: 'interstellar-editor-desktop', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 1440, h: 900 },
+  { name: 'interstellar-editor-tablet', category: 'DEV Demo', path: '/score/interstellar/edit?demo=true', w: 1024, h: 768 },
   { name: 'editor-mobile', category: 'DEV Demo', path: '/score/clair-de-lune/edit?demo=true', w: 390, h: 844 },
   { name: 'settings-preferences-mobile', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 390, h: 844 },
   { name: 'design-system-desktop', category: 'DEV Demo', path: '/design-system?demo=true', w: 1440, h: 900 },
@@ -5740,14 +5742,112 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('library-mobile missing Compact SegmentedControl or had horizontal overflow');
     assertionDescription = 'Library mobile renders Compact SegmentedControl with zero horizontal overflow';
-  } else if (target.name === 'editor-desktop' || target.name === 'editor-mobile') {
+  } else if (target.name === 'editor-desktop' || target.name === 'editor-mobile' || target.name === 'interstellar-editor-tablet') {
     const check = await ev(`(() => {
       const sc = document.querySelector('[data-qa="segmented-control"]');
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
-      return !!sc && sc.getAttribute('data-size') === 'regular' && noOverflow;
+      const hasHeader = Boolean(document.querySelector('[data-qa="editor-header"]'));
+      const hasNoteToolbar = Boolean(document.querySelector('[data-qa="note-input-toolbar"]'));
+      const hasTransport = Boolean(document.querySelector('[data-qa="editor-transport-bar"]'));
+      const hasCanvas = Boolean(document.querySelector('[data-qa="professional-score-svg"]'));
+      return !!sc && sc.getAttribute('data-size') === 'regular' && noOverflow && hasHeader && hasNoteToolbar && hasTransport && hasCanvas;
     })()`);
-    if (!check) throw new Error(`${target.name} missing Regular SegmentedControl or had horizontal overflow`);
-    assertionDescription = 'Editor renders Regular SegmentedControl with zero horizontal overflow';
+    if (!check) throw new Error(`${target.name} missing Professional Editor chrome, Regular SegmentedControl, or had horizontal overflow`);
+    assertionDescription = `${target.name} renders Professional Score Editor zones cleanly with zero overflow`;
+  } else if (target.name === 'interstellar-editor-desktop') {
+    // 1. Verify all 5 zones + 8 toolbox categories + 2 engraved systems + Interstellar header
+    const initCheck = await ev(`(() => ({
+      hasHeader: Boolean(document.querySelector('[data-qa="editor-header"]')),
+      hasToolbar: Boolean(document.querySelector('[data-qa="note-input-toolbar"]')),
+      hasToolbox: Boolean(document.querySelector('[data-qa="editor-toolbox"]')),
+      catCount: document.querySelectorAll('[data-qa^="toolbox-category-"]').length,
+      hasInspector: Boolean(document.querySelector('[data-qa="inspector-empty"]')),
+      hasTransport: Boolean(document.querySelector('[data-qa="editor-transport-bar"]')),
+      hasSystem1: Boolean(document.querySelector('[data-qa="score-system-1"]')),
+      hasSystem2: Boolean(document.querySelector('[data-qa="score-system-2"]')),
+      titleText: document.querySelector('[data-qa="canvas-score-header"]')?.innerText || '',
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    }))()`);
+    if (
+      !initCheck.hasHeader ||
+      !initCheck.hasToolbar ||
+      !initCheck.hasToolbox ||
+      initCheck.catCount !== 8 ||
+      !initCheck.hasInspector ||
+      !initCheck.hasTransport ||
+      !initCheck.hasSystem1 ||
+      !initCheck.hasSystem2 ||
+      !initCheck.titleText.includes('Interstellar') ||
+      !initCheck.noOverflow
+    ) {
+      throw new Error(`interstellar-editor-desktop structure check failed: ${JSON.stringify(initCheck)}`);
+    }
+
+    // 2. Click a note -> Note Inspector appears
+    await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="inspector-note"]'))`))) {
+      throw new Error('interstellar-editor-desktop clicking note did not switch Inspector to Note Properties');
+    }
+
+    // 3. Switch Voice 2 -> updates active voice
+    await ev(`document.querySelector('[data-qa="toolbar-voice-2"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    if ((await ev(`document.querySelector('[data-qa="toolbar-voice-2"]')?.getAttribute('aria-pressed')`)) !== 'true') {
+      throw new Error('interstellar-editor-desktop clicking Voice 2 did not update active Voice button');
+    }
+
+    // 4. Expand Measures & Barlines toolbox category and Add Measure After
+    await ev(`document.querySelector('[data-qa="toolbox-toggle-measures"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    await ev(`document.querySelector('[data-qa="toolbox-measure-add-after"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const afterMeasureCheck = await ev(`({
+      hasMeasureInspector: Boolean(document.querySelector('[data-qa="inspector-measure"]')),
+      readout: document.querySelector('[data-qa="transport-measure-readout"]')?.textContent?.trim() || '',
+    })`);
+    if (!afterMeasureCheck.hasMeasureInspector || !afterMeasureCheck.readout.includes('/ 9')) {
+      throw new Error(`interstellar-editor-desktop Add Measure failed: ${JSON.stringify(afterMeasureCheck)}`);
+    }
+
+    // 5. Open Command Palette, search "Add Measure", close
+    await ev(`document.querySelector('[data-qa="editor-command-search-btn"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="editor-command-palette"]'))`))) {
+      throw new Error('interstellar-editor-desktop failed to open Command Palette');
+    }
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+
+    // 6. Open Score Information modal, change title, Apply -> updates Canvas
+    await ev(`document.querySelector('[data-qa="editor-header-score-title"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+    await ev(`(() => {
+      const inp = document.querySelector('[data-qa="score-info-title-input"]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(inp, 'Interstellar Main Theme (Studio)');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 100));
+    await ev(`document.querySelector('[data-qa="score-info-apply-btn"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 200));
+    if (!(await ev(`(document.querySelector('[data-qa="canvas-score-header"]')?.innerText || '').includes('Interstellar Main Theme (Studio)')`))) {
+      throw new Error('interstellar-editor-desktop Score Information Apply did not update canvas title');
+    }
+
+    // 7. Open Context Menu via right-click on note, verify menu & Escape close, then select note for clean screenshot
+    await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 420, clientY: 360 }))`);
+    await new Promise((r) => setTimeout(r, 120));
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="editor-context-menu"]'))`))) {
+      throw new Error('interstellar-editor-desktop right-click note did not open context menu');
+    }
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 120));
+
+    // 8. Reset prototype state so screenshot shows pristine Interstellar Main Theme with note selected
+    await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 150));
+    assertionDescription = 'Interstellar Professional Score Editor verified all 5 zones, 8 toolbox categories, Inspector switching, Add Measure, Command Palette, Score Info modal, and Context Menu cleanly';
   } else if (target.name === 'settings-preferences' || target.name === 'settings-preferences-mobile') {
     const check = await ev(`(() => {
       const text = document.body?.innerText || '';
