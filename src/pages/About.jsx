@@ -4,11 +4,16 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
-import StatusIndicator from '@/components/patterns/StatusIndicator';
 import { Separator } from '@/components/ui/separator';
 import MarketingSection from '@/components/public/MarketingSection';
+import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
+import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
 import Reveal from '@/components/public/Reveal';
-import ScorePreview from '@/components/library/ScorePreview';
+import ScoreStack from '@/components/visuals/ScoreStack';
+import StaffRibbon from '@/components/visuals/StaffRibbon';
+import AudioWaveform from '@/components/visuals/AudioWaveform';
+import RhythmGrid from '@/components/visuals/RhythmGrid';
+import MarketingGraphic from '@/components/visuals/MarketingGraphic';
 import { Button } from '@/components/ui/button';
 import { Music2, Heart, Eye, TrendingUp, Shield, ArrowRight } from 'lucide-react';
 
@@ -20,46 +25,39 @@ export default function About() {
 
   return (
     <PublicShell>
-      <AppPage size="full" padding="none">
-        {/* 1. Asymmetric Editorial Hero — UGC 12-Column (5 Media / 7 Copy) */}
-        <section className="py-24 md:py-36">
-          <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-            {/* Left 5 Columns: Framed Real Domain Score Preview */}
-            <Reveal className="lg:col-span-5" y={36}>
-              <Surface tone="panel" elevation="overlay" className="relative aspect-[4/5] overflow-hidden p-6 sm:p-8 flex flex-col justify-between select-none">
-                {/* Score Header */}
-                <div className="pb-4">
-                  <div className="flex items-center justify-between type-eyebrow text-ink-tertiary">
-                    <span>Repertoire Archive</span>
-                    <span>Op. 75 No. 3</span>
-                  </div>
-                  <h3 className="mt-3 type-subsection text-ink-primary">
-                    Clair de Lune
-                  </h3>
-                  <p className="mt-0.5 type-metadata text-ink-secondary">Claude Debussy · Suite bergamasque</p>
-                </div>
-                <Separator />
+      <AppPage size="full" padding="none" data-qa="about-page">
+        {/* 1. Asymmetric Brand Hero — Layered ScoreStack + Editorial Manifesto */}
+        <MarketingSection tone="canvas" className="pt-28 pb-20 md:pt-36 md:pb-28">
+          <StaffRibbon
+            variant="subtle"
+            className="pointer-events-none absolute inset-x-0 top-20 h-16 md:h-20"
+          />
+          <MarketingGraphic
+            kind="arc"
+            tone="lilac"
+            position="about-top-right"
+          />
 
-                {/* Real Domain Score Preview */}
-                <Surface className="my-auto overflow-hidden">
-                  <ScorePreview id="about-score-clair" className="aspect-[16/11] w-full object-cover" />
-                </Surface>
-
-                {/* Score Footer Details */}
-                <Separator />
-                <div className="pt-4 flex items-center justify-between type-metadata text-ink-tertiary">
-                  <span className="flex items-center gap-1.5">
-                    <StatusIndicator dot tone="brand" className="w-2 h-2" /> Acoustic Listener Ready
-                  </span>
-                  <span>Personal Repertoire · Page 1</span>
-                </div>
-              </Surface>
+          <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            {/* Left 5 Columns: Layered Sheet Music Visual */}
+            <Reveal className="lg:col-span-5" y={28}>
+              <MarketingMediaFrame
+                variant="layered"
+                accent="lilac"
+                label="Personal Repertoire"
+              >
+                <ScoreStack
+                  seed="about-score-clair"
+                  title="Clair de Lune"
+                  subtitle="Claude Debussy · Suite bergamasque"
+                />
+              </MarketingMediaFrame>
             </Reveal>
 
             {/* Right 7 Columns: Editorial Manifesto */}
             <div className="lg:col-span-7">
               <Reveal>
-                <p className="type-eyebrow text-ink-tertiary mb-5">
+                <p className="type-eyebrow text-brand mb-4">
                   About · Why Yueora Exists
                 </p>
                 <h1 className="type-marketing-title text-balance text-ink-primary">
@@ -70,7 +68,7 @@ export default function About() {
                 </p>
               </Reveal>
 
-              <Reveal delay={0.1}>
+              <Reveal delay={0.08}>
                 <div className="mt-7 space-y-5 type-marketing-body text-ink-secondary max-w-xl">
                   <p>
                     You don’t have to play for an exam, a competition, or anyone else’s expectations.
@@ -86,55 +84,49 @@ export default function About() {
                 </div>
               </Reveal>
 
-              {/* Shift cards */}
-              <Reveal delay={0.15}>
+              <Reveal delay={0.14}>
                 <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <Surface padding="md">
-                    <p className="type-eyebrow text-ink-tertiary">Traditional Tools</p>
-                    <p className="mt-2 type-subsection text-ink-primary font-medium">
-                      &ldquo;Here is what you must practice.&rdquo;
-                    </p>
-                    <p className="mt-1.5 type-body-small text-ink-secondary">
-                      A curriculum, a syllabus, daily streak badges, and forced grading matrices.
-                    </p>
-                  </Surface>
-                  <Surface padding="md">
-                    <p className="type-eyebrow text-ink-primary">Yueora Sanctuary</p>
-                    <p className="mt-2 type-subsection text-ink-primary font-medium">
-                      &ldquo;What do you feel like playing?&rdquo;
-                    </p>
-                    <p className="mt-1.5 type-body-small text-ink-secondary">
-                      You bring the sheet music that already matters to you. Everything follows from your devotion.
-                    </p>
-                  </Surface>
+                  <MarketingFeatureCard
+                    tone="neutral"
+                    eyebrow="Traditional Tools"
+                    title="“Here is what you must practice.”"
+                    description="A curriculum, a syllabus, daily streak badges, and forced grading matrices."
+                  />
+                  <MarketingFeatureCard
+                    tone="brand-soft"
+                    eyebrow="Yueora Sanctuary"
+                    title="“What do you feel like playing?”"
+                    description="You bring the sheet music that already matters to you. Everything follows from your devotion."
+                  />
                 </div>
               </Reveal>
             </div>
           </div>
-        </section>
+        </MarketingSection>
 
         {/* 2. Etymology Section — The Sound & Meaning */}
-        <MarketingSection tone="panel" border="t" className="py-24 md:py-36">
+        <MarketingSection tone="panel" border="y" className="py-24 md:py-32">
           <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5">
               <Reveal>
-                <p className="type-eyebrow text-ink-tertiary mb-4">Etymology &amp; Philosophy</p>
+                <p className="type-eyebrow text-brand mb-4">Etymology &amp; Philosophy</p>
                 <h2 className="type-marketing-title text-ink-primary text-balance">
                   Why &ldquo;Yueora&rdquo;
                 </h2>
                 <div className="mt-6 flex items-baseline gap-4">
                   {/* ds-allow: decorative brand hanzi glyph artwork */}
-                  <span className="font-display text-6xl md:text-7xl text-ink-primary font-medium">乐</span>
+                  <span className="font-editorial text-6xl md:text-7xl text-ink-primary font-medium">乐</span>
                   {/* ds-allow: decorative brand hanzi glyph artwork */}
-                  <span className="text-xl text-ink-tertiary font-serif italic">+</span>
+                  <span className="text-xl text-brand font-serif italic">+</span>
                   {/* ds-allow: decorative brand hanzi glyph artwork */}
-                  <span className="font-display text-6xl md:text-7xl text-ink-primary font-medium">悦</span>
+                  <span className="font-editorial text-6xl md:text-7xl text-ink-primary font-medium">悦</span>
                 </div>
+                <AudioWaveform compact className="mt-6 max-w-[220px]" />
               </Reveal>
             </div>
 
             <div className="lg:col-span-7">
-              <Reveal delay={0.1}>
+              <Reveal delay={0.08}>
                 <div className="space-y-5 type-marketing-body text-ink-secondary max-w-2xl">
                   <p>
                     In Chinese, <span className="font-medium text-ink-primary">乐 (yuè)</span> means music,
@@ -156,92 +148,83 @@ export default function About() {
           </div>
         </MarketingSection>
 
-        {/* 3. Four Core Principles — UGC Interests Parity Grid */}
-        <section className="py-24 md:py-36">
+        {/* 3. Four Core Principles — Creative Accent Cards */}
+        <MarketingSection tone="canvas" className="py-24 md:py-32">
           <div className="max-w-7xl mx-auto px-6 md:px-10">
             <Reveal>
-              <div className="mb-14 max-w-2xl">
-                <p className="type-eyebrow text-ink-tertiary mb-4">Core Principles</p>
-                <h2 className="type-marketing-title text-ink-primary text-balance">
-                  How we make design decisions.
-                </h2>
+              <div className="mb-14 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
+                <div className="max-w-2xl">
+                  <p className="type-eyebrow text-brand mb-3">Core Principles</p>
+                  <h2 className="type-marketing-title text-ink-primary text-balance">
+                    How we make design decisions.
+                  </h2>
+                </div>
+                <RhythmGrid variant="corner" className="hidden md:block w-28 h-14 shrink-0" />
               </div>
             </Reveal>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-              <Reveal delay={0.05} y={28}>
-                <Surface padding="lg" className="h-full flex flex-col justify-between">
-                  <div>
-                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
-                      <Music2 className="w-5 h-5 text-ink-primary" />
-                    </Surface>
-                    <h3 className="type-subsection text-ink-primary font-medium">Choice over curriculum</h3>
-                    <p className="mt-2 type-body-small text-ink-secondary">
-                      You decide what to play. No mandated progression, no grading hurdles, no arbitrary prerequisites.
-                    </p>
-                  </div>
-                  <p className="mt-6 type-eyebrow text-ink-tertiary">Autonomy</p>
-                </Surface>
+              <Reveal delay={0.04} y={24}>
+                <MarketingFeatureCard
+                  tone="brand-soft"
+                  interactive
+                  icon={Music2}
+                  title="Choice over curriculum"
+                  description="You decide what to play. No mandated progression, no grading hurdles, no arbitrary prerequisites."
+                  footer="Autonomy"
+                  className="h-full"
+                />
               </Reveal>
 
-              <Reveal delay={0.1} y={28}>
-                <Surface padding="lg" className="h-full flex flex-col justify-between">
-                  <div>
-                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
-                      <Heart className="w-5 h-5 text-ink-primary" />
-                    </Surface>
-                    <h3 className="type-subsection text-ink-primary font-medium">Joy over obligation</h3>
-                    <p className="mt-2 type-body-small text-ink-secondary">
-                      Liking a piece is reason enough. You never have to justify playing a pop ballad or a favorite prelude.
-                    </p>
-                  </div>
-                  <p className="mt-6 type-eyebrow text-ink-tertiary">Affection</p>
-                </Surface>
+              <Reveal delay={0.08} y={24}>
+                <MarketingFeatureCard
+                  tone="coral"
+                  interactive
+                  icon={Heart}
+                  title="Joy over obligation"
+                  description="Liking a piece is reason enough. You never have to justify playing a pop ballad or a favorite prelude."
+                  footer="Affection"
+                  className="h-full"
+                />
               </Reveal>
 
-              <Reveal delay={0.15} y={28}>
-                <Surface padding="lg" className="h-full flex flex-col justify-between">
-                  <div>
-                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
-                      <Eye className="w-5 h-5 text-ink-primary" />
-                    </Surface>
-                    <h3 className="type-subsection text-ink-primary font-medium">Feedback without judgment</h3>
-                    <p className="mt-2 type-body-small text-ink-secondary">
-                      Acoustic cues help you listen and hear where you stopped, without humiliating red failure marks.
-                    </p>
-                  </div>
-                  <p className="mt-6 type-eyebrow text-ink-tertiary">Listening</p>
-                </Surface>
+              <Reveal delay={0.12} y={24}>
+                <MarketingFeatureCard
+                  tone="lilac"
+                  interactive
+                  icon={Eye}
+                  title="Feedback without judgment"
+                  description="Acoustic cues help you listen and hear where you stopped, without humiliating red failure marks."
+                  footer="Listening"
+                  className="h-full"
+                />
               </Reveal>
 
-              <Reveal delay={0.2} y={28}>
-                <Surface padding="lg" className="h-full flex flex-col justify-between">
-                  <div>
-                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
-                      <TrendingUp className="w-5 h-5 text-ink-primary" />
-                    </Surface>
-                    <h3 className="type-subsection text-ink-primary font-medium">Progress without pressure</h3>
-                    <p className="mt-2 type-body-small text-ink-secondary">
-                      Progress is worth seeing, not worrying about. If you leave for two months, Yueora warmly welcomes you back.
-                    </p>
-                  </div>
-                  <p className="mt-6 type-eyebrow text-ink-tertiary">Serenity</p>
-                </Surface>
+              <Reveal delay={0.16} y={24}>
+                <MarketingFeatureCard
+                  tone="mint"
+                  interactive
+                  icon={TrendingUp}
+                  title="Progress without pressure"
+                  description="Progress is worth seeing, not worrying about. If you leave for two months, Yueora warmly welcomes you back."
+                  footer="Serenity"
+                  className="h-full"
+                />
               </Reveal>
             </div>
           </div>
-        </section>
+        </MarketingSection>
 
-        {/* 4. Companion, Not Coach & Sanctuary Guarantees */}
-        <MarketingSection tone="panel" border="t" className="py-24 md:py-36">
+        {/* 4. Companion, Not Coach & Sanctuary Guarantees (Lilac Accent Band) */}
+        <MarketingSection tone="lilac" border="y" className="py-24 md:py-32">
           <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <div className="lg:col-span-6">
               <Reveal>
-                <p className="type-eyebrow text-ink-tertiary mb-4">Philosophy</p>
+                <p className="type-eyebrow text-ink-primary mb-4">Philosophy</p>
                 <h2 className="type-marketing-title text-ink-primary">
                   A companion, not a coach.
                 </h2>
-                <div className="mt-6 space-y-4 type-marketing-body text-ink-secondary">
+                <div className="mt-6 space-y-4 type-marketing-body text-ink-primary">
                   <p>
                     Yueora isn’t here to tell you whether you’ve practiced enough.
                   </p>
@@ -259,9 +242,9 @@ export default function About() {
 
             <div className="lg:col-span-6">
               <Reveal delay={0.1}>
-                <Surface padding="lg" className="p-8 sm:p-10">
+                <Surface tone="panel" elevation="raised" padding="lg" className="p-8 sm:p-10">
                   <div className="flex items-center gap-3 mb-6">
-                    <Shield className="w-6 h-6 text-ink-primary" />
+                    <Shield className="w-6 h-6 text-brand shrink-0" />
                     <h3 className="type-section-title text-ink-primary">
                       Your repertoire is private.
                     </h3>
@@ -288,64 +271,61 @@ export default function About() {
           </div>
         </MarketingSection>
 
-        {/* 5. Final Inverse Conversion Block — UGC Parity */}
-        <section className="py-24 md:py-36">
-          <div className="max-w-7xl mx-auto px-6 md:px-10">
-            <Reveal y={36}>
-              <Surface padding="none" className="relative p-10 md:p-16 lg:p-20 overflow-hidden">
-                {/* Ambient watermark */}
-                <div aria-hidden className="pointer-events-none absolute -bottom-10 -right-8 select-none">
-                  {/* ds-allow: ambient oversized background typography */}
-                  <span className="font-display italic text-[22vw] leading-none text-ink-primary/[0.04]">
-                    joy
+        {/* 5. Final Cobalt Conversion Block */}
+        <MarketingSection tone="brand" className="py-24 md:py-32">
+          <StaffRibbon
+            variant="cta"
+            inverse
+            className="pointer-events-none absolute inset-x-0 top-6 h-40"
+          />
+          <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-7">
+              <Reveal>
+                <p className="type-eyebrow text-brand-foreground/90 mb-4">
+                  Start Your Sanctuary
+                </p>
+                <h2 className="type-marketing-title text-brand-foreground">
+                  Play what you love.
+                  <br />
+                  <span className="font-editorial italic text-accent-lilac">
+                    Bring the music that matters.
                   </span>
-                </div>
+                </h2>
+                <p className="mt-6 max-w-xl type-marketing-body text-brand-foreground/90">
+                  Begin with whatever is sitting on your piano right now. Free to start, private forever.
+                </p>
+              </Reveal>
+            </div>
 
-                <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-                  <div className="lg:col-span-8">
-                    <p className="type-eyebrow text-ink-secondary mb-5">
-                      Start Your Sanctuary
-                    </p>
-                    <h2 className="type-marketing-title text-ink-primary">
-                      Play what you love.
-                      <br />
-                      <span className="italic font-normal text-ink-secondary">
-                        Bring the music that matters.
-                      </span>
-                    </h2>
-                    <p className="mt-6 max-w-xl type-marketing-body text-ink-secondary">
-                      Begin with whatever is sitting on your piano right now. Free to start, private forever.
-                    </p>
-                  </div>
-
-                  <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-4">
+            <div className="lg:col-span-5">
+              <Reveal delay={0.08}>
+                <Surface tone="panel" elevation="overlay" padding="lg" className="md:p-8 flex flex-col gap-3">
+                  <Button
+                    asChild
+                    intent="primary"
+                    size="xl"
+                    className="w-full"
+                  >
+                    <Link to={ctaDestination}>
+                      <span>Start playing free</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </Button>
+                  {!isAuthenticated && (
                     <Button
                       asChild
-                      intent="primary"
+                      intent="secondary"
                       size="xl"
                       className="w-full"
                     >
-                      <Link to={ctaDestination}>
-                        <span>Start playing free</span>
-                        <ArrowRight className="w-4 h-4" />
-                      </Link>
+                      <Link to="/login">Sign into your repertoire</Link>
                     </Button>
-                    {!isAuthenticated && (
-                      <Button
-                        asChild
-                        intent="secondary"
-                        size="xl"
-                        className="w-full"
-                      >
-                        <Link to="/login">Sign into your repertoire</Link>
-                      </Button>
-                    )}
-                  </div>
-                </div>
-              </Surface>
-            </Reveal>
+                  )}
+                </Surface>
+              </Reveal>
+            </div>
           </div>
-        </section>
+        </MarketingSection>
       </AppPage>
     </PublicShell>
   );

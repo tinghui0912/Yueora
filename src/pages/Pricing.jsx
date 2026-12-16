@@ -8,6 +8,8 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import MarketingSection, { MarketingFaqList } from '@/components/public/MarketingSection';
+import StaffRibbon from '@/components/visuals/StaffRibbon';
+import MarketingGraphic from '@/components/visuals/MarketingGraphic';
 import Reveal from '@/components/public/Reveal';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
@@ -160,10 +162,19 @@ export default function Pricing() {
     <PublicShell>
       <AppPage size="full" padding="none" data-qa="pricing-page">
         {/* 1. Pricing Hero & Interval Toggle */}
-        <section className="pt-24 md:pt-36 pb-12">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 text-center">
+        <MarketingSection tone="panel" border="b" className="pt-32 md:pt-40 pb-12">
+          <StaffRibbon
+            variant="subtle"
+            className="pointer-events-none absolute inset-x-0 top-20 h-16 md:h-20"
+          />
+          <MarketingGraphic
+            kind="arc"
+            tone="lilac"
+            position="pricing-top-right"
+          />
+          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-10 text-center">
             <Reveal>
-              <p className="type-eyebrow text-ink-tertiary mb-4">
+              <p className="type-eyebrow text-brand mb-3">
                 Durable &amp; Fair · Pricing
               </p>
               <h1 className="type-marketing-title text-balance text-ink-primary">
@@ -188,10 +199,10 @@ export default function Pricing() {
               </div>
             </Reveal>
           </div>
-        </section>
+        </MarketingSection>
 
         {/* 2. 3-Column Shared Plan Catalog Cards */}
-        <section className="pb-20 md:pb-24">
+        <MarketingSection tone="canvas" className="py-16 md:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             {catalog.map((item, idx) => {
               const cta = getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog });
@@ -207,6 +218,7 @@ export default function Pricing() {
                   <Surface
                     padding="lg"
                     border={item.planId === 'plus' ? 'brand' : 'subtle'}
+                    elevation={item.planId === 'plus' ? 'raised' : 'none'}
                     interactive
                     className="h-full sm:p-8 md:p-9 flex flex-col justify-between"
                     data-qa={`pricing-card-${item.planId}`}
@@ -296,13 +308,15 @@ export default function Pricing() {
               );
             })}
           </div>
+        </MarketingSection>
 
-          {/* 3. Detailed Feature Comparison */}
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-10 mt-24">
+        {/* 3. Detailed Feature Comparison */}
+        <MarketingSection tone="panel" border="y" className="py-16 md:py-24">
+          <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-10">
             <Reveal>
-              <div className="text-center mb-8">
-                <p className="type-eyebrow text-ink-tertiary mb-2">Feature Matrix</p>
-                <h2 className="type-section-title text-ink-primary font-medium">
+              <div className="text-center mb-10">
+                <p className="type-eyebrow text-brand mb-2">Feature Matrix</p>
+                <h2 className="type-section-title text-ink-primary">
                   Detailed side-by-side comparison
                 </h2>
               </div>
@@ -310,14 +324,14 @@ export default function Pricing() {
               <PlanComparisonTable features={features} plans={plans} />
             </Reveal>
           </div>
-        </section>
+        </MarketingSection>
 
         {/* 4. Pricing FAQ — Dedicated commercial, upgrade, cancellation, and invoice questions */}
-        <MarketingSection id="pricing-faq" tone="panel" border="t" className="py-20 md:py-28">
+        <MarketingSection id="pricing-faq" tone="canvas" className="py-20 md:py-24">
           <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10" data-qa="pricing-faq-section">
             <Reveal>
               <div className="text-center">
-                <p className="type-eyebrow text-ink-tertiary mb-4">Billing &amp; Plan Questions</p>
+                <p className="type-eyebrow text-brand mb-3">Billing &amp; Plan Questions</p>
                 <h2 className="type-marketing-title text-ink-primary">
                   Pricing FAQ
                 </h2>

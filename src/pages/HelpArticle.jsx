@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ChevronRight, Info, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Info, ThumbsUp, ThumbsDown } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
@@ -24,16 +24,120 @@ function renderStepContent(item) {
   );
 }
 
+/**
+ * Extensible renderer for optional structured article media & technical blocks:
+ * image, video, gif, callout, code, troubleshooting.
+ * Never renders empty placeholders or fabricated media.
+ */
+function renderOptionalBlock(block, key) {
+  if (!block || typeof block !== 'object') return null;
+
+  if ((block.type === 'image' || block.type === 'gif') && block.src) {
+    return (
+      <Surface key={key} tone="panel" padding="sm" className="overflow-hidden">
+        <figure className="space-y-2">
+          <img
+            src={block.src}
+            alt={block.alt || block.caption || 'Help documentation illustration'}
+            loading="lazy"
+            className="w-full h-auto"
+          />
+          {block.caption && (
+            <figcaption className="px-1 type-metadata text-ink-tertiary">{block.caption}</figcaption>
+          )}
+        </figure>
+      </Surface>
+    );
+  }
+
+  if (block.type === 'video' && block.src) {
+    return (
+      <Surface key={key} tone="panel" padding="sm" className="overflow-hidden">
+        <figure className="space-y-2">
+          <video
+            controls
+            playsInline
+            poster={block.poster || undefined}
+            className="w-full h-auto"
+          >
+            <source src={block.src} />
+          </video>
+          {block.caption && (
+            <figcaption className="px-1 type-metadata text-ink-tertiary">{block.caption}</figcaption>
+          )}
+        </figure>
+      </Surface>
+    );
+  }
+
+  if (block.type === 'callout' && (block.body || block.title)) {
+    return (
+      <Notice key={key} tone={block.tone === 'neutral' ? 'neutral' : 'muted'} padding="md">
+        <div className="flex items-start gap-2.5">
+          <Info aria-hidden="true" className="icon-sm mt-0.5 shrink-0 text-brand" />
+          <div className="min-w-0 space-y-1">
+            {block.title && <p className="type-subsection text-ink-primary">{block.title}</p>}
+            {block.body && <p className="type-body-small text-ink-secondary">{block.body}</p>}
+          </div>
+        </div>
+      </Notice>
+    );
+  }
+
+  if (block.type === 'code' && block.code) {
+    return (
+      <Surface key={key} tone="canvas" padding="md" className="overflow-x-auto">
+        {block.language && (
+          <p className="mb-2 type-caption text-ink-tertiary">{block.language}</p>
+        )}
+        <pre className="font-mono type-body-small text-ink-primary">
+          <code>{block.code}</code>
+        </pre>
+      </Surface>
+    );
+  }
+
+  if (block.type === 'troubleshooting' && (block.title || block.resolution)) {
+    return (
+      <Notice key={key} tone="muted" padding="md">
+        <div className="flex items-start gap-2.5">
+          <AlertTriangle aria-hidden="true" className="icon-sm mt-0.5 shrink-0 text-brand" />
+          <div className="min-w-0 space-y-2">
+            {block.title && <p className="type-subsection text-ink-primary">{block.title}</p>}
+            {Array.isArray(block.symptoms) && block.symptoms.length > 0 && (
+              <ul className="list-disc pl-5 space-y-1 type-body-small text-ink-secondary">
+                {block.symptoms.map((sym, idx) => (
+                  <li key={idx}>{sym}</li>
+                ))}
+              </ul>
+            )}
+            {block.resolution && (
+              <p className="type-body-small text-ink-primary">{block.resolution}</p>
+            )}
+          </div>
+        </div>
+      </Notice>
+    );
+  }
+
+  return null;
+}
+
 function renderSectionBody(section, totalSections) {
   const sectionId = `section-${section.id}`;
-  const isSingleOverview = totalSections === 1 && Array.isArray(section.paragraphs) && !section.bullets && !section.steps;
+  const isSingleOverview =
+    totalSections === 1 &&
+    Array.isArray(section.paragraphs) &&
+    !section.bullets &&
+    !section.steps &&
+    !Array.isArray(section.blocks);
 
   if (section.id === 'before-you-start' || section.id === 'good-to-know') {
     return (
       <div id={sectionId} key={section.id} className="scroll-mt-24">
         <Notice tone="muted" padding="md">
           <div className="flex items-center gap-2">
-            <Info aria-hidden="true" className="icon-sm shrink-0 text-ink-tertiary" />
+            <Info aria-hidden="true" className="icon-sm shrink-0 text-brand" />
             <h2 className="type-subsection text-ink-primary">{section.heading}</h2>
           </div>
           {Array.isArray(section.paragraphs) && section.paragraphs.length > 0 && (
@@ -56,7 +160,7 @@ function renderSectionBody(section, totalSections) {
   }
 
   return (
-    <section id={sectionId} key={section.id} className="scroll-mt-24 space-y-3">
+    <section id={sectionId} key={section.id} className="scroll-mt-24 space-y-3.5">
       {!isSingleOverview && (
         <h2 className="type-section-title text-ink-primary">{section.heading}</h2>
       )}
@@ -106,6 +210,12 @@ function renderSectionBody(section, totalSections) {
           </ol>
         </Surface>
       )}
+
+      {Array.isArray(section.blocks) && section.blocks.length > 0 && (
+        <div className="space-y-3" data-qa="help-article-blocks">
+          {section.blocks.map((block, i) => renderOptionalBlock(block, `${section.id}-block-${i}`))}
+        </div>
+      )}
     </section>
   );
 }
@@ -142,7 +252,8 @@ export default function HelpArticle() {
     (s) =>
       (Array.isArray(s.paragraphs) && s.paragraphs.length > 0) ||
       (Array.isArray(s.bullets) && s.bullets.length > 0) ||
-      (Array.isArray(s.steps) && s.steps.length > 0)
+      (Array.isArray(s.steps) && s.steps.length > 0) ||
+      (Array.isArray(s.blocks) && s.blocks.length > 0)
   );
 
   const tocSections = sections.map((s) => ({
@@ -264,6 +375,12 @@ export default function HelpArticle() {
                 Help Center
               </Link>
               <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
+              {article.category && (
+                <>
+                  <span className="text-ink-secondary">{article.category}</span>
+                  <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
+                </>
+              )}
               <span className="min-w-0 break-words text-ink-primary">{article.title}</span>
             </nav>
 
@@ -281,7 +398,7 @@ export default function HelpArticle() {
           </div>
         </MarketingSection>
 
-        <MarketingSection className="py-10 md:py-14">
+        <MarketingSection tone="canvas" className="py-10 md:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
             {showToc ? (
               <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12 items-start">

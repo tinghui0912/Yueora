@@ -52,6 +52,9 @@ const REQUIRED_ICON_UTILITIES = [
 
 const REQUIRED_SURFACE_AND_BRAND_TOKENS = [
   '--brand-soft',
+  '--accent-coral',
+  '--accent-lilac',
+  '--accent-mint',
   '--surface-subrail',
   '--surface-subrail-border',
 ];
@@ -163,6 +166,9 @@ export const WCAG_AA_PASSING_PAIRS = [
   { name: 'brand text on panel', fg: '--brand', bg: '--surface-panel', min: 4.5 },
   { name: 'brand text on canvas', fg: '--brand', bg: '--surface-canvas', min: 4.5 },
   { name: 'brand-soft-foreground on brand-soft', fg: '--brand-soft-foreground', bg: '--brand-soft', min: 4.5 },
+  { name: 'ink-primary on accent-coral', fg: '--ink-primary', bg: '--accent-coral', min: 4.5 },
+  { name: 'ink-primary on accent-lilac', fg: '--ink-primary', bg: '--accent-lilac', min: 4.5 },
+  { name: 'ink-primary on accent-mint', fg: '--ink-primary', bg: '--accent-mint', min: 4.5 },
   { name: 'danger-foreground on danger', fg: '--danger-foreground', bg: '--danger', min: 4.5 },
   { name: 'danger text on panel', fg: '--danger', bg: '--surface-panel', min: 4.5 },
   { name: 'success text on panel', fg: '--success', bg: '--surface-panel', min: 4.5 },
@@ -1064,7 +1070,7 @@ function verifyLegacyColorRetirement(issues = []) {
     } catch (_) {}
   }
 
-  const legacyRegex = /\b(bg-(?:muted|accent|primary|secondary|card|background)|text-(?:muted-foreground|primary|secondary-foreground|card-foreground|foreground)|border-(?:border|input))\b/g;
+  const legacyRegex = /\b(bg-(?:muted|accent(?!-(?:coral|lilac|mint))|primary|secondary|card|background)|text-(?:muted-foreground|primary|secondary-foreground|card-foreground|foreground)|border-(?:border|input))\b/g;
 
   function scanDir(dir) {
     if (!fs.existsSync(dir)) return;
@@ -1319,6 +1325,7 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
       'bg-brand',
     ];
 
+    const APPROVED_MARKETING_TONES = new Set(['canvas', 'panel', 'brand', 'coral', 'lilac', 'mint']);
     sectionTags.forEach((tag) => {
       BANNED_SECTION_SURFACES.forEach((banned) => {
         const regex = new RegExp(`\\b${banned}(?:\\/\\d+)?\\b`);
@@ -1327,17 +1334,17 @@ function verifyNavigationAndSurfaceContracts(issues = []) {
             file: 'src/pages/Landing.jsx',
             line: 1,
             matched: tag,
-            message: `Landing top-level section contains banned surface '${banned}'. Large surfaces must strictly alternate between bg-surface-canvas and bg-surface-panel.`,
+            message: `Landing top-level section contains raw/retired surface '${banned}'. Top-level marketing sections must use MarketingSection tone props instead of raw section utility fills.`,
           });
         }
       });
       const toneMatch = tag.match(/\btone\s*=\s*["']([^"']+)["']/);
-      if (toneMatch && toneMatch[1] !== 'canvas' && toneMatch[1] !== 'panel') {
+      if (toneMatch && !APPROVED_MARKETING_TONES.has(toneMatch[1])) {
         issues.push({
           file: 'src/pages/Landing.jsx',
           line: 1,
           matched: tag,
-          message: `Landing MarketingSection uses non-canonical tone '${toneMatch[1]}'. Must alternate strictly between canvas and panel.`,
+          message: `Landing MarketingSection uses non-canonical tone '${toneMatch[1]}'. Must be one of: canvas, panel, brand, coral, lilac, mint.`,
         });
       }
     });

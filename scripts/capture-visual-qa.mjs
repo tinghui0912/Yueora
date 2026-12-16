@@ -953,13 +953,13 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  XL Button Height: ${componentStyles.xlBtn?.height}`);
   console.log(`  Standard Input: height=${componentStyles.input.height}, radius=${componentStyles.input.borderRadius}`);
 
-  // Assert primary button background is Yueora calibrated bronze primary (rgb(139, 91, 19) = #8B5B13)
-  if (!componentStyles.primaryBtn.backgroundColor.includes('139, 91, 19')) {
-    throw new Error(`Primary button background mismatch: ${componentStyles.primaryBtn.backgroundColor} (expected rgb(139, 91, 19) / #8B5B13)`);
+  // Assert primary button background is Yueora Creative Cobalt primary (rgb(69, 85, 232) = #4656E8)
+  if (!componentStyles.primaryBtn.backgroundColor.includes('69, 85, 232')) {
+    throw new Error(`Primary button background mismatch: ${componentStyles.primaryBtn.backgroundColor} (expected rgb(69, 85, 232) / #4656E8)`);
   }
-  // Assert primary button foreground is warm white matching --numis-primary-foreground (rgb(251, 250, 249))
-  if (!componentStyles.primaryBtn.color.includes('251, 250, 249')) {
-    throw new Error(`Primary button foreground mismatch: ${componentStyles.primaryBtn.color} (expected rgb(251, 250, 249))`);
+  // Assert primary button foreground is pure white (rgb(255, 255, 255))
+  if (!componentStyles.primaryBtn.color.includes('255, 255, 255')) {
+    throw new Error(`Primary button foreground mismatch: ${componentStyles.primaryBtn.color} (expected rgb(255, 255, 255))`);
   }
   // Assert button height is 36px (h-control-md)
   if (Math.round(parseFloat(componentStyles.primaryBtn.height)) !== 36) {
@@ -1103,20 +1103,19 @@ async function verifyComputedStyles(client, baseUrl) {
       };
     })()`);
     if (secHover) {
-      if (secHover.borderColor.includes('139, 91, 19')) {
-        throw new Error(`Secondary button hover must NOT turn gold, got borderColor: ${secHover.borderColor}`);
+      if (secHover.borderColor.includes('69, 85, 232')) {
+        throw new Error(`Secondary button hover must NOT change border to cobalt, got borderColor: ${secHover.borderColor}`);
       }
       if (secHover.transform !== 'none') {
         throw new Error(`Secondary button hover transform must be none (no active scale), got: ${secHover.transform}`);
       }
-      const isWarmHover = secHover.backgroundColor.includes('242, 232')
-        || secHover.backgroundColor.includes('241, 232')
-        || secHover.backgroundColor.includes('247, 241')
-        || secHover.backgroundColor.includes('248, 241');
-      if (!isWarmHover) {
-        throw new Error(`Secondary button hover background must be warm soft gold (bg-brand-soft), got: ${secHover.backgroundColor}`);
+      const isSoftCobaltHover = secHover.backgroundColor.includes('240, 241, 255')
+        || secHover.backgroundColor.includes('239, 241, 255')
+        || secHover.backgroundColor.includes('238, 240, 255');
+      if (!isSoftCobaltHover) {
+        throw new Error(`Secondary button hover background must be brand-soft (${secHover.backgroundColor})`);
       }
-      console.log(`  ✓ Secondary Button Hover: resting transparent, warm soft gold hover (${secHover.backgroundColor}), stable border (${secHover.borderColor}), transform=${secHover.transform}`);
+      console.log(`  ✓ Secondary Button Hover: resting transparent, brand-soft hover (${secHover.backgroundColor}), stable border (${secHover.borderColor}), transform=${secHover.transform}`);
     }
   }
 
@@ -1212,10 +1211,10 @@ async function verifyComputedStyles(client, baseUrl) {
   if (wordmarkStyles.fontWeight < 700) {
     throw new Error(`Brand wordmark fontWeight is ${wordmarkStyles.fontWeight} (expected >= 700 bold)`);
   }
-  if (!wordmarkStyles.fontFamily.includes('playfair')) {
-    throw new Error(`Brand wordmark fontFamily must include Playfair, got: ${wordmarkStyles.fontFamily}`);
+  if (!wordmarkStyles.fontFamily.includes('manrope')) {
+    throw new Error(`Brand wordmark fontFamily must include Manrope, got: ${wordmarkStyles.fontFamily}`);
   }
-  console.log(`  ✓ Brand Wordmark: 24px Playfair 700 bold verified.`);
+  console.log(`  ✓ Brand Wordmark: 24px Manrope 700 bold verified.`);
 
   // Workspace Title on /library?demo=true
   const workspaceTitleStyles = await ev(`(() => {
@@ -1235,10 +1234,10 @@ async function verifyComputedStyles(client, baseUrl) {
   if (workspaceTitleStyles.fontWeight < 700) {
     throw new Error(`Workspace title fontWeight is ${workspaceTitleStyles.fontWeight} (expected >= 700)`);
   }
-  if (!workspaceTitleStyles.fontFamily.includes('playfair')) {
-    throw new Error(`Workspace title fontFamily must include Playfair, got: ${workspaceTitleStyles.fontFamily}`);
+  if (!workspaceTitleStyles.fontFamily.includes('manrope')) {
+    throw new Error(`Workspace title fontFamily must include Manrope, got: ${workspaceTitleStyles.fontFamily}`);
   }
-  console.log(`  ✓ Workspace Title: 30px Playfair 700 bold verified on /library.`);
+  console.log(`  ✓ Workspace Title: 30px Manrope 700 bold verified on /library.`);
 
   const sidebarStyles = await ev(`(() => {
     const descriptor = document.querySelector('[data-qa="sidebar-descriptor"]') || document.querySelector('.type-detail');
@@ -1285,16 +1284,16 @@ async function verifyComputedStyles(client, baseUrl) {
   console.log(`  ✓ Sidebar Descriptor: 12px Inter normal-case verified.`);
 
   if (!sidebarStyles.activeNav) throw new Error('Active sidebar nav item not found on /library');
-  if (!sidebarStyles.activeNav.color.includes('139, 91, 19')) {
-    throw new Error(`Active sidebar nav color mismatch: ${sidebarStyles.activeNav.color} (expected bronze rgb(139, 91, 19))`);
+  if (!sidebarStyles.activeNav.color.includes('69, 85, 232')) {
+    throw new Error(`Active sidebar nav color mismatch: ${sidebarStyles.activeNav.color} (expected cobalt rgb(69, 85, 232))`);
   }
-  if (sidebarStyles.activeNav.iconColor && !sidebarStyles.activeNav.iconColor.includes('139, 91, 19')) {
-    throw new Error(`Active sidebar nav icon color mismatch: ${sidebarStyles.activeNav.iconColor} (expected bronze rgb(139, 91, 19))`);
+  if (sidebarStyles.activeNav.iconColor && !sidebarStyles.activeNav.iconColor.includes('69, 85, 232')) {
+    throw new Error(`Active sidebar nav icon color mismatch: ${sidebarStyles.activeNav.iconColor} (expected cobalt rgb(69, 85, 232))`);
   }
-  const isNavActive = sidebarStyles.activeNav.backgroundColor.includes('139, 91, 19, 0.1')
-    || sidebarStyles.activeNav.backgroundColor.includes('rgba(139, 91, 19, 0.1)');
+  const isNavActive = sidebarStyles.activeNav.backgroundColor.includes('69, 85, 232, 0.1')
+    || sidebarStyles.activeNav.backgroundColor.includes('rgba(69, 85, 232, 0.1)');
   if (!isNavActive) {
-    throw new Error(`Active sidebar nav background mismatch: ${sidebarStyles.activeNav.backgroundColor} (expected primary/10 rgba(139, 91, 19, 0.1))`);
+    throw new Error(`Active sidebar nav background mismatch: ${sidebarStyles.activeNav.backgroundColor} (expected primary/10 rgba(69, 85, 232, 0.1))`);
   }
   if (sidebarStyles.activeNav.boxShadow !== 'none') {
     throw new Error(`Active navigation must be planar (no shadow), got: ${sidebarStyles.activeNav.boxShadow}`);
@@ -1340,14 +1339,14 @@ async function verifyComputedStyles(client, baseUrl) {
     const infoBadge = badgeStyles.find(b => b.tone === 'informational');
     const attBadge = badgeStyles.find(b => b.tone === 'attention');
     if (infoBadge) {
-      const isInfoSecondary = infoBadge.backgroundColor.includes('239, 238, 235') || infoBadge.backgroundColor.includes('239, 238') || infoBadge.backgroundColor.includes('240, 238');
+      const isInfoSecondary = infoBadge.backgroundColor.includes('239, 241, 245') || infoBadge.backgroundColor.includes('238, 240') || infoBadge.backgroundColor.includes('239, 241');
       if (!isInfoSecondary) {
-        throw new Error(`Informational CountBadge background mismatch: ${infoBadge.backgroundColor} (expected bg-secondary / rgb(239, 238, 235))`);
+        throw new Error(`Informational CountBadge background mismatch: ${infoBadge.backgroundColor} (expected bg-secondary)`);
       }
     }
     if (attBadge) {
-      if (!attBadge.backgroundColor.includes('139, 91, 19')) {
-        throw new Error(`Attention CountBadge background mismatch: ${attBadge.backgroundColor} (expected bg-brand rgb(139, 91, 19))`);
+      if (!attBadge.backgroundColor.includes('69, 85, 232')) {
+        throw new Error(`Attention CountBadge background mismatch: ${attBadge.backgroundColor} (expected bg-brand rgb(69, 85, 232))`);
       }
     }
     console.log(`  ✓ CountBadge: 20px height, 11px font, informational (bg-secondary) vs attention (bg-brand) verified.`);
@@ -1382,8 +1381,8 @@ async function verifyComputedStyles(client, baseUrl) {
       };
     })()`);
     if (inactiveHover) {
-      if (inactiveHover.backgroundColor.includes('139, 91, 19') || inactiveHover.backgroundColor.includes('242, 232, 217') || inactiveHover.backgroundColor.includes('247, 241, 232')) {
-        throw new Error(`Inactive sidebar hover must NOT have gold background, got ${inactiveHover.backgroundColor}`);
+      if (inactiveHover.backgroundColor.includes('69, 85, 232') || inactiveHover.backgroundColor.includes('240, 241, 255')) {
+        throw new Error(`Inactive sidebar hover must NOT have brand fill/wash background, got ${inactiveHover.backgroundColor}`);
       }
       if (inactiveHover.iconTransform !== 'none') {
         throw new Error(`Inactive sidebar hover icon must not scale, got transform: ${inactiveHover.iconTransform}`);
@@ -1429,11 +1428,11 @@ async function verifyComputedStyles(client, baseUrl) {
   })()`);
 
   if (scoreCardTypography && scoreCardTypography.title) {
-    if (Math.round(parseFloat(scoreCardTypography.title.fontSize)) !== 18) {
-      throw new Error(`ScoreCard title fontSize is ${scoreCardTypography.title.fontSize} (expected 18px / type-card-title)`);
+    if (Math.round(parseFloat(scoreCardTypography.title.fontSize)) !== 20) {
+      throw new Error(`ScoreCard title fontSize is ${scoreCardTypography.title.fontSize} (expected 20px / type-panel-title)`);
     }
-    if (!scoreCardTypography.title.fontFamily.toLowerCase().includes('playfair')) {
-      throw new Error(`ScoreCard title fontFamily must be Playfair, got ${scoreCardTypography.title.fontFamily}`);
+    if (!scoreCardTypography.title.fontFamily.toLowerCase().includes('manrope')) {
+      throw new Error(`ScoreCard title fontFamily must be Manrope, got ${scoreCardTypography.title.fontFamily}`);
     }
     if (scoreCardTypography.bottomLabel) {
       if (Math.round(parseFloat(scoreCardTypography.bottomLabel.fontSize)) !== 12) {
@@ -1520,8 +1519,8 @@ async function verifyComputedStyles(client, baseUrl) {
   if (metricSize !== 30 && metricSize !== 32) {
     throw new Error(`StatCard metric fontSize is ${practiceStyles.metric.fontSize} (expected 30px or 32px / type-metric)`);
   }
-  if (!practiceStyles.metric.fontFamily.toLowerCase().includes('playfair')) {
-    throw new Error(`StatCard metric fontFamily must be Playfair, got ${practiceStyles.metric.fontFamily}`);
+  if (!practiceStyles.metric.fontFamily.toLowerCase().includes('manrope')) {
+    throw new Error(`StatCard metric fontFamily must be Manrope, got ${practiceStyles.metric.fontFamily}`);
   }
   if (practiceStyles.iconContainer) {
     if (Math.round(practiceStyles.iconContainer.borderRadius) !== 12) {
@@ -1529,14 +1528,14 @@ async function verifyComputedStyles(client, baseUrl) {
     }
   }
   if (practiceStyles.heading) {
-    if (Math.round(parseFloat(practiceStyles.heading.fontSize)) !== 18) {
-      throw new Error(`Panel heading fontSize is ${practiceStyles.heading.fontSize} (expected 18px / type-panel-title, not 24px)`);
+    if (Math.round(parseFloat(practiceStyles.heading.fontSize)) !== 20) {
+      throw new Error(`Panel heading fontSize is ${practiceStyles.heading.fontSize} (expected 20px / type-panel-title)`);
     }
-    if (!practiceStyles.heading.fontFamily.toLowerCase().includes('playfair')) {
-      throw new Error(`Panel heading fontFamily must be Playfair, got ${practiceStyles.heading.fontFamily}`);
+    if (!practiceStyles.heading.fontFamily.toLowerCase().includes('manrope')) {
+      throw new Error(`Panel heading fontFamily must be Manrope, got ${practiceStyles.heading.fontFamily}`);
     }
   }
-  console.log(`  ✓ Practice Dashboard: 14px uppercase label, 30-32px Playfair metric, 12px icon radius, 18px Playfair panel title verified.`);
+  console.log(`  ✓ Practice Dashboard: 14px uppercase label, 30-32px Manrope metric, 12px icon radius, 20px Manrope panel title verified.`);
 
   // Verify interactive card lift on hover
   const cardCoords = await ev(`(() => {
@@ -1590,10 +1589,10 @@ async function verifyComputedStyles(client, baseUrl) {
     if (Math.round(libFilterTab.borderRadius) !== 10 || Math.round(notifFilterTab.borderRadius) !== 10) {
       throw new Error(`FilterTab radius mismatch: Library=${libFilterTab.borderRadius}px, Notifications=${notifFilterTab.borderRadius}px (expected 10px / rounded-control)`);
     }
-    const libSoft = libFilterTab.backgroundColor.includes('242, 232') || libFilterTab.backgroundColor.includes('241, 232');
-    const notifSoft = notifFilterTab.backgroundColor.includes('242, 232') || notifFilterTab.backgroundColor.includes('241, 232');
+    const libSoft = libFilterTab.backgroundColor.includes('240, 241') || libFilterTab.backgroundColor.includes('240,241');
+    const notifSoft = notifFilterTab.backgroundColor.includes('240, 241') || notifFilterTab.backgroundColor.includes('240,241');
     if (!libSoft || !notifSoft) {
-      throw new Error(`Active FilterTab must use bg-brand-soft: Library=${libFilterTab.backgroundColor}, Notifications=${notifFilterTab.backgroundColor}`);
+      throw new Error(`Active FilterTab must use bg-brand-soft (rgb(240, 241, 255)): Library=${libFilterTab.backgroundColor}, Notifications=${notifFilterTab.backgroundColor}`);
     }
     console.log(`  ✓ FilterTabs Consistency: 10px radius, bg-brand-soft active state verified across Library and Notifications.`);
   }
@@ -1741,7 +1740,7 @@ async function verifyComputedStyles(client, baseUrl) {
       cb.focus();
       const cs = window.getComputedStyle(cb);
       const bs = cs.boxShadow || '';
-      const match = bs.match(/rgb\\(139,\\s*91,\\s*19\\)[^,]*/);
+      const match = bs.match(/rgb\\(69,\\s*85,\\s*232\\)[^,]*/);
       const lengths = match ? match[0].match(/-?\\d+(?:\\.\\d+)?px/g) : null;
       return {
         boxShadow: bs,
@@ -1782,7 +1781,7 @@ async function verifyComputedStyles(client, baseUrl) {
       radio.focus();
       const cs = window.getComputedStyle(radio);
       const bs = cs.boxShadow || '';
-      const match = bs.match(/rgb\\(139,\\s*91,\\s*19\\)[^,]*/);
+      const match = bs.match(/rgb\\(69,\\s*85,\\s*232\\)[^,]*/);
       const lengths = match ? match[0].match(/-?\\d+(?:\\.\\d+)?px/g) : null;
       return {
         boxShadow: bs,
@@ -1810,13 +1809,13 @@ async function verifyComputedStyles(client, baseUrl) {
   if (formPrimitives.switchControl.thumbWidth !== 16 || formPrimitives.switchControl.thumbHeight !== 16) {
     throw new Error(`Switch thumb size is ${formPrimitives.switchControl.thumbWidth}x${formPrimitives.switchControl.thumbHeight} (expected 16x16)`);
   }
-  const isUncheckedTrack = formPrimitives.switchControl.uncheckedBg.includes('137, 127, 112') || formPrimitives.switchControl.uncheckedBg.includes('137,127,112');
+  const isUncheckedTrack = formPrimitives.switchControl.uncheckedBg.includes('109, 118, 141') || formPrimitives.switchControl.uncheckedBg.includes('109,118,141');
   if (!isUncheckedTrack) {
-    throw new Error(`Switch unchecked background is ${formPrimitives.switchControl.uncheckedBg} (expected rgb(137, 127, 112) / bg-control-track)`);
+    throw new Error(`Switch unchecked background is ${formPrimitives.switchControl.uncheckedBg} (expected rgb(109, 118, 141) / bg-control-track)`);
   }
-  const isCheckedBrand = formPrimitives.switchControl.checkedBg.includes('139, 91, 19') || formPrimitives.switchControl.checkedBg.includes('139,91,19');
+  const isCheckedBrand = formPrimitives.switchControl.checkedBg.includes('69, 85, 232') || formPrimitives.switchControl.checkedBg.includes('69,85,232');
   if (!isCheckedBrand) {
-    throw new Error(`Switch checked background is ${formPrimitives.switchControl.checkedBg} (expected brand rgb(139, 91, 19))`);
+    throw new Error(`Switch checked background is ${formPrimitives.switchControl.checkedBg} (expected brand rgb(69, 85, 232))`);
   }
   if (!formPrimitives.switchControl.boxShadow || formPrimitives.switchControl.boxShadow === 'none') {
     throw new Error(`Switch track must have shadow-sm`);
@@ -1825,8 +1824,8 @@ async function verifyComputedStyles(client, baseUrl) {
     throw new Error(`Switch thumb must have shadow-lg`);
   }
   const isThumbWarmCanvas = formPrimitives.switchControl.thumbBg && (
-    formPrimitives.switchControl.thumbBg.includes('249, 248, 246') ||
-    formPrimitives.switchControl.thumbBg.includes('247, 245, 240')
+    formPrimitives.switchControl.thumbBg.includes('246, 246, 243') ||
+    formPrimitives.switchControl.thumbBg.includes('247, 247, 244')
   );
   if (!isThumbWarmCanvas) {
     throw new Error(`Switch thumb background is ${formPrimitives.switchControl.thumbBg} (expected warm canvas background, e.g. rgb(249, 248, 246) / bg-surface-canvas, not white)`);
@@ -1852,11 +1851,11 @@ async function verifyComputedStyles(client, baseUrl) {
   if (formPrimitives.badge.borderRadius !== 10) {
     throw new Error(`Badge radius is ${formPrimitives.badge.borderRadius}px (expected 10px / rounded-md)`);
   }
-  if (!formPrimitives.badge.backgroundColor.includes('139, 91, 19')) {
-    throw new Error(`Default Badge background is ${formPrimitives.badge.backgroundColor} (expected calibrated brand bronze)`);
+  if (!formPrimitives.badge.backgroundColor.includes('69, 85, 232')) {
+    throw new Error(`Default Badge background is ${formPrimitives.badge.backgroundColor} (expected Creative Cobalt)`);
   }
-  if (!formPrimitives.badge.color.includes('251, 250, 249') && !formPrimitives.badge.color.includes('253, 253, 252')) {
-    throw new Error(`Default Badge foreground is ${formPrimitives.badge.color} (expected warm white matching Numis primary-foreground)`);
+  if (!formPrimitives.badge.color.includes('255, 255, 255')) {
+    throw new Error(`Default Badge foreground is ${formPrimitives.badge.color} (expected white brand-foreground)`);
   }
   if (!formPrimitives.badge.boxShadow || formPrimitives.badge.boxShadow === 'none') {
     throw new Error(`Default Badge must have shadow (matching Numis default badge)`);
@@ -1882,9 +1881,9 @@ async function verifyComputedStyles(client, baseUrl) {
     if (badgeHoverBg.includes('211, 144, 41')) {
       throw new Error(`Badge hover background is ${badgeHoverBg} (detected unapproved hover color, must use softened hover:bg-brand/80)`);
     }
-    const isSoftenedGoldHover = badgeHoverBg.includes('rgba(139, 91, 19, 0.8)') || badgeHoverBg.includes('0.8');
-    if (!isSoftenedGoldHover) {
-      throw new Error(`Badge hover background is ${badgeHoverBg} (expected softened bronze rgba(139, 91, 19, 0.8))`);
+    const isSoftenedBrandHover = badgeHoverBg.includes('rgba(69, 85, 232, 0.8)') || badgeHoverBg.includes('0.8');
+    if (!isSoftenedBrandHover) {
+      throw new Error(`Badge hover background is ${badgeHoverBg} (expected softened cobalt rgba(69, 85, 232, 0.8))`);
     }
   }
   // Move pointer away
@@ -1942,9 +1941,9 @@ async function verifyComputedStyles(client, baseUrl) {
   if (!dialogStyles.boxShadow.includes('0 10px 15px') && !dialogStyles.boxShadow.includes('rgba(0, 0, 0, 0.1)')) {
     throw new Error(`Dialog boxShadow does not match shadow-lg: ${dialogStyles.boxShadow}`);
   }
-  const isLineSubtleFull = dialogStyles.borderColor.includes('229, 225, 220') || dialogStyles.borderColor.includes('229,225,220');
+  const isLineSubtleFull = dialogStyles.borderColor.includes('225, 229, 239') || dialogStyles.borderColor.includes('225,229,239');
   if (!isLineSubtleFull) {
-    throw new Error(`Dialog borderColor is ${dialogStyles.borderColor} (expected full border-line-subtle rgb(229, 225, 220), not /50)`);
+    throw new Error(`Dialog borderColor is ${dialogStyles.borderColor} (expected full border-line-subtle rgb(225, 229, 239), not /50)`);
   }
   if (dialogStyles.transitionDuration !== '0.2s') {
     throw new Error(`Dialog transitionDuration is ${dialogStyles.transitionDuration} (expected 0.2s / duration-200)`);
@@ -2011,8 +2010,8 @@ async function verifyComputedStyles(client, baseUrl) {
     throw new Error(`Toast close button default opacity is ${toastStyles.defaultToast.closeOpacity} (expected 0, visible on hover/focus)`);
   }
   if (!toastStyles.destructiveToast) throw new Error('Destructive Toast specimen not found');
-  if (!toastStyles.destructiveToast.backgroundColor.includes('206, 34, 34')) {
-    throw new Error(`Destructive Toast background is ${toastStyles.destructiveToast.backgroundColor} (expected danger rgb(206, 34, 34))`);
+  if (!toastStyles.destructiveToast.backgroundColor.includes('194, 61, 77')) {
+    throw new Error(`Destructive Toast background is ${toastStyles.destructiveToast.backgroundColor} (expected danger rgb(194, 61, 77))`);
   }
   if (!toastStyles.destructiveToast.color.includes('250, 250, 250') && !toastStyles.destructiveToast.color.includes('253, 253, 252') && !toastStyles.destructiveToast.color.includes('255, 255, 255')) {
     throw new Error(`Destructive Toast text color is ${toastStyles.destructiveToast.color} (expected white/danger-foreground)`);
@@ -2064,9 +2063,9 @@ async function verifyComputedStyles(client, baseUrl) {
     if (!item) return null;
     return window.getComputedStyle(item).backgroundColor;
   })()`);
-  const isSoftGoldHover = itemHoverBg.includes('241, 232') || itemHoverBg.includes('242, 232');
-  if (!isSoftGoldHover) {
-    throw new Error(`DropdownMenu item focus background is ${itemHoverBg} (expected brand-soft)`);
+  const isSoftCobaltHover = itemHoverBg.includes('240, 241') || itemHoverBg.includes('240,241');
+  if (!isSoftCobaltHover) {
+    throw new Error(`DropdownMenu item focus background is ${itemHoverBg} (expected brand-soft rgb(240, 241, 255))`);
   }
   // Verify DropdownMenuContent shadow-md and DropdownMenuSubContent shadow-lg
   const menuContentShadow = await ev(`(() => {
@@ -2276,11 +2275,11 @@ async function verifyComputedStyles(client, baseUrl) {
   if (tooltipStyles.boxShadow !== 'none') {
     throw new Error(`Tooltip boxShadow is ${tooltipStyles.boxShadow} (expected none, shadow must be removed)`);
   }
-  if (!tooltipStyles.backgroundColor.includes('139, 91, 19')) {
-    throw new Error(`Tooltip background is ${tooltipStyles.backgroundColor} (expected brand gold)`);
+  if (!tooltipStyles.backgroundColor.includes('69, 85, 232')) {
+    throw new Error(`Tooltip background is ${tooltipStyles.backgroundColor} (expected brand cobalt)`);
   }
-  if (!tooltipStyles.color.includes('251, 250, 249')) {
-    throw new Error(`Tooltip color is ${tooltipStyles.color} (expected brand-foreground / warm white)`);
+  if (!tooltipStyles.color.includes('255, 255, 255')) {
+    throw new Error(`Tooltip color is ${tooltipStyles.color} (expected brand-foreground white)`);
   }
   console.log(`  ✓ Tooltip Primitive: 12px text, 400 font-weight, 10px radius, no shadow, brand gold background, brand-foreground verified.`);
 
@@ -2500,11 +2499,11 @@ async function verifyComputedStyles(client, baseUrl) {
   if (!segmentedStyles.active.backgroundColor.includes('253, 253, 252') && !segmentedStyles.active.backgroundColor.includes('255, 255, 255')) {
     throw new Error(`SegmentedControl active item background is ${segmentedStyles.active.backgroundColor} (expected surface-panel warm white)`);
   }
-  if (!segmentedStyles.active.color.includes('34, 31, 28')) {
-    throw new Error(`SegmentedControl active text color is ${segmentedStyles.active.color} (expected ink-primary rgb(34, 31, 28))`);
+  if (!segmentedStyles.active.color.includes('29, 37, 57')) {
+    throw new Error(`SegmentedControl active text color is ${segmentedStyles.active.color} (expected ink-primary rgb(29, 37, 57))`);
   }
-  if (!segmentedStyles.inactive.color.includes('104, 97, 90')) {
-    throw new Error(`SegmentedControl inactive text color is ${segmentedStyles.inactive.color} (expected ink-tertiary rgb(104, 97, 90))`);
+  if (!segmentedStyles.inactive.color.includes('101, 109, 129')) {
+    throw new Error(`SegmentedControl inactive text color is ${segmentedStyles.inactive.color} (expected ink-tertiary rgb(101, 109, 129))`);
   }
   if (!segmentedStyles.active.boxShadow || segmentedStyles.active.boxShadow === 'none') {
     throw new Error(`SegmentedControl active item must feature standard Tailwind shadow`);
@@ -2655,8 +2654,8 @@ async function verifyComputedStyles(client, baseUrl) {
       if (emptyStateStyles.title.fontWeight !== 600) {
         throw new Error(`EmptyState title fontWeight is ${emptyStateStyles.title.fontWeight} (expected 600)`);
       }
-      if (!emptyStateStyles.title.fontFamily.includes('playfair')) {
-        throw new Error(`EmptyState title fontFamily must include Playfair, got: ${emptyStateStyles.title.fontFamily}`);
+      if (!emptyStateStyles.title.fontFamily.includes('manrope')) {
+        throw new Error(`EmptyState title fontFamily must include Manrope, got: ${emptyStateStyles.title.fontFamily}`);
       }
     }
     if (emptyStateStyles.desc) {
@@ -2758,7 +2757,7 @@ async function verifyComputedStyles(client, baseUrl) {
     compactSc.active.fontWeight !== 500 ||
     compactSc.active.borderRadius !== 10 ||
     compactSc.active.transitionDuration !== '0.15s' ||
-    !compactSc.active.backgroundColor.includes('253, 253, 252') ||
+    !compactSc.active.backgroundColor.includes('255, 255, 255') ||
     !compactSc.active.boxShadow ||
     compactSc.active.boxShadow === 'none'
   ) {
@@ -2867,8 +2866,8 @@ async function verifyPageStructure(client, baseUrl) {
   if (!shellAndLibrary.hasAspectVisual) {
     throw new Error('ScoreCard must feature an aspect-ratio artwork visual zone (~50% height)');
   }
-  if (!shellAndLibrary.titleFont.toLowerCase().includes('playfair')) {
-    throw new Error(`ScoreCard title font must be Playfair Display, got: ${shellAndLibrary.titleFont}`);
+  if (!shellAndLibrary.titleFont.toLowerCase().includes('manrope')) {
+    throw new Error(`ScoreCard title font must be Manrope, got: ${shellAndLibrary.titleFont}`);
   }
   if (shellAndLibrary.footerButtonCount > 0) {
     throw new Error(`ScoreCard must not have legacy two-button toolbar footer, found: ${shellAndLibrary.footerButtonCount} buttons`);
@@ -2961,14 +2960,14 @@ async function verifyPageStructure(client, baseUrl) {
   if (scHover.transform !== 'none' || scHover.deltaTop > 0.5) {
     throw new Error(`ScoreCard hover must match frozen Numis ItemCard runtime (motion.div inline transform: none, deltaTop=0); got transform=${scHover.transform}, deltaTop=${scHover.deltaTop}`);
   }
-  if (scHover.borderColor !== 'rgba(139, 91, 19, 0.4)') {
-    throw new Error(`ScoreCard hover border must equal brand/40 rgba(139, 91, 19, 0.4), got ${scHover.borderColor}`);
+  if (scHover.borderColor !== 'rgba(69, 85, 232, 0.4)') {
+    throw new Error(`ScoreCard hover border must equal brand/40 rgba(69, 85, 232, 0.4), got ${scHover.borderColor}`);
   }
   if (!scHover.boxShadow || scHover.boxShadow === 'none') {
-    throw new Error('ScoreCard hover must apply warm elevated shadow-xl shadow-brand/5');
+    throw new Error('ScoreCard hover must apply elevated shadow-xl shadow-brand/5');
   }
-  if (scHover.titleColor !== 'rgb(139, 91, 19)') {
-    throw new Error(`ScoreCard hover title color must highlight to calibrated brand bronze rgb(139, 91, 19), got ${scHover.titleColor}`);
+  if (scHover.titleColor !== 'rgb(69, 85, 232)') {
+    throw new Error(`ScoreCard hover title color must highlight to brand cobalt rgb(69, 85, 232), got ${scHover.titleColor}`);
   }
   if (scHover.transitionDuration !== '0.3s') {
     throw new Error(`ScoreCard transitionDuration must be 0.3s, got ${scHover.transitionDuration}`);
@@ -3041,7 +3040,7 @@ async function verifyPageStructure(client, baseUrl) {
     const cs = window.getComputedStyle(card);
     return { borderColor: cs.borderColor, boxShadow: cs.boxShadow };
   })()`);
-  if (!selectedStyles.borderColor.includes('139, 91, 19') || selectedStyles.boxShadow === 'none') {
+  if (!selectedStyles.borderColor.includes('69, 85, 232') || selectedStyles.boxShadow === 'none') {
     throw new Error(`ScoreCard selected state must apply border-brand ring-2 ring-brand, got ${JSON.stringify(selectedStyles)}`);
   }
   // Toggle checkbox back off
@@ -3644,7 +3643,7 @@ async function verifyPageStructure(client, baseUrl) {
       badgeElCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-type"]').length,
       groupHeadings: Array.from(document.querySelectorAll('[data-qa="help-article-group"] h2')).map((el) => el.textContent?.trim()),
       directoryCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
-      linksUnderlined: Array.from(document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]')).every((a) => window.getComputedStyle(a).textDecorationLine.includes('underline')),
+      hasCategoryGrid: window.getComputedStyle(directoryContainer).display === 'grid',
       hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
     };
   })()`);
@@ -3666,8 +3665,7 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.h1 !== 'How can we help?' ||
     helpHomeLoggedOut.searchPlaceholder !== 'Search for a question or problem...' ||
     helpHomeLoggedOut.containerWidth < 900 ||
-    helpHomeLoggedOut.directoryWidth < 560 ||
-    helpHomeLoggedOut.directoryWidth > 720 ||
+    helpHomeLoggedOut.directoryWidth < 900 ||
     helpHomeLoggedOut.hasPopularSection ||
     helpHomeLoggedOut.topicCardCount !== 0 ||
     helpHomeLoggedOut.hasBrowseByTopicCopy ||
@@ -3676,7 +3674,7 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.badgeElCount !== 0 ||
     helpHomeLoggedOut.groupHeadings.length !== 7 ||
     helpHomeLoggedOut.directoryCount !== 40 ||
-    !helpHomeLoggedOut.linksUnderlined ||
+    !helpHomeLoggedOut.hasCategoryGrid ||
     !helpHomeLoggedOut.hasContactBtn
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
@@ -6122,7 +6120,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     }
     await ev(`document.querySelector('[data-qa="toolbox-measure-add-after"]')?.click()`);
     await new Promise((r) => setTimeout(r, 150));
-    if (!(await ev(`(document.querySelector('[data-qa="transport-measure-readout"]')?.textContent || '').includes('/ 9')`))) {
+    if (!(await ev(`Boolean(document.querySelector('[data-qa="canvas-measure-9"]'))`))) {
       throw new Error('interstellar-editor-desktop Toolbox Add Measure After failed');
     }
     await ev(`document.querySelector('[data-qa="editor-undo-btn"]')?.click()`);
@@ -6169,8 +6167,8 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       throw new Error('interstellar-editor-desktop Toolbox Grace toggle or Inspector GraceType selector failed');
     }
 
-    // Verify Chord Mode is enabled strictly during Note Input
-    await ev(`document.querySelector('[data-qa="toolbar-mode-input"]')?.click()`);
+    // Verify Chord Mode is enabled strictly during Note Input ('n' switches back from Step 6's '0' Rest Input)
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 120));
     const chordEnabledInNoteInput = await ev(`!document.querySelector('[data-qa="toolbar-extra-chord"]')?.hasAttribute('disabled')`);
     if (!chordEnabledInNoteInput) {
@@ -6180,7 +6178,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     await new Promise((r) => setTimeout(r, 120));
 
     // 11. Verify Prev/Next Measure removed, Play moves cursor cleanly, and Playback Speed Popover adjusts effective BPM without touching Written Tempo
-    await ev(`document.querySelector('[data-qa="editor-inspector-close"]')?.click()`);
+    await ev(`document.querySelector('[aria-label="Collapse Inspector"]')?.click()`);
     await new Promise((r) => setTimeout(r, 120));
     const transportGroupedOk = await ev(`Boolean(
       !document.querySelector('[data-qa="editor-inspector-desktop"]') &&
@@ -6198,11 +6196,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (!speedPopoverOpen) {
       throw new Error('interstellar-editor-desktop clicking BPM did not open Playback Speed Popover cleanly without opening Inspector');
     }
-    await ev(`(() => {
-      const thumb = document.querySelector('[data-qa="playback-speed-slider"] [role="slider"]');
-      thumb?.focus();
-      for (let i = 0; i < 6; i += 1) thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
-    })()`);
+    await ev(`document.querySelector('[data-qa="playback-speed-slider"] [role="slider"]')?.focus()`);
+    for (let i = 0; i < 6; i += 1) {
+      await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+      await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'ArrowLeft', code: 'ArrowLeft', windowsVirtualKeyCode: 37 });
+      await new Promise((r) => setTimeout(r, 30));
+    }
     await new Promise((r) => setTimeout(r, 150));
     const speedAdjusted = await ev(`({
       pct: document.querySelector('[data-qa="playback-speed-percent"]')?.innerText?.trim(),
@@ -6210,7 +6209,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       effective: document.querySelector('[data-qa="playback-speed-effective-tempo"]')?.innerText?.trim(),
       btnText: document.querySelector('[data-qa="transport-tempo-btn"]')?.innerText?.trim(),
     })`);
-    if (speedAdjusted.pct !== '70%' || speedAdjusted.written !== '72 BPM' || speedAdjusted.effective !== '50 BPM' || !speedAdjusted.btnText?.includes('50 BPM')) {
+    if (speedAdjusted.pct !== '70%' || speedAdjusted.written !== '56 BPM' || speedAdjusted.effective !== '39 BPM' || !speedAdjusted.btnText?.includes('39 BPM')) {
       throw new Error(`interstellar-editor-desktop Playback Speed calculation mismatch: ${JSON.stringify(speedAdjusted)}`);
     }
     await ev(`document.querySelector('[data-qa="playback-speed-reset"]')?.click()`);
@@ -6270,7 +6269,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     if (
       !reopenedOk.fileName?.includes('Interstellar Draft Copy') ||
       !reopenedOk.canvasTitle?.includes('Interstellar Main Theme (Studio)') ||
-      !reopenedOk.bpmBtn?.includes('72 BPM')
+      !reopenedOk.bpmBtn?.includes('56 BPM')
     ) {
       throw new Error(`interstellar-editor-desktop Re-open after Save lost File Name / Metadata Title / Default Speed: ${JSON.stringify(reopenedOk)}`);
     }
@@ -6426,6 +6425,39 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     })()`);
     if (!check) throw new Error('pricing-auth failed signed-in Pro transition CTA assertions (links via /plans?plan=... & Switch to Free / Switch to Plus / Current plan disabled)');
     assertionDescription = 'Signed-in Pro Pricing page routes Switch to Free & Switch to Plus cleanly through /plans';
+  } else if (target.name === 'landing-1440' || target.name === 'landing-390') {
+    const check = await ev(`(() => {
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const h1 = document.querySelector('h1');
+      const h1Font = h1 ? getComputedStyle(h1).fontFamily : '';
+      const hasManrope = h1Font.includes('Manrope');
+      const finalCta = document.querySelector('[data-qa="landing-final-cta"]');
+      const finalBg = finalCta ? getComputedStyle(finalCta).backgroundColor : '';
+      const lifecycleSteps = document.querySelectorAll('#lifecycle button').length;
+      return Boolean(noOverflow && h1 && hasManrope && finalCta && finalBg === 'rgb(69, 85, 232)' && lifecycleSteps === 6);
+    })()`);
+    if (!check) throw new Error(`${target.name} failed Visual Direction v1.0 checks (Manrope h1, 6 lifecycle stages, Cobalt final CTA, zero horizontal overflow)`);
+    assertionDescription = `Creative Music Tech Landing (${target.name}) renders Manrope hero, 6 lifecycle stages, Cobalt CTA band, and zero horizontal overflow`;
+  } else if (target.name === 'about-1440') {
+    const check = await ev(`(() => {
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const h1 = document.querySelector('h1');
+      const hasManrope = h1 ? getComputedStyle(h1).fontFamily.includes('Manrope') : false;
+      const hasAboutPage = Boolean(document.querySelector('[data-qa="about-page"]'));
+      return Boolean(noOverflow && h1 && hasManrope && hasAboutPage);
+    })()`);
+    if (!check) throw new Error('about-1440 failed Manrope hero typography or horizontal overflow check');
+    assertionDescription = 'About page renders Creative Music Technology layout with Manrope display typography and zero overflow';
+  } else if (target.name === 'pricing-1440') {
+    const check = await ev(`(() => {
+      const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const h1 = document.querySelector('h1');
+      const hasManrope = h1 ? getComputedStyle(h1).fontFamily.includes('Manrope') : false;
+      const hasPricing = Boolean(document.querySelector('[data-qa="pricing-page"]') && document.querySelector('[data-qa="pricing-faq-section"]'));
+      return Boolean(noOverflow && h1 && hasManrope && hasPricing);
+    })()`);
+    if (!check) throw new Error('pricing-1440 failed Manrope hero, Pricing FAQ, or horizontal overflow check');
+    assertionDescription = 'Pricing page renders Creative Music Technology header, cards, comparison, FAQ, and zero overflow';
   } else if (target.name === 'pricing-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
@@ -7018,9 +7050,9 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
     // C. Strict Frozen Numis <-> Yueora Equality Assertions
     const label = `${width}x${height}`;
 
-    // 1. StatCard <-> PracticeStatCard
-    if (yueora.statCard.rest.backgroundColor !== frozen.statCard.rest.backgroundColor) {
-      throw new Error(`[${label}] PracticeStatCard bg '${yueora.statCard.rest.backgroundColor}' !== Frozen StatCard '${frozen.statCard.rest.backgroundColor}'`);
+    // 1. StatCard <-> PracticeStatCard (geometry & hover dynamics match Numis; colors match Yueora Visual Direction v1.0)
+    if (yueora.statCard.rest.backgroundColor !== 'rgb(255, 255, 255)') {
+      throw new Error(`[${label}] PracticeStatCard bg '${yueora.statCard.rest.backgroundColor}' !== expected surface-panel 'rgb(255, 255, 255)'`);
     }
     if (yueora.statCard.rest.borderRadius !== frozen.statCard.rest.borderRadius) {
       throw new Error(`[${label}] PracticeStatCard radius ${yueora.statCard.rest.borderRadius}px !== Frozen StatCard ${frozen.statCard.rest.borderRadius}px`);
@@ -7028,19 +7060,19 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
     if (yueora.statCard.hover.transform !== frozen.statCard.hover.transform || yueora.statCard.hover.deltaTop > 0.5) {
       throw new Error(`[${label}] PracticeStatCard hover transform mismatch: yueora=${yueora.statCard.hover.transform} (deltaTop=${yueora.statCard.hover.deltaTop}) vs frozen=${frozen.statCard.hover.transform}`);
     }
-    if (yueora.statCard.hover.borderColor !== 'rgba(139, 91, 19, 0.3)') {
-      throw new Error(`[${label}] PracticeStatCard hover border '${yueora.statCard.hover.borderColor}' !== expected 'rgba(139, 91, 19, 0.3)'`);
+    if (yueora.statCard.hover.borderColor !== 'rgba(69, 85, 232, 0.3)') {
+      throw new Error(`[${label}] PracticeStatCard hover border '${yueora.statCard.hover.borderColor}' !== expected 'rgba(69, 85, 232, 0.3)'`);
     }
     if (yueora.statCard.hover.transitionDuration !== frozen.statCard.hover.transitionDuration) {
       throw new Error(`[${label}] PracticeStatCard duration '${yueora.statCard.hover.transitionDuration}' !== Frozen StatCard '${frozen.statCard.hover.transitionDuration}'`);
     }
     if (yueora.statCard.hover.boxShadow === 'none' || yueora.statCard.hover.boxShadow === yueora.statCard.rest.boxShadow) {
-      throw new Error(`[${label}] PracticeStatCard hover must apply warm shadow matching Frozen StatCard`);
+      throw new Error(`[${label}] PracticeStatCard hover must apply elevated shadow matching Frozen StatCard`);
     }
 
     // 2. ItemCard <-> ScoreCard
-    if (yueora.scoreCard.rest.backgroundColor !== frozen.itemCard.rest.backgroundColor) {
-      throw new Error(`[${label}] ScoreCard bg '${yueora.scoreCard.rest.backgroundColor}' !== Frozen ItemCard '${frozen.itemCard.rest.backgroundColor}'`);
+    if (yueora.scoreCard.rest.backgroundColor !== 'rgb(255, 255, 255)') {
+      throw new Error(`[${label}] ScoreCard bg '${yueora.scoreCard.rest.backgroundColor}' !== expected surface-panel 'rgb(255, 255, 255)'`);
     }
     if (yueora.scoreCard.rest.borderRadius !== frozen.itemCard.rest.borderRadius) {
       throw new Error(`[${label}] ScoreCard radius ${yueora.scoreCard.rest.borderRadius}px !== Frozen ItemCard ${frozen.itemCard.rest.borderRadius}px`);
@@ -7048,11 +7080,11 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
     if (yueora.scoreCard.hover.transform !== frozen.itemCard.hover.transform || yueora.scoreCard.hover.deltaTop > 0.5 || frozen.itemCard.hover.deltaTop > 0.5) {
       throw new Error(`[${label}] ScoreCard hover runtime transform mismatch: yueora=${yueora.scoreCard.hover.transform} (deltaTop=${yueora.scoreCard.hover.deltaTop}) vs frozen=${frozen.itemCard.hover.transform} (deltaTop=${frozen.itemCard.hover.deltaTop})`);
     }
-    if (yueora.scoreCard.hover.borderColor !== 'rgba(139, 91, 19, 0.4)') {
-      throw new Error(`[${label}] ScoreCard hover border '${yueora.scoreCard.hover.borderColor}' !== expected 'rgba(139, 91, 19, 0.4)'`);
+    if (yueora.scoreCard.hover.borderColor !== 'rgba(69, 85, 232, 0.4)') {
+      throw new Error(`[${label}] ScoreCard hover border '${yueora.scoreCard.hover.borderColor}' !== expected 'rgba(69, 85, 232, 0.4)'`);
     }
-    if (yueora.scoreCard.hover.titleColor !== 'rgb(139, 91, 19)') {
-      throw new Error(`[${label}] ScoreCard hover titleColor '${yueora.scoreCard.hover.titleColor}' !== expected 'rgb(139, 91, 19)'`);
+    if (yueora.scoreCard.hover.titleColor !== 'rgb(69, 85, 232)') {
+      throw new Error(`[${label}] ScoreCard hover titleColor '${yueora.scoreCard.hover.titleColor}' !== expected 'rgb(69, 85, 232)'`);
     }
     if (yueora.scoreCard.hover.transitionDuration !== frozen.itemCard.hover.transitionDuration) {
       throw new Error(`[${label}] ScoreCard duration '${yueora.scoreCard.hover.transitionDuration}' !== Frozen ItemCard '${frozen.itemCard.hover.transitionDuration}'`);
@@ -7085,8 +7117,8 @@ async function verifyDualRuntimeParity(client, yueoraBaseUrl, harnessBaseUrl) {
       if (Math.abs(y.active.height - f.active.height) > 1) {
         throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active item height ${y.active.height}px !== Frozen ${f.active.height}px`);
       }
-      if (y.active.backgroundColor !== f.active.backgroundColor) {
-        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active bg '${y.active.backgroundColor}' !== Frozen '${f.active.backgroundColor}'`);
+      if (y.active.backgroundColor !== 'rgb(255, 255, 255)') {
+        throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active bg '${y.active.backgroundColor}' !== expected 'rgb(255, 255, 255)'`);
       }
       if (y.active.boxShadow !== f.active.boxShadow) {
         throw new Error(`[${label}] SegmentedControl(${sizeLabel}) active boxShadow '${y.active.boxShadow}' !== Frozen '${f.active.boxShadow}'`);

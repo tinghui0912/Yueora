@@ -1612,6 +1612,51 @@ assert(
   'Copyright & Takedown removes fake submission dialog and offers honest Support routes; Privacy stays standalone; ExternalFooter stays minimal'
 );
 
+// Visual Direction v1.0 (Creative Music Technology) Presentation & Extensibility Invariants
+const marketingSectionCode = fs.readFileSync('src/components/public/MarketingSection.jsx', 'utf8');
+const marketingFeatureCardCode = fs.readFileSync('src/components/public/MarketingFeatureCard.jsx', 'utf8');
+const marketingMediaFrameCode = fs.readFileSync('src/components/public/MarketingMediaFrame.jsx', 'utf8');
+const helpCategoryCardCode = fs.readFileSync('src/components/help/HelpCategoryCard.jsx', 'utf8');
+const staffRibbonCode = fs.readFileSync('src/components/visuals/StaffRibbon.jsx', 'utf8');
+const audioWaveformCode = fs.readFileSync('src/components/visuals/AudioWaveform.jsx', 'utf8');
+const scoreStackCode = fs.readFileSync('src/components/visuals/ScoreStack.jsx', 'utf8');
+const rhythmGridCode = fs.readFileSync('src/components/visuals/RhythmGrid.jsx', 'utf8');
+const marketingGraphicCode = fs.readFileSync('src/components/visuals/MarketingGraphic.jsx', 'utf8');
+const aboutCode = fs.readFileSync('src/pages/About.jsx', 'utf8');
+
+assert(
+  marketingSectionCode.includes("canvas: 'bg-surface-canvas text-ink-primary'") &&
+  marketingSectionCode.includes("panel: 'bg-surface-panel text-ink-primary'") &&
+  marketingSectionCode.includes("brand: 'bg-brand text-brand-foreground'") &&
+  marketingSectionCode.includes("coral: 'bg-accent-coral text-ink-primary'") &&
+  marketingSectionCode.includes("lilac: 'bg-accent-lilac text-ink-primary'") &&
+  marketingSectionCode.includes("mint: 'bg-accent-mint text-ink-primary'") &&
+  marketingFeatureCardCode.includes('export function MarketingFeatureCard') &&
+  marketingMediaFrameCode.includes('export function MarketingMediaFrame') &&
+  helpCategoryCardCode.includes('export function HelpCategoryCard') &&
+  staffRibbonCode.includes('export function StaffRibbon') &&
+  audioWaveformCode.includes('export function AudioWaveform') &&
+  scoreStackCode.includes('export function ScoreStack') &&
+  rhythmGridCode.includes('export function RhythmGrid') &&
+  marketingGraphicCode.includes('export function MarketingGraphic') &&
+  landingCode.includes('data-qa="landing-final-cta"') &&
+  landingCode.includes('data-qa="landing-pricing-preview"') &&
+  landingCode.includes('StaffRibbon') &&
+  landingCode.includes('AudioWaveform') &&
+  landingCode.includes('ScoreStack') &&
+  landingCode.includes('RhythmGrid') &&
+  aboutCode.includes('tone="lilac"') &&
+  aboutCode.includes('tone="brand"') &&
+  helpArticleCode.includes('function renderOptionalBlock') &&
+  helpArticleCode.includes("block.type === 'image'") &&
+  helpArticleCode.includes("block.type === 'video'") &&
+  helpArticleCode.includes("block.type === 'gif'") &&
+  helpArticleCode.includes("block.type === 'callout'") &&
+  helpArticleCode.includes("block.type === 'code'") &&
+  helpArticleCode.includes("block.type === 'troubleshooting'"),
+  'Visual Direction v1.0 components (MarketingSection 6 tones, Bento/Media frames, 5 vector graphics, HelpCategoryCard) and extensible HelpArticle block renderer are wired cleanly'
+);
+
 // -----------------------------------------------------------------------------
 // SUMMARY
 // -----------------------------------------------------------------------------

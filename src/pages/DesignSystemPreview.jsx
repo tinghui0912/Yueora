@@ -195,7 +195,7 @@ export default function DesignSystemPreview() {
       <section className="space-y-4">
         <SectionHeader
           title="Color System & Interaction Matrix"
-          description="One canonical visual language. Antique gold is brand accent. Warm paper is content surface. Chromatic color communicates functional status."
+          description="One canonical visual language. Creative cobalt is primary brand accent, coral/lilac/mint energize marketing, and neutral surfaces anchor the workspace."
         />
         <Surface tone="panel" padding="md" className="space-y-6">
           {/* Swatches */}
@@ -216,7 +216,7 @@ export default function DesignSystemPreview() {
               </Surface>
               <TokenSwatch variant="brand">
                 <span className="type-caption text-brand-foreground">Brand Primary</span>
-                <p className="type-metadata text-brand-foreground">Primary Gold</p>
+                <p className="type-metadata text-brand-foreground">Primary Cobalt</p>
               </TokenSwatch>
               <TokenSwatch variant="brand-soft">
                 <span className="type-caption text-brand-soft-foreground">Brand Soft</span>
@@ -739,7 +739,7 @@ export default function DesignSystemPreview() {
             <p className="type-eyebrow text-ink-secondary mb-3">Sanctuary Callout</p>
             <h3 className="type-display font-medium text-ink-primary">Play what you love.</h3>
             <p className="mt-2 type-body-small text-ink-secondary">
-              Warm paper and antique gold define identity. Ivory is content surface. Chromatic color communicates functional status.
+              Warm off-white canvas and creative cobalt define identity. White panels anchor product focus. Expressive accents bring musical energy to brand storytelling.
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               <Button intent="primary" size="sm">

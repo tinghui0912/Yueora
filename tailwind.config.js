@@ -78,6 +78,9 @@ module.exports = {
 					'soft-foreground': 'hsl(var(--brand-soft-foreground))',
 					foreground: 'hsl(var(--brand-foreground))',
 				},
+				'accent-coral': 'hsl(var(--accent-coral))',
+				'accent-lilac': 'hsl(var(--accent-lilac))',
+				'accent-mint': 'hsl(var(--accent-mint))',
 				'nav-active': 'hsl(var(--nav-active-bg))',
 				/* ---- Neutral quiet & hover ---- */
 				neutral: {
@@ -109,6 +112,8 @@ module.exports = {
 				heading: ['var(--font-heading)'],
 				body: ['var(--font-body)'],
 				display: ['var(--font-display)'],
+				editorial: ['var(--font-editorial)'],
+				serif: ['var(--font-editorial)'],
 				mono: ['var(--font-mono)']
 			},
 			transitionDuration: {

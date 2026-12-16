@@ -289,12 +289,12 @@ async function main() {
     })()`);
 
     const expectedRgb = {
-      '--brand': 'rgb(139, 91, 19)',
-      '--brand-foreground': 'rgb(251, 250, 249)',
-      '--ink-tertiary': 'rgb(104, 97, 90)',
-      '--line-control': 'rgb(152, 140, 124)',
-      '--control-track': 'rgb(137, 127, 112)',
-      '--danger': 'rgb(206, 34, 34)',
+      '--brand': 'rgb(69, 85, 232)',
+      '--brand-foreground': 'rgb(255, 255, 255)',
+      '--ink-tertiary': 'rgb(101, 109, 129)',
+      '--line-control': 'rgb(117, 126, 149)',
+      '--control-track': 'rgb(109, 118, 141)',
+      '--danger': 'rgb(194, 61, 77)',
       '--neutral-muted': undefined,
     };
     for (const [k, exp] of Object.entries(expectedRgb)) {
@@ -368,7 +368,7 @@ async function main() {
       };
     })()`);
 
-    if (prims.primaryBtn.bg !== 'rgb(139, 91, 19)' || prims.primaryBtn.fg !== 'rgb(251, 250, 249)') {
+    if (prims.primaryBtn.bg !== 'rgb(69, 85, 232)' || prims.primaryBtn.fg !== 'rgb(255, 255, 255)') {
       throw new Error(`Primary Button computed colors mismatch: ${JSON.stringify(prims.primaryBtn)}`);
     }
     if (prims.xsBtn.h !== 28 || prims.smBtn.h !== 32 || prims.mdBtn.h !== 36 || prims.lgBtn.h !== 40 || prims.xlBtn.h !== 44) {
@@ -447,7 +447,7 @@ async function main() {
         errTaInvalid: errTa.getAttribute('aria-invalid'),
         disInpDisabled: disInp.disabled,
         disSwDisabled: disSw.disabled,
-        inpFocusHasBrandRing: inpShadow.includes('139, 91, 19'),
+        inpFocusHasBrandRing: inpShadow.includes('69, 85, 232'),
       };
     })()`);
     if (

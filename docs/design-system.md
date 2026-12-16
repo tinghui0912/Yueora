@@ -2,7 +2,7 @@
 
 > **Core Principle:** *Pages compose. The Design System decides appearance.*
 
-Yueora is a **Warm Musical Archive / Classical Music Workspace**. The Design System exists to ensure that every surface reflects tactile warm paper, antique gold brand warmth, classical serif authority, compact 10px controls, 16px soft cards, quiet elevation, and accessible interaction without page-level visual drift.
+Yueora is a **Creative Music Technology Workspace** (*"Play what you love"*). The Design System unites one shared brand foundation across three presentation systems — expressive **Brand & Marketing**, calm **Product Workspace**, and clear **Help & Knowledge** — grounded in warm off-white canvas (`#F7F7F4`), crisp white panels (`#FFFFFF`), Brand Cobalt (`#4656E8`), expressive Coral/Lilac/Mint marketing accents, Manrope display authority, Inter functional clarity, compact 10px controls, 16px cards, and accessible interaction without page-level visual drift.
 
 ---
 
@@ -30,38 +30,39 @@ Page Composition (What information appears, order, business logic, state)
 
 Repeated product hierarchy roles use semantic typography roles. Do not override a semantic typography role with conflicting manual font sizes.
 
-- **Editorial & Display Typography:** Playfair Display (`--font-display`, `--font-heading`) delivers literary elegance and acoustic authority.
+- **Display Typography:** Manrope (`--font-display`, `--font-heading`) powers hero headlines, marketing chapters, workspace titles, section headings, and metric numbers.
 - **Functional Typography:** Inter (`--font-body`) delivers legibility across all controls, forms, metadata, and body reading text.
+- **Editorial Accent Typography:** Playfair Display (`--font-editorial`) is reserved for `.type-editorial-quote` reflective pull quotes.
 
 | Semantic Class | Target Role | Baseline Size | Line Height | Tracking | Font Family |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `.type-hero-title` | Marketing page primary hero headline | `clamp(2.75rem, 6.5vw, 5.5rem)` | `1.05` | `-0.02em` | Playfair Display (600) |
-| `.type-marketing-title` | Marketing chapter / section titles | `clamp(2.25rem, 5vw, 3.75rem)` | `1.02` | `-0.02em` | Playfair Display (500) |
-| `.type-eyebrow` | Public and editorial overlines & chapter tags | `11px` (`0.6875rem`) | `1.4` | `0.34em` | Inter (500, uppercase) |
+| `.type-hero-title` | Marketing page primary hero headline | `clamp(2.75rem, 6vw, 5rem)` | `1.03` | `-0.025em` | Manrope (800) |
+| `.type-marketing-title` | Marketing chapter / section titles | `clamp(2.125rem, 4.2vw, 3.5rem)` | `1.08` | `-0.02em` | Manrope (700) |
+| `.type-eyebrow` | Public and editorial overlines & chapter tags | `12px` (`0.75rem`) | `1.4` | `0.12em` | Inter (600, uppercase) |
 | `.type-editorial-quote` | Philosophy, pull quotes & reflections | `clamp(1.25rem, 2vw, 1.625rem)` | `1.5` | Normal | Playfair Display (400, italic) |
 | `.type-marketing-body` | Marketing lead paragraphs & introductory copy | `18px` (`1.125rem`) | `1.65` | Normal | Inter (400) |
-| `.type-display` | Editorial display titles & brand headlines | `clamp(2rem, 4vw, 3.25rem)` | `1.1` | `-0.02em` | Playfair Display (500) |
-| `.type-page-title` | Application page headings | Mobile `30px` (`1.875rem`), Desktop `36px` (`2.25rem`) | `1.2` | `-0.015em` | Playfair Display (500) |
-| `.type-workspace-title` | Primary workspace route headings | `30px` (`1.875rem`) | `1.2` | `-0.015em` | Playfair Display (700) |
-| `.type-section-title` | Major section headings | Mobile `22px` (`1.375rem`), Desktop `24px` (`1.5rem`) | `1.25–1.3` | `-0.01em` | Playfair Display (500) |
-| `.type-panel-title` | Card, dialog & panel headings | `18px` (`1.125rem`) | `1.25` | `-0.01em` | Playfair Display (600) |
-| `.type-subsection` | Subsections & card titles | `16px` (`1rem`) | `1.4` | Normal | Inter (600) |
-| `.type-body` | Primary editorial reading text | `16px` (`1rem`) | `1.6` | Normal | Inter (400) |
+| `.type-display` | Display headlines | `clamp(1.75rem, 3.2vw, 2.75rem)` | `1.1` | `-0.02em` | Manrope (700) |
+| `.type-page-title` | Application page headings | Mobile `30px` (`1.875rem`), Desktop `36px` (`2.25rem`) | `1.2` / `1.15` | `-0.015em` | Manrope (700) |
+| `.type-workspace-title` | Primary workspace route headings | `30px` (`1.875rem`) | `1.2` | `-0.015em` | Manrope (700) |
+| `.type-section-title` | Major section headings | Mobile `22px` (`1.375rem`), Desktop `24px` (`1.5rem`) | `1.25–1.2` | `-0.01em` | Manrope (700) |
+| `.type-panel-title` | Card, dialog & panel headings | `20px` (`1.25rem`) | `1.25` | `-0.01em` | Manrope (600) |
+| `.type-subsection` | Subsections & card titles | `16px` (`1rem`) | `1.4` | Normal | Manrope (600) |
+| `.type-body` | Primary reading text | `16px` (`1rem`) | `1.6` | Normal | Inter (400) |
 | `.type-body-small` | Secondary UI copy & descriptions | `14px` (`0.875rem`) | `1.55` | Normal | Inter (400) |
 | `.type-label` | Form labels & navigation items | `14px` (`0.875rem`) | `1.4` | Normal | Inter (500) |
-| `.type-caption` | Micro-labels, step badges & editorial eyebrows | `11px` (`0.6875rem`) | `1.4` | `0.2em` | Inter (600, uppercase) |
+| `.type-caption` | Micro-labels, step badges & editorial eyebrows | `11px` (`0.6875rem`) | `1.4` | `0.13em` | Inter (600, uppercase) |
 | `.type-stat-label` | Stat card uppercase micro-headings *(DEFERRED -> local to `PracticeStatCard.jsx` in C2/C4)* | `14px` (`0.875rem`) | `1.3` | `0.05em` | Inter (500, uppercase) |
 | `.type-metadata` | Timestamps, counters & helper text | `13px` (`0.8125rem`) | `1.45` | Normal | Inter (400) |
 | `.type-detail` | Compact secondary descriptors & 12px UI labels | `12px` (`0.75rem`) | `1.4` | Normal | Inter (400) |
 | `.type-mobile-nav` | Bottom navigation bar labels *(DEFERRED -> local to `MobileNav.jsx` in C2/C4)* | `10px` (`0.625rem`) | `1.2` | Normal | Inter (500) |
-| `.type-metric` | Large reflective numbers & hours | Mobile `28px` (`1.75rem`), Desktop `32px` (`2rem`) | `1.0` | Tabular | Playfair Display (500) |
+| `.type-metric` | Large reflective numbers & hours | Mobile `30px` (`1.875rem`), Desktop `32px` (`2rem`) | `1.1` | Tabular | Manrope (700) |
 
 > [!NOTE] Caption vs. Metadata Boundary
-> `.type-caption` is strictly for short uppercase micro-labels, category tags, table column headers, status badges, and overlines/eyebrows (uppercase, `0.2em` tracking). It must **never** be used for full sentences or toggle descriptions. For helper text, toggle descriptions, timestamps, and secondary explanatory sentences, always use `.type-metadata` (sentence case, natural tracking).
+> `.type-caption` is strictly for short uppercase micro-labels, category tags, table column headers, status badges, and overlines/eyebrows (uppercase, `0.13em` tracking). It must **never** be used for full sentences or toggle descriptions. For helper text, toggle descriptions, timestamps, and secondary explanatory sentences, always use `.type-metadata` (sentence case, natural tracking).
 
 > [!IMPORTANT] Page Typography Ownership Contract
 > **Pages compose. The Design System decides appearance.**
-> - **Serif tells the story. Sans explains the product.** Playfair Display is reserved for identity, titles, musical voice, and reflective editorial moments; Inter is for controls, reading copy, explanations, and metadata.
+> - **Manrope states the music. Inter guides the work. Playfair speaks in rare editorial moments.** Manrope is reserved for headlines, titles, and metrics; Inter handles controls, reading copy, explanations, and metadata; Playfair Display is reserved for `.type-editorial-quote`.
 > - All pages under `src/pages/**` must strictly consume the 20 canonical semantic `type-*` roles.
 > - Raw font-size utilities (`text-xs..6xl`), raw `font-display`, raw `uppercase`, and raw tracking utilities are **banned** in page JSX and enforced by `npm run check:design-system`.
 > - Rare exceptions (e.g. ambient oversized watermarks, OTP pin tracking) require an explicit, non-trivial `{/* ds-allow: <specific reason> */}` comment. Generic reasons like "marketing" or "custom" are prohibited and rejected by CI.
@@ -76,7 +77,7 @@ Repeated product hierarchy roles use semantic typography roles. Do not override 
 > Yueora owns: calibrated WCAG AA physical colors (`src/index.css`), semantic token names, component APIs, primitive ownership, semantic patterns, domain components, page composition rules, accessibility semantics, guardrails, docs, and test architecture.
 > NumisCollection (`efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c`) serves as our structural heritage reference for elevation recipes, surface warmth, and interaction feel — without requiring pixel parity or preserving below-AA frozen colors.
 >
-> **WCAG 2.1 AA Contrast Baseline:** Primary CTA (`brand-foreground` on `brand` `#8B5B13` = `5.59:1` rest / `4.56:1` `brand/90` hover), tertiary ink (`#68615A` = `5.99:1` on panel / `5.75:1` on canvas), destructive CTA (`5.19:1` rest / `4.59:1` hover), and interactive UI control boundaries (`--line-control` `>= 3.10:1`, `--control-track` `>= 3.70:1`) all meet WCAG 2.1 AA (`>= 4.5:1` text / `>= 3.0:1` UI).
+> **WCAG 2.1 AA Contrast Baseline:** Primary CTA (`brand-foreground` `#FFFFFF` on `brand` `#4656E8` rest & `brand/90` hover), tertiary ink (`--ink-tertiary` `223 12% 45%` on panel & canvas), accent surfaces (`coral`, `lilac`, `mint` with dark ink), destructive CTA (`--danger` `353 52% 50%`), and interactive UI control boundaries (`--line-control` `222 13% 52%`, `--control-track` `222 13% 49%`) all meet WCAG 2.1 AA (`>= 4.5:1` text / `>= 3.0:1` UI; 24 verified pairs in `check-design-system.mjs`).
 >
 > **Dark Mode Policy:** Dark mode is NOT a production feature in Yueora V2. No dormant promises or dark-mode-specific overrides exist.
 >
@@ -84,12 +85,12 @@ Repeated product hierarchy roles use semantic typography roles. Do not override 
 >
 > **Historical Numis Reference Policy:** NumisCollection (`efd2af4c5c1f8a2955b5c2c6d358cc9ecc3ec79c`, read-only fixtures under `scripts/fixtures/numis-frozen/`) serves strictly as provenance & structural reference metadata. Numis historical recipes never veto valid WCAG-passing Yueora Foundations tokens, shadows, or primitive refinements.
 >
-> All design tokens reside directly in `src/index.css` as direct Yueora Foundations tokens (`31` semantic tokens + `19` interim compatibility aliases; `:root` `--numis-*` coupling and zero-consumer `--neutral-muted-foreground` retired in C1).
+> All design tokens reside directly in `src/index.css` as direct Yueora Foundations tokens (`34` semantic tokens + `19` interim compatibility aliases; `:root` `--numis-*` coupling and zero-consumer `--neutral-muted-foreground` retired in C1).
 
 The system is organized into 3 clean layers:
 
 1. **Yueora Foundations CSS Tokens (`src/index.css`):**
-   Direct HSL values for warm paper canvas (`--surface-canvas`), warm white panels (`--surface-panel`), calibrated antique bronze (`--brand` `#8B5B13`), dark ink hierarchy (`--ink-primary`, `--ink-secondary`, `--ink-tertiary`), hairline dividers (`--line-subtle`), interactive control borders/tracks (`--line-control`, `--control-track`), and semantic feedback (`--success*`, `--warning*`, `--danger*`).
+   Direct HSL values for warm off-white canvas (`--surface-canvas` `#F7F7F4`), crisp white panels (`--surface-panel` `#FFFFFF`), Brand Cobalt (`--brand` `#4656E8`), marketing accents (`--accent-coral` `#F16F63`, `--accent-lilac` `#B9A8F5`, `--accent-mint` `#A6D9C8`), dark slate ink hierarchy (`--ink-primary`, `--ink-secondary`, `--ink-tertiary`), hairline dividers (`--line-subtle`), interactive control borders/tracks (`--line-control`, `--control-track`), and semantic feedback (`--success*`, `--warning*`, `--danger*`).
 2. **Component & Feedback Recipes (`src/components/ui/**`):**
    - Status / Feedback Badges: `--success*`, `--warning*`, and `--danger*` semantic tokens plus Numis-derived emerald/amber/red utility recipes where applicable.
    - Overlays: Portal overlays (`AlertDialog`, `Dialog`, `Drawer`, `Sheet`) use `bg-black/80` backdrop.
@@ -108,37 +109,39 @@ The system is organized into 3 clean layers:
 #### Canonical Roles:
 
 - **Ink (Text):**
-  - `text-ink-primary`: Dark warm ink (`#221F1C`). Main titles, buttons, and high-emphasis reading copy (>15:1 contrast).
-  - `text-ink-secondary`: Secondary descriptions, timestamps, and labels (>7:1 contrast).
-  - `text-ink-tertiary`: Readable muted copy and metadata (>=4.0:1 contrast).
+  - `text-ink-primary`: Deep ink slate (`224 32% 17%`, `#1E2538`). Main titles, buttons, and high-emphasis reading copy.
+  - `text-ink-secondary`: Cool slate secondary descriptions, timestamps, and labels (`224 12% 43%`).
+  - `text-ink-tertiary`: Readable muted copy and metadata (`223 12% 45%`, WCAG AA `>= 4.5:1`).
   - `text-ink-subtle`: Strictly non-textual dividers and subtle glyphs.
 - **General UI Surfaces (3 Canonical Surfaces):**
-  - `bg-surface-canvas`: Global backdrop canvas — warm archive paper (`#F9F8F6` / `40 20% 97%`), never pure gray and never green.
-  - `bg-surface-panel`: Warm white functional container surface for primary nav sidebar, dialogs, cards, forms, inputs, resume modules, list panels, pricing cards, and musical notation containers. Flat by default (NO `shadow-xs`). Musical notation is domain content and uses this standard panel.
+  - `bg-surface-canvas`: Global backdrop canvas — warm off-white (`#F7F7F4` / `60 16% 96%`).
+  - `bg-surface-panel`: Clean white functional container surface (`#FFFFFF` / `0 0% 100%`) for primary nav sidebar, dialogs, cards, forms, inputs, resume modules, list panels, pricing cards, and musical notation containers. Flat by default (NO `shadow-xs`). Musical notation is domain content and uses this standard panel.
   - `bg-surface-raised`: Elevated overlay surface (menus, popovers, floating toolbars) with `shadow-overlay` or `shadow-raised`.
 - **Secondary Navigation Shell (Implementation Detail):**
-  - `bg-surface-subrail`, `border-line-subrail`: Subtle, distinct secondary navigation rail surface and border for collection/folder exploration.
+  - `bg-surface-subrail`, `border-line-subrail`: Distinct secondary navigation rail surface (`225 33% 95%`, `#EFF1F7`) and border for collection/folder exploration.
 - **Lines & Borders:**
-  - `border-line-subtle`: Quiet structural dividers and panel borders (`#E5E1DC`).
-  - `border-line-strong`: Stronger borders for unfocused controls, switches, checkboxes (`#E5E1DC`).
+  - `border-line-subtle`: Cool quiet structural dividers and panel borders (`226 29% 91%`).
+  - `border-line-strong`: Stronger borders for unfocused controls, switches, checkboxes (`var(--line-control)`).
   - `border-line-subrail`: Distinctive divider for secondary navigation rails.
-  - `border-line-control`: Accessible UI border for interactive controls (`#988C7C` / `35 12% 54%`, `>= 3.10:1`).
+  - `border-line-control`: Accessible UI border for interactive controls (`222 13% 52%`, `>= 3.0:1`).
 - **Brand & Active States:**
-  - `bg-brand`: Yueora Antique Bronze (`#8B5B13` / `36 76% 31%`) for primary CTA buttons, brand accent, focus rings, and active cues.
-  - `text-brand-foreground`: Warm white text on primary CTA buttons (`hsl(40 20% 98%)` / `rgb(251, 250, 249)`).
-  - `bg-brand-soft`: Tinted warm gold soft background (`#F2E8D9` / `36 50% 90%`) for compact selection.
-  - `text-brand-soft-foreground`: Dark warm ink on `brand-soft` (`30 10% 15%`).
+  - `bg-brand`: Yueora Brand Cobalt (`#4656E8` / `234 78% 59%`) for primary CTA buttons, brand accent, focus rings, and active cues.
+  - `text-brand-foreground`: Pure white text on primary CTA buttons (`hsl(0 0% 100%)` / `rgb(255, 255, 255)`).
+  - `bg-brand-soft`: Soft cobalt wash (`233 100% 97%`) for compact selection.
+  - `text-brand-soft-foreground`: Deep cobalt ink on `brand-soft` (`234 50% 37%`).
   - `bg-nav-active`: Opacity-based active navigation background (`hsl(var(--brand) / 0.1)`).
+- **Marketing Accents (Public Marketing Components Only):**
+  - `--accent-coral` (`5 84% 67%` / `#F16F63`), `--accent-lilac` (`253 79% 81%` / `#B9A8F5`), `--accent-mint` (`160 40% 75%` / `#A6D9C8`).
 - **Neutral Quiet & Hover:**
-  - `bg-neutral-muted`: Warm neutral (`35 13% 93%`) for passive badges, tab tracks, progress backgrounds.
-  - `bg-neutral-hover`: Warm neutral hover state (`35 20% 91%`) for general interactive items, navigation links, and dropdown items.
+  - `bg-neutral-muted`: Cool soft neutral (`225 22% 95%`) for passive badges, tab tracks, progress backgrounds.
+  - `bg-neutral-hover`: Soft cool neutral hover state (`226 33% 92%`) for general interactive items, navigation links, and dropdown items.
 - **Navigation Active Contract:**
   - Inactive: `text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary`
   - Active: `bg-nav-active font-medium text-brand` with subtle `text-brand` icon cue (NO shadow).
 - **Semantic Feedback:**
-  - `text-success` / `bg-success` / `bg-success-soft`: Deep pine green (`152 52% 29%` / soft `152 38% 91%`) for positive musical confirmation.
-  - `text-warning` / `bg-warning` / `bg-warning-soft`: Deep ochre amber (`33 82% 32%` / soft `38 65% 91%`) for pending or verification notices.
-  - `text-danger` / `bg-danger`: Calibrated alert terracotta red (`0 72% 47%`).
+  - `text-success` / `bg-success` / `bg-success-soft`: Deep forest green (`158 62% 30%` / soft `158 42% 94%`) for positive musical confirmation.
+  - `text-warning` / `bg-warning` / `bg-warning-soft`: Deep ochre amber (`30 79% 36%` / soft `34 75% 94%`) for pending or verification notices.
+  - `text-danger` / `bg-danger`: Calibrated alert crimson (`353 52% 50%`).
 
 #### Color Usage Matrix:
 
@@ -165,24 +168,27 @@ Physical HSL definitions reside directly in `src/index.css` (Pages and domain co
 
 | Semantic Role Token | Canonical HSL Value | Visual & Accessibility Role |
 | :--- | :--- | :--- |
-| `--surface-canvas` | `40 20% 97%` | Warm archive paper backdrop |
-| `--ink-primary` | `30 10% 12%` | Primary dark warm ink (`14.48:1` on panel) |
-| `--surface-panel`, `--surface-raised` | `40 25% 99%` | Warm white content & raised surface |
-| `--brand` | `36 76% 31%` | Calibrated antique bronze `#8B5B13` (`5.59:1` rest) |
-| `--brand-foreground` | `40 20% 98%` | Warm white CTA foreground |
-| `--ink-secondary` | `30 10% 20%` | Secondary ink (`11.61:1` on panel) |
-| `--neutral-muted` | `35 13% 93%` | Warm passive surface / segmented track |
-| `--ink-tertiary` | `30 7% 38%` | Muted tertiary ink `#68615A` (`5.99:1` on panel) |
-| `--brand-soft` | `36 50% 90%` | Tinted warm selection surface |
-| `--brand-soft-foreground` | `30 10% 15%` | Dark ink on `brand-soft` (`10.89:1`) |
-| `--danger` | `0 72% 47%` | Destructive CTA & error ink (`5.19:1` rest) |
-| `--line-subtle` | `35 15% 88%` | Hairline decorative container divider |
-| `--line-control`, `--line-strong` | `35 12% 54%` | Interactive UI boundary `#988C7C` (`3.23:1` on panel) |
-| `--control-track` | `35 10% 49%` | Switch unchecked track `#897F70` (`3.85:1` on panel) |
-| `--surface-subrail` | `35 20% 96%` | Collection subrail background |
-| `--neutral-hover` | `35 20% 91%` | General neutral hover tint |
-| `--success` / `--success-soft` | `152 52% 29%` / `152 38% 91%` | Deep pine green confirmation & soft badge |
-| `--warning` / `--warning-soft` | `33 82% 32%` / `38 65% 91%` | Deep ochre amber caution & soft badge |
+| `--surface-canvas` | `60 16% 96%` | Warm off-white archive backdrop `#F7F7F4` |
+| `--ink-primary` | `224 32% 17%` | Primary deep ink slate `#1E2538` |
+| `--surface-panel`, `--surface-raised` | `0 0% 100%` | Crisp white content & raised surface `#FFFFFF` |
+| `--brand` | `234 78% 59%` | Primary Brand Cobalt `#4656E8` |
+| `--brand-foreground` | `0 0% 100%` | Pure white CTA foreground `#FFFFFF` |
+| `--ink-secondary` | `224 12% 43%` | Secondary slate ink |
+| `--neutral-muted` | `225 22% 95%` | Passive surface / segmented track |
+| `--ink-tertiary` | `223 12% 45%` | Muted tertiary ink (WCAG AA `>= 4.5:1` on panel & canvas) |
+| `--brand-soft` | `233 100% 97%` | Soft cobalt selection wash |
+| `--brand-soft-foreground` | `234 50% 37%` | Deep cobalt ink on `brand-soft` |
+| `--accent-coral` | `5 84% 67%` | Expressive Coral marketing accent `#F16F63` |
+| `--accent-lilac` | `253 79% 81%` | Expressive Lilac marketing accent `#B9A8F5` |
+| `--accent-mint` | `160 40% 75%` | Expressive Mint marketing accent `#A6D9C8` |
+| `--danger` | `353 52% 50%` | Destructive CTA & error ink |
+| `--line-subtle` | `226 29% 91%` | Hairline decorative container divider |
+| `--line-control`, `--line-strong` | `222 13% 52%` | Interactive UI boundary (`>= 3.0:1`) |
+| `--control-track` | `222 13% 49%` | Switch unchecked track (`>= 3.0:1`) |
+| `--surface-subrail` | `225 33% 95%` | Collection subrail background `#EFF1F7` |
+| `--neutral-hover` | `226 33% 92%` | General neutral hover tint |
+| `--success` / `--success-soft` | `158 62% 30%` / `158 42% 94%` | Forest green confirmation & soft badge |
+| `--warning` / `--warning-soft` | `30 79% 36%` / `34 75% 94%` | Deep ochre amber caution & soft badge |
 
 #### Practice Domain Palette Mapping:
 
@@ -199,28 +205,25 @@ Practice runtime conveys musical feedback without looking like a rainbow arcade 
 
 Authenticated application layout converges on 3 canonical surfaces with zero notation exceptions:
 
-1. **App Canvas (`bg-surface-canvas`):** Warm archive paper backdrop for all application views (`hsl(40 20% 97%)` ≈ `#F9F8F6`).
-2. **Standard Content Panel (`bg-surface-panel`):** Universal clean container with `border border-line-subtle/50` and `rounded-container` (flat by default, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`). All application cards, list containers, resume modules, stats, pricing cards, forms, and musical notation containers use this universal container.
+1. **App Canvas (`bg-surface-canvas`):** Warm off-white backdrop for all application views (`hsl(60 16% 96%)` ≈ `#F7F7F4`).
+2. **Standard Content Panel (`bg-surface-panel`):** Universal clean container (`#FFFFFF`) with `border border-line-subtle/50` and `rounded-container` (flat by default, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`). All application cards, list containers, resume modules, stats, pricing cards, forms, and musical notation containers use this universal container.
 3. **Floating Raised Overlays (`bg-surface-raised`):** Elevated overlay surface with `shadow-overlay` or `shadow-raised` (popovers, menus, modal dialogs, search trigger).
 
 ### 2.4 Marketing Surface Rhythm Contract (Landing Page)
 
-Full-width marketing page sections strictly alternate between two canonical surfaces: `surface-canvas` (warm ivory) and `surface-panel` (editorial white).
-**Banned on full-width sections:** `bg-neutral-muted`, `bg-brand`.
+Full-width marketing page sections strictly compose approved `<MarketingSection tone="...">` tokens: `canvas`, `panel`, `brand`, `coral`, `lilac`, and `mint` (preserving `border-line-subtle` dividers on light surfaces and high-contrast foregrounds on expressive sections). **Banned on full-width sections:** `bg-neutral-muted`.
 
-| Section | Content Role | Semantic Surface | Border Divider |
-| :--- | :--- | :--- | :--- |
-| **01. Hero** | Musical Invitation ("Play what you love") | `bg-surface-canvas` | — |
-| **02. Philosophy** | 4 Quiet Pillars ("Your music, not ours") | `bg-surface-panel` | `border-t border-line-subtle` |
-| **03. Lifecycle** | Paper-to-playable transformation continuum | `bg-surface-canvas` | `border-t border-line-subtle` |
-| **04. Repertoire** | Music cabinet ("Not a cloud drive") | `bg-surface-panel` | `border-t border-line-subtle` |
-| **05. Practice Stand** | Signature non-judgmental phrase following | `bg-surface-canvas` | `border-t border-line-subtle` |
-| **06. Performances** | Preserved takes & memory archive | `bg-surface-panel` | `border-t border-line-subtle` |
-| **07. Sharing** | Private sanctuary ("A door you choose to open") | `bg-surface-canvas` | `border-t border-line-subtle` |
-| **08. Pricing** | Durable & fair subscription plans | `bg-surface-panel` | `border-t border-line-subtle` |
-| **09. FAQ** | Clarity & questions | `bg-surface-canvas` | `border-t border-line-subtle` |
-| **10. Final CTA** | Clean editorial closing ("Play what you love") | `bg-surface-panel` | `border-t border-line-subtle` |
-| **11. Footer** | Sanctuary credits & quiet legal navigation | `bg-surface-canvas` | `border-t border-line-subtle` |
+| Section | Content Role | Approved Tone |
+| :--- | :--- | :--- |
+| **Hero** | Asymmetric Product Hook ("Play what you love") | `canvas` (with `StaffRibbon`, `coral` & `lilac` highlights) |
+| **Trust Strip** | Quiet workflow credibility strip | `panel` |
+| **Lifecycle** | 6-stage interactive score-to-performance continuum | `canvas` |
+| **Practice Stand** | Interactive Phrase Following & Bento feature highlights | `panel` (`coral` & `lilac` Bento accents) |
+| **Repertoire** | Private score library, folders & edition Bento grid | `canvas` (`mint` Bento accent) |
+| **Preserved Takes** | Recording & private link showcase | `panel` |
+| **Pricing Preview** | Transparent plans summary | `canvas` |
+| **FAQ** | Product clarity & common questions | `panel` |
+| **Final CTA** | High-impact brand closing banner | `brand` |
 
 ### 2.5 Canonical Control Scale & Icon Sizing
 
@@ -273,7 +276,7 @@ Yueora enforces a contracted, single-owner Button API. **Pages compose; Button c
 - **Geometry & Elevation:** Compact controls (`rounded-control: 10px`). Primary CTA uses `shadow`; secondary, danger, and subtle actions use `shadow-control`; quiet and link actions are flat.
 - **Single Prop Contract:** Button exposes a single semantic prop: `intent`. The legacy `variant` prop and legacy aliases (`default`, `outline`, `ghost`, `destructive`) are permanently retired and banned in CI.
 - **Intents:**
-  - `primary`: Yueora Antique Bronze (`#8B5B13`) identity CTA with warm white text (`text-brand-foreground`: `hsl(40 20% 98%)` / `rgb(251, 250, 249)`), shadow, and `hover:bg-brand/90`.
+  - `primary`: Yueora Brand Cobalt (`#4656E8`) identity CTA with pure white text (`text-brand-foreground`: `hsl(0 0% 100%)` / `rgb(255, 255, 255)`), shadow, and `hover:bg-brand/90`.
   - `secondary`: Subtle line (`border-line-subtle`), transparent background, and `shadow-control` with hover accent. Maps 1:1 to Numis `outline`.
   - `quiet`: Subtle action with neutral hover (`hover:bg-brand-soft hover:text-brand-soft-foreground`). Maps 1:1 to Numis `ghost`.
   - `danger`: Destructive action aligned with Numis reference (`bg-danger text-danger-foreground shadow-control hover:bg-danger/90`). Maps 1:1 to Numis `destructive`.
@@ -473,7 +476,7 @@ import { Upload } from 'lucide-react';
 
 3. **C. Shared Component Provenance Guard (`src/components/**`):**
    - Canonical Primitive Owners (`src/components/ui/*`, `src/components/patterns/*`) and explicitly registered provenance hosts (such as `PracticeStatCard` owning `practice-stat-card-hover` on `<Surface>`) are exempted from consumer class restrictions solely for the primitive(s) they own (`isOwnerOfPrimitive`).
-   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`115` registered components, `74` authorized recipes).
+   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`139` registered components, `73` authorized recipes: `51` `numis-reference`, `22` `yueora-native`).
    - **Governance Boundary Separation:** Typography Scopes (`classifyTypographyScope`), Primitive Owners (per-primitive consumer exemption in `appearance-guard.mjs` and `PRIMITIVE_TYPOGRAPHY_OWNERS`), and Component Provenance (`COMPONENT_PROVENANCE_INDEX`) are independent governance layers; reusable business components such as `PracticeSessionChrome.jsx` are strictly `component-consumer` in typography and NOT Primitive Owners.
 
 4. **D. Typography Consumer Guard (`src/pages/**` + `src/components/**`):**

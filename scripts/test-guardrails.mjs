@@ -4913,8 +4913,8 @@ const baseIndexCss = fs.readFileSync('src/index.css', 'utf8');
 totalTests++;
 {
   const modifiedPassCss = baseIndexCss
-    .replace('--brand: 36 76% 31%;', '--brand: 36 80% 28%;')
-    .replace('--line-control: 35 12% 54%;', '--line-control: 35 15% 48%;')
+    .replace('--brand: 234 78% 59%;', '--brand: 234 78% 52%;')
+    .replace('--line-control: 222 13% 52%;', '--line-control: 222 15% 48%;')
     .replace('--shadow-control: 0 1px 2px 0 rgb(0 0 0 / 0.05);', '--shadow-control: 0 2px 4px 0 rgb(0 0 0 / 0.08);');
   const colorIssues = scanColorProvenanceContent(modifiedPassCss, 'src/index.css');
   const contrastIssues = verifyContrastIntegrity([], modifiedPassCss);
@@ -4927,13 +4927,13 @@ totalTests++;
   }
 }
 
-// 19B-1: WCAG-violating --brand (reverting to low-contrast 36 70% 45% = 3.06:1 < 4.5:1) MUST FAIL
+// 19B-1: WCAG-violating --brand (3.06:1 < 4.5:1) MUST FAIL
 totalTests++;
 {
-  const lowContrastBrandCss = baseIndexCss.replace('--brand: 36 76% 31%;', '--brand: 36 70% 45%;');
+  const lowContrastBrandCss = baseIndexCss.replace('--brand: 234 78% 59%;', '--brand: 234 78% 72%;');
   const contrastIssues = verifyContrastIntegrity([], lowContrastBrandCss);
   if (contrastIssues.some((i) => i.matched.includes('brand-foreground on brand'))) {
-    console.log('  ✓ [FAIL as expected] 19B-1. Low-contrast --brand (3.06:1 < 4.5:1) rejected by WCAG gate');
+    console.log('  ✓ [FAIL as expected] 19B-1. Low-contrast --brand (< 4.5:1) rejected by WCAG gate');
     passedTests++;
   } else {
     console.error('  ❌ [UNEXPECTED PASS] 19B-1 low-contrast --brand passed WCAG check:', contrastIssues);
@@ -4941,13 +4941,13 @@ totalTests++;
   }
 }
 
-// 19B-2: WCAG-violating --ink-tertiary (4.26:1 < 4.5:1) MUST FAIL
+// 19B-2: WCAG-violating --ink-tertiary (< 4.5:1) MUST FAIL
 totalTests++;
 {
-  const lowContrastInkCss = baseIndexCss.replace('--ink-tertiary: 30 7% 38%;', '--ink-tertiary: 30 5% 46%;');
+  const lowContrastInkCss = baseIndexCss.replace('--ink-tertiary: 223 12% 45%;', '--ink-tertiary: 223 10% 56%;');
   const contrastIssues = verifyContrastIntegrity([], lowContrastInkCss);
   if (contrastIssues.some((i) => i.matched.includes('ink-tertiary on canvas'))) {
-    console.log('  ✓ [FAIL as expected] 19B-2. Low-contrast --ink-tertiary (4.26:1 < 4.5:1) rejected by WCAG gate');
+    console.log('  ✓ [FAIL as expected] 19B-2. Low-contrast --ink-tertiary (< 4.5:1) rejected by WCAG gate');
     passedTests++;
   } else {
     console.error('  ❌ [UNEXPECTED PASS] 19B-2 low-contrast --ink-tertiary passed WCAG check:', contrastIssues);
@@ -4959,8 +4959,8 @@ totalTests++;
 totalTests++;
 {
   const lowContrastUiCss = baseIndexCss
-    .replace('--line-control: 35 12% 54%;', '--line-control: 35 15% 88%;')
-    .replace('--control-track: 35 10% 49%;', '--control-track: 35 15% 88%;');
+    .replace('--line-control: 222 13% 52%;', '--line-control: 226 29% 91%;')
+    .replace('--control-track: 222 13% 49%;', '--control-track: 226 29% 91%;');
   const contrastIssues = verifyContrastIntegrity([], lowContrastUiCss);
   const caughtBoundary = contrastIssues.some((i) => i.matched.includes('line-control boundary'));
   const caughtTrack = contrastIssues.some((i) => i.matched.includes('control-track switch'));
@@ -4991,7 +4991,7 @@ totalTests++;
 totalTests++;
 {
   const cyclicCss = baseIndexCss
-    .replace('--surface-panel: 40 25% 99%;', '--surface-panel: var(--surface-raised);')
+    .replace('--surface-panel: 0 0% 100%;', '--surface-panel: var(--surface-raised);')
     .replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--surface-panel);');
   const fIssues = verifyFoundations([], cyclicCss);
   if (fIssues.some((i) => i.message.includes('Cyclic CSS variable reference detected'))) {
@@ -5038,7 +5038,7 @@ totalTests++;
 totalTests++;
 {
   const nestedCss = baseIndexCss
-    .replace(':root {', ':root {\n    --qa-lvl-2: var(--qa-lvl-3);\n    --qa-lvl-3: 40 25% 99%;')
+    .replace(':root {', ':root {\n    --qa-lvl-2: var(--qa-lvl-3);\n    --qa-lvl-3: 0 0% 100%;')
     .replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--qa-lvl-2);');
   const fIssues = verifyFoundations([], nestedCss);
   const cIssues = verifyContrastIntegrity([], nestedCss);
@@ -5056,7 +5056,7 @@ totalTests++;
 {
   const legalFallbackCss = baseIndexCss
     .replace('--surface-raised: var(--surface-panel);', '--surface-raised: var(--optional-surface-override, var(--surface-panel));') +
-    '\n.qa-legal-fallback { color: hsl(var(--optional-accent, 36 76% 31%)); }\n';
+    '\n.qa-legal-fallback { color: hsl(var(--optional-accent, 234 78% 59%)); }\n';
   const fLegal = verifyFoundations([], legalFallbackCss);
   const cpLegal = scanColorProvenanceContent(legalFallbackCss, 'src/index.css');
 

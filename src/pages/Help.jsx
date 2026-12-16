@@ -1,13 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronRight, LifeBuoy, Search, X } from 'lucide-react';
+import {
+  BookOpen,
+  ChevronRight,
+  CreditCard,
+  LifeBuoy,
+  Mic,
+  Music2,
+  Rocket,
+  Search,
+  Upload,
+  Wrench,
+  X,
+} from 'lucide-react';
 import { helpArticles, helpCategories } from '@/lib/mockData';
 import { getHelpArticleGroups, searchHelpArticles } from '@/lib/help';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
+import HelpCategoryCard from '@/components/help/HelpCategoryCard';
 import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
+import StaffRibbon from '@/components/visuals/StaffRibbon';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -19,6 +33,16 @@ const SUGGESTED_QUERIES = [
   { label: 'Practice setup', query: 'practice setup' },
   { label: 'Plan limits', query: 'plan limits' },
 ];
+
+const CATEGORY_ICONS = {
+  'Getting Started': Rocket,
+  Repertoire: BookOpen,
+  'Imports & Recognition': Upload,
+  Practice: Music2,
+  'Preserved Takes': Mic,
+  'Account & Billing': CreditCard,
+  Troubleshooting: Wrench,
+};
 
 export default function Help() {
   const location = useLocation();
@@ -66,10 +90,14 @@ export default function Help() {
     <HelpCenterShell>
       <AppPage size="full" padding="none" data-qa="help-center-page">
         {/* 1. Search-First Hero */}
-        <MarketingSection tone="panel" border="b" className="py-12 md:py-20">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+        <MarketingSection tone="panel" border="b" className="pt-20 pb-12 md:pt-24 md:pb-20">
+          <StaffRibbon
+            variant="subtle"
+            className="pointer-events-none absolute inset-x-0 top-2 h-14 md:top-3 md:h-20"
+          />
+          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
             <div className="mx-auto max-w-2xl text-center">
-              <p className="type-eyebrow text-ink-tertiary">Yueora Help Center</p>
+              <p className="type-eyebrow text-brand">Yueora Help Center</p>
               <h1 className="mt-3 type-marketing-title text-ink-primary">How can we help?</h1>
               <p className="mt-3 type-marketing-body text-ink-secondary">
                 Find answers, learn how Yueora works, and get back to making music.
@@ -88,7 +116,7 @@ export default function Help() {
                 </label>
                 <Search
                   aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 inset-y-0 my-auto icon-sm text-ink-tertiary"
+                  className="pointer-events-none absolute left-3.5 inset-y-0 my-auto icon-sm text-brand"
                 />
                 <Input
                   ref={searchInputRef}
@@ -124,7 +152,7 @@ export default function Help() {
 
               {!isSearching && (
                 <div
-                  className="mt-3.5 flex flex-wrap items-center justify-center gap-1.5"
+                  className="mt-4 flex flex-wrap items-center justify-center gap-1.5"
                   aria-label="Suggested searches"
                 >
                   <span className="type-metadata text-ink-tertiary">Try:</span>
@@ -146,114 +174,102 @@ export default function Help() {
           </div>
         </MarketingSection>
 
-        {/* 2. Categorized Article Index / Search Results */}
-        <MarketingSection className="py-12 md:py-16">
+        {/* 2. Responsive Category Card Grid / Search Results */}
+        <MarketingSection tone="canvas" className="py-12 md:py-16">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-            <div className="mx-auto max-w-2xl">
-              {isSearching ? (
-                <section aria-label="Search results" data-qa="help-search-results">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
-                    <h2 className="type-section-title text-ink-primary">
-                      {displayedArticles.length}{' '}
-                      {displayedArticles.length === 1 ? 'result' : 'results'} for &ldquo;{trimmedQuery}&rdquo;
-                    </h2>
-                    <Button
-                      type="button"
-                      intent="quiet"
-                      size="xs"
-                      onClick={handleClearSearch}
-                      data-qa="help-search-clear-inline"
-                    >
-                      Clear search
-                    </Button>
-                  </div>
-
-                  {displayedArticles.length > 0 ? (
-                    <Surface asChild divided tone="panel">
-                      <ul>
-                        {displayedArticles.map((article) => (
-                          <li key={article.slug}>
-                            <InteractiveRow asChild>
-                              <Link
-                                to={`/help/${article.slug}`}
-                                className="flex items-center justify-between gap-4 px-5 py-4"
-                                data-qa="help-article-link"
-                              >
-                                <div className="min-w-0 space-y-0.5">
-                                  <p className="type-body-small font-medium text-ink-primary">
-                                    {article.title}
-                                  </p>
-                                  {article.excerpt && (
-                                    <p className="type-metadata text-ink-secondary">
-                                      {article.excerpt}
-                                    </p>
-                                  )}
-                                </div>
-                                <ChevronRight
-                                  aria-hidden="true"
-                                  className="icon-sm shrink-0 text-ink-tertiary"
-                                />
-                              </Link>
-                            </InteractiveRow>
-                          </li>
-                        ))}
-                      </ul>
-                    </Surface>
-                  ) : (
-                    <Surface padding="lg" tone="panel" className="text-center" data-qa="help-search-empty">
-                      <p className="type-subsection text-ink-primary">No articles found.</p>
-                      <p className="mt-1.5 type-body-small text-ink-secondary">
-                        Try different keywords or clear your search to browse all articles.
-                      </p>
-                      <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-                        <Button
-                          type="button"
-                          intent="secondary"
-                          size="sm"
-                          onClick={handleClearSearch}
-                          data-qa="help-empty-clear-button"
-                        >
-                          Clear search
-                        </Button>
-                      </div>
-                    </Surface>
-                  )}
-                </section>
-              ) : (
-                <div className="space-y-10 sm:space-y-12" data-qa="help-articles-directory">
-                  {articleGroups.map((group) => {
-                    const headingId = `help-category-${group.category
-                      .toLowerCase()
-                      .replace(/[^a-z0-9]+/g, '-')
-                      .replace(/^-|-$/g, '')}`;
-                    return (
-                      <section
-                        key={group.category}
-                        aria-labelledby={headingId}
-                        data-qa="help-article-group"
-                      >
-                        <h2 id={headingId} className="type-section-title text-ink-primary">
-                          {group.category}
-                        </h2>
-                        <ul className="mt-4 space-y-2.5" data-qa="help-articles-list">
-                          {group.articles.map((article) => (
-                            <li key={article.slug}>
-                              <Link
-                                to={`/help/${article.slug}`}
-                                className="inline-block py-0.5 type-body text-ink-primary underline underline-offset-4 hover:text-brand"
-                                data-qa="help-article-link"
-                              >
-                                {article.title}
-                              </Link>
-                            </li>
-                          ))}
-                        </ul>
-                      </section>
-                    );
-                  })}
+            {isSearching ? (
+              <section aria-label="Search results" className="mx-auto max-w-3xl" data-qa="help-search-results">
+                <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">
+                  <h2 className="type-section-title text-ink-primary">
+                    {displayedArticles.length}{' '}
+                    {displayedArticles.length === 1 ? 'result' : 'results'} for &ldquo;{trimmedQuery}&rdquo;
+                  </h2>
+                  <Button
+                    type="button"
+                    intent="quiet"
+                    size="xs"
+                    onClick={handleClearSearch}
+                    data-qa="help-search-clear-inline"
+                  >
+                    Clear search
+                  </Button>
                 </div>
-              )}
-            </div>
+
+                {displayedArticles.length > 0 ? (
+                  <Surface asChild divided tone="panel">
+                    <ul>
+                      {displayedArticles.map((article) => (
+                        <li key={article.slug}>
+                          <InteractiveRow asChild>
+                            <Link
+                              to={`/help/${article.slug}`}
+                              className="flex items-center justify-between gap-4 px-5 py-4"
+                              data-qa="help-article-link"
+                            >
+                              <div className="min-w-0 space-y-0.5">
+                                <p className="type-body-small font-medium text-ink-primary">
+                                  {article.title}
+                                </p>
+                                {article.excerpt && (
+                                  <p className="type-metadata text-ink-secondary">
+                                    {article.excerpt}
+                                  </p>
+                                )}
+                              </div>
+                              <ChevronRight
+                                aria-hidden="true"
+                                className="icon-sm shrink-0 text-ink-tertiary"
+                              />
+                            </Link>
+                          </InteractiveRow>
+                        </li>
+                      ))}
+                    </ul>
+                  </Surface>
+                ) : (
+                  <Surface padding="lg" tone="panel" className="text-center" data-qa="help-search-empty">
+                    <p className="type-subsection text-ink-primary">No articles found.</p>
+                    <p className="mt-1.5 type-body-small text-ink-secondary">
+                      Try different keywords or clear your search to browse all articles.
+                    </p>
+                    <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
+                      <Button
+                        type="button"
+                        intent="secondary"
+                        size="sm"
+                        onClick={handleClearSearch}
+                        data-qa="help-empty-clear-button"
+                      >
+                        Clear search
+                      </Button>
+                    </div>
+                  </Surface>
+                )}
+              </section>
+            ) : (
+              <div
+                className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6"
+                data-qa="help-articles-directory"
+              >
+                {articleGroups.map((group) => {
+                  const headingId = `help-category-${group.category
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, '-')
+                    .replace(/^-|-$/g, '')}`;
+                  return (
+                    <HelpCategoryCard
+                      key={group.category}
+                      id={headingId}
+                      title={group.category}
+                      articleCount={group.articles.length}
+                      icon={CATEGORY_ICONS[group.category] || BookOpen}
+                      articles={group.articles}
+                      dataQa="help-article-group"
+                    />
+                  );
+                })}
+              </div>
+            )}
           </div>
         </MarketingSection>
 
