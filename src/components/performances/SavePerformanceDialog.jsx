@@ -20,7 +20,7 @@ export default function SavePerformanceDialog({ open, onOpenChange, scoreTitle, 
 
         <p className="type-metadata text-ink-tertiary">{scoreTitle}</p>
 
-        {error && <p className="type-body-small text-destructive">{error}</p>}
+        {error && <p className="type-body-small text-danger">{error}</p>}
 
         <DialogFooter>
           <Button intent="secondary" onClick={() => onOpenChange(false)} disabled={saving}>Cancel</Button>

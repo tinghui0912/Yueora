@@ -1,16 +1,41 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import path from 'node:path';
+import {
+  getCurrentInternalLocation,
+  getSafeCommercialReturnTo,
+} from '../src/lib/commercialNavigation.js';
 import { plans } from '../src/lib/mockData.js';
 import {
   readCheckoutQuery,
   yearlySavingPercent,
   monthlyEquivalent,
   PLAN_ORDER,
-  applyDemoCheckout,
+  buildPlanCatalog,
+  determinePlanTransition,
   migratePrototypeState,
 } from '../src/lib/commercial.js';
 import {
+  PROTOTYPE_PAYMENT_METHOD,
+  hasReusablePrototypePaymentMethod,
+  resolveHybridTransition,
+  buildIllustrativePlanChangeQuote,
+} from '../src/lib/prototypeBilling.js';
+import {
+  getBillingCapabilities,
+  setBillingServiceAdapter,
+  getBillingOverview,
+  getInvoices,
+  getPlanChangeQuote,
+  createCheckoutSession,
+  createCustomerPortalSession,
+  requestSubscriptionChange,
+} from '../src/lib/billingService.js';
+import {
+  SUBSCRIPTION_STATUSES,
+  normalizeSubscription,
+  getSubscriptionAction,
+  getSidebarSubscriptionSummary,
   canUsePracticeInsights,
   canInviteEditors,
   canDownloadRecording,
@@ -161,76 +186,274 @@ assert.strictEqual(migrated.subscription.renewal, 'Nov 15, 2026');
 
 console.log('  ✓ Production migratePrototypeState verified with representative v8 state (scores, account, Plus added).');
 
-// Group 7. Real Paid Checkout State Transition (Calling production applyDemoCheckout)
-const baseState = {
+// Group 7. 12-State Subscription Normalization & Stripe Billing Service Fail-Closed Boundary
+assert.strictEqual(SUBSCRIPTION_STATUSES.length, 12);
+
+const freeNorm = normalizeSubscription({ plan: 'free', status: 'active' }, plans);
+assert.strictEqual(freeNorm.status, 'free');
+assert.strictEqual(freeNorm.hasPaidAccess, false);
+assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'menu'), { label: 'Upgrade plan', to: '/plans' });
+assert.deepStrictEqual(getSubscriptionAction(freeNorm, 'sidebar'), { label: 'Explore plans', to: '/plans' });
+
+const activeNorm = normalizeSubscription({ plan: 'plus', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026', pendingPlan: 'pro', pendingBillingInterval: 'yearly', pendingEffectiveAt: 'May 1, 2026' }, plans);
+assert.strictEqual(activeNorm.status, 'active');
+assert.strictEqual(activeNorm.hasPaidAccess, true);
+assert.strictEqual(activeNorm.pendingPlan, 'pro');
+assert.strictEqual(activeNorm.pendingBillingInterval, 'yearly');
+assert.strictEqual(activeNorm.pendingEffectiveAt, 'May 1, 2026');
+assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'menu'), { label: 'Upgrade plan', to: '/plans' });
+assert.deepStrictEqual(getSubscriptionAction(activeNorm, 'sidebar'), { label: 'View plan', to: '/plans' });
+
+const proNorm = normalizeSubscription({ plan: 'pro', status: 'active', billingInterval: 'monthly', renewal: 'May 1, 2026' }, plans);
+assert.deepStrictEqual(getSubscriptionAction(proNorm, 'menu'), { label: null, to: null });
+
+const trialNorm = normalizeSubscription({ plan: 'plus', status: 'trialing', renewal: 'May 8, 2026' }, plans);
+assert.strictEqual(trialNorm.status, 'trialing');
+assert.strictEqual(trialNorm.hasPaidAccess, true);
+
+const cancelEndNorm = normalizeSubscription({ plan: 'pro', status: 'cancel_at_period_end', cancelAt: 'May 1, 2026' }, plans);
+assert.strictEqual(cancelEndNorm.status, 'cancel_at_period_end');
+assert.strictEqual(cancelEndNorm.hasPaidAccess, true);
+
+const pastDueNorm = normalizeSubscription({ plan: 'plus', status: 'past_due' }, plans);
+assert.strictEqual(pastDueNorm.status, 'past_due');
+assert.strictEqual(pastDueNorm.hasPaidAccess, true);
+
+const unpaidNorm = normalizeSubscription({ plan: 'plus', status: 'unpaid' }, plans);
+assert.strictEqual(unpaidNorm.status, 'unpaid');
+assert.strictEqual(unpaidNorm.hasPaidAccess, false);
+
+const canceledNorm = normalizeSubscription({ plan: 'pro', status: 'canceled' }, plans);
+assert.strictEqual(canceledNorm.status, 'canceled');
+assert.strictEqual(canceledNorm.hasPaidAccess, false);
+assert.deepStrictEqual(getSubscriptionAction(canceledNorm, 'menu'), { label: 'Choose a plan', to: '/plans' });
+
+const incompleteNorm = normalizeSubscription({ plan: 'plus', status: 'incomplete' }, plans);
+assert.strictEqual(incompleteNorm.status, 'incomplete');
+assert.strictEqual(incompleteNorm.hasPaidAccess, false);
+
+const incompleteExpiredNorm = normalizeSubscription({ plan: 'plus', status: 'incomplete_expired' }, plans);
+assert.strictEqual(incompleteExpiredNorm.status, 'incomplete_expired');
+assert.deepStrictEqual(getSubscriptionAction(incompleteExpiredNorm, 'sidebar'), { label: 'Choose a plan', to: '/plans' });
+
+const pausedNorm = normalizeSubscription({ plan: 'plus', status: 'paused' }, plans);
+assert.strictEqual(pausedNorm.status, 'paused');
+assert.strictEqual(pausedNorm.hasPaidAccess, false);
+
+const loadingNorm = normalizeSubscription(null, plans, { isLoading: true });
+assert.strictEqual(loadingNorm.status, 'loading');
+assert.deepStrictEqual(getSubscriptionAction(loadingNorm, 'menu'), { label: null, to: null });
+
+const unavailableNorm = normalizeSubscription(null, plans);
+assert.strictEqual(unavailableNorm.status, 'unavailable');
+assert.deepStrictEqual(getSubscriptionAction(unavailableNorm, 'sidebar'), { label: null, to: null });
+
+// Shared Plan Catalog & transition checks (displayOrder + lifecycle aware, never string ordering)
+const catalog = buildPlanCatalog(plans);
+assert.strictEqual(catalog.length, 3);
+assert.deepStrictEqual(catalog.map((c) => c.planId), ['free', 'plus', 'pro']);
+assert.strictEqual(determinePlanTransition('free', 'monthly', freeNorm, catalog).isCurrent, true);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', freeNorm, catalog).requiresCheckout, true);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', freeNorm, catalog).ctaLabel, 'Upgrade to Plus');
+assert.strictEqual(determinePlanTransition('pro', 'monthly', freeNorm, catalog).ctaLabel, 'Upgrade to Pro');
+assert.strictEqual(determinePlanTransition('free', 'monthly', activeNorm, catalog).ctaLabel, 'Switch to Free');
+assert.strictEqual(determinePlanTransition('pro', 'monthly', activeNorm, catalog).ctaLabel, 'Upgrade to Pro');
+assert.strictEqual(determinePlanTransition('plus', 'monthly', proNorm, catalog).ctaLabel, 'Switch to Plus');
+assert.strictEqual(determinePlanTransition('free', 'monthly', proNorm, catalog).ctaLabel, 'Switch to Free');
+assert.strictEqual(determinePlanTransition('pro', 'monthly', proNorm, catalog).isCurrent, true);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', unavailableNorm, catalog).canTransition, false);
+assert.strictEqual(determinePlanTransition('plus', 'monthly', loadingNorm, catalog).canTransition, false);
+
+// Prototype Hybrid Checkout routing & illustrative quote checks
+const hybridFreeToPlus = resolveHybridTransition({ targetPlanId: 'plus', targetInterval: 'monthly', normalizedSub: freeNorm, catalog });
+assert.strictEqual(hybridFreeToPlus.mode, 'checkout');
+assert.strictEqual(hybridFreeToPlus.requiresCheckout, true);
+
+const hybridCanceledToPro = resolveHybridTransition({ targetPlanId: 'pro', targetInterval: 'yearly', normalizedSub: canceledNorm, catalog });
+assert.strictEqual(hybridCanceledToPro.mode, 'checkout');
+assert.strictEqual(hybridCanceledToPro.requiresCheckout, true);
+
+const hybridPlusToProModal = resolveHybridTransition({ targetPlanId: 'pro', targetInterval: 'monthly', normalizedSub: activeNorm, catalog });
+assert.strictEqual(hybridPlusToProModal.mode, 'modal');
+assert.strictEqual(hybridPlusToProModal.timing, 'immediate');
+assert.strictEqual(hybridPlusToProModal.changeKind, 'upgrade');
+assert.strictEqual(hybridPlusToProModal.paymentMethod.label, PROTOTYPE_PAYMENT_METHOD.label);
+
+const hybridPlusToProNoPm = resolveHybridTransition({
+  targetPlanId: 'pro',
+  targetInterval: 'monthly',
+  normalizedSub: activeNorm,
+  catalog,
+  paymentMethodOptions: { demoHasPaymentMethod: false },
+});
+assert.strictEqual(hybridPlusToProNoPm.mode, 'checkout');
+assert.strictEqual(hybridPlusToProNoPm.requiresCheckout, true);
+assert.strictEqual(hasReusablePrototypePaymentMethod(activeNorm, { forceMissing: true }).hasMethod, false);
+
+const hybridProToPlusModal = resolveHybridTransition({ targetPlanId: 'plus', targetInterval: 'monthly', normalizedSub: proNorm, catalog });
+assert.strictEqual(hybridProToPlusModal.mode, 'modal');
+assert.strictEqual(hybridProToPlusModal.timing, 'next_renewal');
+assert.strictEqual(hybridProToPlusModal.changeKind, 'downgrade');
+
+const hybridIntervalSwitch = resolveHybridTransition({ targetPlanId: 'plus', targetInterval: 'yearly', normalizedSub: activeNorm, catalog });
+assert.strictEqual(hybridIntervalSwitch.mode, 'modal');
+assert.strictEqual(hybridIntervalSwitch.timing, 'next_renewal');
+assert.strictEqual(hybridIntervalSwitch.changeKind, 'interval_change');
+
+const hybridPlusToFree = resolveHybridTransition({ targetPlanId: 'free', targetInterval: 'monthly', normalizedSub: activeNorm, catalog });
+assert.strictEqual(hybridPlusToFree.mode, 'modal');
+assert.strictEqual(hybridPlusToFree.timing, 'next_renewal');
+assert.strictEqual(hybridPlusToFree.changeKind, 'downgrade');
+
+const upgradeQuote = buildIllustrativePlanChangeQuote({
+  currentSub: activeNorm,
+  targetPlanId: 'pro',
+  targetInterval: 'monthly',
   plans,
-  subscription: {
-    plan: 'free',
-    status: 'active',
-    billingInterval: 'monthly',
-    renewal: 'Nov 15, 2026',
-    cancelAt: null,
-    pendingPlan: null,
-    usage: { scores: 4, imports: 5 },
+});
+assert.strictEqual(upgradeQuote.isPrototype, true);
+assert.strictEqual(upgradeQuote.quoteType, 'illustrative');
+assert.strictEqual(upgradeQuote.changeKind, 'upgrade');
+assert.strictEqual(upgradeQuote.timing, 'immediate');
+assert.strictEqual(upgradeQuote.proratedCredit, 1.8);
+assert.strictEqual(upgradeQuote.dueToday, 4.2);
+assert.strictEqual(upgradeQuote.confirmButtonLabel, 'Pay now');
+assert.strictEqual(upgradeQuote.paymentMethod.label, 'Mastercard •••• 4242');
+
+const downgradeQuote = buildIllustrativePlanChangeQuote({
+  currentSub: proNorm,
+  targetPlanId: 'plus',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(downgradeQuote.isPrototype, true);
+assert.strictEqual(downgradeQuote.timing, 'next_renewal');
+assert.strictEqual(downgradeQuote.dueToday, 0);
+assert.strictEqual(downgradeQuote.paymentMethod, null);
+assert.strictEqual(downgradeQuote.confirmButtonLabel, 'Confirm');
+
+const proMonthlyToPlusYearlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(proMonthlyToPlusYearlyQuote.isPrototype, true);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.changeKind, 'downgrade');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.timing, 'next_renewal');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.requiresPayment, true);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.proratedCredit, 0);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.dueToday, 30);
+assert.strictEqual(proMonthlyToPlusYearlyQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.nextRenewalDate, 'May 1, 2027');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.paymentMethod?.label, 'Mastercard •••• 4242');
+assert.strictEqual(proMonthlyToPlusYearlyQuote.confirmButtonLabel, 'Pay now');
+
+const plusMonthlyToProYearlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...activeNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'pro',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(plusMonthlyToProYearlyQuote.changeKind, 'upgrade');
+assert.strictEqual(plusMonthlyToProYearlyQuote.timing, 'immediate');
+assert.strictEqual(plusMonthlyToProYearlyQuote.proratedCredit, 1.8);
+assert.strictEqual(plusMonthlyToProYearlyQuote.dueToday, 58.2);
+assert.strictEqual(plusMonthlyToProYearlyQuote.confirmButtonLabel, 'Pay now');
+
+const proToPlusYearlyModalRoute = resolveHybridTransition({
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  normalizedSub: proNorm,
+});
+assert.strictEqual(proToPlusYearlyModalRoute.mode, 'modal');
+assert.strictEqual(proToPlusYearlyModalRoute.timing, 'next_renewal');
+
+const proToPlusYearlyNoPmRoute = resolveHybridTransition({
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  normalizedSub: proNorm,
+  paymentMethodOptions: { forceMissing: true },
+});
+assert.strictEqual(proToPlusYearlyNoPmRoute.mode, 'checkout');
+
+const intervalQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...activeNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'plus',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(intervalQuote.timing, 'next_renewal');
+assert.strictEqual(intervalQuote.proratedCredit, 0);
+assert.strictEqual(intervalQuote.dueToday, 30);
+assert.strictEqual(intervalQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(intervalQuote.nextRenewalDate, 'May 1, 2027');
+assert.strictEqual(intervalQuote.confirmButtonLabel, 'Pay now');
+
+const proMonthlyToProYearlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'pro',
+  targetInterval: 'yearly',
+  plans,
+});
+assert.strictEqual(proMonthlyToProYearlyQuote.changeKind, 'interval_change');
+assert.strictEqual(proMonthlyToProYearlyQuote.timing, 'next_renewal');
+assert.strictEqual(proMonthlyToProYearlyQuote.proratedCredit, 0);
+assert.strictEqual(proMonthlyToProYearlyQuote.dueToday, 60);
+assert.strictEqual(proMonthlyToProYearlyQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(proMonthlyToProYearlyQuote.nextRenewalDate, 'May 1, 2027');
+assert.strictEqual(proMonthlyToProYearlyQuote.confirmButtonLabel, 'Pay now');
+
+const proYearlyToProMonthlyQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, billingInterval: 'yearly', renewal: 'May 1, 2027' },
+  targetPlanId: 'pro',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(proYearlyToProMonthlyQuote.changeKind, 'interval_change');
+assert.strictEqual(proYearlyToProMonthlyQuote.timing, 'next_renewal');
+assert.strictEqual(proYearlyToProMonthlyQuote.proratedCredit, 0);
+assert.strictEqual(proYearlyToProMonthlyQuote.dueToday, 0);
+assert.strictEqual(proYearlyToProMonthlyQuote.confirmButtonLabel, 'Confirm billing change');
+
+// Billing service fails closed by default when Stripe env/backend is unconfigured
+assert.strictEqual(getBillingCapabilities().configured, false);
+const unconfiguredQuote = await getPlanChangeQuote('plus', 'monthly');
+assert.strictEqual(unconfiguredQuote.ok, false);
+assert.strictEqual(unconfiguredQuote.status, 'not_configured');
+const unconfiguredCheckout = await createCheckoutSession('plus', 'monthly', { idempotencyKey: 'cs-test' });
+assert.strictEqual(unconfiguredCheckout.ok, false);
+assert.strictEqual(unconfiguredCheckout.status, 'not_configured');
+const unconfiguredPortal = await createCustomerPortalSession('//evil.example');
+assert.strictEqual(unconfiguredPortal.ok, false);
+assert.strictEqual(unconfiguredPortal.status, 'not_configured');
+const unconfiguredOverview = await getBillingOverview();
+assert.strictEqual(unconfiguredOverview.ok, false);
+const unconfiguredInvoices = await getInvoices();
+assert.deepStrictEqual(unconfiguredInvoices.invoices, []);
+const unconfiguredChange = await requestSubscriptionChange('pro', 'yearly');
+assert.strictEqual(unconfiguredChange.ok, false);
+assert.strictEqual(unconfiguredChange.status, 'not_configured');
+
+// Adapter injection verifies Checkout & Customer Portal returnPath sanitization
+let capturedReturnPath = null;
+setBillingServiceAdapter({
+  getCapabilities: () => ({ provider: 'stripe', configured: true, stripeEnabled: true, customerPortalEnabled: true, apiBase: '/api/billing' }),
+  createCheckoutSession: async (planId, interval) => ({ ok: true, configured: true, status: 'ok', url: `https://checkout.stripe.com/pay/${planId}-${interval}`, sessionId: 'cs_live_123' }),
+  createCustomerPortalSession: async (returnPath) => {
+    capturedReturnPath = returnPath;
+    return { ok: true, configured: true, status: 'ok', url: 'https://billing.stripe.com/session/live_123' };
   },
-  billingHistory: [],
-  checkout: null,
-};
-
-// 7a. Plus Yearly Purchase Transition
-const plusCheckoutState = applyDemoCheckout(baseState, {
-  planId: 'plus',
-  interval: 'yearly',
-  sessionKey: 'test-session-plus',
 });
+const adapterCheckout = await createCheckoutSession('plus', 'yearly');
+assert.strictEqual(adapterCheckout.ok, true);
+assert.strictEqual(adapterCheckout.sessionId, 'cs_live_123');
+const adapterPortal = await createCustomerPortalSession('//evil.example');
+assert.strictEqual(adapterPortal.ok, true);
+assert.strictEqual(capturedReturnPath, '/settings/billing');
+setBillingServiceAdapter(null);
 
-assert.strictEqual(plusCheckoutState.subscription.plan, 'plus');
-assert.strictEqual(plusCheckoutState.subscription.status, 'active');
-assert.strictEqual(plusCheckoutState.subscription.billingInterval, 'yearly');
-assert.strictEqual(plusCheckoutState.checkout.status, 'complete');
-assert.strictEqual(plusCheckoutState.checkout.planId, 'plus');
-assert.strictEqual(plusCheckoutState.checkout.interval, 'yearly');
-assert.strictEqual(plusCheckoutState.checkout.amount, 30);
-assert.strictEqual(plusCheckoutState.billingHistory.length, 1);
-assert.strictEqual(plusCheckoutState.billingHistory[0].amount, '$30.00');
-assert.ok(plusCheckoutState.billingHistory[0].plan.includes('Plus'), 'Billing record must reference Plus');
-assert.ok(plusCheckoutState.billingHistory[0].plan.includes('yearly'), 'Billing record must reference yearly');
-
-// Duplicate sessionKey is a no-op
-const dupeSessionState = applyDemoCheckout(plusCheckoutState, {
-  planId: 'plus',
-  interval: 'yearly',
-  sessionKey: 'test-session-plus',
-});
-assert.strictEqual(dupeSessionState, plusCheckoutState, 'Duplicate sessionKey must return unmodified state');
-
-// 7b. Pro Monthly Purchase Transition
-const proCheckoutState = applyDemoCheckout(baseState, {
-  planId: 'pro',
-  interval: 'monthly',
-  sessionKey: 'test-session-pro',
-});
-
-assert.strictEqual(proCheckoutState.subscription.plan, 'pro');
-assert.strictEqual(proCheckoutState.subscription.status, 'active');
-assert.strictEqual(proCheckoutState.subscription.billingInterval, 'monthly');
-assert.strictEqual(proCheckoutState.checkout.status, 'complete');
-assert.strictEqual(proCheckoutState.checkout.planId, 'pro');
-assert.strictEqual(proCheckoutState.checkout.interval, 'monthly');
-assert.strictEqual(proCheckoutState.checkout.amount, 6);
-assert.strictEqual(proCheckoutState.billingHistory.length, 1);
-assert.strictEqual(proCheckoutState.billingHistory[0].amount, '$6.00');
-assert.ok(proCheckoutState.billingHistory[0].plan.includes('Pro'), 'Billing record must reference Pro');
-
-// 7c. Free Checkout Attempt is Rejected
-const freeCheckoutState = applyDemoCheckout(baseState, {
-  planId: 'free',
-  interval: 'monthly',
-  sessionKey: 'test-session-free',
-});
-assert.strictEqual(freeCheckoutState, baseState, 'Free checkout attempt must return unmodified state');
-
-console.log('  ✓ Production applyDemoCheckout verified for Plus, Pro, idempotency, and Free rejection.');
+console.log('  ✓ 12-state subscription normalization & fail-closed billingService boundary verified.');
 
 // Group 8. Commercial Entitlements Verification
 assert.strictEqual(canUsePracticeInsights('free'), false);
@@ -372,16 +595,19 @@ console.log('  ✓ Repertoire quota reservation & import quota invariants verifi
 
 // Group 11. Production-Sensitive Customer Copy Audit Across All Shells, Help & Pages
 const filesToCheck = [
-  'src/components/commercial/CheckoutShell.jsx',
+  'src/components/commercial/CommercialFlowShell.jsx',
   'src/lib/mockData.js',
   'src/pages/PracticeSetup.jsx',
   'src/pages/Pricing.jsx',
+  'src/pages/Plans.jsx',
   'src/pages/Checkout.jsx',
+  'src/pages/CheckoutSuccess.jsx',
   'src/pages/Landing.jsx',
   'src/pages/AddScore.jsx',
   'src/pages/settings/AccountSettings.jsx',
   'src/pages/settings/SecuritySettings.jsx',
-  'src/pages/settings/PlanSettings.jsx',
+  'src/pages/settings/SubscriptionSettings.jsx',
+  'src/pages/settings/BillingSettings.jsx',
   'src/pages/settings/NotificationSettings.jsx',
 ];
 const forbiddenPhrases = [
@@ -392,6 +618,9 @@ const forbiddenPhrases = [
   'Continues to demo checkout',
   'It’s been a few days since Moonlight Sonata.',
   'or import digital MusicXML scores directly',
+  'YUE-2026-DEMO',
+  '•••• 4242',
+  'Checkout is a prototype',
 ];
 for (const rel of filesToCheck) {
   const full = path.resolve(rel);
@@ -405,7 +634,11 @@ for (const rel of filesToCheck) {
     }
   }
 }
-console.log('  ✓ Production-sensitive customer copy audit passed across 11 files (0 forbidden phrases found).');
+const checkoutCode = fs.readFileSync(path.resolve('src/pages/Checkout.jsx'), 'utf8');
+const checkoutSuccessCode = fs.readFileSync(path.resolve('src/pages/CheckoutSuccess.jsx'), 'utf8');
+assert.ok(!checkoutCode.includes('cardNumber') && !checkoutCode.includes('cardCvc'), 'Checkout must not collect card PAN or CVC');
+assert.ok(!checkoutSuccessCode.includes('?demo=true') && !checkoutSuccessCode.includes("get('demo')"), 'CheckoutSuccess must not unlock subscriptions via demo param');
+console.log('  ✓ Production-sensitive copy & zero-fake-card/zero-demo-checkout audit passed.');
 
 // Group 12. Prototype State Consistency & Security Activity Verification
 // 11a. Import & Score usage tracking transition
@@ -509,4 +742,87 @@ assert.strictEqual(stateWithMfa.account.securityActivity[0].title, 'Authenticato
 
 console.log('  ✓ Prototype state consistency & security activity verification passed.');
 
-console.log('✅ Commercial verifier passed all 12 assertion groups successfully.');
+// Group 13. Commercial Flow ReturnTo Validation & Internal Location Helpers
+assert.strictEqual(
+  getCurrentInternalLocation({ pathname: '/library', search: '?folder=f1', hash: '#top' }),
+  '/library?folder=f1#top'
+);
+assert.strictEqual(
+  getCurrentInternalLocation({ pathname: '', search: '', hash: '' }),
+  '/practice'
+);
+assert.strictEqual(getSafeCommercialReturnTo('/library?folder=f1#top'), '/library?folder=f1#top');
+assert.strictEqual(getSafeCommercialReturnTo('/practice/history?range=30d'), '/practice/history?range=30d');
+assert.strictEqual(getSafeCommercialReturnTo('/settings/subscription'), '/settings/subscription');
+assert.strictEqual(getSafeCommercialReturnTo('/pricing?interval=yearly'), '/pricing?interval=yearly');
+assert.strictEqual(getSafeCommercialReturnTo('/'), '/');
+assert.strictEqual(getSafeCommercialReturnTo(null, '/practice'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('', '/practice'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('https://evil.example/phish'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('http://localhost:3000/library'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('javascript:alert(1)'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('//evil.example/library'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/\\evil.example/library'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/%2f/evil.example'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/%5cevil.example'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/plans'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/plans?plan=pro'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/payment?plan=plus'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/payment/success'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/checkout'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('/settings/plan'), '/practice');
+assert.strictEqual(getSafeCommercialReturnTo('relative/path'), '/practice');
+
+console.log('  ✓ CommercialFlowShell returnTo sanitizer & loop-prevention checks passed.');
+
+// Group 14. Plan Selection Catalog & CTA Wording Preservation + Switch to Free vs Lower-Tier Rules
+const catalogAll = buildPlanCatalog(plans);
+assert.deepStrictEqual(
+  catalogAll.map((c) => c.planId),
+  ['free', 'plus', 'pro'],
+  'Plan catalog must always expose Free, Plus, and Pro in canonical order'
+);
+
+for (const activeSub of [freeNorm, activeNorm, proNorm, cancelEndNorm]) {
+  const freeT = determinePlanTransition('free', 'monthly', activeSub, catalogAll);
+  const plusT = determinePlanTransition('plus', 'monthly', activeSub, catalogAll);
+  const proT = determinePlanTransition('pro', 'monthly', activeSub, catalogAll);
+  for (const res of [freeT, plusT, proT]) {
+    assert.ok(
+      !res.ctaLabel.toLowerCase().includes('downgrade'),
+      `Plan CTA wording must never say "Downgrade" (got "${res.ctaLabel}")`
+    );
+  }
+}
+
+const proSwitchToFree = determinePlanTransition('free', 'monthly', proNorm, catalogAll);
+assert.strictEqual(proSwitchToFree.ctaLabel, 'Switch to Free');
+assert.strictEqual(proSwitchToFree.canTransition, true);
+assert.strictEqual(proSwitchToFree.requiresCheckout, false);
+
+const proSwitchToPlus = determinePlanTransition('plus', 'monthly', proNorm, catalogAll);
+assert.strictEqual(proSwitchToPlus.ctaLabel, 'Switch to Plus');
+assert.strictEqual(proSwitchToPlus.canTransition, true);
+
+const proSwitchToFreeRoute = resolveHybridTransition({
+  targetPlanId: 'free',
+  targetInterval: 'monthly',
+  normalizedSub: proNorm,
+});
+assert.strictEqual(proSwitchToFreeRoute.mode, 'modal');
+assert.strictEqual(proSwitchToFreeRoute.timing, 'next_renewal');
+
+const proSwitchToFreeQuote = buildIllustrativePlanChangeQuote({
+  currentSub: { ...proNorm, renewal: 'May 1, 2026' },
+  targetPlanId: 'free',
+  targetInterval: 'monthly',
+  plans,
+});
+assert.strictEqual(proSwitchToFreeQuote.timing, 'next_renewal');
+assert.strictEqual(proSwitchToFreeQuote.effectiveDate, 'May 1, 2026');
+assert.strictEqual(proSwitchToFreeQuote.dueToday, 0);
+assert.strictEqual(proSwitchToFreeQuote.proratedCredit, 0);
+
+console.log('  ✓ Plan Catalog completeness, CTA wording ("Switch to Free"/"Switch to Plus"), and scheduled lower-tier transitions verified.');
+
+console.log('✅ Commercial verifier passed all 14 assertion groups successfully.');

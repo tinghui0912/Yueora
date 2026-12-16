@@ -1,4 +1,6 @@
 import { Minus, Plus } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Slider } from '@/components/ui/slider';
 import { Switch } from '@/components/ui/switch';
@@ -24,7 +26,7 @@ export default function TempoPopover({
   return (
     <Popover>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align="center" className="w-80 max-w-[calc(100vw-2rem)] p-4">
+      <PopoverContent align="center" className="w-80 max-w-[calc(100vw-2rem)]">
         <p className="type-caption text-ink-tertiary">Tempo &amp; metronome</p>
 
         <div className="mt-3">
@@ -41,7 +43,7 @@ export default function TempoPopover({
             onClick={() => onTempoMode('score')}
             disabled={locked}
             aria-pressed={tempoMode === 'score'}
-            className={`mt-2 w-full rounded-control border px-3 py-1.5 text-sm transition-colors disabled:opacity-50 ${tempoMode === 'score' ? 'border-brand bg-brand-soft text-brand-soft-foreground font-medium' : 'border-line-subtle text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary'}`}
+            className={`mt-2 w-full rounded-control border px-3 py-1.5 type-body-small transition-colors disabled:opacity-50 ${tempoMode === 'score' ? 'border-brand bg-brand-soft text-brand-soft-foreground font-medium' : 'border-line-subtle text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary'}`}
           >
             {tempoMode === 'score' ? 'Using score tempo' : 'Use score tempo'}
           </button>
@@ -49,25 +51,23 @@ export default function TempoPopover({
 
         <div className="mt-4 border-t border-line-subtle pt-4">
           <div className="flex items-center justify-between gap-2">
-            <button
-              type="button"
+            <IconButton
+              icon={Minus}
+              size="xs"
+              tone="outline"
+              label="Decrease tempo by 5 BPM"
               onClick={() => nudge(-5)}
               disabled={locked}
-              aria-label="Decrease tempo by 5 BPM"
-              className="rounded-control border border-line-subtle p-1.5 text-ink-secondary disabled:opacity-40 hover:bg-neutral-hover hover:text-ink-primary"
-            >
-              <Minus className="h-3.5 w-3.5" />
-            </button>
+            />
             <span className="type-metric text-ink-primary" aria-live="polite">{bpm} BPM</span>
-            <button
-              type="button"
+            <IconButton
+              icon={Plus}
+              size="xs"
+              tone="outline"
+              label="Increase tempo by 5 BPM"
               onClick={() => nudge(5)}
               disabled={locked}
-              aria-label="Increase tempo by 5 BPM"
-              className="rounded-control border border-line-subtle p-1.5 text-ink-secondary disabled:opacity-40 hover:bg-neutral-hover hover:text-ink-primary"
-            >
-              <Plus className="h-3.5 w-3.5" />
-            </button>
+            />
           </div>
           <Slider
             className="mt-3"
@@ -81,14 +81,16 @@ export default function TempoPopover({
           />
           <div className="mt-1 flex justify-between type-metadata text-ink-tertiary"><span>40</span><span>200</span></div>
           {tempoMode === 'fixed' && (
-            <button
+            <Button
               type="button"
+              intent="link"
+              size="xs"
               onClick={() => onTempoMode('score')}
               disabled={locked}
-              className="mt-2 text-sm text-brand hover:underline disabled:opacity-50"
+              className="mt-2"
             >
               Restore score tempo
-            </button>
+            </Button>
           )}
           {locked && <p className="mt-2 type-metadata text-ink-tertiary">Tempo is locked while playing.</p>}
         </div>

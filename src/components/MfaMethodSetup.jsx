@@ -125,6 +125,7 @@ export default function MfaMethodSetup({ session, method, onDone, onBack, signIn
               <li>In your authenticator app, add an account and paste the key.</li>
               <li>Come back here and enter the code the app shows.</li>
             </ol>
+            {/* ds-allow: monospace TOTP setup secret spacing */}
             <code className="block rounded-control border border-line-subtle bg-surface-panel px-3 py-3 text-center font-mono font-medium tracking-wider break-all text-ink-primary">
               {setup.secret_formatted}
             </code>
@@ -136,6 +137,7 @@ export default function MfaMethodSetup({ session, method, onDone, onBack, signIn
             <img src={setup.qr_code} alt="QR code for authenticator app setup" className="w-36 h-36 rounded-control border border-line-subtle bg-surface-panel p-1" />
             <p className="type-caption text-ink-secondary mt-3">Can't scan the code? Enter it manually:</p>
             <div className="flex flex-wrap items-center justify-center gap-1">
+              {/* ds-allow: monospace TOTP setup secret spacing */}
               <code className="font-mono font-medium tracking-wider break-all text-ink-primary">{setup.secret_formatted}</code>
               <CopyKeyButton text={setup.secret_formatted} />
             </div>

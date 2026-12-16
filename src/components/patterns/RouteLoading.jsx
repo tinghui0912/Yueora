@@ -10,7 +10,7 @@ export default function RouteLoading({ message = 'Opening score…' }) {
       <div className="relative flex h-12 w-12 items-center justify-center rounded-container border border-line-subtle bg-surface-panel">
         <ScoreSheetGlyph className="h-6 w-6 text-brand animate-pulse" />
       </div>
-      <p className="mt-4 font-display text-sm italic text-ink-secondary">
+      <p className="mt-4 type-body-small italic text-ink-secondary">
         {message}
       </p>
     </div>

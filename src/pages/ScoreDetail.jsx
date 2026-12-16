@@ -8,10 +8,14 @@ import {
 import { usePrototypeStore, getPermissions } from '@/stores/prototypeStore';
 import ScorePreview from '@/components/library/ScorePreview';
 import ListenControl from '@/components/score/ListenControl';
+import ScoreZoomViewport from '@/components/score/ScoreZoomViewport';
 import SharingDialog from '@/components/sharing/SharingDialog';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
+import { Badge } from '@/components/ui/badge';
 import JourneyTimeline from '@/components/patterns/JourneyTimeline';
 import { Button } from '@/components/ui/button';
+import { Separator } from '@/components/ui/separator';
 import { IconButton } from '@/components/ui/icon-button';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -24,6 +28,7 @@ import { dayLabel, minutesLabel } from '@/lib/practiceUtils';
 import StateMessage from '@/components/patterns/StateMessage';
 import AppPage from '@/components/patterns/AppPage';
 import BackLink from '@/components/patterns/BackLink';
+import { FolderOptionRow } from '@/components/library/FolderOptionRow';
 
 export default function ScoreDetail() {
   const { scoreId } = useParams();
@@ -90,37 +95,34 @@ export default function ScoreDetail() {
         <BackLink to="/library" label="Back to Repertoire" />
 
         {score.favorite && (
-          <span className="flex items-center gap-1 type-body-small font-medium text-gold">
-            <Star className="h-4 w-4 fill-gold text-gold" />
+          <span className="flex items-center gap-1 type-body-small font-medium text-brand">
+            <Star className="h-4 w-4 fill-brand text-brand" />
             <span>Favorited piece</span>
           </span>
         )}
       </div>
 
       {/* Piece Header / Hero */}
-      <div className="mt-5 flex flex-col gap-5 border-b border-line-subtle pb-6 lg:flex-row lg:items-end lg:justify-between">
+      <div className="mt-5 flex flex-col gap-5 pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div className="min-w-0">
           <div className="flex items-baseline gap-3">
             <h1 className="type-page-title text-ink-primary">
               {score.title}
             </h1>
-            <button
+            <IconButton
+              icon={Star}
+              tone="quiet"
+              size="sm"
               onClick={handleFavorite}
-              className="text-ink-tertiary hover:text-gold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/40 rounded-control p-0.5"
-              aria-label={score.favorite ? 'Remove favorite' : 'Add to favorites'}
-            >
-              {score.favorite ? (
-                <Star className="h-5 w-5 fill-gold text-gold" />
-              ) : (
-                <Star className="h-5 w-5" />
-              )}
-            </button>
+              label={score.favorite ? 'Remove favorite' : 'Add to favorites'}
+              active={Boolean(score.favorite)}
+            />
           </div>
           <p className="mt-1 type-body-small text-ink-secondary font-medium">{score.composer} · {score.instrument}</p>
-          <div className="mt-2 flex flex-wrap items-center gap-2 type-metadata text-ink-secondary/80">
-            <span className="rounded-control bg-neutral-muted px-2 py-0.5 border border-line-subtle font-medium">
+          <div className="mt-2 flex flex-wrap items-center gap-2 type-metadata text-ink-secondary">
+            <Badge variant="secondary">
               {score.source}
-            </span>
+            </Badge>
             <span>·</span>
             <span>Key of {score.key || 'C'}</span>
             <span>·</span>
@@ -142,9 +144,9 @@ export default function ScoreDetail() {
               </Link>
             </Button>
           ) : (
-            <span className="flex h-control-md items-center gap-2 rounded-control bg-neutral-muted border border-line-subtle px-4 type-body-small font-semibold text-ink-secondary/70">
+            <Notice tone="neutral" padding="sm" className="flex items-center gap-2 type-body-small">
               <Lock className="icon-sm" /> Practice unavailable
-            </span>
+            </Notice>
           )}
 
           {perms.canEdit && (
@@ -201,7 +203,7 @@ export default function ScoreDetail() {
               )}
               {score.ownership === 'saved' && (
                 <DropdownMenuItem onClick={() => setConfirmRemove(true)}>
-                  <BookmarkMinus className="mr-2 h-3.5 w-3.5 text-ink-secondary" /> Remove from library
+                  <BookmarkMinus className="mr-2 h-3.5 w-3.5 text-ink-secondary" /> Remove from repertoire
                 </DropdownMenuItem>
               )}
             </DropdownMenuContent>
@@ -209,23 +211,21 @@ export default function ScoreDetail() {
         </div>
       </div>
 
+      <Separator />
+
       {/* Main layout: Score Folio Surface + Journey Hub */}
       <div className="mt-8 grid gap-8 lg:grid-cols-12">
         {/* Left Column: Archival Score Reader Surface */}
         <div className="lg:col-span-8 space-y-6">
           <Surface tone="panel" className="p-4 sm:p-6">
             {/* Score folio viewer */}
-            <div className="flex justify-center overflow-auto rounded-container bg-surface-canvas/60 p-4">
-              <div
-                style={{ transform: `scale(${zoom})`, transformOrigin: 'top center' }}
-                className="aspect-[16/10] w-full max-w-2xl transition-transform duration-fast"
-              >
-                <ScorePreview id={score.id} className="h-full w-full object-cover" />
-              </div>
-            </div>
+            <ScoreZoomViewport zoom={zoom}>
+              <ScorePreview id={score.id} variant="page" className="h-full w-full object-contain" />
+            </ScoreZoomViewport>
 
             {/* Pagination & Zoom Controls */}
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-line-subtle pt-3 type-metadata text-ink-secondary">
+            <Separator className="mt-4" />
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-3 type-metadata text-ink-secondary">
               <span>Page {page} of {score.pages}</span>
               <div className="flex items-center gap-1">
                 <IconButton
@@ -242,7 +242,7 @@ export default function ScoreDetail() {
                   label="Zoom in"
                   onClick={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))}
                 />
-                <div className="mx-1 h-4 w-px bg-line-subtle" />
+                <Separator orientation="vertical" className="mx-1 h-4" />
                 <IconButton
                   icon={ChevronLeft}
                   size="sm"
@@ -263,7 +263,8 @@ export default function ScoreDetail() {
             </div>
 
             {/* Embedded audio playback */}
-            <div id="listen" className="mt-4 border-t border-line-subtle pt-4">
+            <Separator className="mt-4" />
+            <div id="listen" className="pt-4">
               <ListenControl score={score} />
             </div>
           </Surface>
@@ -300,7 +301,7 @@ export default function ScoreDetail() {
                 No practice recorded yet. When you play, your sessions will quietly appear here.
               </p>
             ) : (
-              <div className="divide-y divide-line-subtle rounded-container border border-line-subtle bg-surface-panel">
+              <Surface divided>
                 {sessions.slice(0, 4).map((a) => {
                   const saved = scorePerformances.find((p) => p.activityId === a.id);
                   return (
@@ -315,18 +316,20 @@ export default function ScoreDetail() {
                         </p>
                       </div>
                       {saved && (
-                        <Link
-                          to={`/performances/${saved.id}`}
-                          className="flex shrink-0 items-center gap-1 rounded-control border border-line-subtle bg-surface-panel px-2.5 py-1 type-metadata font-medium text-brand hover:bg-neutral-hover"
-                        >
-                          <Play className="h-3 w-3 fill-current" />
-                          <span>Play take</span>
-                        </Link>
+                        <Button intent="secondary" size="xs" asChild>
+                          <Link
+                            to={`/performances/${saved.id}`}
+                            className="shrink-0 text-brand"
+                          >
+                            <Play className="h-3 w-3 fill-current" />
+                            <span>Play take</span>
+                          </Link>
+                        </Button>
                       )}
                     </div>
                   );
                 })}
-              </div>
+              </Surface>
             )}
           </div>
         </div>
@@ -340,14 +343,11 @@ export default function ScoreDetail() {
           <DialogHeader><DialogTitle>Move to folder</DialogTitle></DialogHeader>
           <div className="space-y-1 mt-2">
             {folders.map((f) => (
-              <button
+              <FolderOptionRow
                 key={f.id}
+                name={f.name}
                 onClick={() => { moveToFolder(score.id, f.id); setMoveFolderOpen(false); toast({ title: 'Moved', description: `${score.title} moved to ${f.name}.` }); }}
-                className="flex w-full items-center gap-2 rounded-control border border-line-subtle px-3 py-2 text-left type-body-small hover:bg-neutral-hover"
-              >
-                <FolderInput className="h-4 w-4 text-ink-secondary" />
-                <span className="font-medium text-ink-primary">{f.name}</span>
-              </button>
+              />
             ))}
             {folders.length === 0 && <p className="py-4 text-center type-metadata text-ink-tertiary">No folders yet.</p>}
           </div>
@@ -371,7 +371,7 @@ export default function ScoreDetail() {
                 const isCurrent = v.isCurrent && !restoredLabel;
                 const isRestored = restoredLabel === v.label;
                 return (
-                  <div key={v.label} className={`flex items-center justify-between rounded-control border px-3 py-2 type-body-small transition-colors ${isCurrent || isRestored ? 'border-brand bg-neutral-hover' : 'border-line-subtle'}`}>
+                  <Surface key={v.label} radius="control" border={isCurrent || isRestored ? 'brand' : 'subtle'} className="flex items-center justify-between px-3 py-2 type-body-small">
                     <div>
                       <p className="font-medium text-ink-primary">{v.label}{isRestored ? ' · Restored' : ''}</p>
                       <p className="type-metadata text-ink-tertiary">{isRestored ? `Restored ${score.versionRestoredAt}` : v.date}</p>
@@ -381,7 +381,7 @@ export default function ScoreDetail() {
                     ) : (
                       <Button intent="secondary" size="sm" onClick={() => { restoreVersion(score.id, v.label); toast({ title: 'Version restored', description: `Restored to ${v.label}.` }); setVersionsOpen(false); }}>Restore</Button>
                     )}
-                  </div>
+                  </Surface>
                 );
               });
             })()}
