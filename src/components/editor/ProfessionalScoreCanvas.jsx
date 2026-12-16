@@ -1045,6 +1045,7 @@ export default function ProfessionalScoreCanvas({
                     className={pendingOneShotPlacement ? 'cursor-crosshair' : 'cursor-pointer'}
                     data-qa={`canvas-element-${n.id}`}
                     data-voice={effectiveVoice}
+                    data-grace={n.grace ? (n.graceType || 'acciaccatura') : undefined}
                   >
                     {isSel && (
                       <rect
@@ -1082,6 +1083,13 @@ export default function ProfessionalScoreCanvas({
                             <path d={`M ${x} ${y - 4} L ${x + 3} ${y - 5} L ${x - 1.5} ${y + 6}`} fill="none" strokeWidth={1.4} />
                           </g>
                         )}
+                        {n.dotted && <circle cx={x + 8} cy={y - 2} r={1.4} fill={voiceColor} stroke="none" />}
+                        {n.doubleDotted && (
+                          <>
+                            <circle cx={x + 8} cy={y - 2} r={1.3} fill={voiceColor} stroke="none" />
+                            <circle cx={x + 12} cy={y - 2} r={1.3} fill={voiceColor} stroke="none" />
+                          </>
+                        )}
                       </g>
                     ) : (
                       <g>
@@ -1100,48 +1108,85 @@ export default function ProfessionalScoreCanvas({
                           </text>
                         )}
 
-                        <ellipse
-                          cx={x}
-                          cy={y}
-                          rx={n.grace ? 3.2 : 4.5}
-                          ry={n.grace ? 2.3 : 3.2}
-                          transform={`rotate(-18 ${x} ${y})`}
-                          fill={isHollow ? 'hsl(var(--surface-panel))' : voiceColor}
-                          stroke={voiceColor}
-                          strokeWidth={isHollow ? 1.5 : 1}
-                        />
+                        {(() => {
+                          const headX = n.grace ? x - 2 : x;
+                          const stemX = headX + (stemUp ? (n.grace ? 2.9 : 4.3) : (n.grace ? -2.9 : -4.3));
+                          const stemLen = n.grace ? 16 : 24;
+                          const stemEndY = y + (stemUp ? -stemLen : stemLen);
+                          return (
+                            <>
+                              <ellipse
+                                cx={headX}
+                                cy={y}
+                                rx={n.grace ? 3 : 4.5}
+                                ry={n.grace ? 2.1 : 3.2}
+                                transform={`rotate(-18 ${headX} ${y})`}
+                                fill={isHollow && !n.grace ? 'hsl(var(--surface-panel))' : voiceColor}
+                                stroke={voiceColor}
+                                strokeWidth={isHollow && !n.grace ? 1.5 : 1}
+                              />
 
-                        {n.dotted && <circle cx={x + 8} cy={y - 1} r={1.4} fill={voiceColor} />}
-                        {n.doubleDotted && (
-                          <>
-                            <circle cx={x + 8} cy={y - 1} r={1.3} fill={voiceColor} />
-                            <circle cx={x + 12} cy={y - 1} r={1.3} fill={voiceColor} />
-                          </>
-                        )}
+                              {n.dotted && <circle cx={headX + 8} cy={y - 1} r={1.4} fill={voiceColor} />}
+                              {n.doubleDotted && (
+                                <>
+                                  <circle cx={headX + 8} cy={y - 1} r={1.3} fill={voiceColor} />
+                                  <circle cx={headX + 12} cy={y - 1} r={1.3} fill={voiceColor} />
+                                </>
+                              )}
 
-                        {!isWhole && (
-                          <line
-                            x1={x + (stemUp ? 4.3 : -4.3)}
-                            x2={x + (stemUp ? 4.3 : -4.3)}
-                            y1={y}
-                            y2={y + (stemUp ? -24 : 24)}
-                            stroke={voiceColor}
-                            strokeWidth={1.25}
-                          />
-                        )}
-                        {flagsCount > 0 && Array.from({ length: flagsCount }).map((_, fi) => (
-                          <path
-                            key={`flag-${fi}`}
-                            d={
-                              stemUp
-                                ? `M ${x + 4.3} ${y - 24 + fi * 4.5} Q ${x + 11} ${y - 20 + fi * 4.5}, ${x + 8.5} ${y - 14 + fi * 4.5}`
-                                : `M ${x - 4.3} ${y + 24 - fi * 4.5} Q ${x + 2} ${y + 20 - fi * 4.5}, ${x} ${y + 14 - fi * 4.5}`
-                            }
-                            fill="none"
-                            stroke={voiceColor}
-                            strokeWidth={1.3}
-                          />
-                        ))}
+                              {!isWhole && (
+                                <line
+                                  x1={stemX}
+                                  x2={stemX}
+                                  y1={y}
+                                  y2={stemEndY}
+                                  stroke={voiceColor}
+                                  strokeWidth={n.grace ? 1.05 : 1.25}
+                                />
+                              )}
+
+                              {n.grace && (
+                                <>
+                                  <path
+                                    d={
+                                      stemUp
+                                        ? `M ${stemX} ${stemEndY} Q ${stemX + 5.5} ${stemEndY + 3}, ${stemX + 4} ${stemEndY + 8}`
+                                        : `M ${stemX} ${stemEndY} Q ${stemX + 5.5} ${stemEndY - 3}, ${stemX + 4} ${stemEndY - 8}`
+                                    }
+                                    fill="none"
+                                    stroke={voiceColor}
+                                    strokeWidth={1.1}
+                                  />
+                                  {n.graceType !== 'appoggiatura' && (
+                                    <line
+                                      x1={stemX - 3.5}
+                                      y1={stemUp ? y - 5 : y + 5}
+                                      x2={stemX + 4.2}
+                                      y2={stemUp ? y - 11.5 : y + 11.5}
+                                      stroke={voiceColor}
+                                      strokeWidth={1.2}
+                                      strokeLinecap="round"
+                                    />
+                                  )}
+                                </>
+                              )}
+
+                              {!n.grace && flagsCount > 0 && Array.from({ length: flagsCount }).map((_, fi) => (
+                                <path
+                                  key={`flag-${fi}`}
+                                  d={
+                                    stemUp
+                                      ? `M ${x + 4.3} ${y - 24 + fi * 4.5} Q ${x + 11} ${y - 20 + fi * 4.5}, ${x + 8.5} ${y - 14 + fi * 4.5}`
+                                      : `M ${x - 4.3} ${y + 24 - fi * 4.5} Q ${x + 2} ${y + 20 - fi * 4.5}, ${x} ${y + 14 - fi * 4.5}`
+                                  }
+                                  fill="none"
+                                  stroke={voiceColor}
+                                  strokeWidth={1.3}
+                                />
+                              ))}
+                            </>
+                          );
+                        })()}
 
                         {n.articulation === 'staccato' && <circle cx={x} cy={y + (stemUp ? 8 : -8)} r={1.4} fill={voiceColor} />}
                         {n.articulation === 'staccatissimo' && <path d={`M ${x - 1.5} ${y - 11} L ${x + 1.5} ${y - 11} L ${x} ${y - 6} Z`} fill={voiceColor} />}

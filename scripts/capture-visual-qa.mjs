@@ -2719,16 +2719,16 @@ async function verifyComputedStyles(client, baseUrl) {
   }
   console.log(`  ✓ SegmentedControl Regular (/pricing): container=${pricingSc.height}px, item=${pricingSc.active.height}px, 16px/8px, 14px/500`);
 
-  // 10b. /score/clair-de-lune/edit?demo=true -> Regular SegmentedControl + 16px SVG icon
-  await navigateForStyles('/score/clair-de-lune/edit?demo=true');
-  const editorSc = await readSegmentedControlMetrics();
-  if (!editorSc || editorSc.dataSize !== 'regular' || editorSc.height < 42 || editorSc.height > 46) {
-    throw new Error(`/editor SegmentedControl Regular parity failed: ${JSON.stringify(editorSc)}`);
+  // 10b. /performances?demo=true -> Regular SegmentedControl (text-only items)
+  await navigateForStyles('/performances?demo=true');
+  const performancesSc = await readSegmentedControlMetrics();
+  if (!performancesSc || performancesSc.dataSize !== 'regular' || performancesSc.height < 42 || performancesSc.height > 46) {
+    throw new Error(`/performances SegmentedControl Regular parity failed: ${JSON.stringify(performancesSc)}`);
   }
-  if (editorSc.active.svgWidth !== 16 || editorSc.active.svgHeight !== 16) {
-    throw new Error(`/editor SegmentedControl icon must be 16x16 (icon-sm matching Numis w-4 h-4), got ${editorSc.active.svgWidth}x${editorSc.active.svgHeight}`);
+  if (performancesSc.active.paddingLeft !== 16 || performancesSc.active.paddingTop !== 8 || performancesSc.active.fontSize !== 14) {
+    throw new Error(`/performances SegmentedControl padding/font mismatch: ${JSON.stringify(performancesSc.active)}`);
   }
-  console.log(`  ✓ SegmentedControl Regular (/editor): container=${editorSc.height}px, item=${editorSc.active.height}px, icon=${editorSc.active.svgWidth}x${editorSc.active.svgHeight}`);
+  console.log(`  ✓ SegmentedControl Regular (/performances): container=${performancesSc.height}px, item=${performancesSc.active.height}px, 16px/8px, 14px/500`);
 
   // 10c. /library?demo=true -> Compact SegmentedControl (32px height, 24px item)
   await navigateForStyles('/library?demo=true');
@@ -5762,7 +5762,6 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     target.name === 'interstellar-editor-mobile-375' ||
     target.name === 'interstellar-editor-mobile-430'
   ) {
-    const isRecognitionLinked = target.name === 'editor-desktop' || target.name === 'editor-mobile';
     const check = await ev(`(() => {
       const sc = document.querySelector('[data-qa="segmented-control"]');
       const compareBar = document.querySelector('[data-qa="editor-compare-bar"]');
@@ -5773,11 +5772,22 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const hasCanvas = Boolean(document.querySelector('[data-qa="professional-score-svg"]'));
       const text = document.body?.innerText || '';
       const noMultiInst = !text.includes('Add Instrument') && !text.includes('Alto Clef') && !text.includes('Tenor Clef') && !text.includes('Percussion');
-      const noRemovedCopy = !text.includes('System View') && !text.includes('Reset prototype state') && !text.includes('Score & Metadata');
-      const compareOk = ${isRecognitionLinked} ? (Boolean(sc) && sc.getAttribute('data-size') === 'regular' && Boolean(compareBar)) : (!sc && !compareBar);
-      return compareOk && noOverflow && hasHeader && hasNoteToolbar && hasTransport && hasCanvas && noMultiInst && noRemovedCopy;
+      const noRemovedCopy = !text.includes('System View') && !text.includes('Reset prototype state') && !text.includes('Score & Metadata') && !text.includes('Playing (Preview)') && !text.includes('Page 1 of') && !document.querySelector('[data-qa="transport-measure-readout"]');
+      const sixIconBtnIds = ['editor-undo-btn', 'editor-redo-btn', 'editor-save-btn', 'editor-command-search-btn', 'editor-shortcuts-btn', 'editor-preview-btn'];
+      const isTabletOrLaptop = ${JSON.stringify(target.name.includes('tablet') || target.name === 'interstellar-editor-laptop')};
+      const headerButtonsConsistent = isTabletOrLaptop
+        ? sixIconBtnIds.every((id) => {
+            const btn = document.querySelector('[data-qa="' + id + '"]');
+            if (!btn) return false;
+            const rect = btn.getBoundingClientRect();
+            const svg = btn.querySelector('svg');
+            const svgRect = svg?.getBoundingClientRect();
+            return (btn.innerText || '').trim() === '' && Math.round(rect.width) === 36 && Math.round(rect.height) === 36 && Boolean(svgRect && Math.round(svgRect.width) === 18);
+          })
+        : true;
+      return !sc && !compareBar && noOverflow && hasHeader && hasNoteToolbar && hasTransport && hasCanvas && noMultiInst && noRemovedCopy && headerButtonsConsistent;
     })()`);
-    if (!check) throw new Error(`${target.name} failed Piano-only structure check, conditional Compare Bar, or had horizontal overflow`);
+    if (!check) throw new Error(`${target.name} failed Piano-only structure check, false Compare Bar suppression, or had horizontal overflow`);
     assertionDescription = `${target.name} renders simplified Piano Score Editor cleanly with zero overflow`;
   } else if (target.name === 'interstellar-editor-mobile') {
     // Verify responsive mobile Continuous View, identical Select/Input toolbar structure, persistent tools row, Copy/Paste/Delete always rendered, and Inspector Drawer
@@ -5795,6 +5805,8 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       noInputTypeSwitch: !document.querySelector('[data-qa="mobile-input-type"]'),
       noCompareBar: !document.querySelector('[data-qa="editor-compare-bar"]'),
       hasToolboxBtn: Boolean(document.querySelector('[data-qa="editor-mobile-toolbox-trigger"]')),
+      hasSaveIconBtn: Boolean(document.querySelector('[data-qa="editor-save-btn"]')) && (document.querySelector('[data-qa="editor-save-btn"]')?.innerText || '').trim() === '',
+      noMeasureReadout: !document.querySelector('[data-qa="transport-measure-readout"]'),
       hasOverflowMenu: Boolean(document.querySelector('[data-qa="editor-mobile-overflow-menu"]')),
       hasSystem1: Boolean(document.querySelector('[data-qa="score-system-1"]')),
     }))()`);
@@ -5861,8 +5873,34 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         hasToolbox: Boolean(document.querySelector('[data-qa="editor-toolbox"]')),
         catCount: document.querySelectorAll('[data-qa^="toolbox-category-"]').length,
         noMetadataCategory: !document.querySelector('[data-qa="toolbox-category-metadata"]') && !document.querySelector('[data-qa="toolbox-score-info-btn"]'),
+        noTopbarGrace: !document.querySelector('[data-qa="toolbar-extra-grace"]'),
+        chordDisabledSelect: Boolean(document.querySelector('[data-qa="toolbar-extra-chord"]')?.hasAttribute('disabled')),
+        saveDisabledInitially: Boolean(document.querySelector('[data-qa="editor-save-btn"]')?.hasAttribute('disabled')),
+        headerIconsUnified: [
+          'editor-undo-btn',
+          'editor-redo-btn',
+          'editor-save-btn',
+          'editor-command-search-btn',
+          'editor-shortcuts-btn',
+          'editor-preview-btn',
+        ].every((id) => {
+          const btn = document.querySelector('[data-qa="' + id + '"]');
+          if (!btn) return false;
+          const r = btn.getBoundingClientRect();
+          const svgR = btn.querySelector('svg')?.getBoundingClientRect();
+          return (btn.innerText || '').trim() === '' && Math.round(r.width) === 36 && Math.round(r.height) === 36 && Boolean(svgR && Math.round(svgR.width) === 18);
+        }),
+        headerGroupsPresent: Boolean(
+          document.querySelector('[data-qa="editor-header-group-document"] [data-qa="editor-save-btn"]') &&
+          document.querySelector('[data-qa="editor-header-group-utilities"] [data-qa="editor-command-search-btn"]') &&
+          document.querySelector('[data-qa="editor-header-group-utilities"] [data-qa="editor-shortcuts-btn"]') &&
+          document.querySelector('[data-qa="editor-header-group-view"] [data-qa="editor-preview-btn"]')
+        ),
         hasTransport: Boolean(document.querySelector('[data-qa="editor-transport-bar"]')),
-        hasContinuousViewLabel: (document.querySelector('[data-qa="layout-mode-system"]')?.innerText || '').includes('Continuous View'),
+        hasLayoutDropdownTrigger: Boolean(document.querySelector('[data-qa="transport-layout-popover-trigger"]')?.innerText?.includes('Page View')),
+        noMeasureReadout: !document.querySelector('[data-qa="transport-measure-readout"]') && !document.querySelector('[data-qa="transport-prev-measure"]') && !document.querySelector('[data-qa="transport-next-measure"]') && !text.includes('Measure 1 / 8'),
+        tempoGroupedLeft: Boolean(document.querySelector('[data-qa="transport-playback-group"] [data-qa="transport-play-btn"]') && document.querySelector('[data-qa="transport-playback-group"] [data-qa="transport-stop-btn"]') && document.querySelector('[data-qa="transport-playback-group"] [data-qa="transport-tempo-btn"]')),
+        noPlaybackStatusText: !document.querySelector('[data-qa="transport-position"]') && !text.includes('Ready') && !text.includes('Playing (Preview)') && !text.includes('Page 1 of'),
         noPermanentFitButtons: !document.querySelector('[data-qa="transport-fit-page"]') && !document.querySelector('[data-qa="transport-fit-width"]'),
         hasZoomPopoverTrigger: Boolean(document.querySelector('[data-qa="transport-zoom-popover-trigger"]')),
         hasSystem1: Boolean(document.querySelector('[data-qa="score-system-1"]')),
@@ -5893,8 +5931,16 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       !initCheck.hasToolbox ||
       initCheck.catCount !== 6 ||
       !initCheck.noMetadataCategory ||
+      !initCheck.noTopbarGrace ||
+      !initCheck.chordDisabledSelect ||
+      !initCheck.saveDisabledInitially ||
+      !initCheck.headerIconsUnified ||
+      !initCheck.headerGroupsPresent ||
       !initCheck.hasTransport ||
-      !initCheck.hasContinuousViewLabel ||
+      !initCheck.hasLayoutDropdownTrigger ||
+      !initCheck.noMeasureReadout ||
+      !initCheck.tempoGroupedLeft ||
+      !initCheck.noPlaybackStatusText ||
       !initCheck.noPermanentFitButtons ||
       !initCheck.hasZoomPopoverTrigger ||
       !initCheck.hasSystem1 ||
@@ -5909,7 +5955,20 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       throw new Error(`interstellar-editor-desktop initial structure check failed: ${JSON.stringify(initCheck)}`);
     }
 
-    // 2. Verify Zoom Popover opens with Fit Page / Fit Width, and View Settings omits Layout & Preview
+    // 2. Verify Layout Popover switches Page View <-> Continuous View cleanly and Zoom Popover opens with Fit Page / Fit Width
+    await ev(`document.querySelector('[data-qa="transport-layout-popover-trigger"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 250));
+    const layoutPopoverOk = await ev(`Boolean(document.querySelector('[data-qa="transport-layout-popover"]') && document.querySelector('[data-qa="layout-mode-system"]'))`);
+    if (!layoutPopoverOk) throw new Error('interstellar-editor-desktop Layout Popover missing Continuous View option');
+    await ev(`document.querySelector('[data-qa="layout-mode-system"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 350));
+    const switchedToContinuous = await ev(`Boolean(!document.querySelector('[data-qa="transport-layout-popover"]') && document.querySelector('[data-qa="transport-layout-popover-trigger"]')?.innerText?.includes('Continuous View'))`);
+    if (!switchedToContinuous) throw new Error('interstellar-editor-desktop Layout Popover did not switch to Continuous View and close');
+    await ev(`document.querySelector('[data-qa="transport-layout-popover-trigger"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 250));
+    await ev(`document.querySelector('[data-qa="layout-mode-page"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 350));
+
     await ev(`document.querySelector('[data-qa="transport-zoom-popover-trigger"]')?.click()`);
     await new Promise((r) => setTimeout(r, 150));
     const zoomPopoverOk = await ev(`Boolean(document.querySelector('[data-qa="transport-fit-page"]') && document.querySelector('[data-qa="transport-fit-width"]'))`);
@@ -6081,9 +6140,147 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     }
     await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 120));
+
+    // 10. Verify Double Dotted, Double Sharp, Chord Mode, Grace Type in Inspector, and Full Save Document flow
+    await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 120));
+    await ev(`document.querySelector('[data-qa="toolbar-rhythm-dot2"]')?.click()`);
+    await ev(`document.querySelector('[data-qa="toolbar-acc-double-sharp"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const afterToolsOk = await ev(`(() => {
+      const noteEl = document.querySelector('[data-qa="canvas-element-in-1"]');
+      const doubleDotPressed = document.querySelector('[data-qa="toolbar-rhythm-dot2"]')?.getAttribute('aria-pressed') === 'true';
+      const doubleSharpPressed = document.querySelector('[data-qa="toolbar-acc-double-sharp"]')?.getAttribute('aria-pressed') === 'true';
+      return Boolean(noteEl && doubleDotPressed && doubleSharpPressed);
+    })()`);
+    if (!afterToolsOk) {
+      throw new Error('interstellar-editor-desktop Double Dotted or Double Sharp failed on selected note');
+    }
+
+    // Verify Grace Note lives in Ornaments Toolbox and toggles GraceType selector in Inspector
+    await ev(`document.querySelector('[data-qa="toolbox-orn-grace"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const graceCheck = await ev(`(() => {
+      const noteEl = document.querySelector('[data-qa="canvas-element-in-1"]');
+      const graceTypeSelect = document.querySelector('[data-qa="inspector-note-grace-type"]');
+      return noteEl?.getAttribute('data-grace') === 'acciaccatura' && Boolean(graceTypeSelect) && graceTypeSelect.innerText.includes('Acciaccatura');
+    })()`);
+    if (!graceCheck) {
+      throw new Error('interstellar-editor-desktop Toolbox Grace toggle or Inspector GraceType selector failed');
+    }
+
+    // Verify Chord Mode is enabled strictly during Note Input
+    await ev(`document.querySelector('[data-qa="toolbar-mode-input"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const chordEnabledInNoteInput = await ev(`!document.querySelector('[data-qa="toolbar-extra-chord"]')?.hasAttribute('disabled')`);
+    if (!chordEnabledInNoteInput) {
+      throw new Error('interstellar-editor-desktop Chord Mode did not enable in Note Input mode');
+    }
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 120));
+
+    // 11. Verify Prev/Next Measure removed, Play moves cursor cleanly, and Playback Speed Popover adjusts effective BPM without touching Written Tempo
+    await ev(`document.querySelector('[data-qa="editor-inspector-close"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const transportGroupedOk = await ev(`Boolean(
+      !document.querySelector('[data-qa="editor-inspector-desktop"]') &&
+      !document.querySelector('[data-qa="transport-prev-measure"]') &&
+      !document.querySelector('[data-qa="transport-next-measure"]') &&
+      document.querySelector('[data-qa="transport-playback-group"] [data-qa="transport-tempo-btn"]')
+    )`);
+    if (!transportGroupedOk) {
+      throw new Error('interstellar-editor-desktop Transport Bar failed Prev/Next removal or left-group BPM placement');
+    }
+
+    await ev(`document.querySelector('[data-qa="transport-tempo-btn"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 250));
+    const speedPopoverOpen = await ev(`Boolean(document.querySelector('[data-qa="transport-playback-speed-popover"]') && !document.querySelector('[data-qa="inspector-score"]'))`);
+    if (!speedPopoverOpen) {
+      throw new Error('interstellar-editor-desktop clicking BPM did not open Playback Speed Popover cleanly without opening Inspector');
+    }
+    await ev(`(() => {
+      const thumb = document.querySelector('[data-qa="playback-speed-slider"] [role="slider"]');
+      thumb?.focus();
+      for (let i = 0; i < 6; i += 1) thumb?.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const speedAdjusted = await ev(`({
+      pct: document.querySelector('[data-qa="playback-speed-percent"]')?.innerText?.trim(),
+      written: document.querySelector('[data-qa="playback-speed-written-tempo"]')?.innerText?.trim(),
+      effective: document.querySelector('[data-qa="playback-speed-effective-tempo"]')?.innerText?.trim(),
+      btnText: document.querySelector('[data-qa="transport-tempo-btn"]')?.innerText?.trim(),
+    })`);
+    if (speedAdjusted.pct !== '70%' || speedAdjusted.written !== '72 BPM' || speedAdjusted.effective !== '50 BPM' || !speedAdjusted.btnText?.includes('50 BPM')) {
+      throw new Error(`interstellar-editor-desktop Playback Speed calculation mismatch: ${JSON.stringify(speedAdjusted)}`);
+    }
+    await ev(`document.querySelector('[data-qa="playback-speed-reset"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    if ((await ev(`document.querySelector('[data-qa="playback-speed-percent"]')?.innerText?.trim()`)) !== '100%') {
+      throw new Error('interstellar-editor-desktop Playback Speed Reset did not restore 100%');
+    }
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await new Promise((r) => setTimeout(r, 250));
+
+    // 12. Verify File Name Inline Rename is independent from Metadata Title + Save -> Score Detail -> Re-enter round-trip
+    await ev(`document.querySelector('[data-qa="editor-header-file-name"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 120));
+    const renameOpenedClean = await ev(`Boolean(document.querySelector('[data-qa="editor-file-name-input"]') && !document.querySelector('[data-qa="inspector-score"]'))`);
+    if (!renameOpenedClean) {
+      throw new Error('interstellar-editor-desktop clicking File Name failed to open inline rename input or opened Inspector');
+    }
+    await ev(`(() => {
+      const inp = document.querySelector('[data-qa="editor-file-name-input"]');
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(inp, 'Interstellar Draft Copy');
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const renameIsolatedOk = await ev(`Boolean(
+      document.querySelector('[data-qa="editor-header-file-name"]')?.innerText?.includes('Interstellar Draft Copy') &&
+      document.querySelector('[data-qa="canvas-score-header"]')?.innerText?.includes('Interstellar Main Theme (Studio)')
+    )`);
+    if (!renameIsolatedOk) {
+      throw new Error('interstellar-editor-desktop Rename modified Metadata Title or failed to update File Name');
+    }
+
+    // Save -> returns to Score Detail showing updated File Name -> re-enter Editor confirms File Name + Metadata Title + Speed=100%
+    await ev(`document.querySelector('[data-qa="editor-save-btn"]')?.click()`);
+    await new Promise((r) => setTimeout(r, 450));
+    const detailText = await ev(`({ url: window.location.pathname, text: document.body?.innerText || '' })`);
+    if (!detailText.url.includes('/score/interstellar') || detailText.url.includes('/edit') || !detailText.text.includes('Interstellar Draft Copy')) {
+      throw new Error(`interstellar-editor-desktop Save return to Score Detail failed: ${JSON.stringify({ url: detailText.url })}`);
+    }
+    const gotoEditor = async (url) => {
+      const ld = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+      await S('Page.navigate', { url });
+      await Promise.race([ld, new Promise((r) => setTimeout(r, 10000))]);
+      for (let i = 0; i < 40; i += 1) {
+        if (await ev(`Boolean(document.querySelector('[data-qa="editor-header-file-name"]'))`)) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      await new Promise((r) => setTimeout(r, 200));
+    };
+    await gotoEditor(`${baseUrl}/score/interstellar/edit?demo=true`);
+    const reopenedOk = await ev(`({
+      fileName: document.querySelector('[data-qa="editor-header-file-name"]')?.innerText?.trim(),
+      canvasTitle: document.querySelector('[data-qa="canvas-score-header"]')?.innerText?.trim(),
+      bpmBtn: document.querySelector('[data-qa="transport-tempo-btn"]')?.innerText?.trim(),
+    })`);
+    if (
+      !reopenedOk.fileName?.includes('Interstellar Draft Copy') ||
+      !reopenedOk.canvasTitle?.includes('Interstellar Main Theme (Studio)') ||
+      !reopenedOk.bpmBtn?.includes('72 BPM')
+    ) {
+      throw new Error(`interstellar-editor-desktop Re-open after Save lost File Name / Metadata Title / Default Speed: ${JSON.stringify(reopenedOk)}`);
+    }
+
+    // Restore clean store state and reload baseline clean score for final screenshot
+    await ev(`(() => { localStorage.removeItem('yueora-prototype'); sessionStorage.clear(); })()`);
+    await gotoEditor(`${baseUrl}/score/interstellar/edit?demo=true`);
     await ev(`document.querySelector('[data-qa="canvas-element-in-1"]')?.dispatchEvent(new MouseEvent('click', { bubbles: true }))`);
     await new Promise((r) => setTimeout(r, 150));
-    assertionDescription = 'Interstellar Piano Editor verified Unified Persistent Toolbar, Tie/Slur Selection + Unified Delete + Undo/Redo, Cleaned Header/Toolbox/Transport/Inspector, and zero overflow';
+    assertionDescription = 'Interstellar Piano Editor verified 6 Icon-Only Header Buttons & 3 Groups, File Name != Metadata Title Rename, Playback Speed Slider + Effective BPM Timer, Removed Measure Readout, Grace/Chord/Double Tools, and Save Round-Trip';
   } else if (target.name === 'settings-preferences' || target.name === 'settings-preferences-mobile') {
     const check = await ev(`(() => {
       const text = document.body?.innerText || '';

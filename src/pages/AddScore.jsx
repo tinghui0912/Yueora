@@ -24,6 +24,7 @@ import {
   readMusicXmlMetadata,
   stripFileExtension,
 } from '@/lib/scoreFiles';
+import { saveSourceAsset } from '@/lib/sourceAssetStore';
 import { AppPage } from '@/components/patterns/AppPage';
 import BackLink from '@/components/patterns/BackLink';
 import { PageHeader } from '@/components/patterns/PageHeader';
@@ -271,7 +272,7 @@ export default function AddScore() {
       return arr;
     });
 
-  const handleSubmitScore = () => {
+  const handleSubmitScore = async () => {
     if (!details.title.trim()) {
       setError('Add a title so you can find this score later.');
       return;
@@ -299,6 +300,23 @@ export default function AddScore() {
       setCreatedScoreId(newScore?.id);
       setStep(5);
     } else {
+      const persistedFiles = await Promise.all(
+        files.map(async (f, idx) => {
+          const assetId = f.id || `asset-${Date.now()}-${idx}`;
+          if (f.file) {
+            await saveSourceAsset(assetId, f.file);
+          }
+          return {
+            id: f.id,
+            assetId: f.file ? assetId : null,
+            name: f.name,
+            size: f.size,
+            type: f.type || f.file?.type || '',
+            mimeType: f.file?.type || f.type || '',
+            rotated: Boolean(f.rotated),
+          };
+        })
+      );
       createImport({
         title: details.title,
         composer: details.composer,
@@ -306,13 +324,7 @@ export default function AddScore() {
         pages: files.length,
         source: sources.find((s) => s.id === source)?.label || 'PDF',
         folder: details.folder,
-        sourceFiles: files.map((f) => ({
-          id: f.id,
-          name: f.name,
-          size: f.size,
-          type: f.type,
-          rotated: Boolean(f.rotated),
-        })),
+        sourceFiles: persistedFiles,
       });
       const store = usePrototypeStore.getState();
       setCreatedImportId(store.imports[0]?.id);

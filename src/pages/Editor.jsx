@@ -13,9 +13,20 @@ import {
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { getScoreNotation } from '@/lib/scoreNotation';
 import { buildInitialEditorScore } from '@/lib/editorScoreMock';
+import { resolveOriginalSource } from '@/lib/editorOriginalSource';
+import { resolveEditorReturnTarget } from '@/lib/editorNavigation';
+import { resolveInitialFileName, validateScoreFileName } from '@/lib/scoreFileName';
+import {
+  PLAYBACK_SPEED_DEFAULT,
+  clampPlaybackSpeed,
+  computeEffectiveTempo,
+  computeMeasureDurationMs,
+  resolveTimeSignature,
+  resolveWrittenTempo,
+} from '@/lib/editorPlayback';
 import { useToast } from '@/components/ui/use-toast';
 import ProfessionalScoreCanvas from '@/components/editor/ProfessionalScoreCanvas';
-import MockScanPage from '@/components/visuals/MockScanPage';
+import OriginalScanViewer from '@/components/editor/OriginalScanViewer';
 import EditorHeader from '@/components/editor/EditorHeader';
 import NoteInputToolbar from '@/components/editor/NoteInputToolbar';
 import EditorToolbox from '@/components/editor/EditorToolbox';
@@ -34,6 +45,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Separator } from '@/components/ui/separator';
 import { Surface } from '@/components/patterns/Surface';
+import { Notice } from '@/components/patterns/Notice';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from '@/components/ui/sheet';
@@ -74,33 +86,64 @@ export default function Editor() {
   const { toast } = useToast();
 
   const score = usePrototypeStore((s) => s.getScoreOrDraft(scoreId));
+  const storedEditorDoc = usePrototypeStore((s) => s.editorDocuments?.[scoreId] ?? null);
   const storedScoreNotes = usePrototypeStore((s) => s.scoreNotes?.[scoreId] ?? null);
+  const saveEditorDocument = usePrototypeStore((s) => s.saveEditorDocument);
   const imports = usePrototypeStore((s) => s.imports) || [];
 
   // Recognition review return context
   const importId = searchParams.get('import') || location.state?.importId || null;
   const activeIssueId = searchParams.get('issue') || location.state?.activeIssueId || null;
-  const returnTo =
-    searchParams.get('returnTo') ||
-    location.state?.returnTo ||
-    (importId ? `/review/${importId}${activeIssueId ? `?issue=${encodeURIComponent(activeIssueId)}` : ''}` : null);
+  const resolvedReturnTarget = useMemo(
+    () =>
+      resolveEditorReturnTarget({
+        stateReturnTo: location.state?.returnTo,
+        queryReturnTo: searchParams.get('returnTo'),
+        importId,
+        activeIssueId,
+        scoreId,
+      }),
+    [location.state?.returnTo, searchParams, importId, activeIssueId, scoreId]
+  );
+  const returnTo = importId ? resolvedReturnTarget : null;
 
-  const linkedImport = useMemo(
-    () => imports.find((i) => i.scoreId === scoreId && i.source && i.source !== 'MusicXML') || null,
-    [imports, scoreId]
+  const activeImport = useMemo(
+    () =>
+      (importId ? imports.find((i) => i.id === importId) : null) ||
+      imports.find((i) => i.scoreId === scoreId) ||
+      null,
+    [imports, importId, scoreId]
   );
-  const hasOriginalSource = Boolean(
-    importId ||
-    linkedImport ||
-    score?.originalSource ||
-    (Array.isArray(score?.sourceFiles) && score.sourceFiles.length > 0)
+
+  const originalSource = useMemo(
+    () => resolveOriginalSource({ score, importRecord: activeImport }),
+    [score, activeImport]
   );
+  const hasOriginalSource = originalSource.hasOriginalSource;
 
   const issues = usePrototypeStore((s) => (importId ? s.recognitionIssues[importId] || [] : []));
   const setIssueStatus = usePrototypeStore((s) => s.setRecognitionIssueStatus);
   const activeIssue = useMemo(() => issues.find((i) => i.id === activeIssueId) || null, [issues, activeIssueId]);
 
   const [initialDoc] = useState(() => {
+    if (
+      storedEditorDoc &&
+      storedEditorDoc.metadata &&
+      storedEditorDoc.piano &&
+      Array.isArray(storedEditorDoc.measures) &&
+      Array.isArray(storedEditorDoc.notes)
+    ) {
+      return {
+        metadata: { ...storedEditorDoc.metadata },
+        piano: {
+          ...storedEditorDoc.piano,
+          staves: (storedEditorDoc.piano.staves || []).map((st) => ({ ...st })),
+        },
+        measures: storedEditorDoc.measures.map((m) => ({ ...m })),
+        notes: storedEditorDoc.notes.map((n) => ({ ...n })),
+      };
+    }
+
     const base = getScoreNotation(score, scoreId);
     const seedNotes =
       Array.isArray(storedScoreNotes) && storedScoreNotes.length > 0
@@ -111,10 +154,41 @@ export default function Editor() {
     return buildInitialEditorScore(score, scoreId, seedNotes);
   });
 
-  // Document state + undo/redo stack
+  // Document state + undo/redo stack + persistence Save tracking
   const [doc, setDoc] = useState(initialDoc);
   const [past, setPast] = useState([]);
   const [future, setFuture] = useState([]);
+  const [savedSnapshot, setSavedSnapshot] = useState(() => JSON.stringify(initialDoc));
+  const [saveStatus, setSaveStatus] = useState('idle'); // 'idle' | 'saving' | 'saved' | 'error'
+  const savingLockRef = useRef(false);
+  const saveNavTimerRef = useRef(null);
+  // File Name (document identity) is independent from doc.metadata.title (printed score title)
+  const [initialFileName] = useState(() =>
+    resolveInitialFileName({
+      storedFileName: storedEditorDoc?.fileName,
+      scoreName: score?.title,
+      metadataTitle: initialDoc?.metadata?.title,
+    })
+  );
+  const [fileName, setFileName] = useState(initialFileName);
+  const [savedFileName, setSavedFileName] = useState(initialFileName);
+  const isDirty = useMemo(
+    () => JSON.stringify(doc) !== savedSnapshot || fileName !== savedFileName,
+    [doc, savedSnapshot, fileName, savedFileName]
+  );
+  const [originalPage, setOriginalPage] = useState(() => activeIssue?.page || 1);
+
+  useEffect(() => {
+    if (activeIssue?.page) {
+      setOriginalPage(Math.max(1, activeIssue.page));
+    }
+  }, [activeIssue?.id, activeIssue?.page]);
+
+  useEffect(() => {
+    return () => {
+      if (saveNavTimerRef.current) window.clearTimeout(saveNavTimerRef.current);
+    };
+  }, []);
 
   // Canonical interaction state: Select vs Input (Note | Rest), RH/LH independent voice, One-shot placement
   const [selection, setSelection] = useState(/** @type {Record<string, any>} */ ({ kind: 'none', ids: [] }));
@@ -152,6 +226,8 @@ export default function Editor() {
   const [previewMode, setPreviewMode] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [playbackMeasure, setPlaybackMeasure] = useState(1);
+  // Temporary transport setting — never part of the score document, history, or Save
+  const [playbackSpeedPercent, setPlaybackSpeedPercent] = useState(PLAYBACK_SPEED_DEFAULT);
   const [statusFeedback, setStatusFeedback] = useState('');
 
   // Pending note connection helpers (Tie / Slur)
@@ -192,6 +268,47 @@ export default function Editor() {
   };
 
   useEffect(() => {
+    if (isDirty && saveStatus === 'saved') {
+      setSaveStatus('idle');
+    }
+  }, [isDirty, saveStatus]);
+
+  const handleSave = () => {
+    if (savingLockRef.current || saveStatus === 'saving') return;
+    if (!isDirty && saveStatus !== 'error') return;
+    savingLockRef.current = true;
+    setSaveStatus('saving');
+
+    const simulateFail = searchParams.get('simulateSaveError') === 'true';
+    const res = saveEditorDocument(scoreId, { ...doc, fileName }, { simulateFail });
+    if (!res?.ok) {
+      savingLockRef.current = false;
+      setSaveStatus('error');
+      setStatusFeedback(res?.error || 'Failed to save changes.');
+      toast({
+        title: 'Save failed',
+        description: res?.error || 'Could not persist score changes. Please retry.',
+      });
+      return;
+    }
+
+    setSavedSnapshot(JSON.stringify(doc));
+    setSavedFileName(fileName);
+    setSaveStatus('saved');
+    setStatusFeedback('Saved score document');
+    toast({
+      title: 'Score saved',
+      description: `${fileName} changes saved.`,
+    });
+
+    if (saveNavTimerRef.current) window.clearTimeout(saveNavTimerRef.current);
+    saveNavTimerRef.current = window.setTimeout(() => {
+      savingLockRef.current = false;
+      navigate(resolvedReturnTarget);
+    }, 180);
+  };
+
+  useEffect(() => {
     const handleResize = () => {
       const nextBucket = getViewportBucket();
       setIsMobileViewport(nextBucket === 'mobile');
@@ -223,14 +340,59 @@ export default function Editor() {
     setInspectorSheetOpen(true);
   };
 
-  // Simulated playback cursor interval
+  // Rename only updates the File Name — never metadata.title, the Canvas title, or the Inspector
+  const handleRenameFile = (nextName) => {
+    const result = validateScoreFileName(nextName);
+    if (!result.ok) {
+      toast({ title: 'Cannot rename score', description: result.error });
+      return false;
+    }
+    if (result.value !== fileName) {
+      setFileName(result.value);
+      setStatusFeedback(`Renamed file to ${result.value}`);
+    }
+    return true;
+  };
+
+  // Simulated playback cursor: one timeout per measure, duration driven by written tempo × Playback Speed
+  const writtenTempo = useMemo(
+    () =>
+      resolveWrittenTempo({
+        measures: doc.measures,
+        measureNumber: playbackMeasure,
+        initialTempo: doc.metadata.initialTempo,
+      }),
+    [doc.measures, playbackMeasure, doc.metadata.initialTempo]
+  );
+  const effectivePlaybackTempo = computeEffectiveTempo(writtenTempo, playbackSpeedPercent);
+  const measureDurationMs = useMemo(
+    () =>
+      computeMeasureDurationMs({
+        writtenTempo,
+        speedPercent: playbackSpeedPercent,
+        timeSignature: resolveTimeSignature({
+          measures: doc.measures,
+          measureNumber: playbackMeasure,
+          initialTime: doc.metadata.initialTime,
+        }),
+      }),
+    [writtenTempo, playbackSpeedPercent, doc.measures, playbackMeasure, doc.metadata.initialTime]
+  );
+
   useEffect(() => {
     if (!isPlaying) return undefined;
-    const timer = window.setInterval(() => {
+    const timer = window.setTimeout(() => {
       setPlaybackMeasure((curr) => (curr >= doc.measures.length ? 1 : curr + 1));
-    }, 950);
-    return () => window.clearInterval(timer);
-  }, [isPlaying, doc.measures.length]);
+    }, measureDurationMs);
+    return () => window.clearTimeout(timer);
+  }, [isPlaying, playbackMeasure, measureDurationMs, doc.measures.length]);
+
+  // Keep playback position valid if measures are removed
+  useEffect(() => {
+    if (playbackMeasure > doc.measures.length) {
+      setPlaybackMeasure(Math.max(1, doc.measures.length));
+    }
+  }, [playbackMeasure, doc.measures.length]);
 
   const commitDoc = (updater, feedbackText = '') => {
     setDoc((prev) => {
@@ -437,11 +599,24 @@ export default function Editor() {
     const id = `ed-${Date.now()}-${noteCounter.current++}`;
     const dur = isRest ? activeRestDuration : activeNoteDuration;
 
+    const chordAnchor = selectedItems.length === 1 ? selectedItems[0] : null;
+    const alignToChord =
+      chordMode &&
+      !isRest &&
+      chordAnchor &&
+      chordAnchor.type !== 'rest' &&
+      chordAnchor.measure === pos.measure &&
+      chordAnchor.staff === staffIdx &&
+      Math.abs((chordAnchor.x ?? pos.x) - pos.x) <= 32;
+
+    const resolvedVoice = alignToChord ? chordAnchor.voice || staffVoice : staffVoice;
+    const resolvedX = alignToChord ? chordAnchor.x : pos.x;
+
     const nextEl = {
       id,
       staff: staffIdx,
       measure: pos.measure,
-      x: chordMode && !isRest && selectedItems[0]?.measure === pos.measure ? selectedItems[0].x : pos.x,
+      x: resolvedX,
       step: pos.step,
       octave: staffIdx === 0 ? 5 : 3,
       duration: dur,
@@ -450,15 +625,16 @@ export default function Editor() {
       tuplet: activeRhythm === 'tuplet' || activeRhythm === 'triplet' || activeRhythm === 'quintuplet' || undefined,
       accidental: !isRest ? activeAccidental || undefined : undefined,
       grace: !isRest && graceMode ? true : undefined,
+      graceType: !isRest && graceMode ? 'acciaccatura' : undefined,
       beam: !isRest && activeBeam !== 'auto' ? activeBeam : undefined,
-      voice: staffVoice,
+      voice: resolvedVoice,
       type: isRest ? 'rest' : 'note',
-      stem: staffVoice === 2 || staffVoice === 4 ? 'down' : staffVoice === 3 ? 'up' : pos.step >= 8 ? 'down' : 'up',
+      stem: resolvedVoice === 2 || resolvedVoice === 4 ? 'down' : resolvedVoice === 3 ? 'up' : pos.step >= 8 ? 'down' : 'up',
     };
 
     commitDoc(
       (prev) => ({ ...prev, notes: [...prev.notes, nextEl] }),
-      `Inserted ${isRest ? 'rest' : 'note'} (${staffIdx === 1 ? 'LH' : 'RH'} · Measure ${pos.measure + 1} · V${staffVoice})`
+      `Inserted ${isRest ? 'rest' : alignToChord ? 'chord tone' : 'note'} (${staffIdx === 1 ? 'LH' : 'RH'} · Measure ${pos.measure + 1} · V${resolvedVoice})`
     );
     setPlaybackMeasure(pos.measure + 1);
     setSelection({ kind: isRest ? 'rest' : 'note', ids: [id] });
@@ -1144,6 +1320,11 @@ export default function Editor() {
         handleVoiceAction(Number(e.key));
         return;
       }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault();
+        handleSave();
+        return;
+      }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setCommandOpen(true);
@@ -1312,9 +1493,8 @@ export default function Editor() {
     );
   }
 
-  const backTarget = returnTo || (score?._pending && importId ? `/review/${importId}` : `/score/${scoreId}`);
+  const backTarget = resolvedReturnTarget;
   const backLabel = importId ? `Back to review · ${doc.metadata.title}` : 'Back';
-  const scanPageNumber = activeIssue?.page || 1;
 
   const selectedMeasureNumber = selection.kind === 'measure' ? (selection.measureIndex ?? 0) + 1 : null;
   const selectedStaffId = selection.kind === 'staff' ? selection.staffId : null;
@@ -1434,17 +1614,20 @@ export default function Editor() {
         <EditorHeader
           backTarget={backTarget}
           backLabel={backLabel}
-          title={doc.metadata.title}
+          fileName={fileName}
           previewMode={previewMode}
           canUndo={past.length > 0}
           canRedo={future.length > 0}
+          isDirty={isDirty}
+          saveStatus={saveStatus}
           toolboxOpen={toolboxSheetOpen}
-          onOpenScoreInspector={() => openScoreInspector(false)}
+          onRenameFile={handleRenameFile}
           onUndo={handleUndo}
           onRedo={handleRedo}
           onOpenCommandPalette={() => setCommandOpen(true)}
           onOpenShortcuts={() => setShortcutsOpen(true)}
           onTogglePreview={() => setPreviewMode((v) => !v)}
+          onSave={handleSave}
           onToggleToolbox={openToolboxDrawer}
         />
 
@@ -1459,7 +1642,6 @@ export default function Editor() {
             activeAccidental={activeAccidental}
             activeBeam={activeBeam}
             chordMode={chordMode}
-            graceMode={graceMode}
             connectionMode={connectionMode}
             activeVoice={currentStaffVoice}
             activeInputStaff={activeInputStaff}
@@ -1496,7 +1678,6 @@ export default function Editor() {
             onToggleRhythm={handleToggleRhythm}
             onSelectAccidental={handleApplyAccidental}
             onToggleChordMode={() => setChordMode((v) => !v)}
-            onToggleGraceMode={() => handleApplyOrnament('grace')}
             onCycleBeam={() => {
               const nextBeam = BEAM_CYCLE[(BEAM_CYCLE.indexOf(activeBeam) + 1) % BEAM_CYCLE.length];
               if (editorMode === 'input') {
@@ -1521,6 +1702,17 @@ export default function Editor() {
         <span className="sr-only" aria-live="polite" data-qa="editor-status-feedback">
           {statusFeedback}
         </span>
+
+        {saveStatus === 'error' && (
+          <>
+            <div className="px-3 py-1.5 sm:px-4">
+              <Notice tone="danger" padding="sm" data-qa="editor-save-error-banner">
+                Unable to save your changes right now. Your edits remain open — click Save to retry.
+              </Notice>
+            </div>
+            <Separator />
+          </>
+        )}
 
         {/* Recognition Issue Review Bar */}
         {activeIssue && (
@@ -1624,33 +1816,29 @@ export default function Editor() {
             data-qa="editor-center-canvas"
           >
             {effectiveView === 'original' ? (
-              <Surface padding="sm" className="mx-auto max-w-md">
-                <MockScanPage
-                  seed={scoreId + '-orig'}
-                  page={scanPageNumber}
-                  className="aspect-[3/4] w-full"
-                  showHighlight={!!activeIssue}
-                  highlightMeasure={activeIssue?.measure}
+              <div className="mx-auto max-w-2xl">
+                <OriginalScanViewer
+                  entries={originalSource.entries}
+                  page={originalPage}
+                  onPageChange={setOriginalPage}
+                  activeIssue={activeIssue}
                 />
-                <p className="mt-2 text-center type-metadata text-ink-secondary">
-                  Original scan (preview) · Page {scanPageNumber}
-                </p>
-              </Surface>
+              </div>
             ) : effectiveView === 'split' ? (
-              <div className="flex flex-col gap-4 xl:flex-row">
-                <div className="xl:w-80 xl:shrink-0">
+              <div className="grid h-full min-h-0 grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-[minmax(320px,42%)_1fr]">
+                <div className="min-h-0 flex flex-col overflow-auto pr-1" data-qa="editor-compare-original-pane">
                   <p className="mb-2 type-caption text-ink-tertiary">Original Scan</p>
-                  <Surface padding="sm">
-                    <MockScanPage
-                      seed={scoreId + '-orig'}
-                      page={scanPageNumber}
-                      className="aspect-[3/4] w-full"
-                      showHighlight={!!activeIssue}
-                      highlightMeasure={activeIssue?.measure}
+                  <div className="min-h-0 flex-1">
+                    <OriginalScanViewer
+                      entries={originalSource.entries}
+                      page={originalPage}
+                      onPageChange={setOriginalPage}
+                      activeIssue={activeIssue}
+                      compact
                     />
-                  </Surface>
+                  </div>
                 </div>
-                <div className="min-w-0 flex-1 overflow-x-auto">
+                <div className="min-h-0 min-w-0 flex-1 overflow-auto" data-qa="editor-compare-score-pane">
                   <p className="mb-2 type-caption text-ink-tertiary">Engraved Score</p>
                   <ProfessionalScoreCanvas
                     metadata={doc.metadata}
@@ -1772,12 +1960,12 @@ export default function Editor() {
         <EditorTransportBar
           isPlaying={isPlaying}
           playbackMeasure={playbackMeasure}
-          totalMeasures={doc.measures.length}
-          tempo={doc.metadata.initialTempo}
+          writtenTempo={writtenTempo}
+          effectiveTempo={effectivePlaybackTempo}
+          playbackSpeedPercent={playbackSpeedPercent}
+          onChangePlaybackSpeed={(val) => setPlaybackSpeedPercent(clampPlaybackSpeed(val))}
           layoutMode={layoutMode}
           zoom={zoom}
-          currentPage={scanPageNumber}
-          totalPages={Math.max(1, Math.ceil(doc.measures.length / 8))}
           showMargins={showMargins}
           highlightVoices={highlightVoices}
           onTogglePlay={() => setIsPlaying((p) => !p)}
@@ -1785,17 +1973,6 @@ export default function Editor() {
             setIsPlaying(false);
             setPlaybackMeasure(1);
           }}
-          onPrevMeasure={() => {
-            const nextM = Math.max(1, playbackMeasure - 1);
-            setPlaybackMeasure(nextM);
-            setSelection({ kind: 'measure', measureIndex: nextM - 1 });
-          }}
-          onNextMeasure={() => {
-            const nextM = Math.min(doc.measures.length, playbackMeasure + 1);
-            setPlaybackMeasure(nextM);
-            setSelection({ kind: 'measure', measureIndex: nextM - 1 });
-          }}
-          onOpenTempoInspector={() => openScoreInspector(true)}
           onChangeLayoutMode={handleChangeLayoutMode}
           onZoomIn={() => setZoom((z) => Math.min(1.6, +(z + 0.1).toFixed(2)))}
           onZoomOut={() => setZoom((z) => Math.max(0.6, +(z - 0.1).toFixed(2)))}

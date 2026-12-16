@@ -1,14 +1,14 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Play,
   Pause,
   Square,
-  ChevronLeft,
-  ChevronRight,
   ChevronDown,
   ZoomIn,
   ZoomOut,
   SlidersHorizontal,
+  Check,
+  RotateCcw,
 } from 'lucide-react';
 import { Surface } from '@/components/patterns/Surface';
 import { Separator } from '@/components/ui/separator';
@@ -16,16 +16,23 @@ import { IconButton } from '@/components/ui/icon-button';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
+import { Slider } from '@/components/ui/slider';
+import {
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from '@/components/ui/tooltip';
 import {
   Popover,
   PopoverTrigger,
   PopoverContent,
 } from '@/components/ui/popover';
 import {
-  Tooltip,
-  TooltipTrigger,
-  TooltipContent,
-} from '@/components/ui/tooltip';
+  PLAYBACK_SPEED_DEFAULT,
+  PLAYBACK_SPEED_MAX,
+  PLAYBACK_SPEED_MIN,
+  PLAYBACK_SPEED_STEP,
+} from '@/lib/editorPlayback';
 
 const ZOOM_PRESETS = [
   { label: '75%', value: 0.75 },
@@ -34,29 +41,41 @@ const ZOOM_PRESETS = [
   { label: '150%', value: 1.5 },
 ];
 
+const LAYOUT_OPTIONS = [
+  {
+    id: 'page',
+    label: 'Page View',
+    shortLabel: 'Page',
+    description: 'Respects page boundaries and layout preset',
+  },
+  {
+    id: 'system',
+    label: 'Continuous View',
+    shortLabel: 'Continuous',
+    description: 'Reflows systems based on available width',
+  },
+];
+
 /**
- * EditorTransportBar — Bottom playback simulation, measure navigation, tempo,
- * single Page/Continuous layout toggle, lossless SVG zoom controls with Fit Page /
- * Fit Width inside the Zoom Popover, and display-only View Settings.
+ * EditorTransportBar — Compact bottom bar:
+ * - Left: Play / Pause, Stop, temporary Playback Speed Popover
+ * - Right: Layout Popover (Page View / Continuous View), Zoom Out / Zoom Popover / Zoom In, View Settings
  *
  * @param {Record<string, any>} props
  */
 export default function EditorTransportBar({
   isPlaying = false,
   playbackMeasure = 1,
-  totalMeasures = 8,
-  tempo = 72,
+  writtenTempo = 72,
+  effectiveTempo = 72,
+  playbackSpeedPercent = PLAYBACK_SPEED_DEFAULT,
   layoutMode = 'page',
   zoom = 1,
-  currentPage = 1,
-  totalPages = 1,
   showMargins = true,
   highlightVoices = false,
   onTogglePlay,
   onStopPlay,
-  onPrevMeasure,
-  onNextMeasure,
-  onOpenTempoInspector,
+  onChangePlaybackSpeed,
   onChangeLayoutMode,
   onZoomIn,
   onZoomOut,
@@ -66,8 +85,12 @@ export default function EditorTransportBar({
   onToggleMargins,
   onToggleHighlightVoices,
 }) {
-  const seconds = Math.max(0, (playbackMeasure - 1) * 3);
-  const timeDisplay = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+  const [speedPopoverOpen, setSpeedPopoverOpen] = useState(false);
+  const [layoutPopoverOpen, setLayoutPopoverOpen] = useState(false);
+  const [zoomPopoverOpen, setZoomPopoverOpen] = useState(false);
+
+  const activeLayout = LAYOUT_OPTIONS.find((opt) => opt.id === layoutMode) || LAYOUT_OPTIONS[0];
+  const isDefaultSpeed = playbackSpeedPercent === PLAYBACK_SPEED_DEFAULT;
 
   return (
     <div>
@@ -79,8 +102,8 @@ export default function EditorTransportBar({
         className="flex flex-wrap items-center justify-between gap-2 px-2.5 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:px-4"
         data-qa="editor-transport-bar"
       >
-        {/* Left: Play / Pause / Stop / Playback Position */}
-        <div className="flex items-center gap-1.5">
+        {/* Left: Playback & Playback Speed */}
+        <div className="flex items-center gap-1.5" data-qa="transport-playback-group">
           <IconButton
             icon={isPlaying ? Pause : Play}
             label={isPlaying ? 'Pause simulated playback' : 'Play simulated cursor'}
@@ -89,96 +112,141 @@ export default function EditorTransportBar({
             onClick={onTogglePlay}
             data-qa="transport-play-btn"
           />
-          <span className="hidden sm:inline-flex">
-            <IconButton
-              icon={Square}
-              label="Stop playback"
-              tone="outline"
-              size="sm"
-              onClick={onStopPlay}
-              disabled={!isPlaying && playbackMeasure === 1}
-              data-qa="transport-stop-btn"
-            />
-          </span>
-          <span className="hidden md:inline ml-1 type-metadata font-medium text-ink-secondary" data-qa="transport-position">
-            {timeDisplay} · {isPlaying ? 'Playing (Preview)' : 'Ready'}
-          </span>
+          <IconButton
+            icon={Square}
+            label="Stop playback"
+            tone="outline"
+            size="sm"
+            onClick={onStopPlay}
+            disabled={!isPlaying && playbackMeasure === 1}
+            data-qa="transport-stop-btn"
+          />
+
+          <Popover open={speedPopoverOpen} onOpenChange={setSpeedPopoverOpen}>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <PopoverTrigger asChild>
+                  <Button
+                    intent={isDefaultSpeed ? 'quiet' : 'secondary'}
+                    size="xs"
+                    data-qa="transport-tempo-btn"
+                    aria-label={`Playback Speed: ${effectiveTempo} BPM (${playbackSpeedPercent}%)`}
+                  >
+                    <span className="tabular-nums">♩ = {effectiveTempo} BPM</span>
+                  </Button>
+                </PopoverTrigger>
+              </TooltipTrigger>
+              <TooltipContent>Playback Speed</TooltipContent>
+            </Tooltip>
+            <PopoverContent align="start" className="w-64" data-qa="transport-playback-speed-popover">
+              <div className="space-y-3">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="type-label font-semibold text-ink-primary">Playback Speed</p>
+                  <span
+                    className="type-body-small font-semibold tabular-nums text-brand"
+                    data-qa="playback-speed-percent"
+                  >
+                    {playbackSpeedPercent}%
+                  </span>
+                </div>
+
+                <Slider
+                  min={PLAYBACK_SPEED_MIN}
+                  max={PLAYBACK_SPEED_MAX}
+                  step={PLAYBACK_SPEED_STEP}
+                  value={[playbackSpeedPercent]}
+                  onValueChange={([val]) => onChangePlaybackSpeed?.(val)}
+                  aria-label="Playback Speed percentage"
+                  data-qa="playback-speed-slider"
+                />
+
+                <div className="space-y-1.5 rounded-control bg-surface-canvas px-2.5 py-2">
+                  <div className="flex items-center justify-between gap-2 type-detail">
+                    <span className="text-ink-secondary">Written Tempo</span>
+                    <span
+                      className="font-medium tabular-nums text-ink-primary"
+                      data-qa="playback-speed-written-tempo"
+                    >
+                      {writtenTempo} BPM
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 type-detail">
+                    <span className="text-ink-secondary">Playback Speed</span>
+                    <span className="font-medium tabular-nums text-ink-primary">
+                      {playbackSpeedPercent}%
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between gap-2 type-detail">
+                    <span className="text-ink-secondary">Effective Tempo</span>
+                    <span
+                      className="font-semibold tabular-nums text-ink-primary"
+                      data-qa="playback-speed-effective-tempo"
+                    >
+                      {effectiveTempo} BPM
+                    </span>
+                  </div>
+                </div>
+
+                <Button
+                  intent="secondary"
+                  size="xs"
+                  className="w-full"
+                  disabled={isDefaultSpeed}
+                  onClick={() => onChangePlaybackSpeed?.(PLAYBACK_SPEED_DEFAULT)}
+                  data-qa="playback-speed-reset"
+                >
+                  <RotateCcw className="icon-xs" aria-hidden="true" />
+                  <span>Reset to Written Tempo</span>
+                </Button>
+              </div>
+            </PopoverContent>
+          </Popover>
         </div>
 
-        {/* Middle: Current Measure / Prev / Next / Tempo */}
+        {/* Right: Layout Dropdown, Zoom Controls + Popover, Display Settings */}
         <div className="flex items-center gap-1 sm:gap-1.5">
-          <IconButton
-            icon={ChevronLeft}
-            label="Previous measure"
-            tone="outline"
-            size="xs"
-            onClick={onPrevMeasure}
-            disabled={playbackMeasure <= 1}
-            data-qa="transport-prev-measure"
-          />
-          <span className="min-w-14 sm:min-w-24 text-center type-metadata font-medium text-ink-primary" data-qa="transport-measure-readout">
-            <span className="sm:hidden">m.{playbackMeasure}/{totalMeasures}</span>
-            <span className="hidden sm:inline">Measure {playbackMeasure} / {totalMeasures}</span>
-          </span>
-          <IconButton
-            icon={ChevronRight}
-            label="Next measure"
-            tone="outline"
-            size="xs"
-            onClick={onNextMeasure}
-            disabled={playbackMeasure >= totalMeasures}
-            data-qa="transport-next-measure"
-          />
-          <span className="hidden sm:inline-flex">
-            <Button
-              intent="quiet"
-              size="xs"
-              onClick={onOpenTempoInspector}
-              data-qa="transport-tempo-btn"
-            >
-              <span>♩ = {tempo} BPM</span>
-            </Button>
-          </span>
-        </div>
-
-        {/* Right: Single Layout Mode Toggle (Page / Continuous), Zoom Popover, View Settings */}
-        <div className="flex items-center gap-1 sm:gap-2">
-          <div
-            className="flex items-center gap-0.5 rounded-control border border-line-subtle bg-surface-canvas p-0.5"
-            role="group"
-            aria-label="Canvas layout mode"
-            data-qa="transport-layout-mode"
-          >
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  intent={layoutMode === 'page' ? 'primary' : 'quiet'}
-                  size="xs"
-                  onClick={() => onChangeLayoutMode('page')}
-                  data-qa="layout-mode-page"
-                >
-                  <span className="sm:hidden">Page</span>
-                  <span className="hidden sm:inline">Page View</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Page: respects the page layout and page boundaries</TooltipContent>
-            </Tooltip>
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  intent={layoutMode === 'system' ? 'primary' : 'quiet'}
-                  size="xs"
-                  onClick={() => onChangeLayoutMode('system')}
-                  data-qa="layout-mode-system"
-                >
-                  <span className="sm:hidden">Continuous</span>
-                  <span className="hidden sm:inline">Continuous View</span>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Continuous: reflows systems based on available canvas width</TooltipContent>
-            </Tooltip>
-          </div>
+          <Popover open={layoutPopoverOpen} onOpenChange={setLayoutPopoverOpen}>
+            <PopoverTrigger asChild>
+              <Button
+                intent="quiet"
+                size="xs"
+                data-qa="transport-layout-popover-trigger"
+                aria-label="Canvas layout mode"
+              >
+                <span className="sm:hidden">{activeLayout.shortLabel}</span>
+                <span className="hidden sm:inline">{activeLayout.label}</span>
+                <ChevronDown className="h-3 w-3 text-ink-tertiary" aria-hidden="true" />
+              </Button>
+            </PopoverTrigger>
+            <PopoverContent align="end" className="w-56" data-qa="transport-layout-popover">
+              <div className="space-y-1">
+                {LAYOUT_OPTIONS.map((opt) => {
+                  const isActive = layoutMode === opt.id;
+                  return (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => {
+                        onChangeLayoutMode(opt.id);
+                        setLayoutPopoverOpen(false);
+                      }}
+                      data-qa={opt.id === 'page' ? 'layout-mode-page' : 'layout-mode-system'}
+                      aria-pressed={isActive}
+                      className="flex w-full items-start justify-between gap-2 rounded-control px-2.5 py-2 text-left transition-colors hover:bg-neutral-hover"
+                    >
+                      <div className="min-w-0">
+                        <p className="type-body-small font-medium text-ink-primary">{opt.label}</p>
+                        <p className="type-detail text-ink-tertiary">{opt.description}</p>
+                      </div>
+                      {isActive && (
+                        <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand" aria-hidden="true" />
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </PopoverContent>
+          </Popover>
 
           <div className="flex items-center gap-0.5">
             <IconButton
@@ -189,7 +257,7 @@ export default function EditorTransportBar({
               onClick={onZoomOut}
               data-qa="transport-zoom-out"
             />
-            <Popover>
+            <Popover open={zoomPopoverOpen} onOpenChange={setZoomPopoverOpen}>
               <PopoverTrigger asChild>
                 <Button
                   intent="quiet"
@@ -207,7 +275,10 @@ export default function EditorTransportBar({
                 <div className="space-y-1">
                   <button
                     type="button"
-                    onClick={onFitPage}
+                    onClick={() => {
+                      onFitPage?.();
+                      setZoomPopoverOpen(false);
+                    }}
                     data-qa="transport-fit-page"
                     className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
                   >
@@ -215,27 +286,36 @@ export default function EditorTransportBar({
                   </button>
                   <button
                     type="button"
-                    onClick={onFitWidth}
+                    onClick={() => {
+                      onFitWidth?.();
+                      setZoomPopoverOpen(false);
+                    }}
                     data-qa="transport-fit-width"
                     className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
                   >
                     <span>Fit Width</span>
                   </button>
                   <Separator className="my-1" />
-                  {ZOOM_PRESETS.map((preset) => (
-                    <button
-                      key={preset.label}
-                      type="button"
-                      onClick={() => onSetZoom?.(preset.value)}
-                      data-qa={`transport-zoom-preset-${preset.value}`}
-                      className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
-                    >
-                      <span>{preset.label}</span>
-                      {Math.round(zoom * 100) === Math.round(preset.value * 100) && (
-                        <span className="type-detail font-medium text-brand">Active</span>
-                      )}
-                    </button>
-                  ))}
+                  {ZOOM_PRESETS.map((preset) => {
+                    const isActive = Math.round(zoom * 100) === Math.round(preset.value * 100);
+                    return (
+                      <button
+                        key={preset.label}
+                        type="button"
+                        onClick={() => {
+                          onSetZoom?.(preset.value);
+                          setZoomPopoverOpen(false);
+                        }}
+                        data-qa={`transport-zoom-preset-${preset.value}`}
+                        className="flex w-full items-center justify-between rounded-control px-2.5 py-1.5 text-left type-body-small text-ink-primary transition-colors hover:bg-neutral-hover"
+                      >
+                        <span>{preset.label}</span>
+                        {isActive && (
+                          <Check className="h-3.5 w-3.5 text-brand" aria-hidden="true" />
+                        )}
+                      </button>
+                    );
+                  })}
                 </div>
               </PopoverContent>
             </Popover>
@@ -248,10 +328,6 @@ export default function EditorTransportBar({
               data-qa="transport-zoom-in"
             />
           </div>
-
-          <span className="hidden xl:inline type-detail text-ink-tertiary">
-            Page {currentPage} of {totalPages}
-          </span>
 
           <Popover>
             <PopoverTrigger asChild>

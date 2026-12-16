@@ -1705,6 +1705,7 @@ export const YUEORA_NATIVE_RECIPES = [
         'src/components/editor/ScoreCanvas.jsx': ['transform', 'transformOrigin', 'cursor'],
         'src/components/editor/EditorContextMenu.jsx': ['left', 'top'],
         'src/components/score/ScoreZoomViewport.jsx': ['transform', 'transformOrigin'],
+        'src/components/editor/OriginalScanViewer.jsx': ['transform', 'transformOrigin'],
       },
     },
     allowedOwners: [
@@ -1725,6 +1726,7 @@ export const YUEORA_NATIVE_RECIPES = [
       'src/components/editor/InspectorPanels.jsx',
       'src/components/editor/EditorDialogs.jsx',
       'src/components/editor/EditorContextMenu.jsx',
+      'src/components/editor/OriginalScanViewer.jsx',
     ],
     approvedYueoraRoles: ['repertoire-editor'],
     ownerUnit: { type: 'native-component-module' },
@@ -2385,6 +2387,7 @@ export const COMPONENT_PROVENANCE_INDEX = {
   'src/components/editor/InspectorPanels.jsx': { origin: 'yueora-native', recipeIds: ['native-repertoire-editor'] },
   'src/components/editor/EditorDialogs.jsx': { origin: 'yueora-native', recipeIds: ['native-repertoire-editor'] },
   'src/components/editor/EditorContextMenu.jsx': { origin: 'yueora-native', recipeIds: ['native-repertoire-editor'] },
+  'src/components/editor/OriginalScanViewer.jsx': { origin: 'yueora-native', recipeIds: ['native-repertoire-editor'] },
   'src/components/practice/OptionGroup.jsx': { origin: 'yueora-native', recipeIds: ['native-practice-recognition'] },
   'src/components/practice/TempoPopover.jsx': { origin: 'yueora-native', recipeIds: ['native-practice-recognition'] },
   'src/components/practice/VirtualKeyboard.jsx': { origin: 'yueora-native', recipeIds: ['native-practice-recognition'] },

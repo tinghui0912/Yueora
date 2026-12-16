@@ -3,7 +3,9 @@ import { useNavigate, useParams, useLocation, useSearchParams, Link } from 'reac
 import { Check, Pencil, ChevronUp, ChevronDown, ChevronLeft, ChevronRight, ScanLine } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { getScoreNotation } from '@/lib/scoreNotation';
+import { resolveOriginalSource } from '@/lib/editorOriginalSource';
 import ScoreCanvas from '@/components/editor/ScoreCanvas';
+import OriginalScanViewer from '@/components/editor/OriginalScanViewer';
 import MockScanPage from '@/components/visuals/MockScanPage';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -39,7 +41,9 @@ export default function RecognitionReview() {
 
   const imp = usePrototypeStore((s) => s.imports.find((i) => i.id === importId));
   const score = usePrototypeStore((s) => s.getScoreOrDraft(imp?.scoreId));
+  const savedDoc = usePrototypeStore((s) => (imp?.scoreId ? s.editorDocuments?.[imp.scoreId] : null));
   const savedNotes = usePrototypeStore((s) => (imp?.scoreId ? s.scoreNotes?.[imp.scoreId] : null));
+  const originalSource = resolveOriginalSource({ score, importRecord: imp });
   const issues = usePrototypeStore((s) => s.recognitionIssues[importId] || []);
   const setIssueStatus = usePrototypeStore((s) => s.setRecognitionIssueStatus);
   const markRemainingIssuesSkipped = usePrototypeStore((s) => s.markRemainingIssuesSkipped);
@@ -72,8 +76,9 @@ export default function RecognitionReview() {
     }
   }, [active?.id, active?.page, totalPages]);
 
-  const { notes } = savedNotes
-    ? { notes: savedNotes }
+  const effectiveNotes = savedDoc?.notes || savedNotes;
+  const { notes } = effectiveNotes
+    ? { notes: effectiveNotes }
     : getScoreNotation(score, imp?.scoreId || importId);
 
   if (!imp) {
@@ -225,23 +230,33 @@ export default function RecognitionReview() {
           </div>
           <Separator />
           <Surface tone="canvas" radius="none" border="none" className="flex-1 overflow-auto p-4">
-            <Surface padding="sm" className="mx-auto max-w-sm p-3">
-              <MockScanPage
-                seed={importId + '-scan'}
+            {originalSource.hasOriginalSource ? (
+              <OriginalScanViewer
+                entries={originalSource.entries}
                 page={scanPage}
-                className="aspect-[3/4] w-full"
-                showHighlight={!!active && scanPage === (active.page || 1)}
-                highlightMeasure={active?.measure}
+                onPageChange={setScanPage}
+                activeIssue={active}
+                compact
               />
-              <p className="mt-2 text-center type-metadata text-ink-tertiary">
-                Page {scanPage} of {totalPages}
-              </p>
-              {active && scanPage === (active.page || 1) && (
-                <p className="mt-1 text-center type-metadata text-brand">
-                  Issue region · Measure {active.measure}
+            ) : (
+              <Surface padding="sm" className="mx-auto max-w-sm p-3">
+                <MockScanPage
+                  seed={importId + '-scan'}
+                  page={scanPage}
+                  className="aspect-[3/4] w-full"
+                  showHighlight={!!active && scanPage === (active.page || 1)}
+                  highlightMeasure={active?.measure}
+                />
+                <p className="mt-2 text-center type-metadata text-ink-tertiary">
+                  Sample preview page {scanPage} of {totalPages}
                 </p>
-              )}
-            </Surface>
+                {active && scanPage === (active.page || 1) && (
+                  <p className="mt-1 text-center type-metadata text-brand">
+                    Issue region · Measure {active.measure}
+                  </p>
+                )}
+              </Surface>
+            )}
           </Surface>
         </div>
         <Separator orientation="vertical" className="hidden md:block" />
@@ -249,41 +264,51 @@ export default function RecognitionReview() {
         {/* Original scan — mobile */}
         {mobileView === 'original' && (
           <Surface tone="canvas" radius="none" border="none" className="flex-1 overflow-auto p-4 md:hidden">
-            <Surface padding="sm" className="mx-auto max-w-sm p-3">
-              <MockScanPage
-                seed={importId + '-scan'}
+            {originalSource.hasOriginalSource ? (
+              <OriginalScanViewer
+                entries={originalSource.entries}
                 page={scanPage}
-                className="aspect-[3/4] w-full"
-                showHighlight={!!active && scanPage === (active.page || 1)}
-                highlightMeasure={active?.measure}
+                onPageChange={setScanPage}
+                activeIssue={active}
+                compact
               />
-              <div className="mt-2 flex items-center justify-between">
-                <IconButton
-                  icon={ChevronLeft}
-                  label="Previous scan page"
-                  tone="outline"
-                  size="xs"
-                  disabled={scanPage <= 1}
-                  onClick={() => setScanPage((p) => Math.max(1, p - 1))}
+            ) : (
+              <Surface padding="sm" className="mx-auto max-w-sm p-3">
+                <MockScanPage
+                  seed={importId + '-scan'}
+                  page={scanPage}
+                  className="aspect-[3/4] w-full"
+                  showHighlight={!!active && scanPage === (active.page || 1)}
+                  highlightMeasure={active?.measure}
                 />
-                <span className="type-metadata text-ink-tertiary">
-                  Page {scanPage} of {totalPages}
-                </span>
-                <IconButton
-                  icon={ChevronRight}
-                  label="Next scan page"
-                  tone="outline"
-                  size="xs"
-                  disabled={scanPage >= totalPages}
-                  onClick={() => setScanPage((p) => Math.min(totalPages, p + 1))}
-                />
-              </div>
-              {active && scanPage === (active.page || 1) && (
-                <p className="mt-1 text-center type-metadata text-brand">
-                  Issue region · Measure {active.measure}
-                </p>
-              )}
-            </Surface>
+                <div className="mt-2 flex items-center justify-between">
+                  <IconButton
+                    icon={ChevronLeft}
+                    label="Previous scan page"
+                    tone="outline"
+                    size="xs"
+                    disabled={scanPage <= 1}
+                    onClick={() => setScanPage((p) => Math.max(1, p - 1))}
+                  />
+                  <span className="type-metadata text-ink-tertiary">
+                    Sample page {scanPage} of {totalPages}
+                  </span>
+                  <IconButton
+                    icon={ChevronRight}
+                    label="Next scan page"
+                    tone="outline"
+                    size="xs"
+                    disabled={scanPage >= totalPages}
+                    onClick={() => setScanPage((p) => Math.min(totalPages, p + 1))}
+                  />
+                </div>
+                {active && scanPage === (active.page || 1) && (
+                  <p className="mt-1 text-center type-metadata text-brand">
+                    Issue region · Measure {active.measure}
+                  </p>
+                )}
+              </Surface>
+            )}
           </Surface>
         )}
 

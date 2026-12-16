@@ -12,6 +12,7 @@ import {
   billingHistory as seedBillingHistory,
 } from '@/lib/mockData';
 import { migratePrototypeState } from '@/lib/commercial';
+import { SCORE_FILE_NAME_MAX_LENGTH } from '@/lib/scoreFileName';
 import {
   getScoreQuota,
   getImportQuota,
@@ -346,6 +347,8 @@ export const usePrototypeStore = create(
       recognitionIssues: clone(recognitionIssuesSeed),
       scoreNotes: {},
       scoreNotesMeta: {},
+      editorDocuments: {},
+      editorDocumentsMeta: {},
       practiceActivities: clone(seedPracticeActivities),
       savedPerformances: clone(seedSavedPerformances),
       performanceComments: [],
@@ -380,6 +383,7 @@ export const usePrototypeStore = create(
         return issues.filter((i) => getIssueStatus(i) === 'unreviewed').length;
       },
       getScoreNotes: (scoreId) => get().scoreNotes?.[scoreId] ?? null,
+      getEditorDocument: (scoreId) => get().editorDocuments?.[scoreId] ?? null,
       liveScores: () => get().scores.filter((s) => s.ownership !== 'trash'),
       getShareByToken: (token) => {
         const st = get();
@@ -420,6 +424,8 @@ export const usePrototypeStore = create(
             difficultSections: [],
             created: new Date().toISOString().slice(0, 10),
             source: ps.source || imp.source || 'PDF',
+            importId: imp.id,
+            sourceFiles: Array.isArray(imp.sourceFiles) ? clone(imp.sourceFiles) : null,
             currentVersion: 'Current version',
             versionRestoredAt: null,
             _pending: true,
@@ -692,9 +698,12 @@ export const usePrototypeStore = create(
           const normalizedFiles = Array.isArray(sourceFiles) && sourceFiles.length > 0
             ? sourceFiles.map((f, idx) => ({
                 id: f.id || `${importId}-f-${idx + 1}`,
+                assetId: f.assetId || null,
                 name: f.name,
                 size: f.size ?? null,
                 type: f.type || '',
+                mimeType: f.mimeType || f.type || '',
+                url: f.url || f.dataUrl || f.fileUrl || f.src || null,
                 rotated: Boolean(f.rotated),
               }))
             : null;
@@ -911,17 +920,22 @@ export const usePrototypeStore = create(
               if (targetIdx >= 0 && targetIdx < updatedFiles.length) {
                 updatedFiles[targetIdx] = {
                   ...updatedFiles[targetIdx],
+                  assetId: payload.assetId || updatedFiles[targetIdx].assetId || null,
                   name: payload.fileName || updatedFiles[targetIdx].name,
                   size: payload.fileSize ?? updatedFiles[targetIdx].size,
                   type: payload.fileType || updatedFiles[targetIdx].type,
+                  mimeType: payload.fileType || updatedFiles[targetIdx].mimeType || '',
                 };
               }
             } else if (payload.scope === 'all' && Array.isArray(payload.files) && payload.files.length > 0) {
               updatedFiles = payload.files.map((f, idx) => ({
                 id: f.id || `${i.id}-replaced-${Date.now()}-${idx}`,
+                assetId: f.assetId || null,
                 name: f.name,
                 size: f.size ?? null,
                 type: f.type || '',
+                mimeType: f.mimeType || f.type || '',
+                url: f.url || f.dataUrl || f.fileUrl || f.src || null,
               }));
               updatedPages = payload.pages || updatedFiles.length;
               updatedSource = payload.source || i.source;
@@ -982,7 +996,7 @@ export const usePrototypeStore = create(
           const persistedNotes = st.scoreNotes?.[scoreId];
           const newScore = existingScore || {
             id: scoreId,
-            title: ps.title || imp.title || 'Untitled',
+            title: st.editorDocuments?.[scoreId]?.fileName || ps.title || imp.title || 'Untitled',
             composer: ps.composer || 'Unknown',
             instrument: ps.instrument || 'Piano',
             tags: ps.tags || [],
@@ -997,6 +1011,8 @@ export const usePrototypeStore = create(
             difficultSections: [],
             created: new Date().toISOString().slice(0, 10),
             source: ps.source || imp.source || 'PDF',
+            importId: imp.id,
+            sourceFiles: Array.isArray(imp.sourceFiles) ? clone(imp.sourceFiles) : null,
             currentVersion: 'Current version',
             versionRestoredAt: null,
             notes: persistedNotes || undefined,
@@ -1087,7 +1103,87 @@ export const usePrototypeStore = create(
           };
         }),
 
-      // ---- Local score editor persistence ----
+      // ---- Local score editor persistence (full document + legacy notes compat) ----
+      saveEditorDocument: (scoreId, documentData, options = {}) => {
+        if (
+          !scoreId ||
+          !documentData ||
+          !documentData.metadata ||
+          !documentData.piano ||
+          !Array.isArray(documentData.measures) ||
+          !Array.isArray(documentData.notes)
+        ) {
+          return { ok: false, error: 'Missing score identifier or invalid editor document payload.' };
+        }
+        if (options?.simulateFail) {
+          return { ok: false, error: 'Unable to persist score document right now.' };
+        }
+        // File Name (document identity) is independent from metadata.title (printed score title).
+        const rawFileName = typeof documentData.fileName === 'string' ? documentData.fileName.trim() : '';
+        const fileName = rawFileName ? rawFileName.slice(0, SCORE_FILE_NAME_MAX_LENGTH) : null;
+        const savedAt = new Date().toISOString();
+        const persistedDoc = {
+          ...(fileName ? { fileName } : {}),
+          metadata: clone(documentData.metadata),
+          piano: clone(documentData.piano),
+          measures: clone(documentData.measures),
+          notes: clone(documentData.notes),
+        };
+        try {
+          set((st) => ({
+            editorDocuments: { ...st.editorDocuments, [scoreId]: persistedDoc },
+            editorDocumentsMeta: {
+              ...st.editorDocumentsMeta,
+              [scoreId]: {
+                savedAt,
+                revision: (st.editorDocumentsMeta?.[scoreId]?.revision || 0) + 1,
+              },
+            },
+            scoreNotes: { ...st.scoreNotes, [scoreId]: persistedDoc.notes },
+            scoreNotesMeta: {
+              ...st.scoreNotesMeta,
+              [scoreId]: {
+                savedAt,
+                revision: (st.scoreNotesMeta?.[scoreId]?.revision || 0) + 1,
+              },
+            },
+            scores: st.scores.map((s) =>
+              s.id === scoreId
+                ? {
+                    ...s,
+                    title: fileName || s.title,
+                    composer: persistedDoc.metadata.composer || s.composer,
+                    tempo: persistedDoc.metadata.initialTempo || s.tempo,
+                    key: persistedDoc.metadata.initialKey || s.key,
+                    measures: persistedDoc.measures.length,
+                    notes: persistedDoc.notes,
+                  }
+                : s
+            ),
+            imports: st.imports.map((imp) =>
+              imp.scoreId === scoreId
+                ? {
+                    ...imp,
+                    title: fileName || imp.title,
+                    measures: persistedDoc.measures.length,
+                    pendingScore: imp.pendingScore
+                      ? {
+                          ...imp.pendingScore,
+                          title: fileName || imp.pendingScore.title,
+                          composer: persistedDoc.metadata.composer || imp.pendingScore.composer,
+                          measures: persistedDoc.measures.length,
+                        }
+                      : imp.pendingScore,
+                  }
+                : imp
+            ),
+          }));
+          return { ok: true, savedAt, document: persistedDoc };
+        } catch (err) {
+          return { ok: false, error: err?.message || 'Failed to save editor document locally.' };
+        }
+      },
+
       saveScoreNotes: (scoreId, notes, options = {}) => {
         if (!scoreId || !Array.isArray(notes)) {
           return { ok: false, error: 'Missing score identifier or invalid notation payload.' };
@@ -1847,6 +1943,8 @@ export const usePrototypeStore = create(
           recognitionIssues: clone(recognitionIssuesSeed),
           scoreNotes: {},
           scoreNotesMeta: {},
+          editorDocuments: {},
+          editorDocumentsMeta: {},
           practiceActivities: clone(seedPracticeActivities),
           savedPerformances: clone(seedSavedPerformances),
           performanceComments: [],

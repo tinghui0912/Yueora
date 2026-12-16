@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { SOURCE_FILE_RULES, formatFileSize, validateSelectedFiles } from '@/lib/scoreFiles';
+import { saveSourceAsset } from '@/lib/sourceAssetStore';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import AppPage from '@/components/patterns/AppPage';
@@ -107,26 +108,47 @@ export default function ImportDetail() {
     toast({ title: 'Import restarted', description: `${imp.title} is processing again in the background.` });
   };
 
-  const handleConfirmReplace = () => {
+  const handleConfirmReplace = async () => {
     if (!replaceTarget || selectedFiles.length === 0) return;
     if (replaceTarget.scope === 'page') {
       const f = selectedFiles[0];
+      const assetId = f.id || `asset-${Date.now()}-p${replaceTarget.pageNumber}`;
+      if (f.file) {
+        await saveSourceAsset(assetId, f.file);
+      }
       replaceImportSource(imp.id, {
         scope: 'page',
         pageNumber: replaceTarget.pageNumber,
+        assetId: f.file ? assetId : null,
         fileName: f.name,
         fileSize: f.size,
-        fileType: f.type,
+        fileType: f.type || f.file?.type || '',
       });
       toast({
         title: `Page ${replaceTarget.pageNumber} replaced`,
         description: `Processing restarted locally using ${f.name}.`,
       });
     } else {
+      const persistedFiles = await Promise.all(
+        selectedFiles.map(async (f, idx) => {
+          const assetId = f.id || `asset-${Date.now()}-${idx}`;
+          if (f.file) {
+            await saveSourceAsset(assetId, f.file);
+          }
+          return {
+            id: f.id,
+            assetId: f.file ? assetId : null,
+            name: f.name,
+            size: f.size,
+            type: f.type || f.file?.type || '',
+            mimeType: f.file?.type || f.type || '',
+          };
+        })
+      );
       replaceImportSource(imp.id, {
         scope: 'all',
-        files: selectedFiles.map((f) => ({ id: f.id, name: f.name, size: f.size, type: f.type })),
-        pages: selectedFiles.length,
+        files: persistedFiles,
+        pages: persistedFiles.length,
         source: imp.source,
       });
       toast({

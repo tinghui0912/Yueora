@@ -236,8 +236,31 @@ export function NoteInspectorPanel({
         <InspectorSwitchRow
           label="Grace Note"
           checked={note.grace}
-          onCheckedChange={(v) => onChange({ ...note, grace: v || undefined })}
+          onCheckedChange={(v) =>
+            onChange({
+              ...note,
+              grace: v || undefined,
+              graceType: v ? note.graceType || 'acciaccatura' : undefined,
+            })
+          }
+          qa="inspector-note-grace"
         />
+        {note.grace && (
+          <InspectorField label="Grace Style">
+            <Select
+              value={note.graceType || 'acciaccatura'}
+              onValueChange={(v) => onChange({ ...note, grace: true, graceType: v })}
+            >
+              <SelectTrigger className="w-full type-body-small" data-qa="inspector-note-grace-type">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="acciaccatura">Acciaccatura (slashed)</SelectItem>
+                <SelectItem value="appoggiatura">Appoggiatura (unslashed)</SelectItem>
+              </SelectContent>
+            </Select>
+          </InspectorField>
+        )}
         <InspectorSwitchRow
           label="Tie"
           checked={note.tieTo}
@@ -291,11 +314,18 @@ export function RestInspectorPanel({ rest, onChange, onMoveToVoice }) {
         </Select>
       </InspectorField>
 
-      <InspectorSwitchRow
-        label="Dotted"
-        checked={rest.dotted}
-        onCheckedChange={(v) => onChange({ ...rest, dotted: v || undefined })}
-      />
+      <div className="space-y-1.5">
+        <InspectorSwitchRow
+          label="Dotted"
+          checked={rest.dotted}
+          onCheckedChange={(v) => onChange({ ...rest, dotted: v || undefined, doubleDotted: v ? undefined : rest.doubleDotted })}
+        />
+        <InspectorSwitchRow
+          label="Double Dotted"
+          checked={rest.doubleDotted}
+          onCheckedChange={(v) => onChange({ ...rest, doubleDotted: v || undefined, dotted: v ? undefined : rest.dotted })}
+        />
+      </div>
 
       <InspectorField label="Voice Layer (Move)">
         <Select value={String(rest.voice ?? 1)} onValueChange={(v) => onMoveToVoice?.(Number(v))}>

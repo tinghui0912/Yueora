@@ -39,7 +39,6 @@ export const ACCIDENTALS = [
 
 export const ADDITIONAL_NOTE_TOOLS = [
   { id: 'chord', label: 'Chord Mode', shortcut: 'Shift+C', glyph: 'chord' },
-  { id: 'grace', label: 'Grace Note', shortcut: '/', glyph: 'grace' },
   { id: 'tie', label: 'Tie to Next Note', shortcut: 'T', glyph: 'tie' },
   { id: 'slur', label: 'Slur Phrase', shortcut: 'S', glyph: 'slur' },
   { id: 'beam', label: 'Beam Group', shortcut: 'B', glyph: 'beam' },
@@ -281,6 +280,7 @@ export const EDITOR_SHORTCUT_GROUPS = [
   {
     group: 'Editing & Navigation',
     items: [
+      { keys: 'Ctrl+S', action: 'Save score changes' },
       { keys: 'Ctrl+K', action: 'Open Command Palette' },
       { keys: 'Del / Backspace', action: 'Delete selected element or measure' },
       { keys: 'Space', action: 'Play / Pause simulated playback cursor' },

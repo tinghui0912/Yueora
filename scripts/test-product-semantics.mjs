@@ -14,6 +14,21 @@ import {
   formatFileSize,
   stripFileExtension,
 } from '../src/lib/scoreFiles.js';
+import { resolveOriginalSource } from '../src/lib/editorOriginalSource.js';
+import { sanitizeInternalReturnPath, resolveEditorReturnTarget } from '../src/lib/editorNavigation.js';
+import {
+  SCORE_FILE_NAME_MAX_LENGTH,
+  validateScoreFileName,
+  resolveInitialFileName,
+} from '../src/lib/scoreFileName.js';
+import {
+  PLAYBACK_SPEED_DEFAULT,
+  clampPlaybackSpeed,
+  computeEffectiveTempo,
+  computeMeasureDurationMs,
+  resolveWrittenTempo,
+  resolveTimeSignature,
+} from '../src/lib/editorPlayback.js';
 import {
   practiceWeek,
   practiceFourWeeks,
@@ -199,9 +214,86 @@ const editorTransportCode = fs.readFileSync('src/components/editor/EditorTranspo
 const editorCanvasCode = fs.readFileSync('src/components/editor/ProfessionalScoreCanvas.jsx', 'utf8');
 const editorContextMenuCode = fs.readFileSync('src/components/editor/EditorContextMenu.jsx', 'utf8');
 const editorDialogsCode = fs.readFileSync('src/components/editor/EditorDialogs.jsx', 'utf8');
-assert(editorCode.includes('<SegmentedControl value={effectiveView} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl conditionally when original source exists');
-assert(editorCode.includes('hasOriginalSource') && editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"') && editorCode.includes('Compare') && !editorCode.includes('Side by side'), 'Editor Compare Bar is gated by hasOriginalSource and renames Side by side to Compare');
+const originalViewerCode = fs.readFileSync('src/components/editor/OriginalScanViewer.jsx', 'utf8');
+const editorReviewCode = fs.readFileSync('src/pages/RecognitionReview.jsx', 'utf8');
+assert(editorCode.includes('<SegmentedControl value={effectiveView} onValueChange={setView} size="regular"'), 'Editor uses Regular SegmentedControl conditionally when real original source exists');
+assert(editorCode.includes('hasOriginalSource') && editorCode.includes('value="score"') && editorCode.includes('value="original"') && editorCode.includes('value="split"') && editorCode.includes('Compare') && !editorCode.includes('Side by side'), 'Editor Compare Bar is gated by real originalSource and renames Side by side to Compare');
 assert(editorCode.includes("useState('score')"), 'Editor preserves default view="score"');
+assert(!editorCode.includes('MockScanPage') && editorCode.includes('<OriginalScanViewer') && editorReviewCode.includes('<OriginalScanViewer'), 'Editor removes MockScanPage completely and uses OriginalScanViewer for real PDF/image sources');
+
+// Real Original Source resolution & safe return navigation unit tests
+assert(
+  resolveOriginalSource({
+    score: { id: 'clair-de-lune', source: 'PDF' },
+    importRecord: { id: 'imp-clair', scoreId: 'clair-de-lune', source: 'PDF', sourceFiles: [{ id: 'p1', name: 'Page 1 (PDF)' }] },
+  }).hasOriginalSource === false,
+  'resolveOriginalSource refuses to claim original source from metadata-only stubs without readable assetId/url'
+);
+assert(
+  resolveOriginalSource({
+    score: { id: 's-1', source: 'PDF' },
+    importRecord: {
+      id: 'imp-1',
+      scoreId: 's-1',
+      source: 'Upload PDF',
+      sourceFiles: [{ id: 'f1', assetId: 'asset-123', name: 'sonata.pdf', mimeType: 'application/pdf' }],
+    },
+  }).hasOriginalSource === true,
+  'resolveOriginalSource detects real readable PDF/image asset references cleanly'
+);
+assert(
+  resolveEditorReturnTarget({
+    stateReturnTo: '/review/imp-42',
+    importId: 'imp-42',
+    activeIssueId: 'i2',
+    scoreId: 'sc-42',
+  }) === '/review/imp-42?issue=i2',
+  'resolveEditorReturnTarget preserves issue query param when returning to Review'
+);
+assert(
+  resolveEditorReturnTarget({
+    queryReturnTo: 'https://evil.example/phish',
+    importId: null,
+    scoreId: 'interstellar',
+  }) === '/score/interstellar' &&
+  sanitizeInternalReturnPath('//evil.com') === null &&
+  sanitizeInternalReturnPath('/score/interstellar/edit') === null,
+  'resolveEditorReturnTarget rejects external URLs and /edit loops, falling back cleanly to Score Detail'
+);
+assert(
+  validateScoreFileName('  My Sonata  ').value === 'My Sonata' &&
+  validateScoreFileName('   ').ok === false &&
+  validateScoreFileName('Bad/Name').ok === false &&
+  validateScoreFileName('a'.repeat(SCORE_FILE_NAME_MAX_LENGTH + 1)).ok === false &&
+  resolveInitialFileName({ storedFileName: 'File A', scoreName: 'Legacy', metadataTitle: 'Title B' }) === 'File A' &&
+  resolveInitialFileName({ scoreName: 'Legacy', metadataTitle: 'Title B' }) === 'Legacy' &&
+  resolveInitialFileName({ metadataTitle: 'Title B' }) === 'Title B',
+  'scoreFileName separates independent document fileName validation and fallback initialization from metadata.title'
+);
+assert(
+  clampPlaybackSpeed(72) === 70 &&
+  clampPlaybackSpeed(10) === 25 &&
+  clampPlaybackSpeed(250) === 200 &&
+  PLAYBACK_SPEED_DEFAULT === 100 &&
+  computeEffectiveTempo(56, 70) === 39 &&
+  resolveWrittenTempo({
+    initialTempo: 56,
+    measureNumber: 6,
+    measures: [{ number: 1 }, { number: 2, tempoMark: 'rit.' }, { number: 3, tempoMark: '♩ = 80' }],
+  }) === 80 &&
+  resolveTimeSignature({
+    initialTime: '3/4',
+    measureNumber: 2,
+    measures: [{ timeSignature: '4/4' }, { timeSignature: null }],
+  }) === '4/4' &&
+  computeMeasureDurationMs({ writtenTempo: 60, speedPercent: 50, timeSignature: '4/4' }) ===
+    computeMeasureDurationMs({ writtenTempo: 60, speedPercent: 100, timeSignature: '4/4' }) * 2 &&
+  Math.abs(
+    computeMeasureDurationMs({ writtenTempo: 60, speedPercent: 150, timeSignature: '4/4' }) -
+      Math.round((computeMeasureDurationMs({ writtenTempo: 60, speedPercent: 100, timeSignature: '4/4' }) * 2) / 3)
+  ) <= 1,
+  'editorPlayback computes written tempo, effective BPM, and playback timer durations accurately without touching document metadata'
+);
 assert(
   editorCode.includes('<EditorHeader') &&
   editorCode.includes('<NoteInputToolbar') &&
@@ -209,6 +301,11 @@ assert(
   editorCode.includes('<ProfessionalScoreCanvas') &&
   editorCode.includes('<EditorInspector') &&
   editorCode.includes('<EditorTransportBar') &&
+  editorCode.includes('saveEditorDocument') &&
+  editorCode.includes('storedEditorDoc') &&
+  editorCode.includes('isDirty') &&
+  editorCode.includes('saveStatus') &&
+  editorCode.includes('editor-save-error-banner') &&
   !editorCode.includes('onResetPrototype') &&
   !editorCode.includes('Reset prototype state') &&
   !editorCode.includes('ExportPrototypeDialog') &&
@@ -222,6 +319,21 @@ assert(
   editorCode.includes("selection.kind === 'tie'") &&
   editorCode.includes("selection.kind === 'slur'") &&
   editorCode.includes('layoutMode') &&
+  editorCode.includes('fileName') &&
+  editorCode.includes('handleRenameFile') &&
+  editorCode.includes('playbackSpeedPercent') &&
+  editorCode.includes('computeMeasureDurationMs') &&
+  !editorCode.includes('950') &&
+  editorHeaderCode.includes('editor-save-btn') &&
+  editorHeaderCode.includes('editor-file-name-input') &&
+  editorHeaderCode.includes('editor-header-group-document') &&
+  editorHeaderCode.includes('editor-header-group-utilities') &&
+  editorHeaderCode.includes('editor-header-group-view') &&
+  !editorHeaderCode.includes('onOpenScoreInspector') &&
+  !editorHeaderCode.includes('hidden xl:inline') &&
+  !editorHeaderCode.includes('editor-mobile-save-item') &&
+  editorHeaderCode.includes('Saving...') &&
+  editorHeaderCode.includes('Saved') &&
   !editorHeaderCode.includes('<Badge') &&
   !editorHeaderCode.includes('STATUS_BADGES') &&
   !editorHeaderCode.includes('onResetPrototype') &&
@@ -252,13 +364,18 @@ assert(
   !editorToolboxCode.includes('Add Instrument') &&
   editorToolbarCode.includes('VOICE_OPTIONS') &&
   editorToolbarCode.includes('renderClipboardGroup') &&
+  editorToolbarCode.includes('canToggleChord') &&
+  !editorToolbarCode.includes('onToggleGraceMode') &&
   !editorToolbarCode.includes('renderInputTypeSegmented') &&
   !editorToolbarCode.includes('REST_DURATIONS') &&
   !editorToolbarCode.includes('Convert to Rest') &&
   editorCanvasCode.includes("selection.kind === kind") &&
+  editorCanvasCode.includes('appoggiatura') &&
   !editorCanvasCode.includes('const targetId = n.tieTo || n.slurTo') &&
   editorInspectorPanelsCode.includes('Convert to Rest') &&
   editorInspectorPanelsCode.includes('ConnectionInspectorPanel') &&
+  editorInspectorPanelsCode.includes('Acciaccatura') &&
+  editorInspectorPanelsCode.includes('Appoggiatura') &&
   !editorInspectorPanelsCode.includes('Delete note') &&
   !editorInspectorPanelsCode.includes('Delete rest') &&
   !editorInspectorPanelsCode.includes('Bulk Delete') &&
@@ -266,9 +383,29 @@ assert(
   !editorContextMenuCode.includes('delete-note') &&
   !editorTransportCode.includes('VOICE_OPTIONS') &&
   editorTransportCode.includes('Continuous View') &&
+  editorTransportCode.includes('transport-layout-popover') &&
+  editorTransportCode.includes('transport-playback-speed-popover') &&
+  editorTransportCode.includes('playback-speed-slider') &&
+  editorTransportCode.includes('playback-speed-reset') &&
+  editorTransportCode.includes('Reset to Written Tempo') &&
+  !editorTransportCode.includes('onOpenTempoInspector') &&
+  !editorTransportCode.includes('onPrevMeasure') &&
+  !editorTransportCode.includes('onNextMeasure') &&
+  !editorTransportCode.includes('transport-prev-measure') &&
+  !editorTransportCode.includes('transport-next-measure') &&
+  editorTransportCode.includes('transport-playback-group') &&
+  !editorTransportCode.includes('transport-measure-readout') &&
+  !editorTransportCode.includes('Measure {playbackMeasure}') &&
+  !editorTransportCode.includes('m.{playbackMeasure}') &&
   !editorTransportCode.includes('System View') &&
+  !editorTransportCode.includes('Playing (Preview)') &&
+  !editorTransportCode.includes('· Ready') &&
+  !editorTransportCode.includes('transport-position') &&
+  !editorTransportCode.includes('00:00') &&
+  !editorTransportCode.includes('Page {currentPage} of') &&
   !editorTransportCode.includes('Clean preview mode') &&
   editorTransportCode.includes('transport-zoom-popover') &&
+  originalViewerCode.includes('OriginalScanViewer') &&
   !editorDialogsCode.includes('ExportPrototypeDialog') &&
   !editorDialogsCode.includes('InstrumentPickerDialog') &&
   !editorDialogsCode.includes('ScoreInformationDialog') &&
@@ -282,7 +419,7 @@ assert(
   !editorInspectorCode.includes('Open Score Properties') &&
   !editorInspectorPanelsCode.includes('Insert Before') &&
   editorInspectorCode.includes('ScoreInspectorPanel'),
-  'Editor delivers Simplified Header, Persistent Unified Toolbar, Unified Delete, Independent Tie/Slur Selection, Continuous View & Zoom Popover, and Conditional Compare Bar'
+  'Editor delivers Real Original Source, Refined Notation Tools (Double Dotted/Sharp, Chord, Grace Note Styles), Unified Header + Full Save Document Flow, and Compact Transport Bar'
 );
 
 // 6.5 PreferencesSettings uses compact Settings Field/NativeSelect controls for Practice Mode, Input source, Performance Recording, and Language (without copying setup OptionGroup or removed Score display)
@@ -373,7 +510,7 @@ assert(addScoreCode.includes('validateSelectedFiles') && addScoreCode.includes('
 assert(importDetailCode.includes('validateSelectedFiles') && importDetailCode.includes('cancelImport') && importDetailCode.includes("replaceTarget?.scope === 'all'"), 'ImportDetail validates replaced source files, supports Cancel import, and distinguishes single-page vs whole-source replace');
 assert(reviewCode.includes('unreviewedIssues') && reviewCode.includes('markRemainingIssuesSkipped'), 'RecognitionReview requires explicit confirmation before skipping unreviewed issues');
 assert(reviewCode.includes('setScanPage') && reviewCode.includes('totalPages'), 'RecognitionReview supports multi-page original scan navigation synced to active issue');
-assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && !editorHeaderCode.includes('Saved') && !editorCode.includes('ExportPrototypeDialog'), 'Editor preserves review return context, removes Export dialog from Editor, and avoids misleading server Saved claims');
+assert(editorCode.includes('returnTo') && editorCode.includes('setIssueStatus') && editorHeaderCode.includes('isSavedClean') && editorCode.includes('saveEditorDocument') && !editorCode.includes('ExportPrototypeDialog'), 'Editor preserves review return context, removes Export dialog from Editor, and persists local prototype document saves cleanly');
 assert(storeCode.includes('transitionKey') && storeCode.includes('setRecognitionIssueStatus') && storeCode.includes('saveScoreNotes'), 'PrototypeStore deduplicates import notifications and persists review/editor state cleanly');
 
 // Global Action Architecture (Add Score is a global action, never a workspace or page-header primary CTA)

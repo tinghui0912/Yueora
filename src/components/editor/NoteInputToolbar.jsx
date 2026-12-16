@@ -43,7 +43,6 @@ export default function NoteInputToolbar({
   activeAccidental = null,
   activeBeam = 'auto',
   chordMode = false,
-  graceMode = false,
   connectionMode = null,
   activeVoice = 1,
   activeInputStaff = 0,
@@ -58,7 +57,6 @@ export default function NoteInputToolbar({
   onToggleRhythm,
   onSelectAccidental,
   onToggleChordMode,
-  onToggleGraceMode,
   onCycleBeam,
   onVoiceAction,
   onUndo,
@@ -85,6 +83,7 @@ export default function NoteInputToolbar({
   const canEditRhythm = isInput || hasNoteOrRestSel;
   const canEditAccidentals = (isInput && inputType === 'note') || (!isInput && isNoteSelection);
   const canEditPitchExtras = (isInput && inputType === 'note') || (!isInput && isNoteSelection);
+  const canToggleChord = isInput && inputType === 'note';
   const canStartConnection = !(isInput && inputType === 'rest') && !(!isInput && (isRestSelection || isMixedElementSelection));
   const canUseVoice = isInput || hasNoteOrRestSel;
   const canCopySelection = hasNoteOrRestSel;
@@ -109,10 +108,13 @@ export default function NoteInputToolbar({
       onSelectMode?.('select', toolId);
       return;
     }
+    if (toolId === 'chord') {
+      if (!canToggleChord) return;
+      onToggleChordMode();
+      return;
+    }
     if (!canEditPitchExtras) return;
-    if (toolId === 'chord') onToggleChordMode();
-    else if (toolId === 'grace') onToggleGraceMode();
-    else if (toolId === 'beam') onCycleBeam();
+    if (toolId === 'beam') onCycleBeam();
   };
 
   const renderPrimaryModes = (compact = false) => (
@@ -225,20 +227,30 @@ export default function NoteInputToolbar({
     <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Additional note tools">
       {ADDITIONAL_NOTE_TOOLS.map((tool) => {
         const isConnTool = tool.id === 'tie' || tool.id === 'slur';
+        const isChordTool = tool.id === 'chord';
         const isExtraActive = isConnTool
           ? connectionMode === tool.id
-          : isInput && inputType === 'note'
-            ? (tool.id === 'chord' && chordMode) || (tool.id === 'grace' && graceMode) || (tool.id === 'beam' && activeBeam !== 'auto')
-            : isNoteSelection && (
-              (tool.id === 'grace' && selectedItems.some((n) => n.grace)) ||
-              (tool.id === 'beam' && selectedItems.some((n) => Boolean(n.beam)))
-            );
-        const disabled = isConnTool ? !canStartConnection : !canEditPitchExtras;
+          : isChordTool
+            ? canToggleChord && chordMode
+            : isInput && inputType === 'note'
+              ? tool.id === 'beam' && activeBeam !== 'auto'
+              : isNoteSelection && tool.id === 'beam' && selectedItems.some((n) => Boolean(n.beam));
+        const disabled = isConnTool
+          ? !canStartConnection
+          : isChordTool
+            ? !canToggleChord
+            : !canEditPitchExtras;
 
         return (
           <ToolIconTip
             key={`${qaPrefix}-ex-${tool.id}`}
-            label={tool.id === 'beam' ? `Beam (${activeBeam})` : tool.label}
+            label={
+              tool.id === 'beam'
+                ? `Beam (${activeBeam})`
+                : isChordTool
+                  ? 'Chord Mode (stack notes on same beat in Input)'
+                  : tool.label
+            }
             shortcut={tool.shortcut}
             active={Boolean(isExtraActive)}
             disabled={disabled}
