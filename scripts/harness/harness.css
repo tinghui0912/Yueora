@@ -1,0 +1,5 @@
+@import '../fixtures/numis-frozen/src/index.css';
+
+body {
+  font-family: var(--font-body);
+}

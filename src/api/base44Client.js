@@ -8,5 +8,6 @@ export const base44 = createClient({
   token,
   functionsVersion,
   serverUrl: '',
-  appBaseUrl
+  appBaseUrl,
+  analytics: { enabled: Boolean(appId) },
 });

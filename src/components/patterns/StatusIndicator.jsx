@@ -1,34 +1,57 @@
 import React from 'react';
 import { cn } from '@/lib/utils';
-
-const toneDot = {
-  neutral: 'bg-ink-tertiary',
-  brand: 'bg-brand',
-  success: 'bg-success',
-  warning: 'bg-warning',
-  danger: 'bg-danger',
-  practice: 'bg-practice-current',
-};
-
-const toneText = {
-  neutral: 'text-ink-secondary',
-  brand: 'text-ink-primary',
-  success: 'text-success',
-  warning: 'text-warning',
-  danger: 'text-danger',
-  practice: 'text-practice-current',
-};
+import { Badge } from '@/components/ui/badge';
 
 /**
- * StatusIndicator — dot + label for import status, save state, live input, MIDI, sharing, invitation.
+ * StatusIndicator — canonical status badge or dot indicator.
+ * Reuses Badge variants for pill tones ('neutral' | 'brand' | 'danger')
+ * and supports compact dot mode ('brand' | 'neutral' | 'muted' | 'danger').
  */
-export default function StatusIndicator({ tone = 'neutral', label, className = '', pulse = false }) {
-  const dot = toneDot[tone] || toneDot.neutral;
-  const text = toneText[tone] || toneText.neutral;
+const PILL_VARIANT = /** @type {const} */ ({
+  neutral: 'secondary',
+  brand: 'default',
+  danger: 'destructive',
+});
+
+const DOT_TONES = {
+  brand: 'bg-brand',
+  neutral: 'bg-ink-primary',
+  muted: 'bg-line-strong',
+  danger: 'bg-danger',
+};
+
+export default function StatusIndicator({
+  tone = 'neutral',
+  label = '',
+  className = '',
+  pulse = false,
+  dot = false,
+}) {
+  if (dot) {
+    return (
+      <span
+        aria-hidden={!label ? 'true' : undefined}
+        aria-label={label || undefined}
+        className={cn(
+          'inline-block h-2 w-2 shrink-0 rounded-full',
+          DOT_TONES[tone] || DOT_TONES.brand,
+          pulse && 'animate-pulse',
+          className
+        )}
+      />
+    );
+  }
+
   return (
-    <span className={cn('inline-flex items-center gap-1.5 type-body-small', text, className)}>
-      <span className={cn('h-2 w-2 rounded-full', dot, pulse && 'animate-pulse')} />
-      {label}
-    </span>
+    <Badge
+      asChild
+      variant={PILL_VARIANT[tone] || 'secondary'}
+      shape="pill"
+    >
+      <span className={className}>
+        {pulse && <span className="h-1.5 w-1.5 rounded-full bg-current animate-pulse" />}
+        {label}
+      </span>
+    </Badge>
   );
 }

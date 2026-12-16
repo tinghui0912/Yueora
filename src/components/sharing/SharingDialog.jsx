@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import { Copy, Check, Send, Link2, MoreHorizontal, RefreshCw, Ban, Clock } from 'lucide-react';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { canInviteEditors } from '@/lib/commercialEntitlements';
 import { checkoutPath } from '@/lib/commercial';
+import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 import {
   Dialog,
   DialogContent,
@@ -48,6 +49,8 @@ function defaultSharingData(score) {
 }
 
 export default function SharingDialog({ score, open, onOpenChange }) {
+  const location = useLocation();
+  const returnTo = getCurrentInternalLocation(location);
   const { toast } = useToast();
   const storeSharing = usePrototypeStore((s) => (score ? s.sharing[score.id] : null));
   const sharing = storeSharing || (score ? defaultSharingData(score) : null);
@@ -100,7 +103,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-w-lg gap-0 p-0">
+        <DialogContent padding="none" className="max-w-lg">
           <DialogHeader className="border-b border-line-subtle px-5 py-4">
             <DialogTitle>Share “{sharing.title}”</DialogTitle>
             <DialogDescription className="type-body-small text-ink-secondary">Decide who can access this score.</DialogDescription>
@@ -150,7 +153,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
                       <span className="type-caption text-ink-tertiary">Owner</span>
                     ) : person.role === 'Invitation pending' ? (
                       <>
-                        <span className="type-caption text-warning">Pending · {person.pendingRole || 'Can view'}</span>
+                        <span className="type-caption text-ink-secondary">Pending · {person.pendingRole || 'Can view'}</span>
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
                             <button className="rounded-control p-1 text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary">
@@ -189,7 +192,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
                               Change to {person.pendingRole === 'Can view' ? (canEdit ? 'Can edit' : 'Can edit · Plus') : 'Can view'}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-danger focus:text-danger focus:bg-danger/10" onClick={() => { revokeInvitation(score.id, person.id); toast({ title: 'Invitation revoked', description: person.email }); }}>
+                            <DropdownMenuItem intent="danger" onClick={() => { revokeInvitation(score.id, person.id); toast({ title: 'Invitation revoked', description: person.email }); }}>
                               Revoke invitation
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -217,7 +220,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
                               Change to {person.role === 'Can view' ? (canEdit ? 'Can edit' : 'Can edit · Plus') : 'Can view'}
                             </DropdownMenuItem>
                             <DropdownMenuSeparator />
-                            <DropdownMenuItem className="text-danger focus:text-danger focus:bg-danger/10" onClick={() => { removeMember(score.id, person.id); toast({ title: 'Access removed', description: person.email }); }}>
+                            <DropdownMenuItem intent="danger" onClick={() => { removeMember(score.id, person.id); toast({ title: 'Access removed', description: person.email }); }}>
                               Remove access
                             </DropdownMenuItem>
                           </DropdownMenuContent>
@@ -257,8 +260,8 @@ export default function SharingDialog({ score, open, onOpenChange }) {
                 </Select>
               </div>
               {sharing.link.access === 'Can edit' && (
-                <div className="flex items-center gap-2 border-t border-line-subtle bg-warning/10 px-3 py-2">
-                  <span className="type-caption text-warning">Anyone with this link can edit.</span>
+                <div className="flex items-center gap-2 border-t border-line-subtle bg-neutral-muted/30 px-3 py-2 text-ink-secondary">
+                  <span className="type-caption">Anyone with this link can edit.</span>
                 </div>
               )}
               {sharing.link.access !== 'Off' && (
@@ -348,7 +351,7 @@ export default function SharingDialog({ score, open, onOpenChange }) {
               Maybe later
             </Button>
             <Button asChild onClick={() => setShowUpgradeModal(false)}>
-              <Link to={checkoutPath('plus', 'monthly')}>
+              <Link to={checkoutPath('plus', 'monthly')} state={{ returnTo }}>
                 Upgrade to Plus · $3 / mo
               </Link>
             </Button>

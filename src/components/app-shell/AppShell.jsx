@@ -1,23 +1,128 @@
+import { useState } from 'react';
 import { Outlet } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import Sidebar from './Sidebar';
-import Topbar from './Topbar';
 import MobileNav from './MobileNav';
+import SearchPalette from './SearchPalette';
+import NotificationsPopover from './NotificationsPopover';
+import UserAccountMenu from './UserAccountMenu';
+import BrandHomeLink from '@/components/brand/BrandHomeLink';
+import { useAuth } from '@/lib/AuthContext';
+import { usePrototypeStore } from '@/stores/prototypeStore';
+import { IconButton } from '@/components/ui/icon-button';
 
-export default function AppShell() {
+const SIDEBAR_COLLAPSED_STORAGE_KEY = 'yueora_sidebar_collapsed';
+
+function readInitialSidebarCollapsed() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(SIDEBAR_COLLAPSED_STORAGE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
+export default function AppShell({ children = null }) {
+  const { user, isAuthenticated, logout } = useAuth();
+  const account = usePrototypeStore((s) => s.account);
+  const subscription = usePrototypeStore((s) => s.subscription);
+  const plans = usePrototypeStore((s) => s.plans);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(readInitialSidebarCollapsed);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem(SIDEBAR_COLLAPSED_STORAGE_KEY, next ? 'true' : 'false');
+      } catch {
+        // storage unavailable
+      }
+      return next;
+    });
+  };
+
   return (
-    <div className="flex min-h-dvh flex-col bg-surface-canvas">
-      <div className="flex min-h-0 flex-1 lg:flex-row">
-        <aside className="hidden w-[220px] shrink-0 border-r border-line-subtle bg-surface-panel lg:sticky lg:top-0 lg:h-dvh lg:block">
-          <Sidebar />
+    <div className="flex min-h-dvh flex-col bg-surface-canvas" data-qa="authenticated-shell">
+      {/* Mobile-only header with Brand, Global Search, Notifications, and Account Menu (md:hidden) */}
+      <header
+        className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-line-subtle/50 bg-surface-panel/95 backdrop-blur-sm px-4 md:hidden"
+        data-qa="mobile-header"
+      >
+        <div className="flex items-center gap-2.5 min-w-0">
+          <BrandHomeLink
+            variant="mark"
+            size="sm"
+            aria-label="Yueora home"
+            data-qa="mobile-header-brand-link"
+            className="shrink-0"
+          />
+          <span className="truncate type-detail text-ink-tertiary">
+            Yueora Sanctuary
+          </span>
+        </div>
+
+        <div className="flex items-center gap-1.5 shrink-0">
+          <IconButton
+            icon={Search}
+            size="md"
+            tone="quiet"
+            label="Search scores and commands"
+            data-qa="mobile-search-trigger"
+            onClick={() => setSearchOpen(true)}
+          />
+
+          <NotificationsPopover
+            side="bottom"
+            align="end"
+            testId="mobile-notifications-link"
+            badgeTestId="mobile-notification-badge"
+          />
+
+          <UserAccountMenu
+            side="bottom"
+            align="end"
+            user={user}
+            account={account}
+            subscription={subscription}
+            plans={plans}
+            isAuthenticated={isAuthenticated}
+            logout={logout}
+            testId="mobile-account-trigger"
+            signOutTestId="mobile-signout-button"
+          />
+        </div>
+      </header>
+
+      {/* Sidebar-first Desktop layout: collapsible sticky rail (256px expanded / 80px collapsed) + workspace */}
+      <div className="flex min-h-0 flex-1 md:flex-row">
+        <aside
+          className={`hidden shrink-0 border-r border-line-subtle/50 bg-surface-panel transition-[width] duration-base md:sticky md:top-0 md:h-dvh md:block ${
+            sidebarCollapsed ? 'w-20' : 'w-64'
+          }`}
+          aria-label="Application sidebar"
+          data-qa="desktop-sidebar"
+          data-collapsed={sidebarCollapsed ? 'true' : 'false'}
+        >
+          <Sidebar
+            collapsed={sidebarCollapsed}
+            onToggleCollapse={toggleSidebarCollapsed}
+            onOpenSearch={() => setSearchOpen(true)}
+          />
         </aside>
+
         <div className="flex min-w-0 flex-1 flex-col">
-          <Topbar />
-          <main className="flex-1 pb-[calc(5rem+env(safe-area-inset-bottom))] lg:pb-0">
-            <Outlet />
+          <main
+            id="main-content"
+            className="flex-1 min-w-0 overflow-y-auto pb-[calc(5rem+env(safe-area-inset-bottom))] md:pb-0"
+          >
+            {children || <Outlet />}
           </main>
         </div>
       </div>
+
       <MobileNav />
+      <SearchPalette open={searchOpen} onOpenChange={setSearchOpen} />
     </div>
   );
 }

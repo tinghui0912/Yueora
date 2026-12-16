@@ -2,9 +2,10 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
+      - 'design-system/**'
   pull_request:
-    branches: [main]
 
 jobs:
   verify:
@@ -30,6 +31,9 @@ jobs:
       - name: Design System Guardrail Regression Tests
         run: npm run test:design-system-guardrails
 
+      - name: Typography Hierarchy & ds-allow Audit
+        run: npm run audit:typography
+
       - name: Commercial Flow & Pricing Verification
         run: npm run verify:commercial
 
@@ -45,12 +49,18 @@ jobs:
       - name: Verify Production Auth Boundary
         run: npm run verify:auth-boundary
 
+      - name: Independent Design System Visual QA
+        run: npm run verify:ds-visual
+
       - name: Capture Visual QA Screenshots
+        id: capture_shots
+        env:
+          YUEORA_QA_OFFLINE_ENV: "true"
         run: npm run capture:shots
 
       - name: Upload Visual QA Artifacts
         uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && (steps.capture_shots.outcome == 'success' || steps.capture_shots.outcome == 'failure')
         with:
           name: visual-qa-screenshots
           path: .taste-skill/shots/

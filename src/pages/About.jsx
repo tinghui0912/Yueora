@@ -4,6 +4,9 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicShell from '@/components/public/PublicShell';
 import AppPage from '@/components/patterns/AppPage';
 import Surface from '@/components/patterns/Surface';
+import StatusIndicator from '@/components/patterns/StatusIndicator';
+import { Separator } from '@/components/ui/separator';
+import MarketingSection from '@/components/public/MarketingSection';
 import Reveal from '@/components/public/Reveal';
 import ScorePreview from '@/components/library/ScorePreview';
 import { Button } from '@/components/ui/button';
@@ -25,7 +28,7 @@ export default function About() {
             <Reveal className="lg:col-span-5" y={36}>
               <Surface tone="panel" elevation="overlay" className="relative aspect-[4/5] overflow-hidden p-6 sm:p-8 flex flex-col justify-between select-none">
                 {/* Score Header */}
-                <div className="border-b border-line-subtle pb-4">
+                <div className="pb-4">
                   <div className="flex items-center justify-between type-eyebrow text-ink-tertiary">
                     <span>Repertoire Archive</span>
                     <span>Op. 75 No. 3</span>
@@ -35,16 +38,18 @@ export default function About() {
                   </h3>
                   <p className="mt-0.5 type-metadata text-ink-secondary">Claude Debussy · Suite bergamasque</p>
                 </div>
+                <Separator />
 
                 {/* Real Domain Score Preview */}
-                <div className="my-auto overflow-hidden rounded-container border border-line-subtle bg-surface-panel">
+                <Surface className="my-auto overflow-hidden">
                   <ScorePreview id="about-score-clair" className="aspect-[16/11] w-full object-cover" />
-                </div>
+                </Surface>
 
                 {/* Score Footer Details */}
-                <div className="pt-4 border-t border-line-subtle flex items-center justify-between type-metadata text-ink-tertiary">
+                <Separator />
+                <div className="pt-4 flex items-center justify-between type-metadata text-ink-tertiary">
                   <span className="flex items-center gap-1.5">
-                    <span className="w-2 h-2 rounded-full bg-practice-following" /> Acoustic Listener Ready
+                    <StatusIndicator dot tone="brand" className="w-2 h-2" /> Acoustic Listener Ready
                   </span>
                   <span>Personal Repertoire · Page 1</span>
                 </div>
@@ -109,7 +114,7 @@ export default function About() {
         </section>
 
         {/* 2. Etymology Section — The Sound & Meaning */}
-        <section className="py-24 md:py-36 border-t border-line-subtle/80 bg-surface-panel/30">
+        <MarketingSection tone="panel" border="t" className="py-24 md:py-36">
           <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5">
               <Reveal>
@@ -117,10 +122,12 @@ export default function About() {
                 <h2 className="type-marketing-title text-ink-primary text-balance">
                   Why &ldquo;Yueora&rdquo;
                 </h2>
-                {/* ds-allow: decorative brand hanzi glyph artwork */}
                 <div className="mt-6 flex items-baseline gap-4">
+                  {/* ds-allow: decorative brand hanzi glyph artwork */}
                   <span className="font-display text-6xl md:text-7xl text-ink-primary font-medium">乐</span>
+                  {/* ds-allow: decorative brand hanzi glyph artwork */}
                   <span className="text-xl text-ink-tertiary font-serif italic">+</span>
+                  {/* ds-allow: decorative brand hanzi glyph artwork */}
                   <span className="font-display text-6xl md:text-7xl text-ink-primary font-medium">悦</span>
                 </div>
               </Reveal>
@@ -147,7 +154,7 @@ export default function About() {
               </Reveal>
             </div>
           </div>
-        </section>
+        </MarketingSection>
 
         {/* 3. Four Core Principles — UGC Interests Parity Grid */}
         <section className="py-24 md:py-36">
@@ -163,11 +170,11 @@ export default function About() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
               <Reveal delay={0.05} y={28}>
-                <Surface padding="lg" interactive className="h-full flex flex-col justify-between">
+                <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <div className="w-10 h-10 rounded-control bg-neutral-muted flex items-center justify-center text-ink-primary mb-6">
-                      <Music2 className="w-5 h-5" />
-                    </div>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <Music2 className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Choice over curriculum</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       You decide what to play. No mandated progression, no grading hurdles, no arbitrary prerequisites.
@@ -178,11 +185,11 @@ export default function About() {
               </Reveal>
 
               <Reveal delay={0.1} y={28}>
-                <Surface padding="lg" interactive className="h-full flex flex-col justify-between">
+                <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <div className="w-10 h-10 rounded-control bg-neutral-muted flex items-center justify-center text-ink-primary mb-6">
-                      <Heart className="w-5 h-5" />
-                    </div>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <Heart className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Joy over obligation</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       Liking a piece is reason enough. You never have to justify playing a pop ballad or a favorite prelude.
@@ -193,11 +200,11 @@ export default function About() {
               </Reveal>
 
               <Reveal delay={0.15} y={28}>
-                <Surface padding="lg" interactive className="h-full flex flex-col justify-between">
+                <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <div className="w-10 h-10 rounded-control bg-neutral-muted flex items-center justify-center text-ink-primary mb-6">
-                      <Eye className="w-5 h-5" />
-                    </div>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <Eye className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Feedback without judgment</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       Acoustic cues help you listen and hear where you stopped, without humiliating red failure marks.
@@ -208,11 +215,11 @@ export default function About() {
               </Reveal>
 
               <Reveal delay={0.2} y={28}>
-                <Surface padding="lg" interactive className="h-full flex flex-col justify-between">
+                <Surface padding="lg" className="h-full flex flex-col justify-between">
                   <div>
-                    <div className="w-10 h-10 rounded-control bg-neutral-muted flex items-center justify-center text-ink-primary mb-6">
-                      <TrendingUp className="w-5 h-5" />
-                    </div>
+                    <Surface tone="canvas" radius="control" className="flex h-10 w-10 items-center justify-center mb-6">
+                      <TrendingUp className="w-5 h-5 text-ink-primary" />
+                    </Surface>
                     <h3 className="type-subsection text-ink-primary font-medium">Progress without pressure</h3>
                     <p className="mt-2 type-body-small text-ink-secondary">
                       Progress is worth seeing, not worrying about. If you leave for two months, Yueora warmly welcomes you back.
@@ -226,7 +233,7 @@ export default function About() {
         </section>
 
         {/* 4. Companion, Not Coach & Sanctuary Guarantees */}
-        <section className="py-24 md:py-36 border-t border-line-subtle/80 bg-surface-panel/30">
+        <MarketingSection tone="panel" border="t" className="py-24 md:py-36">
           <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <div className="lg:col-span-6">
               <Reveal>
@@ -270,7 +277,8 @@ export default function About() {
                       you open the door with an intimate private link—on your terms.
                     </p>
                   </div>
-                  <div className="mt-8 pt-6 border-t border-line-subtle flex items-center justify-between type-metadata text-ink-tertiary">
+                  <Separator className="mt-8" />
+                  <div className="pt-6 flex items-center justify-between type-metadata text-ink-tertiary">
                     <span>Encrypted Repertoire</span>
                     <span>Zero Public Discoverability</span>
                   </div>
@@ -278,34 +286,34 @@ export default function About() {
               </Reveal>
             </div>
           </div>
-        </section>
+        </MarketingSection>
 
         {/* 5. Final Inverse Conversion Block — UGC Parity */}
         <section className="py-24 md:py-36">
           <div className="max-w-7xl mx-auto px-6 md:px-10">
             <Reveal y={36}>
-              <div className="relative rounded-container bg-ink-primary text-surface-canvas p-10 md:p-16 lg:p-20 overflow-hidden">
+              <Surface padding="none" className="relative p-10 md:p-16 lg:p-20 overflow-hidden">
                 {/* Ambient watermark */}
                 <div aria-hidden className="pointer-events-none absolute -bottom-10 -right-8 select-none">
                   {/* ds-allow: ambient oversized background typography */}
-                  <span className="font-display italic text-[22vw] leading-none text-surface-canvas/[0.04]">
+                  <span className="font-display italic text-[22vw] leading-none text-ink-primary/[0.04]">
                     joy
                   </span>
                 </div>
 
                 <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
                   <div className="lg:col-span-8">
-                    <p className="type-eyebrow text-surface-canvas/60 mb-5">
+                    <p className="type-eyebrow text-ink-secondary mb-5">
                       Start Your Sanctuary
                     </p>
-                    <h2 className="type-marketing-title text-surface-canvas">
+                    <h2 className="type-marketing-title text-ink-primary">
                       Play what you love.
                       <br />
-                      <span className="italic font-normal text-surface-canvas/80">
+                      <span className="italic font-normal text-ink-secondary">
                         Bring the music that matters.
                       </span>
                     </h2>
-                    <p className="mt-6 max-w-xl type-marketing-body text-surface-canvas/75">
+                    <p className="mt-6 max-w-xl type-marketing-body text-ink-secondary">
                       Begin with whatever is sitting on your piano right now. Free to start, private forever.
                     </p>
                   </div>
@@ -313,7 +321,7 @@ export default function About() {
                   <div className="lg:col-span-4 flex flex-col sm:flex-row lg:flex-col gap-4">
                     <Button
                       asChild
-                      intent="inverse"
+                      intent="primary"
                       size="xl"
                       className="w-full"
                     >
@@ -325,7 +333,7 @@ export default function About() {
                     {!isAuthenticated && (
                       <Button
                         asChild
-                        intent="inverse-secondary"
+                        intent="secondary"
                         size="xl"
                         className="w-full"
                       >
@@ -334,7 +342,7 @@ export default function About() {
                     )}
                   </div>
                 </div>
-              </div>
+              </Surface>
             </Reveal>
           </div>
         </section>

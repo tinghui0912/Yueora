@@ -40,7 +40,7 @@ export function MfaHeader({ title, description = undefined }) {
   return (
     <div className="flex flex-col items-center text-center mb-6">
       <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-brand mb-4">
-        <ShieldCheck className="w-7 h-7 text-white" aria-hidden="true" />
+        <ShieldCheck className="w-7 h-7 text-brand-foreground" aria-hidden="true" />
       </div>
       <h1 className="type-page-title font-bold text-ink-primary min-h-[2rem]">{title}</h1>
       {description && <p className="type-body-small text-ink-secondary mt-2">{description}</p>}
@@ -134,12 +134,14 @@ function DialCodePicker({ value, onChange }) {
     <Popover open={open} onOpenChange={handleOpenChange} modal>
       <PopoverTrigger asChild>
         <Button type="button" intent="secondary" size="lg" role="combobox" aria-expanded={open} aria-label="Country code"
-          className="w-[100px] justify-between">
-          {value}
-          <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden="true" />
+          className="w-[100px]">
+          <span className="flex w-full items-center justify-between">
+            {value}
+            <ChevronsUpDown className="ml-1 h-3.5 w-3.5 shrink-0 opacity-50" aria-hidden="true" />
+          </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent className="w-[140px] p-0" align="start" side="bottom" avoidCollisions={false}>
+      <PopoverContent padding="none" className="w-[140px]" align="start" side="bottom" avoidCollisions={false}>
         <Command filter={(item, text) => (matchesSearch(item, text) ? 1 : 0)}>
           <CommandInput placeholder="Search..." className="h-9" onValueChange={(text) => { search.current = text; }} />
           <CommandList>
