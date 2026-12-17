@@ -236,7 +236,7 @@ export default function HelpArticle() {
   if (!article) {
     return (
       <HelpCenterShell>
-        <AppPage size="form" className="py-16" data-qa="help-article-not-found">
+        <AppPage size="form" className="pt-28 pb-12 md:pt-36 lg:pt-44 md:pb-16" data-qa="help-article-not-found">
           <Surface tone="panel" padding="lg" className="text-center">
             <h1 className="type-section-title text-ink-primary">Article not found</h1>
             <p className="mt-2 type-body-small text-ink-secondary">
@@ -403,7 +403,7 @@ export default function HelpArticle() {
   return (
     <HelpCenterShell>
       <AppPage size="full" padding="none">
-        <MarketingSection tone="panel" className="py-10 md:py-14">
+        <MarketingSection tone="panel" className="pt-28 pb-12 md:pt-36 lg:pt-44 md:pb-16">
           <div className="mx-auto max-w-[1312px] px-4">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-6 xl:gap-10">
               <div className="min-w-0 lg:col-span-3 lg:sticky lg:top-24">

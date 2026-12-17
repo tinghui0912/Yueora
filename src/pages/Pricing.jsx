@@ -161,7 +161,7 @@ export default function Pricing() {
     <PublicShell>
       <AppPage size="full" padding="none" data-qa="pricing-page">
         {/* 1. Pricing Hero & Interval Toggle */}
-        <MarketingSection tone="panel" border="b" className="pt-32 md:pt-40 pb-12">
+        <MarketingSection tone="panel" border="b" className="pt-32 md:pt-40 lg:pt-44 pb-12">
           <MarketingGraphic
             kind="arc"
             tone="lilac"

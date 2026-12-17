@@ -3820,7 +3820,7 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Help clear search button failed to restore 7 clean topic cards');
   }
 
-  // Test authenticated HelpCenterHeader (HelpLanguageSwitcher, zero Back to Yueora) & UserAccountMenu (/help?demo=true, Sign out only) + Sign out
+  // Test authenticated HelpCenterHeader (Margin fixed scroll-shrink, HelpLanguageSwitcher, zero Back to Yueora) & UserAccountMenu (/help?demo=true, Sign out only)
   await navigateAndWait(`${baseUrl}/help?demo=true`);
   const helpAuthDesktop = await ev(`(() => {
     const hdr = document.querySelector('[data-qa="help-center-header"]');
@@ -3837,12 +3837,25 @@ async function verifyPageStructure(client, baseUrl) {
       initialLang: langBtn?.getAttribute('data-language') || null,
       langBtnH: langBtn ? Math.round(parseFloat(getComputedStyle(langBtn).height)) : 0,
       hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
+      hdrPos: hdr ? getComputedStyle(hdr).position : '',
       hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
+      hdrHeightRest: hdr ? Math.round(hdr.getBoundingClientRect().height) : 0,
       navPadL: nav ? Math.round(parseFloat(getComputedStyle(nav).paddingLeft)) : 0,
       navPadR: nav ? Math.round(parseFloat(getComputedStyle(nav).paddingRight)) : 0,
       brandSize: brandText ? Math.round(parseFloat(getComputedStyle(brandText).fontSize)) : 0,
     };
   })()`);
+  await ev(`window.scrollTo(0, 320)`);
+  await new Promise((r) => setTimeout(r, 400));
+  const helpHdrScrolled = await ev(`(() => {
+    const hdr = document.querySelector('[data-qa="help-center-header"]');
+    return {
+      hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
+      hdrHeightScrolled: hdr ? Math.round(hdr.getBoundingClientRect().height) : 0,
+    };
+  })()`);
+  await ev(`window.scrollTo(0, 0)`);
+  await new Promise((r) => setTimeout(r, 400));
   if (
     !helpAuthDesktop.hasHelpShell ||
     !helpAuthDesktop.hasAccountTrigger ||
@@ -3852,12 +3865,16 @@ async function verifyPageStructure(client, baseUrl) {
     helpAuthDesktop.initialLang !== 'English' ||
     helpAuthDesktop.langBtnH !== 48 ||
     helpAuthDesktop.hasLoginLink ||
-    !helpAuthDesktop.hdrBg.startsWith('rgba(255, 255, 255') ||
+    helpAuthDesktop.hdrPos !== 'fixed' ||
+    helpAuthDesktop.hdrBg !== 'rgba(0, 0, 0, 0)' ||
+    helpAuthDesktop.hdrHeightRest < 136 ||
+    !helpHdrScrolled.hdrBg.startsWith('rgba(255, 255, 255') ||
+    helpHdrScrolled.hdrHeightScrolled > 80 ||
     helpAuthDesktop.navPadL !== 80 ||
     helpAuthDesktop.navPadR !== 80 ||
     helpAuthDesktop.brandSize !== 30
   ) {
-    throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
+    throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify({ ...helpAuthDesktop, ...helpHdrScrolled })}`);
   }
 
   // Test interactive HelpLanguageSwitcher toggle (English -> 中文 -> English)

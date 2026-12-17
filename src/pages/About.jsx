@@ -27,7 +27,7 @@ export default function About() {
     <PublicShell>
       <AppPage size="full" padding="none" data-qa="about-page">
         {/* 1. Asymmetric Brand Hero — Layered ScoreStack + Editorial Manifesto */}
-        <MarketingSection tone="panel" className="pt-28 pb-20 md:pt-36 md:pb-28">
+        <MarketingSection tone="panel" className="pt-28 pb-20 md:pt-36 lg:pt-44 md:pb-28">
           <MarketingGraphic
             kind="arc"
             tone="lilac"

@@ -11,9 +11,11 @@ import { HelpLanguageSwitcher } from '@/components/help/HelpLanguageSwitcher';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
+import { cn } from '@/lib/utils';
 
 /**
- * HelpCenterHeader — Shared Help Center top navigation aligned with Marketing Shell header styling.
+ * HelpCenterHeader — Shared Help Center top navigation aligned with Margin & Marketing Shell header grammar:
+ * fixed top-0 with generous transparent vertical padding at rest and a crisp sticky panel bar on scroll.
  * Shows Yueora / Help Center identifier, inline live Help article search on article subpages,
  * HelpLanguageSwitcher, and UserAccountMenu or Sign in.
  */
@@ -22,7 +24,17 @@ export default function HelpCenterHeader() {
   const account = usePrototypeStore((s) => s.account);
   const { pathname } = useLocation();
   const showSearchEntry = pathname.startsWith('/help/') && pathname !== '/help';
+  const [scrolled, setScrolled] = useState(false);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  useEffect(() => {
+    const handleScroll = () => {
+      setScrolled(window.scrollY > 10);
+    };
+    handleScroll();
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, []);
 
   useEffect(() => {
     setMobileSearchOpen(false);
@@ -30,12 +42,20 @@ export default function HelpCenterHeader() {
 
   return (
     <header
-      className="sticky top-0 z-40 border-b border-line-subtle bg-surface-panel/95 backdrop-blur-xl"
+      className={cn(
+        'fixed inset-x-0 top-0 z-40 transition-all duration-300',
+        scrolled || mobileSearchOpen
+          ? 'border-b border-line-subtle bg-surface-panel/95 backdrop-blur-xl'
+          : 'border-b border-transparent bg-transparent'
+      )}
       data-qa="help-center-header"
     >
       <nav
         aria-label="Help Center navigation"
-        className="flex h-16 lg:h-20 w-full items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 lg:px-10 xl:px-20"
+        className={cn(
+          'flex w-full items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 lg:px-10 xl:px-20 transition-all duration-300',
+          scrolled || mobileSearchOpen ? 'py-3 lg:py-3' : 'py-5 lg:py-12'
+        )}
       >
         {/* Left: Yueora / Help Center identifier (PublicHeader lg brand scale) */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
@@ -50,7 +70,7 @@ export default function HelpCenterHeader() {
               <Logo variant="full" size="lg" />
             </span>
           </BrandHomeLink>
-          <span className="type-body-small text-ink-tertiary select-none" aria-hidden="true">
+          <span className="type-body-small text-ink-primary select-none" aria-hidden="true">
             /
           </span>
           <Link

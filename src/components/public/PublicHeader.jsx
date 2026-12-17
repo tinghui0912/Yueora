@@ -83,7 +83,7 @@ export default function PublicHeader() {
         aria-label="Primary navigation"
         className={cn(
           'flex w-full items-center px-4 sm:px-6 lg:px-10 xl:px-20 transition-all duration-300',
-          scrolled || mobileOpen ? 'h-16 lg:h-20' : 'h-20 lg:h-24'
+          scrolled || mobileOpen ? 'py-3 lg:py-3' : 'py-5 lg:py-12'
         )}
       >
         {/* Brand Logo (Left Anchor — Margin scale via size="lg") */}

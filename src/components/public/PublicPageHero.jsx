@@ -8,8 +8,8 @@ const innerVariants = cva('relative z-10 mx-auto max-w-[1312px] px-4', {
   variants: {
     density: {
       compact: 'pt-14 pb-8 sm:pt-16 sm:pb-10 md:pt-20 md:pb-12',
-      standard: 'pt-20 pb-12 md:pt-24 md:pb-16',
-      overlap: 'pt-20 pb-32 sm:pt-24 sm:pb-36 md:pt-28 md:pb-40',
+      standard: 'pt-28 pb-12 sm:pt-32 md:pt-40 lg:pt-48 md:pb-16',
+      overlap: 'pt-28 pb-32 sm:pt-32 sm:pb-36 md:pt-40 lg:pt-48 md:pb-40',
     },
   },
   defaultVariants: {

@@ -116,7 +116,7 @@ export default function Landing() {
           rotation={-16}
         />
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-36 pb-20 lg:py-24">
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-32 pb-20 lg:pt-44 lg:pb-28">
           {/* Left 7 Columns — Headline & Primary CTA */}
           <div className="lg:col-span-7 order-1">
             <motion.p
