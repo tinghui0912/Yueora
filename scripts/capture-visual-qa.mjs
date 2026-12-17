@@ -4460,19 +4460,40 @@ async function verifyPageStructure(client, baseUrl) {
   }
 
   await navigateAndWait(`${baseUrl}/invite/inv-sample-token`);
-  const unauthInviteExternal = await ev(`({
-    headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
-    footerHref: document.querySelector('[data-qa="external-footer-brand-link"]')?.getAttribute('href'),
-    headerMode: document.querySelector('[data-qa="external-header"]')?.getAttribute('data-header-mode'),
-    hasHeaderLogin: Boolean(document.querySelector('[data-qa="external-header-login"]')),
-    hasOpenLibrary: Boolean(document.querySelector('[data-qa="external-header-open-library"]')),
-    registerHref: document.querySelector('a[href*="/register?returnTo=/invite/inv-sample-token"]')?.getAttribute('href'),
-    text: document.body?.innerText || '',
-  })`);
+  const unauthInviteExternal = await ev(`(() => {
+    const hdr = document.querySelector('[data-qa="external-header"]');
+    const hdrInner = hdr ? hdr.firstElementChild : null;
+    const brandText = hdr ? hdr.querySelector('[data-qa="external-header-brand-link"] span.hidden [data-qa="brand-wordmark"]') : null;
+    const ftr = document.querySelector('[data-qa="external-footer"]');
+    const ftrText = ftr?.innerText || '';
+    const ftrNavLinks = Array.from(document.querySelectorAll('[data-qa="external-footer"] nav a')).map((a) => a.textContent?.trim());
+    return {
+      headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
+      footerHref: document.querySelector('[data-qa="external-footer-brand-link"]')?.getAttribute('href'),
+      headerMode: hdr?.getAttribute('data-header-mode'),
+      hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
+      hdrPadL: hdrInner ? Math.round(parseFloat(getComputedStyle(hdrInner).paddingLeft)) : 0,
+      hdrPadR: hdrInner ? Math.round(parseFloat(getComputedStyle(hdrInner).paddingRight)) : 0,
+      brandSize: brandText ? Math.round(parseFloat(getComputedStyle(brandText).fontSize)) : 0,
+      ftrBg: ftr ? getComputedStyle(ftr).backgroundColor : '',
+      ftrNavLinks,
+      ftrHasCleanText: ftrText.includes('Privacy Policy') && ftrText.includes('Terms of Service') && ftrText.includes('Help Center'),
+      hasHeaderLogin: Boolean(document.querySelector('[data-qa="external-header-login"]')),
+      hasOpenLibrary: Boolean(document.querySelector('[data-qa="external-header-open-library"]')),
+      registerHref: document.querySelector('a[href*="/register?returnTo=/invite/inv-sample-token"]')?.getAttribute('href'),
+      text: document.body?.innerText || '',
+    };
+  })()`);
   if (
     unauthInviteExternal.headerHref !== '/' ||
     unauthInviteExternal.footerHref !== '/' ||
     unauthInviteExternal.headerMode !== 'invite' ||
+    !unauthInviteExternal.hdrBg.startsWith('rgba(255, 255, 255') ||
+    unauthInviteExternal.hdrPadL !== 80 ||
+    unauthInviteExternal.hdrPadR !== 80 ||
+    unauthInviteExternal.brandSize !== 30 ||
+    unauthInviteExternal.ftrBg !== 'rgb(255, 255, 255)' ||
+    !unauthInviteExternal.ftrHasCleanText ||
     unauthInviteExternal.hasHeaderLogin ||
     unauthInviteExternal.hasOpenLibrary ||
     !unauthInviteExternal.registerHref ||

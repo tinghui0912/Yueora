@@ -1614,8 +1614,11 @@ assert(
   privacyCode.includes('title="Privacy Policy"') &&
   privacyCode.includes('Preserved takes') &&
   externalFooterCode.includes('to="/help"') &&
+  externalFooterCode.includes('Help Center') &&
   externalFooterCode.includes('to="/legal/terms"') &&
+  externalFooterCode.includes('Terms of Service') &&
   externalFooterCode.includes('to="/legal/privacy"') &&
+  externalFooterCode.includes('Privacy Policy') &&
   !externalFooterCode.includes('Company'),
   'Copyright & Takedown removes fake submission dialog and offers honest Support routes; Privacy stays standalone; ExternalFooter stays minimal'
 );
