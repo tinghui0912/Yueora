@@ -110,10 +110,10 @@ export default function ContactUs() {
             <MarketingOverlapPanel
               maxWidth="standard"
               overlap="standard"
-              padding="lg"
+              padding="md"
               data-qa="contact-overlap-panel"
             >
-              <div className="space-y-4 sm:px-6 sm:py-2 md:px-8 md:py-4" data-qa="contact-us-confirmation">
+              <div className="space-y-4 px-4 py-4 sm:px-8 md:px-14 md:py-6" data-qa="contact-us-confirmation">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 aria-hidden="true" className="mt-0.5 icon-md shrink-0 text-brand" />
                   <div className="space-y-1.5">
@@ -160,10 +160,10 @@ export default function ContactUs() {
           <MarketingOverlapPanel
             maxWidth="standard"
             overlap="standard"
-            padding="lg"
+            padding="md"
             data-qa="contact-overlap-panel"
           >
-            <div className="sm:px-6 sm:py-2 md:px-8 md:py-4">
+            <div className="px-4 py-4 sm:px-8 md:px-14 md:py-6">
               <ul className="mb-8 space-y-1 text-center type-body-small text-ink-secondary">
                 <li>Questions on scores, imports, practice stand, or billing?</li>
                 <li>
@@ -189,7 +189,7 @@ export default function ContactUs() {
               )}
 
               <form onSubmit={handleSubmit} noValidate className="flex flex-col" data-qa="contact-us-form">
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 mb-6">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:gap-8 mb-6">
                   <Field label="Category" htmlFor="contact-category" required>
                     <HelpSelect
                       id="contact-category"

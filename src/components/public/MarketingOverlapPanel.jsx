@@ -3,14 +3,8 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { Surface } from '@/components/patterns/Surface';
 
-const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10', {
+const wrapperVariants = cva('relative z-20 mx-auto w-full max-w-[1312px] px-4', {
   variants: {
-    maxWidth: {
-      form: 'max-w-3xl',
-      standard: 'max-w-4xl',
-      wide: 'max-w-5xl',
-      landing: 'max-w-[1312px] px-4 sm:px-4 md:px-4',
-    },
     overlap: {
       none: 'mt-0',
       compact: '-mt-8 md:-mt-12',
@@ -19,8 +13,21 @@ const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10'
     },
   },
   defaultVariants: {
-    maxWidth: 'standard',
     overlap: 'standard',
+  },
+});
+
+const cardVariants = cva('mx-auto w-full', {
+  variants: {
+    maxWidth: {
+      form: 'max-w-3xl',
+      standard: 'max-w-4xl',
+      wide: 'max-w-5xl',
+      landing: 'max-w-6xl',
+    },
+  },
+  defaultVariants: {
+    maxWidth: 'standard',
   },
 });
 
@@ -60,12 +67,8 @@ export function MarketingOverlapPanel({
   );
 
   return (
-    <div data-qa={dataQa} className={cn(wrapperVariants({ maxWidth, overlap }), className)}>
-      {maxWidth === 'landing' ? (
-        <div className="mx-auto max-w-6xl">{surfaceNode}</div>
-      ) : (
-        surfaceNode
-      )}
+    <div data-qa={dataQa} className={cn(wrapperVariants({ overlap }), className)}>
+      <div className={cardVariants({ maxWidth })}>{surfaceNode}</div>
     </div>
   );
 }
