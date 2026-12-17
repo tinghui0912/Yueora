@@ -404,7 +404,7 @@ export default function HelpArticle() {
     <HelpCenterShell>
       <AppPage size="full" padding="none">
         <MarketingSection tone="panel" className="py-10 md:py-14">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+          <div className="mx-auto max-w-[1312px] px-4">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-6 xl:gap-10">
               <div className="min-w-0 lg:col-span-3 lg:sticky lg:top-24">
                 <HelpArticleSidebar

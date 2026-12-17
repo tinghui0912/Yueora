@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils';
 import { MarketingSection } from '@/components/public/MarketingSection';
 import StaffRibbon from '@/components/visuals/StaffRibbon';
 
-const innerVariants = cva('relative z-10 mx-auto max-w-7xl px-4 sm:px-6 md:px-10', {
+const innerVariants = cva('relative z-10 mx-auto max-w-[1312px] px-4', {
   variants: {
     density: {
       compact: 'pt-14 pb-8 sm:pt-16 sm:pb-10 md:pt-20 md:pb-12',

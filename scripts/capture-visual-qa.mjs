@@ -3609,7 +3609,7 @@ async function verifyPageStructure(client, baseUrl) {
   await navigateAndWait(`${baseUrl}/help`);
   const helpHomeLoggedOut = await ev(`(() => {
     const h1 = document.querySelector('h1')?.textContent?.trim();
-    const pageContainer = document.querySelector('[data-qa="help-center-page"] .max-w-7xl');
+    const pageContainer = document.querySelector('[data-qa="help-articles-directory"]')?.parentElement || document.querySelector('[data-qa="help-center-page"] section > div');
     const directoryContainer = document.querySelector('[data-qa="help-articles-directory"]');
     const searchInput = document.querySelector('#help-search-input');
     const topicCards = Array.from(document.querySelectorAll('[data-qa="help-topic-card"]'));

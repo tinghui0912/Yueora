@@ -172,7 +172,7 @@ export default function Help() {
 
         {/* 2. Responsive Category Card Grid / Search Results */}
         <MarketingSection tone="panel" className="py-12 md:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+          <div className="mx-auto max-w-[1312px] px-4">
             {isSearching ? (
               <section aria-label="Search results" className="mx-auto max-w-3xl" data-qa="help-search-results">
                 <div className="flex flex-wrap items-baseline justify-between gap-2 pb-4">

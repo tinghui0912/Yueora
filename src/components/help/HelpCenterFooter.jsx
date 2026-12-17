@@ -10,7 +10,7 @@ export default function HelpCenterFooter() {
       className="border-t border-line-subtle bg-surface-panel"
       data-qa="help-center-footer"
     >
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 py-6 md:py-8">
+      <div className="mx-auto max-w-[1312px] px-4 py-6 md:py-8">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <Link
             to="/help"
