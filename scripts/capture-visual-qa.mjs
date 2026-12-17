@@ -3633,6 +3633,7 @@ async function verifyPageStructure(client, baseUrl) {
       contactLinkCount: document.querySelectorAll('a[href="/contact"]').length,
       h1,
       searchPlaceholder: searchInput?.getAttribute('placeholder') || '',
+      searchInputH: searchInput ? Math.round(parseFloat(window.getComputedStyle(searchInput).height)) : 0,
       containerWidth: pageContainer ? Math.round(pageContainer.getBoundingClientRect().width) : 0,
       directoryWidth: directoryContainer ? Math.round(directoryContainer.getBoundingClientRect().width) : 0,
       hasPopularSection: Boolean(document.querySelector('[data-qa="help-popular-questions"]')) || bodyText.includes('Popular Questions'),
@@ -3645,6 +3646,9 @@ async function verifyPageStructure(client, baseUrl) {
       directoryArticleListsCount: document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-articles-list"]').length,
       hasCategoryGrid: window.getComputedStyle(directoryContainer).display === 'grid',
       hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
+      contactBtnH: document.querySelector('[data-qa="help-contact-us"]')
+        ? Math.round(parseFloat(window.getComputedStyle(document.querySelector('[data-qa="help-contact-us"]')).height))
+        : 0,
       heroBg: document.querySelector('[data-qa="help-hero"]')?.closest('section')
         ? window.getComputedStyle(document.querySelector('[data-qa="help-hero"]')).backgroundColor
         : '',
@@ -3670,6 +3674,7 @@ async function verifyPageStructure(client, baseUrl) {
     !helpHomeLoggedOut.footerHasLinks ||
     helpHomeLoggedOut.h1 !== 'How can we help?' ||
     helpHomeLoggedOut.searchPlaceholder !== 'Search for a question or problem...' ||
+    helpHomeLoggedOut.searchInputH !== 56 ||
     helpHomeLoggedOut.containerWidth < 900 ||
     helpHomeLoggedOut.directoryWidth < 900 ||
     helpHomeLoggedOut.hasPopularSection ||
@@ -3682,8 +3687,9 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.directoryArticleListsCount !== 0 ||
     !helpHomeLoggedOut.hasCategoryGrid ||
     !helpHomeLoggedOut.hasContactBtn ||
+    helpHomeLoggedOut.contactBtnH !== 56 ||
     helpHomeLoggedOut.heroBg !== 'rgb(185, 168, 245)' ||
-    helpHomeLoggedOut.ctaBg !== 'rgb(69, 85, 232)'
+    helpHomeLoggedOut.ctaBg !== 'rgb(246, 246, 243)'
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
@@ -4807,6 +4813,9 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && text.includes('Was this helpful?'),
       hasHelpfulBtns: Boolean(document.querySelector('[data-qa="help-feedback-yes"]')) && Boolean(document.querySelector('[data-qa="help-feedback-no"]')),
       hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')),
+      articleContactBtnH: document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')
+        ? Math.round(parseFloat(window.getComputedStyle(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')).height))
+        : 0,
       hasArticleInlineContactInBody: Boolean(pageEl?.querySelector('a[href^="/contact"]')),
       hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
       totalContactLinks: document.querySelectorAll('a[href^="/contact"]').length,
@@ -4829,6 +4838,7 @@ async function verifyPageStructure(client, baseUrl) {
     !tsDetail.hasHelpfulSection ||
     !tsDetail.hasHelpfulBtns ||
     !tsDetail.hasArticleContactBtn ||
+    tsDetail.articleContactBtnH !== 56 ||
     tsDetail.hasArticleInlineContactInBody ||
     tsDetail.hasSharedContactCta ||
     tsDetail.totalContactLinks !== 1 ||
@@ -4910,6 +4920,9 @@ async function verifyPageStructure(client, baseUrl) {
       hasContactUsInBody: pageText.includes('Contact Us'),
       hasArticleCtaBand: Boolean(document.querySelector('[data-qa="help-article-cta-band"]')) && (document.body?.innerText || '').includes('Need more help?'),
       hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')),
+      articleContactBtnH: document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')
+        ? Math.round(parseFloat(window.getComputedStyle(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')).height))
+        : 0,
       hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
       totalContactLinks: document.querySelectorAll('a[href^="/contact"]').length,
     };
@@ -6487,13 +6500,78 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const h1 = document.querySelector('h1');
       const h1Font = h1 ? getComputedStyle(h1).fontFamily : '';
       const hasManrope = h1Font.includes('Manrope');
+      const perfSection = document.querySelector('#performances');
+      const perfBg = perfSection ? getComputedStyle(perfSection).backgroundColor : '';
+      const sanctuaryBand = document.querySelector('[data-qa="landing-sanctuary-band"]');
+      const bandBg = sanctuaryBand ? getComputedStyle(sanctuaryBand).backgroundColor : '';
       const finalCta = document.querySelector('[data-qa="landing-final-cta"]');
-      const finalBg = finalCta ? getComputedStyle(finalCta).backgroundColor : '';
+      const ctaCard = document.querySelector('[data-qa="landing-cta-card"]');
+      const ctaInner = ctaCard ? ctaCard.firstElementChild : null;
+      const perfRect = perfSection ? perfSection.getBoundingClientRect() : null;
+      const bandRect = sanctuaryBand ? sanctuaryBand.getBoundingClientRect() : null;
+      const ctaRect = ctaInner ? ctaInner.getBoundingClientRect() : null;
+      const matchesMarginWidth = ${target.name === 'landing-1440'} ? Boolean(ctaRect && Math.round(ctaRect.width) === 1152) : true;
+      const overlapsBoundary = Boolean(
+        perfRect &&
+        bandRect &&
+        ctaRect &&
+        ctaRect.top > perfRect.bottom &&
+        ctaRect.top < bandRect.bottom - 16 &&
+        ctaRect.bottom > bandRect.bottom + 16
+      );
+      const ctaBtn = ctaCard ? ctaCard.querySelector('a') : null;
+      const ctaBtnStyle = ctaBtn ? getComputedStyle(ctaBtn) : null;
+      const matchesMarginCtaBtn = Boolean(
+        ctaBtnStyle &&
+        Math.round(parseFloat(ctaBtnStyle.height)) === 56 &&
+        Math.round(parseFloat(ctaBtnStyle.paddingLeft)) === 32
+      );
+      const headerAction = document.querySelector('header a[href*="/register"], [data-qa="public-open-yueora-link"]');
+      const headerBtnOk = ${target.name === 'landing-1440'}
+        ? Boolean(headerAction && Math.round(parseFloat(getComputedStyle(headerAction).height)) === 48 && Math.round(parseFloat(getComputedStyle(headerAction).fontSize)) === 14)
+        : true;
+      const hasCtaImg = Boolean(finalCta?.querySelector('img'));
       const lifecycleSteps = document.querySelectorAll('#lifecycle button').length;
-      return Boolean(noOverflow && h1 && hasManrope && finalCta && finalBg === 'rgb(69, 85, 232)' && lifecycleSteps === 6);
+      const ok = Boolean(
+        noOverflow &&
+        h1 &&
+        hasManrope &&
+        perfBg === 'rgb(255, 255, 255)' &&
+        bandBg === 'rgb(69, 85, 232)' &&
+        finalCta &&
+        ctaCard &&
+        matchesMarginWidth &&
+        overlapsBoundary &&
+        matchesMarginCtaBtn &&
+        headerBtnOk &&
+        !hasCtaImg &&
+        lifecycleSteps === 6
+      );
+      return {
+        ok,
+        noOverflow,
+        hasH1: Boolean(h1),
+        hasManrope,
+        perfBg,
+        bandBg,
+        matchesMarginWidth,
+        ctaW: ctaRect ? Math.round(ctaRect.width) : 0,
+        overlapsBoundary,
+        perfBottom: perfRect ? Math.round(perfRect.bottom) : 0,
+        bandBottom: bandRect ? Math.round(bandRect.bottom) : 0,
+        ctaTop: ctaRect ? Math.round(ctaRect.top) : 0,
+        ctaBottom: ctaRect ? Math.round(ctaRect.bottom) : 0,
+        matchesMarginCtaBtn,
+        ctaBtnH: ctaBtnStyle ? Math.round(parseFloat(ctaBtnStyle.height)) : 0,
+        ctaBtnPadL: ctaBtnStyle ? Math.round(parseFloat(ctaBtnStyle.paddingLeft)) : 0,
+        headerBtnOk,
+        headerBtnH: headerAction ? Math.round(parseFloat(getComputedStyle(headerAction).height)) : 0,
+        hasCtaImg,
+        lifecycleSteps,
+      };
     })()`);
-    if (!check) throw new Error(`${target.name} failed Visual Direction v1.0 checks (Manrope h1, 6 lifecycle stages, Cobalt final CTA, zero horizontal overflow)`);
-    assertionDescription = `Creative Music Tech Landing (${target.name}) renders Manrope hero, 6 lifecycle stages, Cobalt CTA band, and zero horizontal overflow`;
+    if (!check?.ok) throw new Error(`${target.name} failed Visual Direction v1.0 / Margin overlapping Landing CTA checks: ${JSON.stringify(check)}`);
+    assertionDescription = `Creative Music Tech Landing (${target.name}) renders Manrope hero, 6 lifecycle stages, panel Preserved Takes, dedicated Cobalt band, overlapping image-free Margin CTA card, and zero horizontal overflow`;
   } else if (target.name === 'about-1440') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
@@ -6534,9 +6612,19 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const hasForm = Boolean(document.querySelector('[data-qa="contact-us-page"]') && document.querySelector('[data-qa="contact-us-form"]'));
       const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
       const emailVal = document.querySelector('#contact-email')?.value || '';
+      const categorySelect = document.querySelector('[data-qa="contact-category-select"]');
+      const categorySelectH = categorySelect ? Math.round(parseFloat(getComputedStyle(categorySelect).height)) : 0;
+      const emailInput = document.querySelector('[data-qa="contact-email-input"]');
+      const emailInputH = emailInput ? Math.round(parseFloat(getComputedStyle(emailInput).height)) : 0;
+      const subjectInput = document.querySelector('[data-qa="contact-subject-input"]');
+      const subjectInputH = subjectInput ? Math.round(parseFloat(getComputedStyle(subjectInput).height)) : 0;
+      const messageTextarea = document.querySelector('[data-qa="contact-message-input"]');
+      const messageTextareaH = messageTextarea ? Math.round(parseFloat(getComputedStyle(messageTextarea).height)) : 0;
+      const submitBtn = document.querySelector('[data-qa="contact-submit-button"]');
+      const submitBtnH = submitBtn ? Math.round(parseFloat(getComputedStyle(submitBtn).height)) : 0;
       const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
       const hasContactCta = Boolean(document.querySelector('[data-qa="help-contact-us"]'));
-      return noOverflow && heroBg === 'rgb(246, 246, 243)' && overlapsHero && hasForm && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
+      return noOverflow && heroBg === 'rgb(246, 246, 243)' && overlapsHero && hasForm && categorySelectH === 48 && emailInputH === 48 && subjectInputH === 48 && messageTextareaH >= 160 && submitBtnH === 56 && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
     if (!check) throw new Error(`${target.name} missing Margin-aligned canvas Contact hero, negative-margin overlap panel, email prefill, or had overflow`);
     assertionDescription = `${target.name} renders Margin-aligned centered canvas Contact hero + floating overlapping form panel cleanly`;

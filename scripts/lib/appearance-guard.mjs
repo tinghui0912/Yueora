@@ -66,6 +66,7 @@ export const OVERLAY_PRIMITIVES = new Set([
 export const PROTECTED_PRIMITIVES = new Set([
   'Button',
   'IconButton',
+  'MarketingButton',
   ...OVERLAY_PRIMITIVES,
   'SegmentedControl',
   'SegmentedControlItem',
@@ -456,6 +457,21 @@ const CANONICAL_SOURCES = [
     match: /components\/library\/ScoreCard(?:\.jsx)?$/,
     name: 'ScoreCard',
     exports: new Set(['ScoreCard', 'default']),
+  },
+  {
+    match: /components\/public\/MarketingButton(?:\.jsx)?$/,
+    name: 'MarketingButton',
+    exports: new Set(['MarketingButton', 'default']),
+  },
+  {
+    match: /components\/help\/HelpSearchInput(?:\.jsx)?$/,
+    name: 'HelpSearchInput',
+    exports: new Set(['HelpSearchInput', 'default']),
+  },
+  {
+    match: /components\/help\/HelpFormControls(?:\.jsx)?$/,
+    name: 'HelpFormControls',
+    exports: new Set(['HelpInput', 'HelpSelect', 'HelpTextarea']),
   },
 ];
 
@@ -1033,8 +1049,13 @@ export function scanPageAppearanceContent(content, filePath = 'anonymous.jsx', o
               }
             }
 
-            // A. Button & IconButton Composition Allowlist
-            if (shouldEnforcePrimitive && (canonicalPrimitive === 'Button' || canonicalPrimitive === 'IconButton')) {
+            // A. Button, IconButton & MarketingButton Composition Allowlist
+            if (
+              shouldEnforcePrimitive &&
+              (canonicalPrimitive === 'Button' ||
+                canonicalPrimitive === 'IconButton' ||
+                canonicalPrimitive === 'MarketingButton')
+            ) {
               if (hasArbitraryVariant) {
                 issues.push({
                   file: filePath,

@@ -1003,13 +1003,12 @@ export default function DesignSystemPreview() {
               </MarketingOverlapPanel>
               <div className="pt-8">
                 <MarketingCtaBand
-                  tone="brand"
+                  tone="canvas"
+                  border="t"
                   density="compact"
                   eyebrow="MarketingCtaBand"
                   title="Still need help?"
-                  description="Brand Cobalt support climax paired with a raised white action surface."
-                  actionTitle="Reach Yueora Support"
-                  actionDescription="Direct contact guidance with canonical primary controls."
+                  description="Centered canvas CTA band aligned with Margin Pricing SectionCTALayout4."
                 >
                   <Button intent="primary" size="sm" type="button">Contact Us</Button>
                   <Button intent="secondary" size="sm" type="button">Browse Help</Button>

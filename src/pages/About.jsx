@@ -15,7 +15,7 @@ import AudioWaveform from '@/components/visuals/AudioWaveform';
 import RhythmGrid from '@/components/visuals/RhythmGrid';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
 import repertoireCollectionImg from '@/assets/landing/repertoire-collection.jpg';
-import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 import { Music2, Heart, Eye, TrendingUp, Shield, ArrowRight } from 'lucide-react';
 
 export default function About() {
@@ -274,40 +274,36 @@ export default function About() {
           </div>
         </MarketingSection>
 
-        {/* 5. Final Cobalt Conversion Block */}
+        {/* 5. Centered Conversion CTA (Margin Pricing SectionCTALayout4 alignment) */}
         <MarketingCtaBand
-          tone="brand"
+          tone="canvas"
+          border="t"
           density="standard"
-          eyebrow="Start Your Sanctuary"
           title="Play what you love."
           italicTitle="Bring the music that matters."
           description="Begin with whatever is sitting on your piano right now. Free to start, private forever."
-          actionEyebrow="Get Started Today"
-          actionTitle="No card required for free tier."
-          actionDescription="Upload your first score in under two minutes."
-          actionNote="Encrypted · Private by Default · Cancel Anytime"
           data-qa="about-final-cta"
         >
-          <Button
+          <MarketingButton
             asChild
             intent="primary"
-            size="xl"
-            className="w-full"
+            size="cta"
+            className="w-full sm:w-auto"
           >
             <Link to={ctaDestination}>
               <span>Start playing free</span>
               <ArrowRight className="h-4 w-4" />
             </Link>
-          </Button>
+          </MarketingButton>
           {!isAuthenticated && (
-            <Button
+            <MarketingButton
               asChild
               intent="secondary"
-              size="xl"
-              className="w-full"
+              size="cta"
+              className="w-full sm:w-auto"
             >
               <Link to="/login">Sign into your repertoire</Link>
-            </Button>
+            </MarketingButton>
           )}
         </MarketingCtaBand>
       </AppPage>

@@ -9,11 +9,13 @@ const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10'
       form: 'max-w-3xl',
       standard: 'max-w-4xl',
       wide: 'max-w-5xl',
+      landing: 'max-w-7xl',
     },
     overlap: {
       none: 'mt-0',
       compact: '-mt-8 md:-mt-12',
       standard: '-mt-16 sm:-mt-20 md:-mt-24',
+      deep: '-mt-24 sm:-mt-32 md:-mt-36',
     },
   },
   defaultVariants: {
@@ -23,12 +25,13 @@ const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10'
 });
 
 /**
- * MarketingOverlapPanel — Reusable white panel bridging an expressive hero band
+ * MarketingOverlapPanel — Reusable elevated panel bridging an expressive hero/section boundary
  * and the neutral reading surface beneath it with overlay elevation and safe responsive offset.
  *
  * @param {{
- *   maxWidth?: 'form' | 'standard' | 'wide',
- *   overlap?: 'none' | 'compact' | 'standard',
+ *   maxWidth?: 'form' | 'standard' | 'wide' | 'landing',
+ *   overlap?: 'none' | 'compact' | 'standard' | 'deep',
+ *   tone?: 'panel' | 'canvas',
  *   padding?: 'md' | 'lg',
  *   className?: string,
  *   'data-qa'?: string,
@@ -38,22 +41,31 @@ const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10'
 export function MarketingOverlapPanel({
   maxWidth = 'standard',
   overlap = 'standard',
+  tone = 'panel',
   padding = 'lg',
   className = '',
   'data-qa': dataQa = undefined,
   children = null,
 }) {
+  const surfaceNode = (
+    <Surface
+      tone={tone}
+      elevation="overlay"
+      border="subtle"
+      radius="container"
+      padding={padding}
+    >
+      {children}
+    </Surface>
+  );
+
   return (
     <div data-qa={dataQa} className={cn(wrapperVariants({ maxWidth, overlap }), className)}>
-      <Surface
-        tone="panel"
-        elevation="overlay"
-        border="subtle"
-        radius="container"
-        padding={padding}
-      >
-        {children}
-      </Surface>
+      {maxWidth === 'landing' ? (
+        <div className="mx-auto max-w-6xl">{surfaceNode}</div>
+      ) : (
+        surfaceNode
+      )}
     </div>
   );
 }

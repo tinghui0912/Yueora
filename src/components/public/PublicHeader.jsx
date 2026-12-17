@@ -7,7 +7,7 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicMobileMenu from '@/components/external/PublicMobileMenu';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 import BrandHomeLink from '@/components/brand/BrandHomeLink';
-import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -163,11 +163,11 @@ export default function PublicHeader() {
             {isAuthenticated ? (
               <>
                 <span className="hidden shrink-0 sm:inline-flex">
-                  <Button asChild intent="primary" size="lg">
+                  <MarketingButton asChild intent="quiet" size="md">
                     <Link to="/practice" data-qa="public-open-yueora-link">
-                      Open Yueora
+                      Back to Yueora
                     </Link>
-                  </Button>
+                  </MarketingButton>
                 </span>
                 <UserAccountMenu
                   isAuthenticated={isAuthenticated}
@@ -181,18 +181,18 @@ export default function PublicHeader() {
             ) : (
               <>
                 <span className="hidden shrink-0 lg:inline-flex">
-                  <Button asChild intent="quiet" size="lg">
+                  <MarketingButton asChild intent="quiet" size="md">
                     <Link to="/login">
                       Log in
                     </Link>
-                  </Button>
+                  </MarketingButton>
                 </span>
                 <span className="hidden shrink-0 sm:inline-flex">
-                  <Button asChild intent="primary" size="lg">
+                  <MarketingButton asChild intent="primary" size="md">
                     <Link to="/register?returnTo=%2Fadd-score">
                       Start playing
                     </Link>
-                  </Button>
+                  </MarketingButton>
                 </span>
               </>
             )}

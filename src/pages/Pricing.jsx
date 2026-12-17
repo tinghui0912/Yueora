@@ -22,7 +22,7 @@ import {
   yearlySavingPercent,
 } from '@/lib/commercial';
 import { normalizeSubscription } from '@/lib/commercialEntitlements';
-import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 import { SegmentedControl, SegmentedControlItem } from '@/components/patterns/SegmentedControl';
 
 const features = [
@@ -277,17 +277,17 @@ export default function Pricing() {
 
                     <div className="mt-8">
                       {cta.disabled || !cta.to ? (
-                        <Button
+                        <MarketingButton
                           intent="secondary"
-                          size="xl"
+                          size="md"
                           disabled
                           className="w-full"
                           data-qa={cta.qa}
                         >
                           {cta.label}
-                        </Button>
+                        </MarketingButton>
                       ) : (
-                        <Button asChild intent={cta.intent} size="xl" className="w-full">
+                        <MarketingButton asChild intent={cta.intent} size="md" className="w-full">
                           <Link
                             to={cta.to}
                             state={isAuthenticated ? { returnTo: '/pricing' } : undefined}
@@ -295,7 +295,7 @@ export default function Pricing() {
                           >
                             <span>{cta.label}</span>
                           </Link>
-                        </Button>
+                        </MarketingButton>
                       )}
                       {cta.secondaryNote && (
                         <p className="mt-2 text-center type-metadata text-ink-tertiary">

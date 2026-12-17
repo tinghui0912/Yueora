@@ -7,11 +7,9 @@ import { Notice } from '@/components/patterns/Notice';
 import { MarketingSection } from '@/components/public/MarketingSection';
 import PublicPageHero from '@/components/public/PublicPageHero';
 import MarketingOverlapPanel from '@/components/public/MarketingOverlapPanel';
-import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 import { Field } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
-import { NativeSelect } from '@/components/ui/select';
+import { HelpInput, HelpSelect, HelpTextarea } from '@/components/help/HelpFormControls';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
@@ -128,11 +126,11 @@ export default function ContactUs() {
                   </div>
                 </div>
                 <div className="pt-2">
-                  <Button intent="primary" size="md" asChild>
+                  <MarketingButton intent="primary" size="md" asChild>
                     <Link to="/help" data-qa="contact-confirmation-help-link">
                       Return to Help Center
                     </Link>
-                  </Button>
+                  </MarketingButton>
                 </div>
               </div>
             </MarketingOverlapPanel>
@@ -193,7 +191,7 @@ export default function ContactUs() {
               <form onSubmit={handleSubmit} noValidate className="flex flex-col" data-qa="contact-us-form">
                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2 mb-6">
                   <Field label="Category" htmlFor="contact-category" required>
-                    <NativeSelect
+                    <HelpSelect
                       id="contact-category"
                       value={category}
                       onChange={(e) => {
@@ -208,7 +206,7 @@ export default function ContactUs() {
                           {item.label}
                         </option>
                       ))}
-                    </NativeSelect>
+                    </HelpSelect>
                   </Field>
 
                   <Field
@@ -217,7 +215,7 @@ export default function ContactUs() {
                     description="We'll use this address if a reply is needed."
                     required
                   >
-                    <Input
+                    <HelpInput
                       id="contact-email"
                       type="email"
                       value={email}
@@ -235,7 +233,7 @@ export default function ContactUs() {
 
                 <div className="mb-6">
                   <Field label="Subject (Optional)" htmlFor="contact-subject">
-                    <Input
+                    <HelpInput
                       id="contact-subject"
                       type="text"
                       value={subject}
@@ -253,7 +251,7 @@ export default function ContactUs() {
                     description="Please never include passwords, verification codes, or card numbers."
                     required
                   >
-                    <Textarea
+                    <HelpTextarea
                       id="contact-message"
                       rows={6}
                       value={message}
@@ -282,10 +280,10 @@ export default function ContactUs() {
                   </div>
                 )}
 
-                <Button
+                <MarketingButton
                   type="submit"
                   intent="primary"
-                  size="lg"
+                  size="cta"
                   disabled={submitting}
                   className="w-full"
                   data-qa="contact-submit-button"
@@ -301,7 +299,7 @@ export default function ContactUs() {
                       <span>Send Message</span>
                     </>
                   )}
-                </Button>
+                </MarketingButton>
               </form>
             </div>
           </MarketingOverlapPanel>

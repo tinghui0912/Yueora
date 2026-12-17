@@ -1096,7 +1096,7 @@ assert(
   publicHeaderCode.includes('!isAuthenticated') &&
   publicHeaderCode.includes('to="/help"') &&
   publicHeaderCode.includes('Help Center') &&
-  publicHeaderCode.includes('Open Yueora') &&
+  publicHeaderCode.includes('Back to Yueora') &&
   publicMobileMenuCode.includes('!isAuthenticated') &&
   publicMobileMenuCode.includes('to="/help"') &&
   publicMobileMenuCode.includes('Help Center') &&
@@ -1655,8 +1655,10 @@ assert(
   !landingCode.includes('HeroProductVisual') &&
   landingCode.includes('heroMusicStandImg') &&
   landingCode.includes('RhythmGrid') &&
+  landingCode.includes('tone="brand"') &&
   aboutCode.includes('tone="lilac"') &&
-  aboutCode.includes('tone="brand"') &&
+  aboutCode.includes('<MarketingCtaBand') &&
+  aboutCode.includes('tone="canvas"') &&
   helpCode.includes('<PublicPageHero') &&
   helpCode.includes('tone="lilac"') &&
   helpCode.includes('<MarketingCtaBand') &&

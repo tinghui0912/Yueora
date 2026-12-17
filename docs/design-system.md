@@ -225,7 +225,10 @@ Approved `<MarketingSection tone="...">` semantic roles:
 #### Public Composition Patterns
 - **`<PublicPageHero>`:** Standard page-level introduction composing `MarketingSection` (`canvas`, `panel`, `brand`, `lilac`, `coral`, `mint`), owning contrast-safe eyebrow/heading/copy foregrounds, `StaffRibbon` framing, centered/left/split alignments, and `compact | standard | overlap` vertical density.
 - **`<MarketingOverlapPanel>`:** Bridges a hero boundary onto neutral `canvas` or `panel` reading surfaces using `<Surface tone="panel" elevation="overlay" border="subtle" radius="container">` and safe responsive negative top offsets without clipping keyboard focus rings.
-- **`<MarketingCtaBand>`:** Dual-column (`7` / `5` desktop columns) Brand Cobalt conversion/support climax combining inverse musical motifs (`StaffRibbon`, `RhythmGrid`) with a raised white `<Surface>` action panel (`density="standard"` unified across `/about`, `/help`, and `/help/:slug`).
+- **`<MarketingCtaBand>`:** Centered full-bleed neutral conversion/support CTA band aligned with Margin's Pricing CTA (`SectionCTALayout4`), pairing a clean `canvas` (`border="t"`) section, centered `type-marketing-title` heading + brief copy, and centered `MarketingButton size="cta"` (`density="standard"` unified across `/about`, `/help`, and `/help/:slug`).
+- **`<MarketingButton>`:** Dedicated spacious button primitive for Yueora's Marketing Shell (`PublicHeader`, `PublicMobileMenu`, `Landing`, `About`, `Pricing`), Help Center CTA bands (`/help`, `/help/:slug`), and Contact form CTA (`/contact`), distinct from App Shell's compact `<Button>` (`md` = `48px` / `h-12 px-6` preserving `14px` label scale; `cta` = `56px` / `h-14 px-8` matching Margin's `SectionCTA` and `Contact` proportions).
+- **`<HelpSearchInput>`:** Dedicated spacious search input for HelpCenter Shell (`/help` hero), distinct from App Shell's compact `36px` form `<Input>` (`h-12 sm:h-14` = `48px` mobile / `56px` desktop, `shadow-raised`, `type-body` `16px` input text matching Margin's prominent input/CTA scale).
+- **`<HelpInput>`, `<HelpSelect>`, `<HelpTextarea>`:** Dedicated spacious Contact form controls for HelpCenter Shell (`/contact`), distinct from App Shell's compact `36px` / `60px` form primitives (`48px` `h-12` single-line fields and `160px+` `min-h-40` message box with `type-body` `16px` input text matching Margin's Contact form proportions).
 
 | Section | Content Role | Approved Tone |
 | :--- | :--- | :--- |
@@ -235,7 +238,8 @@ Approved `<MarketingSection tone="...">` semantic roles:
 | **Practice Stand** | Interactive Phrase Following & Bento feature highlights | `panel` (`coral` & `lilac` Bento accents) |
 | **Repertoire** | Private score library, folders & edition Bento grid | `canvas` (`mint` Bento accent) |
 | **Preserved Takes** | Recording & private link showcase | `panel` |
-| **Final CTA** | High-impact brand closing banner | `brand` |
+| **Sanctuary Band** | Full-bleed pre-CTA trust/capability anchor (`pb-52` overlap apron) | `brand` |
+| **Final CTA** | Image-free Margin-style overlapping CTA card | `canvas` (`MarketingOverlapPanel` `panel` card overlapping Sanctuary Band) |
 
 ### 2.5 Canonical Control Scale & Icon Sizing
 
@@ -488,7 +492,7 @@ import { Upload } from 'lucide-react';
 
 3. **C. Shared Component Provenance Guard (`src/components/**`):**
    - Canonical Primitive Owners (`src/components/ui/*`, `src/components/patterns/*`) and explicitly registered provenance hosts (such as `PracticeStatCard` owning `practice-stat-card-hover` on `<Surface>`) are exempted from consumer class restrictions solely for the primitive(s) they own (`isOwnerOfPrimitive`).
-   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`137` registered components, `74` authorized recipes: `51` `numis-reference`, `23` `yueora-native`).
+   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`140` registered components, `74` authorized recipes: `51` `numis-reference`, `23` `yueora-native`).
    - **Governance Boundary Separation:** Typography Scopes (`classifyTypographyScope`), Primitive Owners (per-primitive consumer exemption in `appearance-guard.mjs` and `PRIMITIVE_TYPOGRAPHY_OWNERS`), and Component Provenance (`COMPONENT_PROVENANCE_INDEX`) are independent governance layers; reusable business components such as `PracticeSessionChrome.jsx` are strictly `component-consumer` in typography and NOT Primitive Owners.
 
 4. **D. Typography Consumer Guard (`src/pages/**` + `src/components/**`):**

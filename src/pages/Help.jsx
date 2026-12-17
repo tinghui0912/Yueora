@@ -8,10 +8,8 @@ import {
   Mic,
   Music2,
   Rocket,
-  Search,
   Upload,
   Wrench,
-  X,
 } from 'lucide-react';
 import { helpArticles, helpCategories } from '@/lib/mockData';
 import {
@@ -28,10 +26,9 @@ import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
 import PublicPageHero from '@/components/public/PublicPageHero';
 import MarketingCtaBand from '@/components/public/MarketingCtaBand';
-import { Input } from '@/components/ui/input';
+import { MarketingButton } from '@/components/public/MarketingButton';
+import { HelpSearchInput } from '@/components/help/HelpSearchInput';
 import { Button } from '@/components/ui/button';
-import { IconButton } from '@/components/ui/icon-button';
-import { cn } from '@/lib/utils';
 
 const SUGGESTED_QUERIES = [
   { label: 'Supported formats', query: 'supported formats' },
@@ -133,16 +130,12 @@ export default function Help() {
             <label htmlFor="help-search-input" className="sr-only">
               Search for a question or problem
             </label>
-            <Search
-              aria-hidden="true"
-              className="pointer-events-none absolute left-3.5 inset-y-0 my-auto icon-sm text-brand"
-            />
-            <Input
+            <HelpSearchInput
               ref={searchInputRef}
               id="help-search-input"
-              type="search"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onClear={handleClearSearch}
               onKeyDown={(e) => {
                 if (e.key === 'Escape' && query) {
                   e.preventDefault();
@@ -152,21 +145,7 @@ export default function Help() {
               placeholder="Search for a question or problem..."
               aria-label="Search for a question or problem"
               data-qa="help-search-input"
-              className={cn('pl-10', query && 'pr-10')}
             />
-            {query && (
-              <div className="absolute right-1.5 inset-y-0 flex items-center">
-                <IconButton
-                  type="button"
-                  icon={X}
-                  label="Clear search"
-                  tone="quiet"
-                  size="sm"
-                  onClick={handleClearSearch}
-                  data-qa="help-search-clear"
-                />
-              </div>
-            )}
           </form>
 
           {!isSearching && (
@@ -289,26 +268,23 @@ export default function Help() {
           </div>
         </MarketingSection>
 
-        {/* 3. High-Impact Cobalt Support CTA Band */}
+        {/* 3. Centered Support CTA Band (Margin Pricing SectionCTALayout4 alignment) */}
         <MarketingCtaBand
-          tone="brand"
+          tone="canvas"
+          border="t"
           density="standard"
-          eyebrow="Personal Support"
           title="Still need help?"
           italicTitle="We’re here to help."
           description="Tell us what happened and we'll help you get back to the music."
-          actionEyebrow="Direct Support"
-          actionTitle="Reach Yueora Support"
-          actionDescription="Send us a note directly and our team will reply by email."
-          actionNote="Direct Email Reply · Self-Service First"
           data-qa="help-support-cta-band"
         >
-          <Button intent="primary" size="xl" asChild className="w-full">
+          <MarketingButton intent="primary" size="cta" asChild className="w-full sm:w-auto">
             <Link to="/contact" data-qa="help-contact-us">
-              <LifeBuoy aria-hidden="true" className="h-4 w-4" />
+              <LifeBuoy aria-hidden="true" className="icon-md" />
               <span>Contact Us</span>
+              <ChevronRight aria-hidden="true" className="icon-md" />
             </Link>
-          </Button>
+          </MarketingButton>
         </MarketingCtaBand>
       </AppPage>
     </HelpCenterShell>

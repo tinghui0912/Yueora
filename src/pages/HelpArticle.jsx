@@ -12,6 +12,7 @@ import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
 import MarketingCtaBand from '@/components/public/MarketingCtaBand';
+import { MarketingButton } from '@/components/public/MarketingButton';
 import { Separator } from '@/components/ui/separator';
 
 function renderStepContent(item) {
@@ -448,24 +449,21 @@ export default function HelpArticle() {
         </MarketingSection>
 
         <MarketingCtaBand
-          tone="brand"
+          tone="canvas"
+          border="t"
           density="standard"
-          eyebrow="Personal Support"
           title="Need more help?"
-          italicTitle="Send us a note."
+          italicTitle="We’re here to help."
           description="Still looking for an answer? Send us a note with this guide attached as context."
-          actionEyebrow="Direct Support"
-          actionTitle="Contact Yueora"
-          actionDescription="Our team responds directly to the email you provide."
-          actionNote="Direct Email Reply · Guide Context Included"
           data-qa="help-article-cta-band"
         >
-          <Button intent="primary" size="xl" asChild className="w-full">
+          <MarketingButton intent="primary" size="cta" asChild className="w-full sm:w-auto">
             <Link to={contactArticleHref} data-qa="help-article-contact">
-              <LifeBuoy aria-hidden="true" className="h-4 w-4" />
+              <LifeBuoy aria-hidden="true" className="icon-md" />
               <span>Contact Us</span>
+              <ChevronRight aria-hidden="true" className="icon-md" />
             </Link>
-          </Button>
+          </MarketingButton>
         </MarketingCtaBand>
       </AppPage>
     </HelpCenterShell>

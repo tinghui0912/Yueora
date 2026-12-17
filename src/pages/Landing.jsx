@@ -21,6 +21,7 @@ import MarketingSection, {
 } from '@/components/public/MarketingSection';
 import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
 import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
+import MarketingOverlapPanel from '@/components/public/MarketingOverlapPanel';
 import Surface from '@/components/patterns/Surface';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
 import { Badge } from '@/components/ui/badge';
@@ -36,7 +37,7 @@ import practiceStandImg from '@/assets/landing/practice-stand-preview.jpg';
 import preservedTakesImg from '@/assets/landing/preserved-takes-preview.jpg';
 import privateSharingImg from '@/assets/landing/private-sharing-preview.jpg';
 import { usePrototypeStore } from '@/stores/prototypeStore';
-import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
@@ -169,18 +170,18 @@ export default function Landing() {
               transition={{ duration: 0.6, delay: 0.25 }}
               className="mt-9 flex flex-col sm:flex-row gap-4"
             >
-              <Button asChild intent="primary" size="xl">
+              <MarketingButton asChild intent="primary" size="cta">
                 <Link to={primaryPlayDestination}>
                   <span>Start playing</span>
                   <ArrowRight className="w-4 h-4" />
                 </Link>
-              </Button>
-              <Button asChild intent="secondary" size="xl">
+              </MarketingButton>
+              <MarketingButton asChild intent="secondary" size="cta">
                 <a href="#lifecycle">
                   <span>See the lifecycle</span>
                   <ArrowDown className="w-4 h-4 text-ink-tertiary" />
                 </a>
-              </Button>
+              </MarketingButton>
             </motion.div>
 
             {/* Reassurance notes */}
@@ -555,12 +556,12 @@ export default function Landing() {
                   description="Drop a scan, camera photo, PDF, or MusicXML anytime to start playing."
                 >
                   <div className="mt-5">
-                    <Button asChild intent="secondary" size="md">
+                    <MarketingButton asChild intent="secondary" size="md">
                       <Link to={primaryPlayDestination}>
                         <span>Add your first score</span>
                         <ArrowRight className="w-4 h-4" />
                       </Link>
-                    </Button>
+                    </MarketingButton>
                   </div>
                 </MarketingFeatureCard>
               </Reveal>
@@ -628,66 +629,80 @@ export default function Landing() {
         </div>
       </MarketingSection>
 
-      {/* 7. FINAL HIGH-IMPACT COBALT CTA */}
-      <MarketingSection tone="brand" className="py-24 md:py-32" data-qa="landing-final-cta">
+      {/* 7. PRIVATE SANCTUARY BAND — Dedicated Cobalt Upper Layer Preceding Overlapping CTA */}
+      <MarketingSection
+        tone="brand"
+        className="pt-20 md:pt-28 pb-36 sm:pb-44 md:pb-52"
+        data-qa="landing-sanctuary-band"
+      >
         <StaffRibbon
           variant="cta"
           inverse
           className="pointer-events-none absolute inset-x-0 top-6 h-40"
         />
-        <RhythmGrid
-          variant="corner"
-          inverse
-          className="hidden md:block pointer-events-none absolute right-10 bottom-8 h-16 w-32"
-        />
+        <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 md:px-10 text-center">
+          <h2 className="type-marketing-title text-balance max-w-2xl mx-auto text-brand-foreground">
+            Made for quiet hours at the keys
+          </h2>
+          <p className="mt-4 type-marketing-body max-w-xl mx-auto text-brand-foreground">
+            Every score, practice note, and rehearsal take stays yours—calm, acoustic, and private by default.
+          </p>
 
-        <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Left 7 Columns — White Headline & Brand Quote */}
-          <div className="lg:col-span-7">
-            <Reveal>
-              <p className="type-eyebrow text-brand-foreground/90 mb-5">
-                A Personal Sanctuary
-              </p>
-              <h2 className="type-marketing-title text-balance text-brand-foreground">
-                Play what you love.
-                <br />
-                <span className="font-editorial italic text-accent-lilac">乐，是为了悦。</span>
-              </h2>
-              <p className="mt-6 type-marketing-body text-brand-foreground/90 max-w-lg">
-                Your music is waiting on your piano stand. Bring it into Yueora and start your
-                journey with the pieces that already matter to you.
-              </p>
-            </Reveal>
-          </div>
-
-          {/* Right 5 Columns — Crisp White Conversion Card */}
-          <div className="lg:col-span-5">
-            <Reveal delay={0.1}>
-              <Surface tone="panel" elevation="overlay" padding="lg" className="md:p-10">
-                <p className="type-caption text-brand mb-2">
-                  Get Started Today
-                </p>
-                <p className="type-panel-title text-ink-primary">
-                  No card required for free tier.
-                </p>
-                <p className="type-body-small text-ink-secondary mt-2">
-                  Upload your first score in under two minutes.
-                </p>
-                <div className="mt-7 flex flex-col gap-3">
-                  <Button asChild intent="primary" size="xl" className="w-full">
-                    <Link to={primaryPlayDestination}>
-                      <span>Start playing</span>
-                      <ArrowRight className="h-4 w-4" />
-                    </Link>
-                  </Button>
-                  <p className="text-center type-metadata text-ink-tertiary mt-1">
-                    Encrypted · Private by Default · Cancel Anytime
-                  </p>
-                </div>
-              </Surface>
-            </Reveal>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-x-8 gap-y-4">
+            <span className="flex items-center gap-2 type-body-small font-medium text-brand-foreground">
+              <Check className="h-4 w-4" aria-hidden="true" />
+              Paper &amp; PDF Scans
+            </span>
+            <span className="flex items-center gap-2 type-body-small font-medium text-brand-foreground">
+              <Check className="h-4 w-4" aria-hidden="true" />
+              MusicXML Import
+            </span>
+            <span className="flex items-center gap-2 type-body-small font-medium text-brand-foreground">
+              <Check className="h-4 w-4" aria-hidden="true" />
+              Acoustic Microphone Sync
+            </span>
+            <span className="flex items-center gap-2 type-body-small font-medium text-brand-foreground">
+              <Check className="h-4 w-4" aria-hidden="true" />
+              Zero Public Feed
+            </span>
           </div>
         </div>
+      </MarketingSection>
+
+      {/* 8. FINAL MARGIN-STYLE OVERLAPPING CTA (Zero Images) */}
+      <MarketingSection tone="canvas" className="pb-20 md:pb-24" data-qa="landing-final-cta">
+        <MarketingOverlapPanel
+          maxWidth="landing"
+          overlap="deep"
+          tone="panel"
+          padding="lg"
+          data-qa="landing-cta-card"
+        >
+          <div className="mx-auto max-w-2xl py-6 sm:py-10 md:py-12 text-center space-y-6">
+            <p className="type-eyebrow text-brand">
+              A Personal Sanctuary
+            </p>
+            <h2 className="type-marketing-title text-balance text-ink-primary">
+              Play what you love.{' '}
+              <span className="font-editorial italic text-brand">乐，是为了悦。</span>
+            </h2>
+            <p className="type-marketing-body text-ink-secondary max-w-xl mx-auto">
+              Your music is waiting on your piano stand. Bring it into Yueora and start your
+              journey with the pieces that already matter to you.
+            </p>
+            <div className="pt-2">
+              <MarketingButton asChild intent="primary" size="cta">
+                <Link to={primaryPlayDestination}>
+                  <span>Start playing</span>
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </MarketingButton>
+            </div>
+            <p className="type-metadata text-ink-tertiary">
+              No card required for free tier · Private by default · Cancel anytime
+            </p>
+          </div>
+        </MarketingOverlapPanel>
       </MarketingSection>
     </PublicShell>
   );

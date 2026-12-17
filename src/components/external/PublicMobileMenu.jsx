@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
-import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 
 const PRODUCT_SECTIONS = [
   { label: 'The Lifecycle', href: '/#lifecycle' },
@@ -96,23 +96,23 @@ export default function PublicMobileMenu({ open, onClose }) {
 
             <div className="mt-2 flex flex-col gap-3 pt-5">
               {isAuthenticated ? (
-                <Button asChild intent="primary" size="xl" className="w-full">
+                <MarketingButton asChild intent="primary" size="md" className="w-full">
                   <Link to="/practice" onClick={onClose}>
-                    Open Yueora
+                    Back to Yueora
                   </Link>
-                </Button>
+                </MarketingButton>
               ) : (
                 <>
-                  <Button asChild intent="primary" size="xl" className="w-full">
+                  <MarketingButton asChild intent="primary" size="md" className="w-full">
                     <Link to="/register?returnTo=%2Fadd-score" onClick={onClose}>
                       Start playing
                     </Link>
-                  </Button>
-                  <Button asChild intent="secondary" size="xl" className="w-full">
+                  </MarketingButton>
+                  <MarketingButton asChild intent="secondary" size="md" className="w-full">
                     <Link to="/login" onClick={onClose}>
                       Log in
                     </Link>
-                  </Button>
+                  </MarketingButton>
                 </>
               )}
             </div>
