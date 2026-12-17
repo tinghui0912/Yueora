@@ -113,7 +113,7 @@ export default function Landing() {
   return (
     <PublicShell>
       {/* 1. HERO — Asymmetrical 12-Column Creative Music Technology Composition */}
-      <MarketingSection id="top" tone="canvas" className="min-h-screen flex items-center">
+      <MarketingSection id="top" tone="panel" className="min-h-screen flex items-center">
         <StaffRibbon
           variant="hero"
           className="pointer-events-none absolute inset-x-0 top-16 h-14 md:top-20 md:h-44"
@@ -237,7 +237,7 @@ export default function Landing() {
       </MarketingSection>
 
       {/* 2. TRUST & SUPPORTING CAPABILITIES STRIP */}
-      <MarketingSection id="trust" tone="panel" border="y" className="py-16 md:py-20">
+      <MarketingSection id="trust" tone="canvas" border="y" className="py-16 md:py-20">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <p className="text-center type-eyebrow text-ink-tertiary mb-8">
@@ -259,7 +259,7 @@ export default function Landing() {
       </MarketingSection>
 
       {/* 3. THE CONNECTED LIFECYCLE — 6 Interactive Stages */}
-      <MarketingSection id="lifecycle" tone="canvas" className="py-24 md:py-32">
+      <MarketingSection id="lifecycle" tone="panel" className="py-24 md:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
@@ -414,7 +414,7 @@ export default function Landing() {
       </MarketingSection>
 
       {/* 4. THE PRACTICE STAND — Bold Asymmetric Split + Waveform + Accent Cards */}
-      <MarketingSection id="practice" tone="panel" border="y" className="py-24 md:py-32">
+      <MarketingSection id="practice" tone="canvas" border="y" className="py-24 md:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           {/* Left 5 Columns — Asymmetric Product Visual + Acoustic Waveform */}
           <Reveal className="lg:col-span-5" y={28}>
@@ -482,7 +482,7 @@ export default function Landing() {
       </MarketingSection>
 
       {/* 5. PERSONAL REPERTOIRE — Asymmetrical Bento Showcase */}
-      <MarketingSection id="repertoire" tone="canvas" className="py-24 md:py-32">
+      <MarketingSection id="repertoire" tone="panel" className="py-24 md:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
@@ -571,7 +571,7 @@ export default function Landing() {
       </MarketingSection>
 
       {/* 6. PRESERVED PERFORMANCES & INTIMATE SHARING */}
-      <MarketingSection id="performances" tone="panel" border="y" className="py-24 md:py-32">
+      <MarketingSection id="performances" tone="canvas" border="y" className="py-24 md:py-32">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
@@ -670,7 +670,7 @@ export default function Landing() {
       </MarketingSection>
 
       {/* 8. FINAL MARGIN-STYLE OVERLAPPING CTA (Zero Images) */}
-      <MarketingSection tone="canvas" className="pb-20 md:pb-24" data-qa="landing-final-cta">
+      <MarketingSection tone="panel" className="pb-20 md:pb-24" data-qa="landing-final-cta">
         <MarketingOverlapPanel
           maxWidth="landing"
           overlap="deep"

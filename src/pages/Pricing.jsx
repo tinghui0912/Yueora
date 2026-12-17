@@ -202,7 +202,7 @@ export default function Pricing() {
         </MarketingSection>
 
         {/* 2. 3-Column Shared Plan Catalog Cards */}
-        <MarketingSection tone="canvas" className="py-16 md:py-20">
+        <MarketingSection tone="panel" className="py-16 md:py-20">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
             {catalog.map((item, idx) => {
               const cta = getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog });
@@ -311,7 +311,7 @@ export default function Pricing() {
         </MarketingSection>
 
         {/* 3. Detailed Feature Comparison */}
-        <MarketingSection tone="panel" border="y" className="py-16 md:py-24">
+        <MarketingSection tone="canvas" border="y" className="py-16 md:py-24">
           <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-10">
             <Reveal>
               <div className="text-center mb-10">
@@ -327,7 +327,7 @@ export default function Pricing() {
         </MarketingSection>
 
         {/* 4. Pricing FAQ — Two-column open Q&A grid inspired by Margin SectionFAQLayout2 */}
-        <MarketingSection id="pricing-faq" tone="canvas" className="py-16 md:py-24">
+        <MarketingSection id="pricing-faq" tone="panel" className="py-16 md:py-24">
           <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-10" data-qa="pricing-faq-section">
             <Reveal>
               <div className="mx-auto max-w-xl text-center">

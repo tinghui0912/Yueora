@@ -11,7 +11,7 @@ import ExternalFooter from './ExternalFooter';
  */
 export default function ExternalShell({ sharedBy = undefined, headerMode = 'default', children = null }) {
   return (
-    <div className="flex min-h-dvh flex-col bg-surface-canvas" data-qa="external-shell">
+    <div className="flex min-h-dvh flex-col bg-surface-panel" data-qa="external-shell">
       <ExternalHeader sharedBy={sharedBy} headerMode={headerMode} />
       <main className="min-h-0 flex-1">
         {children}

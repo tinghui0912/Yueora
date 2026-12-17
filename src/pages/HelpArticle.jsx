@@ -315,7 +315,7 @@ export default function HelpArticle() {
 
       <article className="space-y-8" data-qa="help-article-body">
         {article.summary && (
-          <Surface tone="panel" padding="lg" data-qa="help-article-summary">
+          <Surface tone="canvas" padding="lg" data-qa="help-article-summary">
             <p className="type-body text-ink-primary">{article.summary}</p>
           </Surface>
         )}
@@ -359,7 +359,7 @@ export default function HelpArticle() {
         </section>
       )}
 
-      <Surface tone="panel" padding="lg" className="mt-8" data-qa="help-article-feedback">
+      <Surface tone="canvas" padding="lg" className="mt-8" data-qa="help-article-feedback">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="min-w-0">
             <h2 className="type-subsection text-ink-primary">Was this helpful?</h2>
@@ -403,7 +403,7 @@ export default function HelpArticle() {
   return (
     <HelpCenterShell>
       <AppPage size="full" padding="none">
-        <MarketingSection tone="canvas" className="py-10 md:py-14">
+        <MarketingSection tone="panel" className="py-10 md:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
             <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-6 xl:gap-10">
               <div className="min-w-0 lg:col-span-3 lg:sticky lg:top-24">

@@ -1339,7 +1339,7 @@ async function verifyComputedStyles(client, baseUrl) {
     const infoBadge = badgeStyles.find(b => b.tone === 'informational');
     const attBadge = badgeStyles.find(b => b.tone === 'attention');
     if (infoBadge) {
-      const isInfoSecondary = infoBadge.backgroundColor.includes('239, 241, 245') || infoBadge.backgroundColor.includes('238, 240') || infoBadge.backgroundColor.includes('239, 241');
+      const isInfoSecondary = infoBadge.backgroundColor.includes('242, 245, 247') || infoBadge.backgroundColor.includes('239, 241, 245') || infoBadge.backgroundColor.includes('238, 240') || infoBadge.backgroundColor.includes('239, 241');
       if (!isInfoSecondary) {
         throw new Error(`Informational CountBadge background mismatch: ${infoBadge.backgroundColor} (expected bg-secondary)`);
       }
@@ -1823,14 +1823,14 @@ async function verifyComputedStyles(client, baseUrl) {
   if (!formPrimitives.switchControl.thumbShadow || formPrimitives.switchControl.thumbShadow === 'none') {
     throw new Error(`Switch thumb must have shadow-lg`);
   }
-  const isThumbWarmCanvas = formPrimitives.switchControl.thumbBg && (
-    formPrimitives.switchControl.thumbBg.includes('246, 246, 243') ||
-    formPrimitives.switchControl.thumbBg.includes('247, 247, 244')
+  const isThumbCoolCanvas = formPrimitives.switchControl.thumbBg && (
+    formPrimitives.switchControl.thumbBg.includes('247, 249, 250') ||
+    formPrimitives.switchControl.thumbBg.includes('248, 250, 250')
   );
-  if (!isThumbWarmCanvas) {
-    throw new Error(`Switch thumb background is ${formPrimitives.switchControl.thumbBg} (expected warm canvas background, e.g. rgb(249, 248, 246) / bg-surface-canvas, not white)`);
+  if (!isThumbCoolCanvas) {
+    throw new Error(`Switch thumb background is ${formPrimitives.switchControl.thumbBg} (expected cool mist canvas background rgb(247, 249, 250) / bg-surface-canvas, not white)`);
   }
-  console.log(`  ✓ Switch Primitive: 36x20 track, 16x16 thumb, bg-input unchecked, warm canvas thumb background, shadow-sm track, shadow-lg thumb verified.`);
+  console.log(`  ✓ Switch Primitive: 36x20 track, 16x16 thumb, bg-input unchecked, cool mist canvas thumb background, shadow-sm track, shadow-lg thumb verified.`);
 
   if (formPrimitives.filterSemantics.containerRole !== 'group') {
     throw new Error(`FilterTabs container role must be 'group', got '${formPrimitives.filterSemantics.containerRole}'`);
@@ -1941,9 +1941,9 @@ async function verifyComputedStyles(client, baseUrl) {
   if (!dialogStyles.boxShadow.includes('0 10px 15px') && !dialogStyles.boxShadow.includes('rgba(0, 0, 0, 0.1)')) {
     throw new Error(`Dialog boxShadow does not match shadow-lg: ${dialogStyles.boxShadow}`);
   }
-  const isLineSubtleFull = dialogStyles.borderColor.includes('225, 229, 239') || dialogStyles.borderColor.includes('225,229,239');
+  const isLineSubtleFull = dialogStyles.borderColor.includes('227, 231, 237') || dialogStyles.borderColor.includes('227,231,237');
   if (!isLineSubtleFull) {
-    throw new Error(`Dialog borderColor is ${dialogStyles.borderColor} (expected full border-line-subtle rgb(225, 229, 239), not /50)`);
+    throw new Error(`Dialog borderColor is ${dialogStyles.borderColor} (expected full border-line-subtle rgb(227, 231, 237), not /50)`);
   }
   if (dialogStyles.transitionDuration !== '0.2s') {
     throw new Error(`Dialog transitionDuration is ${dialogStyles.transitionDuration} (expected 0.2s / duration-200)`);
@@ -3689,7 +3689,7 @@ async function verifyPageStructure(client, baseUrl) {
     !helpHomeLoggedOut.hasContactBtn ||
     helpHomeLoggedOut.contactBtnH !== 56 ||
     helpHomeLoggedOut.heroBg !== 'rgb(185, 168, 245)' ||
-    helpHomeLoggedOut.ctaBg !== 'rgb(246, 246, 243)'
+    helpHomeLoggedOut.ctaBg !== 'rgb(247, 249, 250)'
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
@@ -6594,7 +6594,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         noOverflow &&
         h1 &&
         hasManrope &&
-        perfBg === 'rgb(255, 255, 255)' &&
+        perfBg === 'rgb(247, 249, 250)' &&
         bandBg === 'rgb(69, 85, 232)' &&
         finalCta &&
         ctaCard &&
@@ -6682,7 +6682,7 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const submitBtnH = submitBtn ? Math.round(parseFloat(getComputedStyle(submitBtn).height)) : 0;
       const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
       const hasContactCta = Boolean(document.querySelector('[data-qa="help-contact-us"]'));
-      return noOverflow && heroBg === 'rgb(246, 246, 243)' && overlapsHero && hasForm && categorySelectH === 48 && emailInputH === 48 && subjectInputH === 48 && messageTextareaH >= 160 && submitBtnH === 56 && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
+      return noOverflow && heroBg === 'rgb(247, 249, 250)' && overlapsHero && hasForm && categorySelectH === 48 && emailInputH === 48 && subjectInputH === 48 && messageTextareaH >= 160 && submitBtnH === 56 && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
     if (!check) throw new Error(`${target.name} missing Margin-aligned canvas Contact hero, negative-margin overlap panel, email prefill, or had overflow`);
     assertionDescription = `${target.name} renders Margin-aligned centered canvas Contact hero + floating overlapping form panel cleanly`;

@@ -114,13 +114,13 @@ The system is organized into 3 clean layers:
   - `text-ink-tertiary`: Readable muted copy and metadata (`223 12% 45%`, WCAG AA `>= 4.5:1`).
   - `text-ink-subtle`: Strictly non-textual dividers and subtle glyphs.
 - **General UI Surfaces (3 Canonical Surfaces):**
-  - `bg-surface-canvas`: Global backdrop canvas — warm off-white (`#F7F7F4` / `60 16% 96%`).
+  - `bg-surface-canvas`: Global secondary & subtle backdrop canvas — crisp cool mist (`#F7F9FA` / `200 23% 97.5%`, aligned with Margin's muted surface).
   - `bg-surface-panel`: Clean white functional container surface (`#FFFFFF` / `0 0% 100%`) for primary nav sidebar, dialogs, cards, forms, inputs, resume modules, list panels, pricing cards, and musical notation containers. Flat by default (NO `shadow-xs`). Musical notation is domain content and uses this standard panel.
   - `bg-surface-raised`: Elevated overlay surface (menus, popovers, floating toolbars) with `shadow-overlay` or `shadow-raised`.
 - **Secondary Navigation Shell (Implementation Detail):**
-  - `bg-surface-subrail`, `border-line-subrail`: Distinct secondary navigation rail surface (`225 33% 95%`, `#EFF1F7`) and border for collection/folder exploration.
+  - `bg-surface-subrail`, `border-line-subrail`: Distinct secondary navigation rail surface (`210 30% 96%`, `#F2F5F8`) and border for collection/folder exploration.
 - **Lines & Borders:**
-  - `border-line-subtle`: Cool quiet structural dividers and panel borders (`226 29% 91%`).
+  - `border-line-subtle`: Cool quiet structural dividers and panel borders (`214 20% 91%`).
   - `border-line-strong`: Stronger borders for unfocused controls, switches, checkboxes (`var(--line-control)`).
   - `border-line-subrail`: Distinctive divider for secondary navigation rails.
   - `border-line-control`: Accessible UI border for interactive controls (`222 13% 52%`, `>= 3.0:1`).
@@ -133,8 +133,8 @@ The system is organized into 3 clean layers:
 - **Marketing Accents (Public Marketing Components Only):**
   - `--accent-coral` (`5 84% 67%` / `#F16F63`), `--accent-lilac` (`253 79% 81%` / `#B9A8F5`), `--accent-mint` (`160 40% 75%` / `#A6D9C8`).
 - **Neutral Quiet & Hover:**
-  - `bg-neutral-muted`: Cool soft neutral (`225 22% 95%`) for passive badges, tab tracks, progress backgrounds.
-  - `bg-neutral-hover`: Soft cool neutral hover state (`226 33% 92%`) for general interactive items, navigation links, and dropdown items.
+  - `bg-neutral-muted`: Cool soft neutral (`210 25% 96%`) for passive badges, tab tracks, progress backgrounds.
+  - `bg-neutral-hover`: Soft cool neutral hover state (`214 28% 93%`) for general interactive items, navigation links, and dropdown items.
 - **Navigation Active Contract:**
   - Inactive: `text-ink-secondary hover:bg-neutral-hover hover:text-ink-primary`
   - Active: `bg-nav-active font-medium text-brand` with subtle `text-brand` icon cue (NO shadow).
@@ -168,13 +168,13 @@ Physical HSL definitions reside directly in `src/index.css` (Pages and domain co
 
 | Semantic Role Token | Canonical HSL Value | Visual & Accessibility Role |
 | :--- | :--- | :--- |
-| `--surface-canvas` | `60 16% 96%` | Warm off-white archive backdrop `#F7F7F4` |
+| `--surface-canvas` | `200 23% 97.5%` | Crisp cool mist secondary surface `#F7F9FA` |
 | `--ink-primary` | `224 32% 17%` | Primary deep ink slate `#1E2538` |
 | `--surface-panel`, `--surface-raised` | `0 0% 100%` | Crisp white content & raised surface `#FFFFFF` |
 | `--brand` | `234 78% 59%` | Primary Brand Cobalt `#4656E8` |
 | `--brand-foreground` | `0 0% 100%` | Pure white CTA foreground `#FFFFFF` |
 | `--ink-secondary` | `224 12% 43%` | Secondary slate ink |
-| `--neutral-muted` | `225 22% 95%` | Passive surface / segmented track |
+| `--neutral-muted` | `210 25% 96%` | Passive surface / segmented track |
 | `--ink-tertiary` | `223 12% 45%` | Muted tertiary ink (WCAG AA `>= 4.5:1` on panel & canvas) |
 | `--brand-soft` | `233 100% 97%` | Soft cobalt selection wash |
 | `--brand-soft-foreground` | `234 50% 37%` | Deep cobalt ink on `brand-soft` |
@@ -182,11 +182,11 @@ Physical HSL definitions reside directly in `src/index.css` (Pages and domain co
 | `--accent-lilac` | `253 79% 81%` | Expressive Lilac marketing accent `#B9A8F5` |
 | `--accent-mint` | `160 40% 75%` | Expressive Mint marketing accent `#A6D9C8` |
 | `--danger` | `353 52% 50%` | Destructive CTA & error ink |
-| `--line-subtle` | `226 29% 91%` | Hairline decorative container divider |
+| `--line-subtle` | `214 20% 91%` | Hairline decorative container divider |
 | `--line-control`, `--line-strong` | `222 13% 52%` | Interactive UI boundary (`>= 3.0:1`) |
 | `--control-track` | `222 13% 49%` | Switch unchecked track (`>= 3.0:1`) |
-| `--surface-subrail` | `225 33% 95%` | Collection subrail background `#EFF1F7` |
-| `--neutral-hover` | `226 33% 92%` | General neutral hover tint |
+| `--surface-subrail` | `210 30% 96%` | Collection subrail background `#F2F5F8` |
+| `--neutral-hover` | `214 28% 93%` | General neutral hover tint |
 | `--success` / `--success-soft` | `158 62% 30%` / `158 42% 94%` | Forest green confirmation & soft badge |
 | `--warning` / `--warning-soft` | `30 79% 36%` / `34 75% 94%` | Deep ochre amber caution & soft badge |
 
@@ -205,7 +205,7 @@ Practice runtime conveys musical feedback without looking like a rainbow arcade 
 
 Authenticated application layout converges on 3 canonical surfaces with zero notation exceptions:
 
-1. **App Canvas (`bg-surface-canvas`):** Warm off-white backdrop for all application views (`hsl(60 16% 96%)` ≈ `#F7F7F4`).
+1. **App Canvas (`bg-surface-canvas`):** Crisp cool mist backdrop for secondary application shells and contrast strips (`hsl(200 23% 97.5%)` = `#F7F9FA`).
 2. **Standard Content Panel (`bg-surface-panel`):** Universal clean container (`#FFFFFF`) with `border border-line-subtle/50` and `rounded-container` (flat by default, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`). All application cards, list containers, resume modules, stats, pricing cards, forms, and musical notation containers use this universal container.
 3. **Floating Raised Overlays (`bg-surface-raised`):** Elevated overlay surface with `shadow-overlay` or `shadow-raised` (popovers, menus, modal dialogs, search trigger).
 
@@ -232,14 +232,14 @@ Approved `<MarketingSection tone="...">` semantic roles:
 
 | Section | Content Role | Approved Tone |
 | :--- | :--- | :--- |
-| **Hero** | Asymmetric Product Hook ("Play what you love") | `canvas` (with `StaffRibbon`, `coral` & `lilac` highlights) |
-| **Trust Strip** | Quiet workflow credibility strip | `panel` |
-| **Lifecycle** | 6-stage interactive score-to-performance continuum | `canvas` |
-| **Practice Stand** | Interactive Phrase Following & Bento feature highlights | `panel` (`coral` & `lilac` Bento accents) |
-| **Repertoire** | Private score library, folders & edition Bento grid | `canvas` (`mint` Bento accent) |
-| **Preserved Takes** | Recording & private link showcase | `panel` |
+| **Hero** | Asymmetric Product Hook ("Play what you love") | `panel` (`#FFFFFF`, with `StaffRibbon`, `coral` & `lilac` highlights) |
+| **Trust Strip** | Quiet workflow credibility strip | `canvas` (`#F7F9FA`) |
+| **Lifecycle** | 6-stage interactive score-to-performance continuum | `panel` (`#FFFFFF`) |
+| **Practice Stand** | Interactive Phrase Following & Bento feature highlights | `canvas` (`#F7F9FA`, `coral` & `lilac` Bento accents) |
+| **Repertoire** | Private score library, folders & edition Bento grid | `panel` (`#FFFFFF`, `mint` Bento accent) |
+| **Preserved Takes** | Recording & private link showcase | `canvas` (`#F7F9FA`) |
 | **Sanctuary Band** | Full-bleed pre-CTA trust/capability anchor (`pb-52` overlap apron) | `brand` |
-| **Final CTA** | Image-free Margin-style overlapping CTA card | `canvas` (`MarketingOverlapPanel` `panel` card overlapping Sanctuary Band) |
+| **Final CTA** | Image-free Margin-style overlapping CTA card | `panel` (`#FFFFFF` lower ground with `MarketingOverlapPanel` card overlapping Sanctuary Band) |
 
 ### 2.5 Canonical Control Scale & Icon Sizing
 

@@ -28,7 +28,7 @@ export default function About() {
     <PublicShell>
       <AppPage size="full" padding="none" data-qa="about-page">
         {/* 1. Asymmetric Brand Hero — Layered ScoreStack + Editorial Manifesto */}
-        <MarketingSection tone="canvas" className="pt-28 pb-20 md:pt-36 md:pb-28">
+        <MarketingSection tone="panel" className="pt-28 pb-20 md:pt-36 md:pb-28">
           <StaffRibbon
             variant="subtle"
             className="pointer-events-none absolute inset-x-0 top-20 h-16 md:h-20"
@@ -108,7 +108,7 @@ export default function About() {
         </MarketingSection>
 
         {/* 2. Etymology Section — The Sound & Meaning */}
-        <MarketingSection tone="panel" border="y" className="py-24 md:py-32">
+        <MarketingSection tone="canvas" border="y" className="py-24 md:py-32">
           <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5">
               <Reveal>
@@ -152,7 +152,7 @@ export default function About() {
         </MarketingSection>
 
         {/* 3. Four Core Principles — Creative Accent Cards */}
-        <MarketingSection tone="canvas" className="py-24 md:py-32">
+        <MarketingSection tone="panel" className="py-24 md:py-32">
           <div className="max-w-7xl mx-auto px-6 md:px-10">
             <Reveal>
               <div className="mb-14 flex flex-col md:flex-row md:items-end md:justify-between gap-6">

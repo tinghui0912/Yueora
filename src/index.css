@@ -10,10 +10,10 @@
        NumisCollection (efd2af4c) remains archived in scripts/fixtures/ only.
        ========================================================================== */
     /* ---- Surface semantic tokens (3 Canonical Surfaces + Subrail) ---- */
-    --surface-canvas: 60 16% 96%;
+    --surface-canvas: 200 23% 97.5%;
     --surface-panel: 0 0% 100%;
     --surface-raised: var(--surface-panel);
-    --surface-subrail: 225 33% 95%;
+    --surface-subrail: 210 30% 96%;
     --surface-subrail-border: var(--line-subtle);
 
     /* ---- Text hierarchy (ink — >= 4.5:1 WCAG AA on all surfaces) ---- */
@@ -22,7 +22,7 @@
     --ink-tertiary: 223 12% 45%;
 
     /* ---- Border & control boundary hierarchy (line / control-track) ---- */
-    --line-subtle: 226 29% 91%;
+    --line-subtle: 214 20% 91%;
     --line-control: 222 13% 52%;
     --line-strong: var(--line-control);
     --control-track: 222 13% 49%;
@@ -40,8 +40,8 @@
     --accent-mint: 160 40% 75%;
 
     /* ---- Neutral muted & quiet hover ---- */
-    --neutral-muted: 225 22% 95%;
-    --neutral-hover: 226 33% 92%;
+    --neutral-muted: 210 25% 96%;
+    --neutral-hover: 214 28% 93%;
     --neutral-hover-foreground: 224 32% 17%;
 
     /* ---- Semantic feedback & domain practice roles ---- */
