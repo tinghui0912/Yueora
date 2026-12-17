@@ -274,7 +274,7 @@ export default function HelpArticle() {
   );
 
   const articleMainColumn = (
-    <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
+    <div className="w-full max-w-page-form min-w-0 lg:pt-7" data-qa="help-article-page">
       <header className="mb-8 space-y-3" data-qa="help-article-header">
         <nav
           aria-label="Breadcrumb"
@@ -418,7 +418,7 @@ export default function HelpArticle() {
                 <aside className="min-w-0 lg:col-span-3 lg:sticky lg:top-24">
                   <nav aria-label="On this page" data-qa="help-article-toc">
                     <Surface tone="panel" padding="md">
-                      <p className="type-caption text-ink-tertiary">On this page</p>
+                      <p className="type-caption text-ink-tertiary lg:pt-1.5">On this page</p>
                       <ul className="mt-2.5 space-y-1">
                         {tocSections.map((sec) => (
                           <li key={sec.id}>
