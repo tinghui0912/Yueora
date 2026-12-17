@@ -1,24 +1,44 @@
 import React from 'react';
-import StatusIndicator from '@/components/patterns/StatusIndicator';
+import { cva } from 'class-variance-authority';
 
-const STATUS_META = {
-  processing: { tone: 'brand', label: 'Processing', pulse: true },
-  needs_review: { tone: 'neutral', label: 'Needs review', pulse: false },
-  failed: { tone: 'danger', label: 'Import failed', pulse: false },
-  completed: { tone: 'brand', label: 'Completed', pulse: false },
+const importStatusVariants = cva('type-label', {
+  variants: {
+    status: {
+      processing: 'text-brand',
+      needs_review: 'text-warning',
+      failed: 'text-danger',
+      completed: 'text-success',
+    },
+    shrink: {
+      on: 'shrink-0',
+      off: '',
+    },
+  },
+  defaultVariants: {
+    status: 'processing',
+    shrink: 'off',
+  },
+});
+
+const STATUS_LABELS = {
+  processing: 'Processing',
+  needs_review: 'Needs review',
+  failed: 'Import failed',
+  completed: 'Completed',
 };
 
 /**
- * ImportStatusBadge — Canonical import/recognition status pill shared across Imports list and detail views.
+ * ImportStatusBadge — Plain colored status text indicator shared across Imports list and detail views.
  */
 export default function ImportStatusBadge({ status, shrink = false }) {
-  const meta = STATUS_META[status] || STATUS_META.processing;
+  const safeStatus = STATUS_LABELS[status] ? status : 'processing';
   return (
-    <StatusIndicator
-      tone={meta.tone}
-      label={meta.label}
-      pulse={meta.pulse}
-      className={shrink ? 'shrink-0' : ''}
-    />
+    <span
+      data-qa="import-status-text"
+      data-status={safeStatus}
+      className={importStatusVariants({ status: safeStatus, shrink: shrink ? 'on' : 'off' })}
+    >
+      {STATUS_LABELS[safeStatus]}
+    </span>
   );
 }

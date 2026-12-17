@@ -1019,6 +1019,10 @@ assert(
   !helpShellCode.includes('Still need help?') &&
   !helpShellCode.includes('help-contact-us') &&
   helpHeaderCode.includes('UserAccountMenu') &&
+  helpHeaderCode.includes('menuScope="help"') &&
+  helpHeaderCode.includes('HelpLanguageSwitcher') &&
+  !helpHeaderCode.includes('Back to Yueora') &&
+  !helpHeaderCode.includes('help-header-open-yueora') &&
   !helpHeaderCode.includes('hideContactUs') &&
   helpHeaderCode.includes('HelpHeaderSearch') &&
   !helpHeaderCode.includes('/help#help-search') &&
@@ -1028,10 +1032,15 @@ assert(
   !helpHeaderCode.includes('The Lifecycle') &&
   !helpHeaderCode.includes('Pricing') &&
   !userAccountMenuCode.includes('hideContactUs') &&
-  !userAccountMenuCode.includes('MessageSquare') &&
-  !userAccountMenuCode.includes('account-menu-contact-link') &&
-  !userAccountMenuCode.includes('to="/contact"') &&
-  !userAccountMenuCode.includes('Contact Us') &&
+  userAccountMenuCode.includes("menuScope !== 'help'") &&
+  userAccountMenuCode.includes("menuScope === 'app'") &&
+  userAccountMenuCode.includes('account-menu-contact-link') &&
+  userAccountMenuCode.includes('to="/contact"') &&
+  userAccountMenuCode.includes('Contact Us') &&
+  userAccountMenuCode.includes('target="_blank"') &&
+  userAccountMenuCode.includes('rel="noopener noreferrer"') &&
+  !userAccountMenuCode.includes('account-menu-plan-badge') &&
+  !userAccountMenuCode.includes('ExternalLink') &&
   !helpFooterCode.includes('help-footer-contact-link') &&
   !helpFooterCode.includes('to="/contact"') &&
   !/>Contact Us</.test(helpFooterCode) &&
@@ -1044,7 +1053,7 @@ assert(
   !helpFooterCode.includes('Bring the music that already matters') &&
   publicShellCode.includes('<PublicHeader') &&
   publicShellCode.includes('<PublicFooter'),
-  'Help Center, HelpArticle, and Contact Us share clean HelpCenterShell decoupled from PublicShell, while Header/Footer/UserAccountMenu contain zero Contact Us links'
+  'Help Center, HelpArticle, and Contact Us share clean HelpCenterShell decoupled from PublicShell with HelpLanguageSwitcher and Sign-out-only Help account menu, while AppShell UserAccountMenu exposes new-window Help Center and Contact Us links'
 );
 
 assert(
@@ -1116,9 +1125,10 @@ assert(
   !userAccountMenuCode.includes('/support/requests') &&
   !userAccountMenuCode.includes('/feedback') &&
   userAccountMenuCode.includes('to="/help"') &&
-  !userAccountMenuCode.includes('to="/contact"') &&
+  userAccountMenuCode.includes('to="/contact"') &&
   userAccountMenuCode.includes('Help Center') &&
-  !userAccountMenuCode.includes('Contact Us') &&
+  userAccountMenuCode.includes('Contact Us') &&
+  userAccountMenuCode.includes('target="_blank"') &&
   userAccountMenuCode.includes('/settings/account') &&
   !userAccountMenuCode.includes('/settings/plan') &&
   !userAccountMenuCode.includes('Manage subscription') &&
@@ -1184,8 +1194,13 @@ assert(
   sidebarCode.includes('SearchTrigger') &&
   sidebarCode.includes('desktop-add-score') &&
   sidebarCode.includes('sidebar-collapse-toggle') &&
+  sidebarCode.includes('sidebar-brand-mark') &&
+  sidebarCode.includes('sidebar-expand-icon') &&
+  !sidebarCode.includes('<TooltipContent side="right">Yueora</TooltipContent>') &&
+  sidebarCode.includes('<TooltipContent side="right">Expand sidebar</TooltipContent>') &&
   sidebarCode.includes('sidebar-subscription-area') &&
   sidebarCode.includes('UserAccountMenu') &&
+  sidebarCode.includes('menuScope="app"') &&
   sidebarCode.includes('NotificationsPopover') &&
   sidebarCode.includes('TooltipProvider') &&
   sidebarNavItemCode.includes('Tooltip') &&
@@ -1201,6 +1216,7 @@ assert(
   appShellCode.includes('mobile-search-trigger') &&
   appShellCode.includes('mobile-notifications-link') &&
   appShellCode.includes('mobile-account-trigger') &&
+  appShellCode.includes('menuScope="app"') &&
   !appShellCode.includes('mobile-help-menu-trigger'),
   'Mobile Header preserves independent Brand, Search, Notifications, and Account Menu without standalone Help button'
 );
@@ -1246,9 +1262,9 @@ const unavailableSub = getSidebarSubscriptionSummary(null);
 const unknownPlanSub = getSidebarSubscriptionSummary({ plan: 'enterprise-ghost', status: 'active' });
 
 assert(
-  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.actionLabel === 'Explore plans' && freeSub.actionTo === '/plans' && freeSub.showUpgradePitch === true &&
-  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.description === null && plusSub.actionLabel === 'View plan' && plusSub.actionTo === '/plans' && plusSub.showUpgradePitch === false &&
-  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.description === null && proSub.actionLabel === 'View plan' && proSub.actionTo === '/plans' && proSub.showUpgradePitch === false &&
+  freeSub.state === 'free' && freeSub.planLabel === 'Free plan' && freeSub.promptTitle === 'Upgrade your plan' && freeSub.actionLabel === 'Explore plans' && freeSub.actionTo === '/plans' && freeSub.showUpgradePitch === true &&
+  plusSub.state === 'paid' && plusSub.planLabel === 'Plus plan' && plusSub.promptTitle === 'Upgrade to Pro' && plusSub.description === null && plusSub.actionLabel === 'View plan' && plusSub.actionTo === '/plans' && plusSub.showUpgradePitch === false &&
+  proSub.state === 'paid' && proSub.planLabel === 'Pro plan' && proSub.promptTitle === 'Pro plan' && proSub.description === null && proSub.actionLabel === 'View plan' && proSub.actionTo === '/plans' && proSub.showUpgradePitch === false &&
   trialSub.state === 'trial' && trialSub.badgeLabel === 'Trial' && trialSub.description.includes('Dec 20, 2026') &&
   cancellingSub.state === 'cancelling' && cancellingSub.description.includes('Nov 15, 2026') &&
   expiredSub.state === 'expired' && expiredSub.badgeLabel === 'Expired' && expiredSub.actionLabel === 'Choose a plan' && expiredSub.actionTo === '/plans' &&

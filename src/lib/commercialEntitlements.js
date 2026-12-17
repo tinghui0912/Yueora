@@ -510,6 +510,8 @@ export function getSubscriptionAction(normalized, surface = 'menu') {
  *   planLabel: string,
  *   badgeLabel: string | null,
  *   description: string | null,
+ *   promptTitle: string,
+ *   promptSubtitle: string,
  *   actionLabel: string | null,
  *   actionTo: string | null,
  *   showUpgradePitch: boolean,
@@ -531,6 +533,8 @@ export function getSidebarSubscriptionSummary(
       planLabel: norm.planLabel,
       badgeLabel: null,
       description: 'Loading subscription status…',
+      promptTitle: norm.planLabel,
+      promptSubtitle: 'Loading subscription status…',
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: false,
@@ -545,6 +549,8 @@ export function getSidebarSubscriptionSummary(
       planLabel: norm.planLabel,
       badgeLabel: null,
       description: 'Subscription details are currently unavailable.',
+      promptTitle: norm.planLabel,
+      promptSubtitle: 'Subscription details unavailable',
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: false,
@@ -559,6 +565,8 @@ export function getSidebarSubscriptionSummary(
       planLabel: norm.planLabel,
       badgeLabel: norm.badgeLabel,
       description: 'Paid period ended. Choose a plan to continue.',
+      promptTitle: 'Upgrade your plan',
+      promptSubtitle: 'Choose a plan to continue',
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: false,
@@ -573,6 +581,8 @@ export function getSidebarSubscriptionSummary(
       planLabel: norm.planLabel,
       badgeLabel: norm.badgeLabel,
       description: 'Payment failed. Update your billing method.',
+      promptTitle: norm.planLabel,
+      promptSubtitle: 'Update your billing method',
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: false,
@@ -580,13 +590,16 @@ export function getSidebarSubscriptionSummary(
   }
 
   if (norm.status === 'cancel_at_period_end') {
+    const cancelCopy = norm.cancelAt ? `Active until ${norm.cancelAt}` : 'Ends at period end';
     return {
       state: 'cancelling',
       normalizedStatus: norm.status,
       planId: norm.planId,
       planLabel: norm.planLabel,
       badgeLabel: norm.badgeLabel,
-      description: norm.cancelAt ? `Active until ${norm.cancelAt}` : 'Ends at period end',
+      description: cancelCopy,
+      promptTitle: norm.planLabel,
+      promptSubtitle: cancelCopy,
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: false,
@@ -594,13 +607,16 @@ export function getSidebarSubscriptionSummary(
   }
 
   if (norm.status === 'trialing') {
+    const trialCopy = norm.trialEndsAt ? `Trial until ${norm.trialEndsAt}` : 'Trial active';
     return {
       state: 'trial',
-      normalizedStatus: norm.status,
+      normalizedStatus: 'trialing',
       planId: norm.planId,
       planLabel: norm.planLabel,
       badgeLabel: norm.badgeLabel,
-      description: norm.trialEndsAt ? `Trial until ${norm.trialEndsAt}` : 'Trial active',
+      description: trialCopy,
+      promptTitle: norm.planLabel,
+      promptSubtitle: trialCopy,
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: false,
@@ -615,11 +631,21 @@ export function getSidebarSubscriptionSummary(
       planLabel: norm.planLabel,
       badgeLabel: null,
       description: 'Unlock more scores and practice insights.',
+      promptTitle: 'Upgrade your plan',
+      promptSubtitle: 'More scores & takes',
       actionLabel: action.label,
       actionTo: action.to,
       showUpgradePitch: true,
     };
   }
+
+  const paidSubtitle = norm.status === 'paused'
+    ? 'Subscription paused'
+    : norm.status === 'incomplete'
+      ? 'Awaiting confirmation'
+      : norm.planId === 'pro'
+        ? 'All scores & takes'
+        : 'Unlimited library';
 
   return {
     state: 'paid',
@@ -632,6 +658,8 @@ export function getSidebarSubscriptionSummary(
       : norm.status === 'incomplete'
         ? 'Awaiting confirmation'
         : null,
+    promptTitle: norm.planId === 'plus' ? 'Upgrade to Pro' : norm.planLabel,
+    promptSubtitle: paidSubtitle,
     actionLabel: action.label,
     actionTo: action.to,
     showUpgradePitch: false,

@@ -3,11 +3,11 @@ import {
   Settings as SettingsIcon,
   CreditCard,
   BookOpen,
+  MessageSquare,
   LogOut,
   LogIn,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Badge } from '@/components/ui/badge';
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -25,15 +25,14 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import {
   normalizeSubscription,
   getSubscriptionAction,
-  getSidebarSubscriptionSummary,
 } from '@/lib/commercialEntitlements';
 import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
 
 /**
  * UserAccountMenu — Unified Avatar dropdown shared across Desktop Sidebar,
  * Mobile Header, PublicHeader, and HelpCenterHeader.
- * Hosts account identity & plan status, subscription/settings links,
- * direct Help Center link for both signed-in users and guests, and session action.
+ * Hosts account identity, subscription/settings actions, Help Center & Contact Us links,
+ * and session action scoped by shell.
  *
  * @param {{
  *   user?: { full_name?: string, email?: string } | null,
@@ -43,6 +42,7 @@ import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
  *   subscriptionLoading?: boolean,
  *   isAuthenticated?: boolean,
  *   logout?: () => void,
+ *   menuScope?: 'app' | 'help' | 'public',
  *   variant?: 'avatar' | 'sidebar',
  *   collapsed?: boolean,
  *   side?: 'top' | 'right' | 'bottom' | 'left',
@@ -61,6 +61,7 @@ export default function UserAccountMenu({
   subscriptionLoading = false,
   isAuthenticated: isAuthenticatedProp = undefined,
   logout,
+  menuScope = 'public',
   variant = 'avatar',
   collapsed = false,
   side = 'bottom',
@@ -82,9 +83,6 @@ export default function UserAccountMenu({
     isLoading: subscriptionLoading,
   });
   const subscriptionAction = getSubscriptionAction(normalizedSub, 'menu');
-  const subSummary = getSidebarSubscriptionSummary(subscription, plans, {
-    isLoading: subscriptionLoading,
-  });
 
   const displayName = authed
     ? account?.displayName || user?.full_name || user?.email || 'You'
@@ -172,43 +170,38 @@ export default function UserAccountMenu({
               <p className="type-metadata text-ink-tertiary truncate">{email}</p>
             </div>
           </div>
-          {authed && (
-            <div className="mt-2">
-              <Badge variant="secondary" shape="pill" data-qa="account-menu-plan-badge">
-                {subSummary.planLabel}
-              </Badge>
-            </div>
-          )}
         </DropdownMenuLabel>
 
         <DropdownMenuSeparator className="bg-line-subtle" />
 
         {authed ? (
-          <>
-            {subscriptionAction.label && subscriptionAction.to && (
+          menuScope !== 'help' && (
+            <>
+              {subscriptionAction.label && subscriptionAction.to && (
+                <DropdownMenuItem asChild>
+                  <NavLink
+                    to={subscriptionAction.to}
+                    state={subscriptionAction.to === '/plans' ? { returnTo } : undefined}
+                    data-qa="account-menu-subscription-link"
+                    className="flex items-center gap-2 cursor-pointer"
+                  >
+                    <CreditCard className="icon-xs" />
+                    <span>{subscriptionAction.label}</span>
+                  </NavLink>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <NavLink
-                  to={subscriptionAction.to}
-                  state={subscriptionAction.to === '/plans' ? { returnTo } : undefined}
-                  data-qa="account-menu-subscription-link"
+                  to="/settings/account"
+                  data-qa="account-menu-settings-link"
                   className="flex items-center gap-2 cursor-pointer"
                 >
-                  <CreditCard className="icon-xs" />
-                  <span>{subscriptionAction.label}</span>
+                  <SettingsIcon className="icon-xs" />
+                  <span>Settings</span>
                 </NavLink>
               </DropdownMenuItem>
-            )}
-            <DropdownMenuItem asChild>
-              <NavLink
-                to="/settings/account"
-                data-qa="account-menu-settings-link"
-                className="flex items-center gap-2 cursor-pointer"
-              >
-                <SettingsIcon className="icon-xs" />
-                <span>Settings</span>
-              </NavLink>
-            </DropdownMenuItem>
-          </>
+            </>
+          )
         ) : (
           <DropdownMenuItem asChild>
             <Link to="/login" className="flex items-center gap-2 cursor-pointer">
@@ -218,16 +211,47 @@ export default function UserAccountMenu({
           </DropdownMenuItem>
         )}
 
-        <DropdownMenuItem asChild>
-          <Link
-            to="/help"
-            data-qa="account-menu-help-link"
-            className="flex items-center gap-2 cursor-pointer"
-          >
-            <BookOpen className="icon-xs" />
-            <span>Help Center</span>
-          </Link>
-        </DropdownMenuItem>
+        {menuScope === 'app' && (
+          <>
+            <DropdownMenuItem asChild>
+              <Link
+                to="/help"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-qa="account-menu-help-link"
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <BookOpen className="icon-xs" />
+                <span>Help Center</span>
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link
+                to="/contact"
+                target="_blank"
+                rel="noopener noreferrer"
+                data-qa="account-menu-contact-link"
+                className="flex items-center gap-2 cursor-pointer"
+              >
+                <MessageSquare className="icon-xs" />
+                <span>Contact Us</span>
+              </Link>
+            </DropdownMenuItem>
+          </>
+        )}
+
+        {menuScope === 'public' && (
+          <DropdownMenuItem asChild>
+            <Link
+              to="/help"
+              data-qa="account-menu-help-link"
+              className="flex items-center gap-2 cursor-pointer"
+            >
+              <BookOpen className="icon-xs" />
+              <span>Help Center</span>
+            </Link>
+          </DropdownMenuItem>
+        )}
 
         {authed && (
           <DropdownMenuItem

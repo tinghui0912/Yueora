@@ -129,7 +129,7 @@ export default function Landing() {
           position="hero-bottom-left"
         />
 
-        <div className="relative z-10 w-full max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-36 pb-20 lg:py-24">
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-36 pb-20 lg:py-24">
           {/* Left 7 Columns — Headline & Primary CTA */}
           <div className="lg:col-span-7 order-1">
             <motion.p
@@ -238,7 +238,7 @@ export default function Landing() {
 
       {/* 2. TRUST & SUPPORTING CAPABILITIES STRIP */}
       <MarketingSection id="trust" tone="canvas" border="y" className="py-16 md:py-20">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
+        <div className="max-w-[1312px] mx-auto px-4">
           <Reveal>
             <p className="text-center type-eyebrow text-ink-tertiary mb-8">
               Built for musicians · Your music, not ours
@@ -260,7 +260,7 @@ export default function Landing() {
 
       {/* 3. THE CONNECTED LIFECYCLE — 6 Interactive Stages */}
       <MarketingSection id="lifecycle" tone="panel" className="py-24 md:py-32">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
+        <div className="max-w-[1312px] mx-auto px-4">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
               <div>
@@ -415,7 +415,7 @@ export default function Landing() {
 
       {/* 4. THE PRACTICE STAND — Bold Asymmetric Split + Waveform + Accent Cards */}
       <MarketingSection id="practice" tone="canvas" border="y" className="py-24 md:py-32">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+        <div className="max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
           {/* Left 5 Columns — Asymmetric Product Visual + Acoustic Waveform */}
           <Reveal className="lg:col-span-5" y={28}>
             <MarketingMediaFrame
@@ -483,7 +483,7 @@ export default function Landing() {
 
       {/* 5. PERSONAL REPERTOIRE — Asymmetrical Bento Showcase */}
       <MarketingSection id="repertoire" tone="panel" className="py-24 md:py-32">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
+        <div className="max-w-[1312px] mx-auto px-4">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
               <div>
@@ -572,7 +572,7 @@ export default function Landing() {
 
       {/* 6. PRESERVED PERFORMANCES & INTIMATE SHARING */}
       <MarketingSection id="performances" tone="canvas" border="y" className="py-24 md:py-32">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
+        <div className="max-w-[1312px] mx-auto px-4">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
               <div>
@@ -640,7 +640,7 @@ export default function Landing() {
           inverse
           className="pointer-events-none absolute inset-x-0 top-6 h-40"
         />
-        <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 md:px-10 text-center">
+        <div className="relative z-10 mx-auto max-w-6xl px-4 text-center">
           <h2 className="type-marketing-title text-balance max-w-2xl mx-auto text-brand-foreground">
             Made for quiet hours at the keys
           </h2>

@@ -710,7 +710,7 @@ async function createCdpClient(qaContext = { isLocalOfflineEnv: false, allowedOr
 
 async function verifyLandingViewports(client, baseUrl) {
   console.log(`🔍 Verifying Landing layout & header responsiveness via CDP...`);
-  const { S, ev, subs } = client;
+  const { send, S, ev, subs } = client;
 
   const loaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
   await S('Page.navigate', { url: `${baseUrl}/` });
@@ -840,7 +840,7 @@ async function verifyLandingViewports(client, baseUrl) {
 
 async function verifyComputedStyles(client, baseUrl) {
   console.log(`\n🔍 Verifying computed styles and Design System V2 parity via CDP...`);
-  const { S, ev, subs } = client;
+  const { send, S, ev, subs } = client;
 
   const navigateAndWait = async (url) => {
     const loaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
@@ -2783,7 +2783,7 @@ async function verifyComputedStyles(client, baseUrl) {
 
 async function verifyPageStructure(client, baseUrl) {
   console.log(`🔍 Verifying Page-Level Visual Transplant structure (Section 32-36)...`);
-  const { S, ev, subs } = client;
+  const { send, S, ev, subs } = client;
 
   const navigateAndWait = async (url) => {
     const loaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
@@ -3820,42 +3820,73 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Help clear search button failed to restore 7 clean topic cards');
   }
 
-  // Test authenticated HelpCenterHeader & UserAccountMenu (/help?demo=true) + Sign out
+  // Test authenticated HelpCenterHeader (HelpLanguageSwitcher, zero Back to Yueora) & UserAccountMenu (/help?demo=true, Sign out only) + Sign out
   await navigateAndWait(`${baseUrl}/help?demo=true`);
   const helpAuthDesktop = await ev(`(() => {
     const hdr = document.querySelector('[data-qa="help-center-header"]');
     const nav = hdr ? hdr.querySelector('nav') : null;
     const brandText = hdr ? hdr.querySelector('[data-qa="help-header-brand-link"] span.hidden [data-qa="brand-wordmark"]') : null;
     const backBtn = document.querySelector('[data-qa="help-header-open-yueora"]');
+    const langBtn = document.querySelector('[data-qa="help-language-switcher"]');
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
       hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
       hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
-      hasOpenYueora: Boolean(backBtn),
+      hasOpenYueora: Boolean(backBtn) || (hdr?.innerText || '').includes('Back to Yueora'),
+      hasLanguageSwitcher: Boolean(langBtn),
+      initialLang: langBtn?.getAttribute('data-language') || null,
+      langBtnH: langBtn ? Math.round(parseFloat(getComputedStyle(langBtn).height)) : 0,
       hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
       hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
       navPadL: nav ? Math.round(parseFloat(getComputedStyle(nav).paddingLeft)) : 0,
       navPadR: nav ? Math.round(parseFloat(getComputedStyle(nav).paddingRight)) : 0,
       brandSize: brandText ? Math.round(parseFloat(getComputedStyle(brandText).fontSize)) : 0,
-      backBtnFontSize: backBtn ? Math.round(parseFloat(getComputedStyle(backBtn).fontSize)) : 0,
-      backBtnH: backBtn ? Math.round(parseFloat(getComputedStyle(backBtn).height)) : 0,
     };
   })()`);
   if (
     !helpAuthDesktop.hasHelpShell ||
     !helpAuthDesktop.hasAccountTrigger ||
     helpAuthDesktop.hasHeaderContactLink ||
-    !helpAuthDesktop.hasOpenYueora ||
+    helpAuthDesktop.hasOpenYueora ||
+    !helpAuthDesktop.hasLanguageSwitcher ||
+    helpAuthDesktop.initialLang !== 'English' ||
+    helpAuthDesktop.langBtnH !== 48 ||
     helpAuthDesktop.hasLoginLink ||
     !helpAuthDesktop.hdrBg.startsWith('rgba(255, 255, 255') ||
     helpAuthDesktop.navPadL !== 80 ||
     helpAuthDesktop.navPadR !== 80 ||
-    helpAuthDesktop.brandSize !== 30 ||
-    helpAuthDesktop.backBtnFontSize !== 14 ||
-    helpAuthDesktop.backBtnH !== 48
+    helpAuthDesktop.brandSize !== 30
   ) {
     throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
   }
+
+  // Test interactive HelpLanguageSwitcher toggle (English -> 中文 -> English)
+  const langTriggerCenter = await ev(`(() => {
+    const r = document.querySelector('[data-qa="help-language-switcher"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  if (!langTriggerCenter) throw new Error('help-language-switcher bounding box missing');
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: langTriggerCenter.x, y: langTriggerCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: langTriggerCenter.x, y: langTriggerCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 200));
+  await ev(`document.querySelector('[data-qa="help-language-option-zh"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+  const switchedLang = await ev(`({
+    attr: document.querySelector('[data-qa="help-language-switcher"]')?.getAttribute('data-language'),
+  })`);
+  if (switchedLang.attr !== '中文') {
+    throw new Error(`HelpLanguageSwitcher failed to switch to 中文: ${JSON.stringify(switchedLang)}`);
+  }
+  const langTriggerCenter2 = await ev(`(() => {
+    const r = document.querySelector('[data-qa="help-language-switcher"]')?.getBoundingClientRect();
+    return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
+  })()`);
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: langTriggerCenter2.x, y: langTriggerCenter2.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: langTriggerCenter2.x, y: langTriggerCenter2.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 200));
+  await ev(`document.querySelector('[data-qa="help-language-option-en"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 200));
+
   const acctTriggerCenter = await ev(`(() => {
     const r = document.querySelector('[data-qa="help-account-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
@@ -3866,25 +3897,30 @@ async function verifyPageStructure(client, baseUrl) {
   await new Promise((r) => setTimeout(r, 250));
   const acctMenuText = await ev(`document.querySelector('[role="menu"]')?.innerText || ''`);
   const helpMenuSubCheck = await ev(`({
+    hasPlanBadge: Boolean(document.querySelector('[data-qa="account-menu-plan-badge"]')),
     hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
     hasHelpLink: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
     hasContactLink: Boolean(document.querySelector('[data-qa="account-menu-contact-link"]')),
     hasSubTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
     hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
+    menuItemCount: document.querySelectorAll('[role="menu"] [role="menuitem"]').length,
   })`);
   if (
-    !helpMenuSubCheck.hasSettingsLink ||
-    !helpMenuSubCheck.hasHelpLink ||
+    helpMenuSubCheck.hasPlanBadge ||
+    helpMenuSubCheck.hasSettingsLink ||
+    helpMenuSubCheck.hasHelpLink ||
     helpMenuSubCheck.hasContactLink ||
     helpMenuSubCheck.hasSubTrigger ||
     helpMenuSubCheck.hasSubLink ||
+    helpMenuSubCheck.menuItemCount !== 1 ||
+    acctMenuText.includes('Pro plan') ||
     acctMenuText.includes('Your plan') ||
-    acctMenuText.includes('Help & Support') ||
-    !acctMenuText.includes('Help Center') ||
+    acctMenuText.includes('Settings') ||
+    acctMenuText.includes('Help Center') ||
     acctMenuText.includes('Contact Us') ||
     !acctMenuText.includes('Sign out')
   ) {
-    throw new Error(`HelpCenter UserAccountMenu flat links check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
+    throw new Error(`HelpCenter UserAccountMenu Sign-out-only check failed: ${acctMenuText} ${JSON.stringify(helpMenuSubCheck)}`);
   }
   await ev(`document.querySelector('[data-qa="help-signout-button"]')?.click()`);
   await new Promise((r) => setTimeout(r, 250));
@@ -3915,7 +3951,7 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
   await new Promise((r) => setTimeout(r, 300));
 
-  // 2) Sidebar Account Menu -> Flat Settings & Help Center navigation (zero Contact Us)
+  // 2) Sidebar Account Menu -> Flat Settings + new-window Help Center & Contact Us links
   const desktopAcctCenter = await ev(`(() => {
     const r = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-account-trigger"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
@@ -3924,17 +3960,30 @@ async function verifyPageStructure(client, baseUrl) {
   await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: desktopAcctCenter.x, y: desktopAcctCenter.y, button: 'left', clickCount: 1 });
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: desktopAcctCenter.x, y: desktopAcctCenter.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 250));
-  const desktopAcctMenuState = await ev(`({
-    text: document.querySelector('[data-qa="account-menu-content"]')?.innerText || '',
-    hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
-    hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
-    hasHelpLink: Boolean(document.querySelector('[data-qa="account-menu-help-link"]')),
-    hasContactLink: Boolean(document.querySelector('[data-qa="account-menu-contact-link"]')),
-    hasSubTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
-    triggerEmail: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="account-trigger-email"]')?.innerText?.trim() || '',
-    sidebarPlanText: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="sidebar-subscription-area"]')?.innerText || '',
-  })`);
+  const desktopAcctMenuState = await ev(`(() => {
+    const helpEl = document.querySelector('[data-qa="account-menu-help-link"]');
+    const contactEl = document.querySelector('[data-qa="account-menu-contact-link"]');
+    return {
+      text: document.querySelector('[data-qa="account-menu-content"]')?.innerText || '',
+      hasPlanBadge: Boolean(document.querySelector('[data-qa="account-menu-plan-badge"]')),
+      hasSettingsLink: Boolean(document.querySelector('[data-qa="account-menu-settings-link"]')),
+      hasSubLink: Boolean(document.querySelector('[data-qa="account-menu-subscription-link"]')),
+      hasHelpLink: Boolean(helpEl),
+      helpSvgCount: helpEl ? helpEl.querySelectorAll('svg').length : 0,
+      helpTarget: helpEl?.getAttribute('target') || null,
+      helpRel: helpEl?.getAttribute('rel') || '',
+      hasContactLink: Boolean(contactEl),
+      contactSvgCount: contactEl ? contactEl.querySelectorAll('svg').length : 0,
+      contactTarget: contactEl?.getAttribute('target') || null,
+      contactRel: contactEl?.getAttribute('rel') || '',
+      hasSubTrigger: Boolean(document.querySelector('[data-qa="account-menu-help-trigger"]')),
+      triggerEmail: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="account-trigger-email"]')?.innerText?.trim() || '',
+      sidebarPlanText: document.querySelector('[data-qa="desktop-sidebar"] [data-qa="sidebar-subscription-area"]')?.innerText || '',
+    };
+  })()`);
   if (
+    desktopAcctMenuState.hasPlanBadge ||
+    desktopAcctMenuState.text.includes('Pro plan') ||
     !desktopAcctMenuState.hasSettingsLink ||
     !desktopAcctMenuState.text.includes('Settings') ||
     desktopAcctMenuState.hasSubLink ||
@@ -3942,16 +3991,63 @@ async function verifyPageStructure(client, baseUrl) {
     !desktopAcctMenuState.triggerEmail.includes('@') ||
     desktopAcctMenuState.sidebarPlanText.includes('Monthly billing') ||
     !desktopAcctMenuState.hasHelpLink ||
-    desktopAcctMenuState.hasContactLink ||
-    desktopAcctMenuState.text.includes('Contact Us') ||
+    desktopAcctMenuState.helpSvgCount !== 1 ||
+    desktopAcctMenuState.helpTarget !== '_blank' ||
+    !desktopAcctMenuState.helpRel.includes('noopener') ||
+    !desktopAcctMenuState.hasContactLink ||
+    desktopAcctMenuState.contactSvgCount !== 1 ||
+    desktopAcctMenuState.contactTarget !== '_blank' ||
+    !desktopAcctMenuState.contactRel.includes('noopener') ||
+    !desktopAcctMenuState.text.includes('Contact Us') ||
     desktopAcctMenuState.hasSubTrigger
   ) {
     throw new Error(`AppShell Sidebar Account dropdown flat links check failed: ${JSON.stringify(desktopAcctMenuState)}`);
   }
+  const beforeHelpTargets = await send('Target.getTargets');
+  const beforeHelpIds = new Set((beforeHelpTargets.result?.targetInfos || []).map((t) => t.targetId));
   await ev(`document.querySelector('[data-qa="account-menu-help-link"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 300));
-  if (!(await ev(`window.location.pathname === '/help' && Boolean(document.querySelector('[data-qa="help-contact-us"]'))`))) {
-    throw new Error('Account Menu -> Help Center failed to navigate to /help with bottom Still need help? CTA');
+  let openedHelpTarget = null;
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 150));
+    const curTargets = await send('Target.getTargets');
+    openedHelpTarget = (curTargets.result?.targetInfos || []).find(
+      (t) => t.type === 'page' && !beforeHelpIds.has(t.targetId) && String(t.url || '').includes('/help')
+    );
+    if (openedHelpTarget) break;
+  }
+  if (!openedHelpTarget) {
+    throw new Error('Clicking Help Center in AppShell did not open a new browser window/tab to /help');
+  }
+  await send('Target.closeTarget', { targetId: openedHelpTarget.targetId });
+  await S('Page.bringToFront');
+  await new Promise((r) => setTimeout(r, 200));
+  if ((await ev(`window.location.pathname`)) !== '/library') {
+    throw new Error(`Clicking Help Center in AppShell must open a new window and keep current tab on /library, got ${await ev('window.location.pathname')}`);
+  }
+
+  await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: desktopAcctCenter.x, y: desktopAcctCenter.y, button: 'left', clickCount: 1 });
+  await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: desktopAcctCenter.x, y: desktopAcctCenter.y, button: 'left', clickCount: 1 });
+  await new Promise((r) => setTimeout(r, 200));
+  const beforeContactTargets = await send('Target.getTargets');
+  const beforeContactIds = new Set((beforeContactTargets.result?.targetInfos || []).map((t) => t.targetId));
+  await ev(`document.querySelector('[data-qa="account-menu-contact-link"]')?.click()`);
+  let openedContactTarget = null;
+  for (let i = 0; i < 20; i++) {
+    await new Promise((r) => setTimeout(r, 150));
+    const curTargets = await send('Target.getTargets');
+    openedContactTarget = (curTargets.result?.targetInfos || []).find(
+      (t) => t.type === 'page' && !beforeContactIds.has(t.targetId) && String(t.url || '').includes('/contact')
+    );
+    if (openedContactTarget) break;
+  }
+  if (!openedContactTarget) {
+    throw new Error('Clicking Contact Us in AppShell did not open a new browser window/tab to /contact');
+  }
+  await send('Target.closeTarget', { targetId: openedContactTarget.targetId });
+  await S('Page.bringToFront');
+  await new Promise((r) => setTimeout(r, 200));
+  if ((await ev(`window.location.pathname`)) !== '/library') {
+    throw new Error(`Clicking Contact Us in AppShell must open a new window and keep current tab on /library, got ${await ev('window.location.pathname')}`);
   }
 
   // Test legacy Settings redirects & SupportRequestDetail unauthorized boundary
@@ -4800,9 +4896,14 @@ async function verifyPageStructure(client, baseUrl) {
   const collapsedCheck = await ev(`(() => {
     const aside = document.querySelector('[data-qa="desktop-sidebar"]');
     const rect = aside?.getBoundingClientRect();
+    const mark = document.querySelector('[data-qa="sidebar-brand-mark"]');
+    const expandIcon = document.querySelector('[data-qa="sidebar-expand-icon"]');
     return {
       width: rect ? Math.round(rect.width) : 0,
       collapsedAttr: aside?.getAttribute('data-collapsed'),
+      hasSeparateBrandLink: Boolean(document.querySelector('[data-qa="desktop-sidebar"] [data-qa="sidebar-brand-link"]')),
+      markVisible: Boolean(mark),
+      expandIconHiddenAtRest: !expandIcon,
       hasSubCard: Boolean(document.querySelector('[data-qa="sidebar-subscription-area"]')),
       hasSearch: Boolean(document.querySelector('[data-qa="desktop-search-trigger"]')),
       hasAddScore: Boolean(document.querySelector('[data-qa="desktop-add-score"]')),
@@ -4815,6 +4916,9 @@ async function verifyPageStructure(client, baseUrl) {
   if (
     collapsedCheck.collapsedAttr !== 'true' ||
     collapsedCheck.width > 88 ||
+    collapsedCheck.hasSeparateBrandLink ||
+    !collapsedCheck.markVisible ||
+    !collapsedCheck.expandIconHiddenAtRest ||
     collapsedCheck.hasSubCard ||
     !collapsedCheck.hasSearch ||
     !collapsedCheck.hasAddScore ||
@@ -4829,6 +4933,21 @@ async function verifyPageStructure(client, baseUrl) {
     const r = document.querySelector('[data-qa="sidebar-collapse-toggle"]')?.getBoundingClientRect();
     return r ? { x: r.left + r.width / 2, y: r.top + r.height / 2 } : null;
   })()`);
+  await S('Input.dispatchMouseEvent', { type: 'mouseMoved', x: expandCoords.x, y: expandCoords.y });
+  await new Promise((r) => setTimeout(r, 250));
+  const hoverExpandCheck = await ev(`(() => {
+    const mark = document.querySelector('[data-qa="sidebar-brand-mark"]');
+    const expandIcon = document.querySelector('[data-qa="sidebar-expand-icon"]');
+    const tooltipText = Array.from(document.querySelectorAll('[role="tooltip"]')).map((el) => el.textContent?.trim()).join('|');
+    return {
+      markHiddenOnHover: !mark,
+      expandIconVisibleOnHover: Boolean(expandIcon),
+      hasExpandTooltip: tooltipText.includes('Expand sidebar'),
+    };
+  })()`);
+  if (!hoverExpandCheck.markHiddenOnHover || !hoverExpandCheck.expandIconVisibleOnHover || !hoverExpandCheck.hasExpandTooltip) {
+    throw new Error(`Collapsed Sidebar hover-logo expand check failed: ${JSON.stringify(hoverExpandCheck)}`);
+  }
   await S('Input.dispatchMouseEvent', { type: 'mousePressed', x: expandCoords.x, y: expandCoords.y, button: 'left', clickCount: 1 });
   await S('Input.dispatchMouseEvent', { type: 'mouseReleased', x: expandCoords.x, y: expandCoords.y, button: 'left', clickCount: 1 });
   await new Promise((r) => setTimeout(r, 300));
@@ -5117,22 +5236,24 @@ async function verifyPageStructure(client, baseUrl) {
 
     const menuItems = await ev(`(() => {
       const text = document.body.innerText;
+      const helpEl = document.querySelector('[data-qa="account-menu-help-link"]');
+      const contactEl = document.querySelector('[data-qa="account-menu-contact-link"]');
       return {
         hasSettingsLink: !!document.querySelector('[data-qa="account-menu-settings-link"]') && text.includes('Settings'),
         hasSubLink: !!document.querySelector('[data-qa="account-menu-subscription-link"]'),
         hasYourPlan: text.includes('Your plan'),
         hasHelpTrigger: !!document.querySelector('[data-qa="account-menu-help-trigger"]'),
-        hasHelpLink: !!document.querySelector('[data-qa="account-menu-help-link"]'),
-        hasContactLink: !!document.querySelector('[data-qa="account-menu-contact-link"]') || text.includes('Contact Us'),
+        hasHelpLink: !!helpEl && helpEl.getAttribute('target') === '_blank',
+        hasContactLink: !!contactEl && text.includes('Contact Us') && contactEl.getAttribute('target') === '_blank',
         hasSignout: !!document.querySelector('[data-qa="mobile-signout-button"]') || text.includes('Sign out'),
         overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
       };
     })()`);
 
-    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || menuItems.hasHelpTrigger || !menuItems.hasHelpLink || menuItems.hasContactLink || !menuItems.hasSignout || menuItems.overflow) {
+    if (!menuItems.hasSettingsLink || menuItems.hasSubLink || menuItems.hasYourPlan || menuItems.hasHelpTrigger || !menuItems.hasHelpLink || !menuItems.hasContactLink || !menuItems.hasSignout || menuItems.overflow) {
       throw new Error(`Mobile account menu check failed: ${JSON.stringify(menuItems)}`);
     }
-    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings/Help Center/Sign out, zero Your plan & Contact Us), zero standalone Help button.`);
+    console.log(`  ✓ Mobile feature reachability verified: Search, Notifications badge ('2'), Account menu (Settings / Help Center _blank / Contact Us _blank / Sign out, zero Your plan), zero standalone Help button.`);
 
     // Close menu
     await S('Input.dispatchKeyEvent', { type: 'rawKeyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
@@ -5390,7 +5511,7 @@ async function verifyPageStructure(client, baseUrl) {
 }
 
 async function captureAndValidateTarget(client, target, baseUrl) {
-  const { S, ev, subs } = client;
+  const { send, S, ev, subs } = client;
   const fullUrl = `${baseUrl}${target.path}`;
   const outFile = path.join(OUT_DIR, `${target.name}.png`);
 
@@ -5650,12 +5771,13 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         const seps = menu.querySelectorAll('[role="separator"]').length;
         const signout = menu.querySelector('[data-qa="desktop-signout-button"]');
         const isNeutralSignout = Boolean(signout) && !signout.className.includes('text-danger');
-        const noContact = !text.includes('Contact Us') && !menu.querySelector('[data-qa="account-menu-contact-link"]');
-        return !text.includes('Your plan') && seps === 1 && isNeutralSignout && noContact;
+        const hasHelpBlank = menu.querySelector('[data-qa="account-menu-help-link"]')?.getAttribute('target') === '_blank';
+        const hasContactBlank = menu.querySelector('[data-qa="account-menu-contact-link"]')?.getAttribute('target') === '_blank' && text.includes('Contact Us');
+        return !text.includes('Your plan') && seps === 1 && isNeutralSignout && hasHelpBlank && hasContactBlank;
       })()`))) {
-        throw new Error('desktop-account-menu-open dropdown failed or unexpectedly rendered Your plan / Contact Us / extra separators / red signout');
+        throw new Error('desktop-account-menu-open dropdown failed or missing Settings / Help Center (_blank) / Contact Us (_blank) / neutral Sign out');
       }
-      assertionDescription = 'Desktop Sidebar Account Menu opened with flat Settings, Help Center, and Sign out (zero Contact Us / Your plan / submenu)';
+      assertionDescription = 'Desktop Sidebar Account Menu opened with flat Settings, Help Center (_blank), Contact Us (_blank), and Sign out (zero Your plan / submenu)';
     } else if (target.isInteraction === 'notifications-popover-open') {
       const coords = await ev(`(() => {
         const btn = document.querySelector('[data-qa="desktop-sidebar"] [data-qa="desktop-notifications-trigger"]');
@@ -5691,13 +5813,14 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       await new Promise((r) => setTimeout(r, 500));
       const freeCheck = await ev(`({
         plan: document.querySelector('[data-qa="sidebar-subscription-plan"]')?.textContent?.trim(),
-        action: document.querySelector('[data-qa="sidebar-subscription-action"]')?.textContent?.trim(),
+        subtitle: document.querySelector('[data-qa="sidebar-subscription-subtitle"]')?.textContent?.trim(),
+        actionHref: document.querySelector('[data-qa="sidebar-subscription-action"]')?.getAttribute('href'),
         state: document.querySelector('[data-qa="sidebar-subscription-area"]')?.getAttribute('data-subscription-state'),
       })`);
-      if (freeCheck.state !== 'free' || freeCheck.plan !== 'Free plan' || freeCheck.action !== 'Explore plans') {
+      if (freeCheck.state !== 'free' || freeCheck.plan !== 'Upgrade your plan' || !freeCheck.subtitle || freeCheck.actionHref !== '/plans') {
         throw new Error(`sidebar-free-plan state mismatch: ${JSON.stringify(freeCheck)}`);
       }
-      assertionDescription = 'Free Plan Sidebar subscription area ("Free plan" + "Explore plans") captured';
+      assertionDescription = 'Free Plan Sidebar subscription upgrade card ("Upgrade your plan" + Yueora subtitle + Crown icon) captured';
     } else if (target.isInteraction === 'help-search-results') {
       await ev(`(() => {
         const input = document.querySelector('#help-search-input');
@@ -6836,11 +6959,13 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const text = document.body.innerText;
       const hasMenu = Boolean(document.querySelector('[data-qa="account-menu-content"]'));
       const hasTrigger = Boolean(document.querySelector('[data-qa="mobile-account-trigger"]'));
-      const ok = hasMenu && text.includes('Settings') && !text.includes('Your plan') && !text.includes('Contact Us') && !document.querySelector('[data-qa="account-menu-contact-link"]') && !document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
+      const helpEl = document.querySelector('[data-qa="account-menu-help-link"]');
+      const contactEl = document.querySelector('[data-qa="account-menu-contact-link"]');
+      const ok = hasMenu && text.includes('Settings') && !text.includes('Your plan') && text.includes('Contact Us') && helpEl?.getAttribute('target') === '_blank' && contactEl?.getAttribute('target') === '_blank' && !document.querySelector('[data-qa="account-menu-subscription-link"]') && (text.includes('Sign out') || !!document.querySelector('[data-qa="mobile-signout-button"]'));
       return { ok, hasMenu, hasTrigger, href: window.location.href, sample: text.slice(0, 220) };
     })()`);
-    if (!check.ok) throw new Error(`mobile-account-menu-open missing menu contents or unexpectedly showed Your plan/Contact Us: ${JSON.stringify(check)}`);
-    assertionDescription = 'Mobile account menu rendered with Settings, Help Center, and Sign out (zero Contact Us / Your plan)';
+    if (!check.ok) throw new Error(`mobile-account-menu-open missing expected menu contents (Settings / Help Center _blank / Contact Us _blank / Sign out): ${JSON.stringify(check)}`);
+    assertionDescription = 'Mobile account menu rendered with Settings, Help Center (_blank), Contact Us (_blank), and Sign out (zero Your plan)';
   } else if (target.name === 'mobile-search-open') {
     const check = await ev(`(() => {
       const dlg = document.querySelector('[role="dialog"]');
@@ -6857,10 +6982,18 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const importsLink = aside?.querySelector('nav a[href="/imports"]');
       const activeImports = importsLink?.getAttribute('aria-current') === 'page';
       const hasImportsBadge = Boolean(importsLink?.querySelector('.rounded-full, [data-qa*="badge"]') || /\d/.test(importsLink?.textContent || ''));
+      const statusEls = Array.from(document.querySelectorAll('[data-qa="import-status-text"]'));
+      const statusColors = new Set(statusEls.map((el) => getComputedStyle(el).color));
+      const anyStatusHasBg = statusEls.some((el) => getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)');
+      const hasStatusPillBadge = Boolean(document.querySelector('main [data-qa="status-indicator"], main [data-qa="badge"]'));
       return {
         navHrefs,
         activeImports,
         hasImportsBadge,
+        statusCount: statusEls.length,
+        distinctStatusColorCount: statusColors.size,
+        anyStatusHasBg,
+        hasStatusPillBadge,
         title: document.querySelector('main h1')?.textContent?.trim(),
       };
     })()`);
@@ -6868,6 +7001,10 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       JSON.stringify(check.navHrefs) !== JSON.stringify(['/practice', '/library', '/imports', '/performances']) ||
       !check.activeImports ||
       check.hasImportsBadge ||
+      check.statusCount < 3 ||
+      check.distinctStatusColorCount < 3 ||
+      check.anyStatusHasBg ||
+      check.hasStatusPillBadge ||
       check.title !== 'Imports'
     ) {
       throw new Error(`imports-desktop Sidebar workspace check failed: ${JSON.stringify(check)}`);

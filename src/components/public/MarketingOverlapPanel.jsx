@@ -9,7 +9,7 @@ const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10'
       form: 'max-w-3xl',
       standard: 'max-w-4xl',
       wide: 'max-w-5xl',
-      landing: 'max-w-7xl',
+      landing: 'max-w-[1312px] px-4 sm:px-4 md:px-4',
     },
     overlap: {
       none: 'mt-0',

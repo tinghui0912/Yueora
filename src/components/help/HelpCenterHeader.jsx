@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { MarketingButton } from '@/components/public/MarketingButton';
 import { HelpHeaderSearch } from '@/components/help/HelpHeaderSearch';
+import { HelpLanguageSwitcher } from '@/components/help/HelpLanguageSwitcher';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
@@ -14,7 +15,7 @@ import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 /**
  * HelpCenterHeader — Shared Help Center top navigation aligned with Marketing Shell header styling.
  * Shows Yueora / Help Center identifier, inline live Help article search on article subpages,
- * Back to Yueora, and UserAccountMenu or Sign in.
+ * HelpLanguageSwitcher, and UserAccountMenu or Sign in.
  */
 export default function HelpCenterHeader() {
   const { user, isAuthenticated, logout } = useAuth();
@@ -61,7 +62,7 @@ export default function HelpCenterHeader() {
           </Link>
         </div>
 
-        {/* Right: Direct inline Help search (article subpages) + Back to Yueora / Sign in + Account Menu */}
+        {/* Right: Direct inline Help search (article subpages) + Language Switcher + Account Menu / Sign in */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {showSearchEntry && (
             <>
@@ -83,29 +84,23 @@ export default function HelpCenterHeader() {
             </>
           )}
 
+          <HelpLanguageSwitcher />
+
           {isAuthenticated ? (
-            <>
-              <span className="hidden sm:inline-flex shrink-0">
-                <MarketingButton asChild intent="quiet" size="md">
-                  <Link to="/practice" data-qa="help-header-open-yueora">
-                    Back to Yueora
-                  </Link>
-                </MarketingButton>
-              </span>
-              <UserAccountMenu
-                user={user}
-                account={account}
-                isAuthenticated={isAuthenticated}
-                logout={logout}
-                touchMobile
-                testId="help-account-trigger"
-                signOutTestId="help-signout-button"
-              />
-            </>
+            <UserAccountMenu
+              user={user}
+              account={account}
+              isAuthenticated={isAuthenticated}
+              logout={logout}
+              menuScope="help"
+              touchMobile
+              testId="help-account-trigger"
+              signOutTestId="help-signout-button"
+            />
           ) : (
             <>
               <span className="sm:hidden shrink-0">
-                <Button asChild intent="secondary" size="lg">
+                <Button asChild intent="secondary" size="md">
                   <Link to="/login" data-qa="help-header-login-link">
                     Sign in
                   </Link>

@@ -1,6 +1,8 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Inbox, PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
+import { Crown, Inbox, PanelLeftClose, PanelLeftOpen, Plus, Search } from 'lucide-react';
 import BrandHomeLink from '@/components/brand/BrandHomeLink';
+import Logo from '@/components/brand/Logo';
 import { RepertoireGlyph, PracticeGlyph, MemoryGlyph } from '@/components/brand/MusicalGlyphs';
 import { getActiveWorkspace } from '@/lib/navigation';
 import { getSidebarSubscriptionSummary } from '@/lib/commercialEntitlements';
@@ -10,7 +12,7 @@ import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Badge } from '@/components/ui/badge';
-import { Surface } from '@/components/patterns/Surface';
+import { Surface, StretchedSurfaceLink } from '@/components/patterns/Surface';
 import {
   Tooltip,
   TooltipProvider,
@@ -40,6 +42,11 @@ export default function Sidebar({
   const { pathname } = location;
   const activeWorkspace = getActiveWorkspace(pathname);
   const returnTo = getCurrentInternalLocation(location);
+  const [brandExpandVisible, setBrandExpandVisible] = useState(false);
+
+  useEffect(() => {
+    setBrandExpandVisible(false);
+  }, [collapsed]);
   const { user, isAuthenticated, logout } = useAuth();
   const account = usePrototypeStore((s) => s.account);
   const subscription = usePrototypeStore((s) => s.subscription);
@@ -59,30 +66,40 @@ export default function Sidebar({
         {/* A. Brand Area */}
         <div className="shrink-0">
           {collapsed ? (
-            <div className="flex flex-col items-center gap-2">
+            <div className="flex flex-col items-center">
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <BrandHomeLink
-                    variant="mark"
-                    size="sm"
-                    aria-label="Yueora Practice"
-                    data-qa="sidebar-brand-link"
-                    className="h-control-md w-control-md justify-center rounded-control"
-                  />
-                </TooltipTrigger>
-                <TooltipContent side="right">Yueora</TooltipContent>
-              </Tooltip>
-
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <IconButton
-                    icon={PanelLeftOpen}
-                    size="sm"
-                    tone="quiet"
-                    label="Expand sidebar"
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBrandExpandVisible(false);
+                      onToggleCollapse?.();
+                    }}
+                    onMouseEnter={() => setBrandExpandVisible(true)}
+                    onMouseLeave={() => setBrandExpandVisible(false)}
+                    onFocus={() => setBrandExpandVisible(true)}
+                    onBlur={() => setBrandExpandVisible(false)}
+                    aria-label="Expand sidebar"
                     data-qa="sidebar-collapse-toggle"
-                    onClick={onToggleCollapse}
-                  />
+                    className="flex h-control-md w-control-md items-center justify-center rounded-control text-ink-primary transition-colors hover:bg-neutral-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                  >
+                    {brandExpandVisible ? (
+                      <span
+                        data-qa="sidebar-expand-icon"
+                        aria-hidden="true"
+                        className="inline-flex items-center justify-center"
+                      >
+                        <PanelLeftOpen className="icon-sm" />
+                      </span>
+                    ) : (
+                      <span
+                        data-qa="sidebar-brand-mark"
+                        className="inline-flex items-center justify-center"
+                      >
+                        <Logo variant="mark" size="sm" />
+                      </span>
+                    )}
+                  </button>
                 </TooltipTrigger>
                 <TooltipContent side="right">Expand sidebar</TooltipContent>
               </Tooltip>
@@ -224,6 +241,7 @@ export default function Sidebar({
                 subscriptionLoading={subscriptionLoading}
                 isAuthenticated={isAuthenticated}
                 logout={logout}
+                menuScope="app"
                 testId="desktop-account-trigger"
                 signOutTestId="desktop-signout-button"
               />
@@ -231,41 +249,55 @@ export default function Sidebar({
           ) : (
             <>
               <Surface
-                tone="canvas"
+                tone="panel"
+                elevation="raised"
+                interactive={Boolean(subSummary.actionTo)}
                 padding="sm"
-                radius="control"
+                radius="container"
                 border="subtle"
+                className="relative"
                 data-qa="sidebar-subscription-area"
                 data-subscription-state={subSummary.state}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className="type-label font-medium text-ink-primary truncate"
-                    data-qa="sidebar-subscription-plan"
-                  >
-                    {subSummary.planLabel}
-                  </span>
-                  {subSummary.badgeLabel && (
-                    <Badge variant="outline" shape="pill">
-                      {subSummary.badgeLabel}
-                    </Badge>
-                  )}
-                </div>
-                {subSummary.description && (
-                  <p className="mt-1 type-metadata text-ink-secondary">
-                    {subSummary.description}
-                  </p>
-                )}
-                {subSummary.actionLabel && (
-                  <Link
+                {subSummary.actionTo && (
+                  <StretchedSurfaceLink
                     to={subSummary.actionTo}
                     state={subSummary.actionTo === '/plans' ? { returnTo } : undefined}
                     data-qa="sidebar-subscription-action"
-                    className="mt-2 inline-flex items-center type-metadata font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded"
-                  >
-                    {subSummary.actionLabel}
-                  </Link>
+                    aria-label={`${subSummary.promptTitle} — ${subSummary.promptSubtitle}`}
+                  />
                 )}
+                <div className="relative z-10 pointer-events-none flex items-center justify-between gap-3">
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className="type-body-small font-semibold text-ink-primary truncate"
+                        data-qa="sidebar-subscription-plan"
+                      >
+                        {subSummary.promptTitle}
+                      </span>
+                      {subSummary.badgeLabel && (
+                        <Badge variant="outline" shape="pill">
+                          {subSummary.badgeLabel}
+                        </Badge>
+                      )}
+                    </div>
+                    {subSummary.promptSubtitle && (
+                      <p
+                        className="mt-0.5 type-metadata text-ink-secondary truncate"
+                        data-qa="sidebar-subscription-subtitle"
+                      >
+                        {subSummary.promptSubtitle}
+                      </p>
+                    )}
+                  </div>
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-brand-soft text-brand"
+                  >
+                    <Crown className="icon-sm" />
+                  </span>
+                </div>
               </Surface>
 
               <div className="mt-3 flex items-center justify-between gap-2">
@@ -280,6 +312,7 @@ export default function Sidebar({
                   subscriptionLoading={subscriptionLoading}
                   isAuthenticated={isAuthenticated}
                   logout={logout}
+                  menuScope="app"
                   testId="desktop-account-trigger"
                   signOutTestId="desktop-signout-button"
                 />

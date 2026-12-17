@@ -88,6 +88,7 @@ export default function AppShell({ children = null }) {
             plans={plans}
             isAuthenticated={isAuthenticated}
             logout={logout}
+            menuScope="app"
             testId="mobile-account-trigger"
             signOutTestId="mobile-signout-button"
           />

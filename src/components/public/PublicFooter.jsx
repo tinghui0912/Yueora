@@ -4,15 +4,15 @@ import { ScoreSheetGlyph } from '@/components/brand/MusicalGlyphs';
 
 /**
  * PublicFooter — Shared marketing, company, and legal footer.
- * Aligns cleanly to the page content container (mx-auto max-w-7xl px-4 sm:px-6 md:px-10,
- * inset cleanly beneath the wider xl:px-20 PublicHeader like Margin's footer.tsx),
+ * Aligns cleanly to Margin's container geometry (mx-auto max-w-[1312px] px-4, matching 1280px inner content width
+ * and 80px desktop margins beneath the xl:px-20 PublicHeader like Margin's footer.tsx),
  * pairing a 12-column grid (brand cols 1–3, three nav columns offset at col 7+)
  * with Yueora's 3-column IA (Product, Company, Legal) and full-bleed bottom baseline.
  */
 export default function PublicFooter() {
   return (
     <footer className="border-t border-line-subtle bg-surface-panel" data-qa="public-footer">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 pt-24 pb-16">
+      <div className="mx-auto max-w-[1312px] px-4 pt-24 pb-16">
         <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
           {/* Brand & Manifesto Block */}
           <div className="max-w-xs md:col-span-4 lg:col-span-3">
@@ -137,7 +137,7 @@ export default function PublicFooter() {
 
       {/* Full-bleed Bottom Baseline */}
       <div className="border-t border-line-subtle py-10 md:py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 type-detail text-ink-tertiary">
+        <div className="mx-auto max-w-[1312px] px-4 flex flex-col sm:flex-row items-center justify-between gap-4 type-detail text-ink-tertiary">
           <p>© {new Date().getFullYear()} Yueora Inc. Made for musicians who love the pieces they play.</p>
           <p className="type-body-small italic text-ink-secondary">Every piece has a life in Yueora.</p>
         </div>
