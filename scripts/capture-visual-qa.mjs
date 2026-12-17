@@ -4572,6 +4572,28 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`Scenario 11a unauthenticated SharedScore ExternalShell check failed: ${JSON.stringify(unauthShareExternal)}`);
   }
 
+  await S('Emulation.setDeviceMetricsOverride', { width: 1440, height: 500, deviceScaleFactor: 1, mobile: false });
+  await ev(`window.scrollTo(0, 120)`);
+  await new Promise((r) => setTimeout(r, 400));
+  const shareHdrScrolled = await ev(`(() => {
+    const hdr = document.querySelector('[data-qa="external-header"]');
+    return {
+      scrollY: window.scrollY,
+      hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
+      hdrHeightScrolled: hdr ? Math.round(hdr.getBoundingClientRect().height) : 0,
+    };
+  })()`);
+  await S('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false });
+  await ev(`window.scrollTo(0, 0)`);
+  await new Promise((r) => setTimeout(r, 300));
+  if (
+    shareHdrScrolled.scrollY <= 10 ||
+    !shareHdrScrolled.hdrBg.startsWith('rgba(255, 255, 255') ||
+    shareHdrScrolled.hdrHeightScrolled > 80
+  ) {
+    throw new Error(`Scenario 11a SharedScore ExternalHeader scroll-shrink check failed: ${JSON.stringify(shareHdrScrolled)}`);
+  }
+
   await navigateAndWait(`${baseUrl}/invite/inv-sample-token`);
   const unauthInviteExternal = await ev(`(() => {
     const hdr = document.querySelector('[data-qa="external-header"]');
@@ -4584,7 +4606,9 @@ async function verifyPageStructure(client, baseUrl) {
       headerHref: document.querySelector('[data-qa="external-header-brand-link"]')?.getAttribute('href'),
       footerHref: document.querySelector('[data-qa="external-footer-brand-link"]')?.getAttribute('href'),
       headerMode: hdr?.getAttribute('data-header-mode'),
+      hdrPos: hdr ? getComputedStyle(hdr).position : '',
       hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
+      hdrHeightRest: hdr ? Math.round(hdr.getBoundingClientRect().height) : 0,
       hdrPadL: hdrInner ? Math.round(parseFloat(getComputedStyle(hdrInner).paddingLeft)) : 0,
       hdrPadR: hdrInner ? Math.round(parseFloat(getComputedStyle(hdrInner).paddingRight)) : 0,
       brandSize: brandText ? Math.round(parseFloat(getComputedStyle(brandText).fontSize)) : 0,
@@ -4601,7 +4625,9 @@ async function verifyPageStructure(client, baseUrl) {
     unauthInviteExternal.headerHref !== '/' ||
     unauthInviteExternal.footerHref !== '/' ||
     unauthInviteExternal.headerMode !== 'invite' ||
-    !unauthInviteExternal.hdrBg.startsWith('rgba(255, 255, 255') ||
+    unauthInviteExternal.hdrPos !== 'fixed' ||
+    unauthInviteExternal.hdrBg !== 'rgba(0, 0, 0, 0)' ||
+    unauthInviteExternal.hdrHeightRest < 120 ||
     unauthInviteExternal.hdrPadL !== 80 ||
     unauthInviteExternal.hdrPadR !== 80 ||
     unauthInviteExternal.brandSize !== 30 ||

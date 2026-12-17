@@ -62,7 +62,9 @@ export default function SharedScore() {
     const s = states[status] || states.invalid;
     return (
       <ExternalShell>
-        <StateMessage tone={s.tone} icon={s.icon} title={s.title} description={s.body} />
+        <div className="mx-auto max-w-md px-5 pt-28 pb-16 md:pt-36 lg:pt-44">
+          <StateMessage tone={s.tone} icon={s.icon} title={s.title} description={s.body} />
+        </div>
       </ExternalShell>
     );
   }
@@ -88,7 +90,7 @@ export default function SharedScore() {
 
   return (
     <ExternalShell sharedBy="Alice">
-      <div className="mx-auto max-w-4xl px-5 py-8 md:px-8">
+      <div className="mx-auto max-w-4xl px-5 pt-28 pb-12 md:px-8 md:pt-36 lg:pt-44">
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="type-page-title text-ink-primary">{score.title}</h1>

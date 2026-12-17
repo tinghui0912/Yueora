@@ -68,7 +68,7 @@ export default function InviteAcceptance() {
 
   return (
     <ExternalShell headerMode="invite">
-      <div className="mx-auto flex max-w-md flex-col items-center px-5 py-16 text-center md:px-8">
+      <div className="mx-auto flex max-w-md flex-col items-center px-5 pt-28 pb-16 text-center md:px-8 md:pt-36 lg:pt-44">
         {status === 'valid' && (
           <>
             <p className="type-body-small text-ink-secondary">{invitedBy} invited you to</p>
