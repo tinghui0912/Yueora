@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, Info, LifeBuoy, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Info, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { getHelpArticle, helpArticles } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
@@ -11,8 +11,6 @@ import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
-import MarketingCtaBand from '@/components/public/MarketingCtaBand';
-import { MarketingButton } from '@/components/public/MarketingButton';
 import { Separator } from '@/components/ui/separator';
 
 function renderStepContent(item) {
@@ -275,8 +273,6 @@ export default function HelpArticle() {
     (a) => a && a.category === article.category
   );
 
-  const contactArticleHref = `/contact?category=documentation_issue&sourceUrl=${encodeURIComponent(`/help/${article.slug}`)}&pageTitle=${encodeURIComponent(article.title)}`;
-
   const articleMainColumn = (
     <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
       <header className="mb-8 space-y-3" data-qa="help-article-header">
@@ -447,24 +443,6 @@ export default function HelpArticle() {
             </div>
           </div>
         </MarketingSection>
-
-        <MarketingCtaBand
-          tone="canvas"
-          border="t"
-          density="standard"
-          title="Need more help?"
-          italicTitle="We’re here to help."
-          description="Still looking for an answer? Send us a note with this guide attached as context."
-          data-qa="help-article-cta-band"
-        >
-          <MarketingButton intent="primary" size="cta" asChild className="w-full sm:w-auto">
-            <Link to={contactArticleHref} data-qa="help-article-contact">
-              <LifeBuoy aria-hidden="true" className="icon-md" />
-              <span>Contact Us</span>
-              <ChevronRight aria-hidden="true" className="icon-md" />
-            </Link>
-          </MarketingButton>
-        </MarketingCtaBand>
       </AppPage>
     </HelpCenterShell>
   );

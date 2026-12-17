@@ -108,7 +108,7 @@ export default function Landing() {
   return (
     <PublicShell>
       {/* 1. HERO — Asymmetrical 12-Column Creative Music Technology Composition */}
-      <MarketingSection id="top" tone="panel" className="lg:min-h-[780px] flex items-center overflow-hidden">
+      <MarketingSection id="top" tone="panel" className="lg:min-h-[840px] flex items-center overflow-hidden">
         <MarketingGraphic
           kind="triangle"
           tone="lilac"
@@ -116,9 +116,9 @@ export default function Landing() {
           rotation={-16}
         />
 
-        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-32 pb-20 lg:pt-44 lg:pb-28">
-          {/* Left 7 Columns — Headline & Primary CTA */}
-          <div className="lg:col-span-7 order-1">
+        <div className="relative z-10 w-full max-w-6xl mx-auto px-4 pt-32 pb-20 lg:pt-44 lg:pb-28">
+          {/* Left Column — Headline & Primary CTA (Margin SectionHero proportion) */}
+          <div className="lg:w-[49%]">
             <motion.p
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
@@ -143,7 +143,7 @@ export default function Landing() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.15 }}
-              className="mt-6 max-w-xl type-marketing-body text-ink-secondary"
+              className="mt-6 max-w-lg type-marketing-body text-ink-secondary"
             >
               Bring the sheet music that already matters to you. Yueora turns physical pages into
               living interactive scores, holds your personal repertoire, follows your playing without
@@ -176,7 +176,7 @@ export default function Landing() {
               initial={{ opacity: 0, y: 16 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6, delay: 0.35 }}
-              className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-2 type-metadata text-ink-tertiary"
+              className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 type-metadata text-ink-tertiary"
             >
               <span className="flex items-center gap-1.5">
                 <Check className="h-3.5 w-3.5 text-brand" /> Start with 5 scores free
@@ -350,7 +350,7 @@ export default function Landing() {
         </div>
 
         {/* 4. THE PRACTICE STAND — Bold Asymmetric Split + Dual-Section Spanning Margin PromoTriangle */}
-        <div id="practice" className="relative pt-6 pb-20 lg:pt-16 lg:pb-48">
+        <div id="practice" className="relative pt-10 pb-20 lg:pt-20 lg:pb-44">
           <MarketingGraphic
             kind="photo-triangle"
             tone="mint"
@@ -360,9 +360,9 @@ export default function Landing() {
             rotation={-16}
           />
 
-          <div className="relative z-10 max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          <div className="relative z-10 max-w-[1312px] mx-auto px-4">
             {/* Mobile & Tablet Visual — Inline Masked Rounded Triangle */}
-            <Reveal className="lg:hidden flex justify-center" y={28}>
+            <Reveal className="lg:hidden mb-10 flex justify-center" y={28}>
               <div className="w-full max-w-[440px]">
                 <MarketingGraphic
                   kind="photo-triangle"
@@ -375,8 +375,8 @@ export default function Landing() {
               </div>
             </Reveal>
 
-            {/* Right 6 Columns — Non-judgmental Practice Narrative & Feature Grid */}
-            <div className="lg:col-start-7 lg:col-span-6">
+            {/* Right 45% Column — Non-judgmental Practice Narrative & Feature Grid (Margin SectionPromo layout) */}
+            <div className="lg:ml-auto lg:w-[45%]">
               <Reveal>
                 <p className="type-eyebrow text-brand mb-4">
                   02 · The Practice Stand

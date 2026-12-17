@@ -125,7 +125,7 @@ export function HelpHeaderSearch({
   return (
     <div
       ref={containerRef}
-      className={cn('relative', isMobile ? 'w-full' : 'w-56 lg:w-72 xl:w-80', className)}
+      className={cn('relative', isMobile ? 'w-full' : 'w-64 md:w-72 lg:w-96 xl:w-[480px]', className)}
     >
       <label htmlFor={isMobile ? 'help-header-search-mobile-input' : 'help-header-search-input'} className="sr-only">
         Search Help articles

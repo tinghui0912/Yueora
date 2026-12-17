@@ -1087,14 +1087,16 @@ assert(
   helpArticleCode.includes('noted for this session') &&
   helpArticleCode.includes('ThumbsUp') &&
   helpArticleCode.includes('ThumbsDown') &&
-  helpArticleCode.includes('Need more help?') &&
-  helpArticleCode.includes('help-article-contact') &&
-  helpArticleCode.includes('MarketingCtaBand') &&
+  !helpArticleCode.includes('Need more help?') &&
+  !helpArticleCode.includes('help-article-contact') &&
+  !helpArticleCode.includes('help-article-cta-band') &&
+  !helpArticleCode.includes('MarketingCtaBand') &&
   !helpArticleCode.includes('help-article-escalation') &&
   !helpArticleCode.includes('help-contact-us') &&
+  helpHeaderCode.includes('data-qa="help-header-search-center"') &&
   helpArticleCode.includes('On this page') &&
   helpArticleCode.includes('Related Articles'),
-  'Help.jsx (Search-first + category directory + single bottom Still need help? Contact Us CTA, none in search empty) and HelpArticle.jsx (unified section renderer, Was this helpful?, compact Need more help? CTA band) match self-service-first architecture'
+  'Help.jsx (Search-first + category directory + single bottom Still need help? Contact Us CTA, none in search empty) and HelpArticle.jsx (unified section renderer, Was this helpful?, centered header search, no CTA band) match self-service-first architecture'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
@@ -1694,8 +1696,7 @@ assert(
   contactUsPageCode.includes('data-qa="contact-us-confirmation"') &&
   !helpArticleCode.includes('<PublicPageHero') &&
   helpArticleCode.includes('data-qa="help-article-header"') &&
-  helpArticleCode.includes('<MarketingCtaBand') &&
-  helpArticleCode.includes('density="standard"') &&
+  !helpArticleCode.includes('<MarketingCtaBand') &&
   helpArticleCode.includes('function renderOptionalBlock') &&
   helpArticleCode.includes("block.type === 'image'") &&
   helpArticleCode.includes("block.type === 'video'") &&

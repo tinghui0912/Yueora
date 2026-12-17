@@ -58,7 +58,12 @@ export default function HelpCenterHeader() {
         )}
       >
         {/* Left: Yueora / Help Center identifier (PublicHeader lg brand scale) */}
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
+        <div
+          className={cn(
+            'flex min-w-0 items-center gap-1.5 sm:gap-2.5',
+            showSearchEntry && 'md:flex-1'
+          )}
+        >
           <BrandHomeLink
             data-qa="help-header-brand-link"
             className="min-h-control-xl md:min-h-control-md shrink-0 rounded-full py-1"
@@ -82,26 +87,33 @@ export default function HelpCenterHeader() {
           </Link>
         </div>
 
-        {/* Right: Direct inline Help search (article subpages) + Language Switcher + Account Menu / Sign in */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
+        {/* Center: Direct inline Help search on article subpages (centered desktop bar) */}
+        {showSearchEntry && (
+          <div className="hidden md:flex md:shrink-0 md:justify-center md:px-4" data-qa="help-header-search-center">
+            <HelpHeaderSearch variant="desktop" />
+          </div>
+        )}
+
+        {/* Right: Mobile Search toggle (article subpages) + Language Switcher + Account Menu / Sign in */}
+        <div
+          className={cn(
+            'flex shrink-0 items-center justify-end gap-1.5 sm:gap-3',
+            showSearchEntry && 'md:flex-1'
+          )}
+        >
           {showSearchEntry && (
-            <>
-              <div className="hidden md:block">
-                <HelpHeaderSearch variant="desktop" />
-              </div>
-              <div className="md:hidden">
-                <IconButton
-                  type="button"
-                  icon={mobileSearchOpen ? X : Search}
-                  label={mobileSearchOpen ? 'Close Help search' : 'Search Help articles'}
-                  tone="quiet"
-                  size="lg"
-                  aria-expanded={mobileSearchOpen}
-                  onClick={() => setMobileSearchOpen((prev) => !prev)}
-                  data-qa="help-header-search-toggle"
-                />
-              </div>
-            </>
+            <div className="md:hidden">
+              <IconButton
+                type="button"
+                icon={mobileSearchOpen ? X : Search}
+                label={mobileSearchOpen ? 'Close Help search' : 'Search Help articles'}
+                tone="quiet"
+                size="lg"
+                aria-expanded={mobileSearchOpen}
+                onClick={() => setMobileSearchOpen((prev) => !prev)}
+                data-qa="help-header-search-toggle"
+              />
+            </div>
           )}
 
           <HelpLanguageSwitcher />

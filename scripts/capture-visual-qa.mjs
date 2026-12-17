@@ -5002,10 +5002,16 @@ async function verifyPageStructure(client, baseUrl) {
     const pageEl = document.querySelector('[data-qa="help-article-page"]');
     const breadcrumbLinks = Array.from(document.querySelectorAll('[data-qa="help-article-breadcrumb"] a')).map((a) => a.getAttribute('href'));
     const text = pageEl?.innerText || '';
+    const searchCenterEl = document.querySelector('[data-qa="help-header-search-center"]');
+    const searchCenterRect = searchCenterEl ? searchCenterEl.getBoundingClientRect() : null;
+    const searchCenterDeltaPx = searchCenterRect
+      ? Math.round(Math.abs((searchCenterRect.left + searchCenterRect.right) / 2 - window.innerWidth / 2))
+      : 999;
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
       articleWidth: pageEl ? Math.round(pageEl.getBoundingClientRect().width) : 0,
       hasHeaderSearchInput: Boolean(document.querySelector('[data-qa="help-header-search-input"]')),
+      searchCenterDeltaPx,
       breadcrumbLinks,
       hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
       hasLeftSidebar: Boolean(document.querySelector('[data-qa="help-article-sidebar"]')),
@@ -5013,10 +5019,8 @@ async function verifyPageStructure(client, baseUrl) {
       hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
       hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && text.includes('Was this helpful?'),
       hasHelpfulBtns: Boolean(document.querySelector('[data-qa="help-feedback-yes"]')) && Boolean(document.querySelector('[data-qa="help-feedback-no"]')),
-      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')),
-      articleContactBtnH: document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')
-        ? Math.round(parseFloat(window.getComputedStyle(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')).height))
-        : 0,
+      hasArticleCtaBand: Boolean(document.querySelector('[data-qa="help-article-cta-band"]')),
+      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-contact"]')),
       hasArticleInlineContactInBody: Boolean(pageEl?.querySelector('a[href^="/contact"]')),
       hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
       totalContactLinks: document.querySelectorAll('a[href^="/contact"]').length,
@@ -5030,6 +5034,7 @@ async function verifyPageStructure(client, baseUrl) {
     !tsDetail.hasHelpShell ||
     tsDetail.articleWidth > 760 ||
     !tsDetail.hasHeaderSearchInput ||
+    tsDetail.searchCenterDeltaPx > 16 ||
     tsDetail.breadcrumbLinks.length !== 1 ||
     tsDetail.breadcrumbLinks[0] !== '/help' ||
     !tsDetail.hasToc ||
@@ -5038,11 +5043,11 @@ async function verifyPageStructure(client, baseUrl) {
     tsDetail.hasTypeBadge ||
     !tsDetail.hasHelpfulSection ||
     !tsDetail.hasHelpfulBtns ||
-    !tsDetail.hasArticleContactBtn ||
-    tsDetail.articleContactBtnH !== 56 ||
+    tsDetail.hasArticleCtaBand ||
+    tsDetail.hasArticleContactBtn ||
     tsDetail.hasArticleInlineContactInBody ||
     tsDetail.hasSharedContactCta ||
-    tsDetail.totalContactLinks !== 1 ||
+    tsDetail.totalContactLinks !== 0 ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
     !tsDetail.hasFixes ||
@@ -5138,11 +5143,8 @@ async function verifyPageStructure(client, baseUrl) {
       hasSendFeedbackText: pageText.includes('Send feedback'),
       hasContactSupportText: pageText.includes('Contact Support'),
       hasContactUsInBody: pageText.includes('Contact Us'),
-      hasArticleCtaBand: Boolean(document.querySelector('[data-qa="help-article-cta-band"]')) && (document.body?.innerText || '').includes('Need more help?'),
-      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')),
-      articleContactBtnH: document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')
-        ? Math.round(parseFloat(window.getComputedStyle(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')).height))
-        : 0,
+      hasArticleCtaBand: Boolean(document.querySelector('[data-qa="help-article-cta-band"]')) || (document.body?.innerText || '').includes('Need more help?'),
+      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-contact"]')),
       hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
       totalContactLinks: document.querySelectorAll('a[href^="/contact"]').length,
     };
@@ -5157,10 +5159,10 @@ async function verifyPageStructure(client, baseUrl) {
     guideDetail.hasSendFeedbackText ||
     guideDetail.hasContactSupportText ||
     guideDetail.hasContactUsInBody ||
-    !guideDetail.hasArticleCtaBand ||
-    !guideDetail.hasArticleContactBtn ||
+    guideDetail.hasArticleCtaBand ||
+    guideDetail.hasArticleContactBtn ||
     guideDetail.hasSharedContactCta ||
-    guideDetail.totalContactLinks !== 1
+    guideDetail.totalContactLinks !== 0
   ) {
     throw new Error(`Unified HelpArticle detail check failed on add-first-score: ${JSON.stringify(guideDetail)}`);
   }

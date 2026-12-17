@@ -121,14 +121,14 @@ export default function UserAccountMenu({
         <button
           type="button"
           data-qa={testId}
-          className={`flex shrink-0 items-center justify-center rounded-full border border-line-subtle bg-surface-panel transition-colors hover:border-line-strong focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
+          className={`flex shrink-0 items-center justify-center rounded-full bg-transparent transition-opacity hover:opacity-85 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand ${
             touchMobile
               ? 'h-control-xl w-control-xl md:h-control-md md:w-control-md'
               : 'h-9 w-9 min-h-control-md min-w-control-md'
           }`}
           aria-label="Account menu"
         >
-          <Avatar className="h-7 w-7">
+          <Avatar className={touchMobile ? 'h-9 w-9 md:h-control-md md:w-control-md' : 'h-9 w-9'}>
             <AvatarFallback className="bg-brand type-body-small font-semibold text-brand-foreground">
               {initials}
             </AvatarFallback>

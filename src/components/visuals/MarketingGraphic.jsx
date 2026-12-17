@@ -43,7 +43,7 @@ const trianglePositionVariants = cva('pointer-events-none select-none', {
       inline: 'relative w-full',
       'hero-top-right': 'hidden lg:block absolute -right-24 top-6 h-[27rem] w-[31rem]',
       'hero-triangle-right':
-        'hidden lg:block absolute -right-[920px] xl:-right-[890px] 2xl:-right-[820px] -top-[990px] w-[2240px] z-0',
+        'hidden lg:block absolute -right-[1040px] xl:-right-[930px] min-[1400px]:-right-[810px] -top-[900px] w-[1920px] z-0',
       'hero-bottom-left': 'hidden md:block absolute -left-24 bottom-4 h-72 w-80',
       'about-top-right': 'hidden lg:block absolute -right-20 top-10 h-72 w-80',
       'pricing-top-right': 'hidden lg:block absolute -right-24 -top-10 h-72 w-80',
@@ -51,7 +51,7 @@ const trianglePositionVariants = cva('pointer-events-none select-none', {
       'section-bottom-left': 'hidden lg:block absolute -left-28 bottom-4 h-72 w-80',
       'section-left-edge': 'hidden lg:flex absolute inset-y-0 lg:-left-[260px] xl:-left-[250px] items-center',
       'promo-span':
-        'hidden lg:block absolute lg:-left-[1640px] xl:-left-[1540px] 2xl:-left-[1480px] -top-[1080px] w-[2560px] z-0',
+        'hidden lg:block absolute lg:-left-[1320px] xl:-left-[1210px] min-[1400px]:-left-[1120px] -top-[720px] w-[1920px] z-0',
     },
   },
   defaultVariants: {
@@ -108,7 +108,8 @@ export function MarketingGraphic({
         className={cn(trianglePositionVariants({ position }), className)}
       >
         <svg
-          viewBox="-120 -120 840 720"
+          viewBox={isSpan ? '0 0 600 480' : '-120 -120 840 720'}
+          overflow="visible"
           fill="none"
           className={
             isSpan
@@ -128,10 +129,10 @@ export function MarketingGraphic({
           </defs>
           <image
             href={imageSrc}
-            x={isSpan ? '220' : '50'}
-            y={isSpan ? '65' : '45'}
-            width={isSpan ? '420' : '560'}
-            height={isSpan ? '440' : '500'}
+            x={isSpan ? '230' : '50'}
+            y={isSpan ? '90' : '45'}
+            width={isSpan ? '390' : '560'}
+            height={isSpan ? '420' : '500'}
             preserveAspectRatio="xMidYMid slice"
             clipPath={`url(#${clipId})`}
           />
@@ -156,7 +157,12 @@ export function MarketingGraphic({
         aria-hidden="true"
         className={cn(trianglePositionVariants({ position }), colorClass, className)}
       >
-        <svg viewBox="-120 -120 840 720" fill="none" className="h-full w-full">
+        <svg
+          viewBox={isHeroLarge ? '0 0 600 480' : '-120 -120 840 720'}
+          overflow="visible"
+          fill="none"
+          className="h-full w-full"
+        >
           {isHeroLarge && (
             <defs>
               <linearGradient id={gradientId} x1="0%" y1="0%" x2="100%" y2="100%">
