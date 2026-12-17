@@ -8,7 +8,6 @@ import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import MarketingSection, { MarketingFaqGrid } from '@/components/public/MarketingSection';
-import StaffRibbon from '@/components/visuals/StaffRibbon';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
 import Reveal from '@/components/public/Reveal';
 import { useAuth } from '@/lib/AuthContext';
@@ -163,10 +162,6 @@ export default function Pricing() {
       <AppPage size="full" padding="none" data-qa="pricing-page">
         {/* 1. Pricing Hero & Interval Toggle */}
         <MarketingSection tone="panel" border="b" className="pt-32 md:pt-40 pb-12">
-          <StaffRibbon
-            variant="subtle"
-            className="pointer-events-none absolute inset-x-0 top-20 h-16 md:h-20"
-          />
           <MarketingGraphic
             kind="arc"
             tone="lilac"

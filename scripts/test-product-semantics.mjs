@@ -1675,7 +1675,8 @@ assert(
   landingCode.includes('StaffRibbon') &&
   !landingCode.includes('ScoreStack') &&
   !landingCode.includes('HeroProductVisual') &&
-  landingCode.includes('heroMusicStandImg') &&
+  !landingCode.includes('heroMusicStandImg') &&
+  landingCode.includes('practiceStandImg') &&
   landingCode.includes('RhythmGrid') &&
   landingCode.includes('tone="brand"') &&
   aboutCode.includes('tone="lilac"') &&

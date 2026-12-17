@@ -10,7 +10,6 @@ import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
 import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
 import MarketingCtaBand from '@/components/public/MarketingCtaBand';
 import Reveal from '@/components/public/Reveal';
-import StaffRibbon from '@/components/visuals/StaffRibbon';
 import AudioWaveform from '@/components/visuals/AudioWaveform';
 import RhythmGrid from '@/components/visuals/RhythmGrid';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
@@ -29,10 +28,6 @@ export default function About() {
       <AppPage size="full" padding="none" data-qa="about-page">
         {/* 1. Asymmetric Brand Hero — Layered ScoreStack + Editorial Manifesto */}
         <MarketingSection tone="panel" className="pt-28 pb-20 md:pt-36 md:pb-28">
-          <StaffRibbon
-            variant="subtle"
-            className="pointer-events-none absolute inset-x-0 top-20 h-16 md:h-20"
-          />
           <MarketingGraphic
             kind="arc"
             tone="lilac"

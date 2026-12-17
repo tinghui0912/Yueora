@@ -114,6 +114,7 @@ export default function Help() {
           border="b"
           align="center"
           density="standard"
+          showStaffRibbon={false}
           eyebrow="Yueora Help Center"
           title="How can we help?"
           description="Find answers, learn how Yueora works, and get back to making music."

@@ -14,11 +14,7 @@ import {
 import PublicShell from '@/components/public/PublicShell';
 import Reveal from '@/components/public/Reveal';
 import ContinuumStep from '@/components/public/ContinuumStep';
-import MarketingSection, {
-  HeroScrollIndicator,
-  HeroMediaBadge,
-  MarketingStatStrip,
-} from '@/components/public/MarketingSection';
+import MarketingSection from '@/components/public/MarketingSection';
 import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
 import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
 import MarketingOverlapPanel from '@/components/public/MarketingOverlapPanel';
@@ -29,7 +25,6 @@ import { Separator } from '@/components/ui/separator';
 import StaffRibbon from '@/components/visuals/StaffRibbon';
 import RhythmGrid from '@/components/visuals/RhythmGrid';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
-import heroMusicStandImg from '@/assets/landing/hero-music-stand.jpg';
 import stepPaperScanImg from '@/assets/landing/step-paper-scan.jpg';
 import scoreReviewOmrImg from '@/assets/landing/score-review-omr.jpg';
 import repertoireCollectionImg from '@/assets/landing/repertoire-collection.jpg';
@@ -113,20 +108,12 @@ export default function Landing() {
   return (
     <PublicShell>
       {/* 1. HERO — Asymmetrical 12-Column Creative Music Technology Composition */}
-      <MarketingSection id="top" tone="panel" className="min-h-screen flex items-center">
-        <StaffRibbon
-          variant="hero"
-          className="pointer-events-none absolute inset-x-0 top-16 h-14 md:top-20 md:h-44"
-        />
+      <MarketingSection id="top" tone="panel" className="lg:min-h-[780px] flex items-center overflow-hidden">
         <MarketingGraphic
-          kind="arc"
-          tone="coral"
-          position="hero-top-right"
-        />
-        <MarketingGraphic
-          kind="arc"
+          kind="triangle"
           tone="lilac"
-          position="hero-bottom-left"
+          position="hero-triangle-right"
+          rotation={-16}
         />
 
         <div className="relative z-10 w-full max-w-6xl mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center pt-36 pb-20 lg:py-24">
@@ -202,65 +189,14 @@ export default function Landing() {
               </span>
             </motion.div>
           </div>
-
-          {/* Right 5 Columns — Layered Live Product Preview */}
-          <div className="lg:col-span-5 order-2 flex justify-center">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.97 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.85, delay: 0.15, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full max-w-[320px] sm:max-w-[400px] lg:max-w-none"
-            >
-              <MarketingMediaFrame
-                variant="layered"
-                accent="lilac"
-                label="Music Stand Preview"
-                badge={<HeroMediaBadge>Clair de Lune</HeroMediaBadge>}
-              >
-                <Surface tone="canvas" radius="control" className="aspect-[4/3] overflow-hidden">
-                  <img
-                    src={heroMusicStandImg}
-                    alt="Printed sheet music beside a tablet displaying digital grand-staff notation on a sunlit upright piano stand"
-                    className="h-full w-full object-cover"
-                  />
-                </Surface>
-                <div className="mt-4 flex items-center justify-between pt-2 type-metadata text-ink-secondary">
-                  <span className="font-serif italic">Claude Debussy</span>
-                  <span className="text-brand font-medium">Bar 14 · Acoustic Sync</span>
-                </div>
-              </MarketingMediaFrame>
-            </motion.div>
-          </div>
-        </div>
-
-        <HeroScrollIndicator href="#trust" />
-      </MarketingSection>
-
-      {/* 2. TRUST & SUPPORTING CAPABILITIES STRIP */}
-      <MarketingSection id="trust" tone="canvas" border="y" className="py-16 md:py-20">
-        <div className="max-w-[1312px] mx-auto px-4">
-          <Reveal>
-            <p className="text-center type-eyebrow text-ink-tertiary mb-8">
-              Built for musicians · Your music, not ours
-            </p>
-          </Reveal>
-
-          <Reveal delay={0.05}>
-            <MarketingStatStrip
-              stats={[
-                { value: '0', label: 'Streak pressure' },
-                { value: 'Any', label: 'Score format accepted' },
-                { value: 'Mic', label: 'Acoustic phrase listening' },
-                { value: '100%', label: 'Private by default' },
-              ]}
-            />
-          </Reveal>
         </div>
       </MarketingSection>
 
-      {/* 3. THE CONNECTED LIFECYCLE — 6 Interactive Stages */}
-      <MarketingSection id="lifecycle" tone="panel" className="py-24 md:py-32">
-        <div className="max-w-[1312px] mx-auto px-4">
+      {/* 3 & 4. UNIFIED LIFECYCLE + PRACTICE STAND — Shared Panel Backdrop with Spanning Margin PromoTriangle */}
+      <MarketingSection tone="panel" className="overflow-hidden">
+        {/* 3. THE CONNECTED LIFECYCLE — 6 Interactive Stages */}
+        <div id="lifecycle" className="relative z-10 pt-20 pb-10 md:pt-32 md:pb-24">
+          <div className="max-w-[1312px] mx-auto px-4">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
               <div>
@@ -300,7 +236,7 @@ export default function Landing() {
 
             {/* Dynamic Stage Preview — 7 columns */}
             <div className="lg:col-span-7">
-              <MarketingMediaFrame variant="layered" accent="cobalt">
+              <MarketingMediaFrame variant="standard">
                 {activeStep === 0 && (
                   <div>
                     <div className="flex items-center justify-between pb-4">
@@ -410,80 +346,92 @@ export default function Landing() {
               </MarketingMediaFrame>
             </div>
           </div>
+          </div>
         </div>
-      </MarketingSection>
 
-      {/* 4. THE PRACTICE STAND — Bold Asymmetric Split + Waveform + Accent Cards */}
-      <MarketingSection id="practice" tone="canvas" border="y" className="py-24 md:py-32">
-        <div className="max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
-          {/* Left 5 Columns — Asymmetric Product Visual + Acoustic Waveform */}
-          <Reveal className="lg:col-span-5" y={28}>
-            <MarketingMediaFrame
-              variant="asymmetric"
-              accent="mint"
-              label="Acoustic Practice Stand"
-              badge={<Badge variant="secondary">Live Following</Badge>}
-            >
-              <Surface tone="canvas" radius="control" className="aspect-[16/10] overflow-hidden">
-                <img
-                  src={practiceStandImg}
-                  alt="Acoustic Practice Stand highlighting the active piano measure in cobalt blue"
-                  className="h-full w-full object-cover"
-                />
-              </Surface>
-            </MarketingMediaFrame>
-          </Reveal>
+        {/* 4. THE PRACTICE STAND — Bold Asymmetric Split + Dual-Section Spanning Margin PromoTriangle */}
+        <div id="practice" className="relative pt-6 pb-20 lg:pt-16 lg:pb-48">
+          <MarketingGraphic
+            kind="photo-triangle"
+            tone="mint"
+            position="promo-span"
+            imageSrc={practiceStandImg}
+            imageAlt="Acoustic Practice Stand highlighting the active piano measure in cobalt blue"
+            rotation={-16}
+          />
 
-          {/* Right 7 Columns — Non-judgmental Practice Narrative & Feature Grid */}
-          <div className="lg:col-span-7">
-            <Reveal>
-              <p className="type-eyebrow text-brand mb-4">
-                02 · The Practice Stand
-              </p>
-              <h2 className="type-marketing-title text-balance text-ink-primary">
-                Following your phrasing, <br />
-                <span className="font-editorial italic">not policing your notes.</span>
-              </h2>
-            </Reveal>
-
-            <Reveal delay={0.08}>
-              <p className="mt-6 type-marketing-body text-ink-secondary max-w-xl">
-                Traditional practice tools penalize every missed accidental with blaring red marks.
-                Yueora listens quietly to acoustic piano through your microphone, tracking where you
-                are on the score and following your phrase.
-              </p>
-            </Reveal>
-
-            <Reveal delay={0.14}>
-              <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <MarketingFeatureCard
+          <div className="relative z-10 max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+            {/* Mobile & Tablet Visual — Inline Masked Rounded Triangle */}
+            <Reveal className="lg:hidden flex justify-center" y={28}>
+              <div className="w-full max-w-[440px]">
+                <MarketingGraphic
+                  kind="photo-triangle"
                   tone="mint"
-                  icon={Headphones}
-                  title="Paced Following"
-                  description="Respects expressive rubato, slowing down and accelerating naturally with you."
-                />
-                <MarketingFeatureCard
-                  tone="brand-soft"
-                  icon={Repeat}
-                  title="Phrase Looping"
-                  description="Select measures 14 to 22 with one tap to work through tricky transitions calmly."
-                />
-                <MarketingFeatureCard
-                  tone="lilac"
-                  icon={Heart}
-                  title="Zero Accuracy Scoring"
-                  description="No percentage grades, no stars, no shaming—just a quiet, supportive companion at the keys."
-                  className="sm:col-span-2"
+                  position="inline"
+                  imageSrc={practiceStandImg}
+                  imageAlt="Acoustic Practice Stand highlighting the active piano measure in cobalt blue"
+                  rotation={-12}
                 />
               </div>
             </Reveal>
+
+            {/* Right 6 Columns — Non-judgmental Practice Narrative & Feature Grid */}
+            <div className="lg:col-start-7 lg:col-span-6">
+              <Reveal>
+                <p className="type-eyebrow text-brand mb-4">
+                  02 · The Practice Stand
+                </p>
+                <h2 className="type-marketing-title text-balance text-ink-primary">
+                  Following your phrasing, <br />
+                  <span className="font-editorial italic">not policing your notes.</span>
+                </h2>
+              </Reveal>
+
+              <Reveal delay={0.08}>
+                <p className="mt-6 type-marketing-body text-ink-secondary max-w-xl">
+                  Traditional practice tools penalize every missed accidental with blaring red marks.
+                  Yueora listens quietly to acoustic piano through your microphone, tracking where you
+                  are on the score and following your phrase.
+                </p>
+              </Reveal>
+
+              <Reveal delay={0.14}>
+                <div className="mt-10 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <MarketingFeatureCard
+                    tone="mint"
+                    icon={Headphones}
+                    title="Paced Following"
+                    description="Respects expressive rubato, slowing down and accelerating naturally with you."
+                  />
+                  <MarketingFeatureCard
+                    tone="brand-soft"
+                    icon={Repeat}
+                    title="Phrase Looping"
+                    description="Select measures 14 to 22 with one tap to work through tricky transitions calmly."
+                  />
+                  <MarketingFeatureCard
+                    tone="lilac"
+                    icon={Heart}
+                    title="Zero Accuracy Scoring"
+                    description="No percentage grades, no stars, no shaming—just a quiet, supportive companion at the keys."
+                    className="sm:col-span-2"
+                  />
+                </div>
+              </Reveal>
+            </div>
           </div>
         </div>
       </MarketingSection>
 
       {/* 5. PERSONAL REPERTOIRE — Asymmetrical Bento Showcase */}
-      <MarketingSection id="repertoire" tone="panel" className="py-24 md:py-32">
-        <div className="max-w-[1312px] mx-auto px-4">
+      <MarketingSection id="repertoire" tone="panel" border="t" className="py-24 md:py-32">
+        <MarketingGraphic
+          kind="triangle"
+          tone="mint"
+          position="section-top-right"
+          rotation={18}
+        />
+        <div className="relative z-10 max-w-[1312px] mx-auto px-4">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
               <div>
@@ -572,7 +520,13 @@ export default function Landing() {
 
       {/* 6. PRESERVED PERFORMANCES & INTIMATE SHARING */}
       <MarketingSection id="performances" tone="canvas" border="y" className="py-24 md:py-32">
-        <div className="max-w-[1312px] mx-auto px-4">
+        <MarketingGraphic
+          kind="triangle"
+          tone="coral"
+          position="section-bottom-left"
+          rotation={-14}
+        />
+        <div className="relative z-10 max-w-[1312px] mx-auto px-4">
           <Reveal>
             <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-6 mb-14">
               <div>
@@ -594,8 +548,7 @@ export default function Landing() {
           <div className="grid gap-8 lg:grid-cols-2 min-w-0">
             <Reveal delay={0.05} className="min-w-0">
               <MarketingMediaFrame
-                variant="layered"
-                accent="lilac"
+                variant="standard"
                 label="Performance Memory & Progress"
                 badge={<StatusIndicator tone="brand" label="Private Archive" />}
               >
@@ -611,8 +564,7 @@ export default function Landing() {
 
             <Reveal delay={0.1} className="min-w-0">
               <MarketingMediaFrame
-                variant="layered"
-                accent="mint"
+                variant="standard"
                 label="Private Sharing Door"
                 badge={<RhythmGrid variant="card" className="h-8 w-20" />}
               >
