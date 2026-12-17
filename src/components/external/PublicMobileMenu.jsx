@@ -37,7 +37,7 @@ export default function PublicMobileMenu({ open, onClose }) {
                 type="button"
                 aria-expanded={productOpen}
                 onClick={() => setProductOpen((prev) => !prev)}
-                className="flex w-full items-center justify-between py-3.5 type-marketing-body text-ink-primary transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+                className="flex w-full items-center justify-between py-3.5 type-marketing-body font-bold text-ink-primary transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
               >
                 <span>Product</span>
                 {productOpen ? (
@@ -65,14 +65,14 @@ export default function PublicMobileMenu({ open, onClose }) {
             <Link
               to="/about"
               onClick={onClose}
-              className="border-b border-line-subtle/50 py-3.5 type-marketing-body text-ink-primary transition-colors hover:text-brand"
+              className="border-b border-line-subtle/50 py-3.5 type-marketing-body font-bold text-ink-primary transition-colors hover:text-brand"
             >
               About
             </Link>
             <Link
               to="/pricing"
               onClick={onClose}
-              className="border-b border-line-subtle/50 py-3.5 type-marketing-body text-ink-primary transition-colors hover:text-brand"
+              className="border-b border-line-subtle/50 py-3.5 type-marketing-body font-bold text-ink-primary transition-colors hover:text-brand"
             >
               Pricing
             </Link>
@@ -81,7 +81,7 @@ export default function PublicMobileMenu({ open, onClose }) {
                 to="/help"
                 onClick={onClose}
                 data-qa="public-mobile-help-link"
-                className="border-b border-line-subtle/50 py-3.5 type-marketing-body text-ink-primary transition-colors hover:text-brand"
+                className="border-b border-line-subtle/50 py-3.5 type-marketing-body font-bold text-ink-primary transition-colors hover:text-brand"
               >
                 Help Center
               </Link>
@@ -89,7 +89,7 @@ export default function PublicMobileMenu({ open, onClose }) {
             <Link
               to="/contact"
               onClick={onClose}
-              className="border-b border-line-subtle/50 py-3.5 type-marketing-body text-ink-primary transition-colors hover:text-brand"
+              className="border-b border-line-subtle/50 py-3.5 type-marketing-body font-bold text-ink-primary transition-colors hover:text-brand"
             >
               Contact
             </Link>

@@ -31,7 +31,7 @@ export function HelpLanguageSwitcher() {
           data-qa="help-language-switcher"
           data-language={currentOption.value}
           aria-label={`Language: ${currentOption.label}`}
-          className="inline-flex h-control-xl md:h-12 shrink-0 items-center gap-1.5 rounded-control px-2.5 sm:px-3.5 type-label text-ink-primary transition-colors hover:bg-neutral-hover hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+          className="inline-flex h-control-xl md:h-12 shrink-0 items-center gap-1.5 rounded-control px-2.5 sm:px-3.5 type-label font-bold text-ink-primary transition-colors hover:bg-neutral-hover hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
         >
           <Globe className="icon-sm shrink-0 text-ink-secondary" aria-hidden="true" />
           <span className="hidden sm:inline">{currentOption.label}</span>

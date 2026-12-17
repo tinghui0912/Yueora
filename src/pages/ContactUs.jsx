@@ -113,7 +113,7 @@ export default function ContactUs() {
               padding="md"
               data-qa="contact-overlap-panel"
             >
-              <div className="space-y-4 px-4 py-4 sm:px-8 md:px-14 md:py-6" data-qa="contact-us-confirmation">
+              <div className="space-y-4 px-6 py-6 sm:px-10 sm:py-8 md:px-20 md:py-10" data-qa="contact-us-confirmation">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 aria-hidden="true" className="mt-0.5 icon-md shrink-0 text-brand" />
                   <div className="space-y-1.5">
@@ -163,8 +163,8 @@ export default function ContactUs() {
             padding="md"
             data-qa="contact-overlap-panel"
           >
-            <div className="px-4 py-4 sm:px-8 md:px-14 md:py-6">
-              <ul className="mb-8 space-y-1 text-center type-body-small text-ink-secondary">
+            <div className="px-6 py-6 sm:px-10 sm:py-8 md:px-20 md:py-10">
+              <ul className="mb-6 space-y-1 text-center type-body-small text-ink-secondary">
                 <li>Questions on scores, imports, practice stand, or billing?</li>
                 <li>
                   <span>Self-service guides: </span>

@@ -56,7 +56,7 @@ export default function HelpCenterHeader() {
           <Link
             to="/help"
             data-qa="help-header-home-link"
-            className="inline-flex min-h-control-xl md:min-h-control-md items-center truncate rounded-full type-body-small font-medium text-ink-primary transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+            className="inline-flex min-h-control-xl md:min-h-control-md items-center truncate rounded-full type-body-small font-bold text-ink-primary transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
           >
             Help Center
           </Link>
@@ -102,7 +102,7 @@ export default function HelpCenterHeader() {
               <span className="sm:hidden shrink-0">
                 <Button asChild intent="secondary" size="md">
                   <Link to="/login" data-qa="help-header-login-link">
-                    Sign in
+                    <span className="font-bold">Sign in</span>
                   </Link>
                 </Button>
               </span>

@@ -14,8 +14,8 @@ const marketingButtonVariants = cva(
         quiet: 'bg-transparent text-ink-primary hover:bg-brand-soft hover:text-brand-soft-foreground',
       },
       size: {
-        md: 'h-12 min-h-12 px-6 type-label gap-2 [&_svg]:icon-sm',
-        cta: 'h-14 min-h-14 px-8 type-body font-semibold gap-2.5 [&_svg]:icon-md',
+        md: 'h-12 min-h-12 px-6 type-label font-bold gap-2 [&_svg]:icon-sm',
+        cta: 'h-14 min-h-14 px-8 type-body font-bold gap-2.5 [&_svg]:icon-md',
       },
     },
     defaultVariants: {

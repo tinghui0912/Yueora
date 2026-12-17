@@ -141,15 +141,7 @@
   }
 }
 
-@layer utilities {
-  .font-display {
-    font-family: var(--font-display);
-  }
-
-  .font-editorial {
-    font-family: var(--font-editorial);
-  }
-
+@layer components {
   /* ---- Typography scale ---- */
   .type-hero-title {
     font-family: var(--font-display);
@@ -307,6 +299,16 @@
     line-height: 1.2;
     letter-spacing: normal;
     text-transform: none;
+  }
+}
+
+@layer utilities {
+  .font-display {
+    font-family: var(--font-display);
+  }
+
+  .font-editorial {
+    font-family: var(--font-editorial);
   }
 
   /* ---- Control Heights, Widths, & Min-Dimensions ---- */

@@ -6708,8 +6708,16 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         Math.round(parseFloat(ctaBtnStyle.paddingLeft)) === 32
       );
       const headerAction = document.querySelector('header a[href*="/register"], [data-qa="public-open-yueora-link"]');
+      const navTrigger = document.querySelector('[data-qa="public-nav-product-trigger"]');
       const headerBtnOk = ${target.name === 'landing-1440'}
-        ? Boolean(headerAction && Math.round(parseFloat(getComputedStyle(headerAction).height)) === 48 && Math.round(parseFloat(getComputedStyle(headerAction).fontSize)) === 14)
+        ? Boolean(
+            headerAction &&
+            Math.round(parseFloat(getComputedStyle(headerAction).height)) === 48 &&
+            Math.round(parseFloat(getComputedStyle(headerAction).fontSize)) === 14 &&
+            getComputedStyle(headerAction).fontWeight === '700' &&
+            navTrigger &&
+            getComputedStyle(navTrigger).fontWeight === '700'
+          )
         : true;
       const hasCtaImg = Boolean(finalCta?.querySelector('img'));
       const lifecycleSteps = document.querySelectorAll('#lifecycle button').length;
@@ -6803,9 +6811,12 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const messageTextareaH = messageTextarea ? Math.round(parseFloat(getComputedStyle(messageTextarea).height)) : 0;
       const submitBtn = document.querySelector('[data-qa="contact-submit-button"]');
       const submitBtnH = submitBtn ? Math.round(parseFloat(getComputedStyle(submitBtn).height)) : 0;
+      const submitBtnBold = submitBtn ? getComputedStyle(submitBtn).fontWeight === '700' : false;
+      const helpHomeNav = document.querySelector('[data-qa="help-header-home-link"]');
+      const helpHomeBold = helpHomeNav ? getComputedStyle(helpHomeNav).fontWeight === '700' : false;
       const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
       const hasContactCta = Boolean(document.querySelector('[data-qa="help-contact-us"]'));
-      return noOverflow && heroBg === 'rgb(247, 249, 250)' && overlapsHero && hasForm && categorySelectH === 48 && emailInputH === 48 && subjectInputH === 48 && messageTextareaH >= 160 && submitBtnH === 56 && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
+      return noOverflow && heroBg === 'rgb(247, 249, 250)' && overlapsHero && hasForm && categorySelectH === 48 && emailInputH === 48 && subjectInputH === 48 && messageTextareaH >= 160 && submitBtnH === 56 && submitBtnBold && helpHomeBold && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
     if (!check) throw new Error(`${target.name} missing Margin-aligned canvas Contact hero, negative-margin overlap panel, email prefill, or had overflow`);
     assertionDescription = `${target.name} renders Margin-aligned centered canvas Contact hero + floating overlapping form panel cleanly`;
