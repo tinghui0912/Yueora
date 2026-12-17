@@ -14,11 +14,8 @@ import AppPage from '@/components/patterns/AppPage';
 import { Notice } from '@/components/patterns/Notice';
 import { MarketingSection } from '@/components/public/MarketingSection';
 import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
-import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
 import PublicPageHero from '@/components/public/PublicPageHero';
 import MarketingOverlapPanel from '@/components/public/MarketingOverlapPanel';
-import AudioWaveform from '@/components/visuals/AudioWaveform';
-import RhythmGrid from '@/components/visuals/RhythmGrid';
 import { Button } from '@/components/ui/button';
 import { Field } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -36,30 +33,11 @@ import {
   validateContactPayload,
 } from '@/lib/contactService';
 
-function ContactHeroVisual() {
-  return (
-    <MarketingMediaFrame
-      variant="layered"
-      accent="lilac"
-      label="Creative Music Technology · Direct Support"
-    >
-      <AudioWaveform />
-      <Separator className="my-4" />
-      <div className="flex items-center justify-between gap-4">
-        <p className="type-metadata text-ink-secondary">
-          Scores, imports, and account questions answered with context.
-        </p>
-        <RhythmGrid variant="card" className="h-9 w-24 shrink-0" />
-      </div>
-    </MarketingMediaFrame>
-  );
-}
-
 function ContactDiscoveryCards() {
   return (
-    <MarketingSection tone="panel" border="t" className="py-12 md:py-16" data-qa="contact-discovery-section">
+    <MarketingSection tone="panel" border="t" className="py-14 md:py-20" data-qa="contact-discovery-section">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-        <div className="mb-8 max-w-2xl">
+        <div className="mx-auto mb-10 max-w-2xl text-center">
           <p className="type-eyebrow text-brand">Explore Self-Service</p>
           <h2 className="mt-2 type-section-title text-ink-primary">
             Other ways to find answers
@@ -200,18 +178,17 @@ export default function ContactUs() {
           <PublicPageHero
             tone="brand"
             border="none"
-            align="split"
+            align="center"
             density="overlap"
             eyebrow="Yueora Support"
             title="Contact Yueora"
             description="Your message has been handed off cleanly. Return to the Help Center anytime while you keep playing."
-            visual={<ContactHeroVisual />}
             data-qa="contact-hero"
           />
 
-          <MarketingSection tone="canvas" className="pb-12 md:pb-16">
+          <MarketingSection tone="canvas" className="pb-14 md:pb-20">
             <MarketingOverlapPanel maxWidth="standard" overlap="standard" padding="lg">
-              <div className="space-y-4" data-qa="contact-us-confirmation">
+              <div className="space-y-4 sm:px-4 md:px-6" data-qa="contact-us-confirmation">
                 <div className="flex items-start gap-3">
                   <CheckCircle2 aria-hidden="true" className="mt-0.5 icon-md shrink-0 text-brand" />
                   <div className="space-y-1.5">
@@ -243,23 +220,41 @@ export default function ContactUs() {
   return (
     <HelpCenterShell>
       <AppPage size="full" padding="none" data-qa="contact-us-page">
-        {/* 1. Brand Cobalt Support Hero */}
+        {/* 1. Centered Brand Cobalt Page-Title Hero (Margin SectionPageTitle grammar) */}
         <PublicPageHero
           tone="brand"
           border="none"
-          align="split"
+          align="center"
           density="overlap"
           eyebrow="Yueora Support"
           title="Contact Yueora"
-          description="Have a question or need assistance with scores, practice, or billing? Send us a note and we'll follow up by email."
-          visual={<ContactHeroVisual />}
+          description="Have a question about scores, practice, or your plan? Send us a note and we'll follow up by email."
           data-qa="contact-hero"
         />
 
-        {/* 2. Floating Overlap Form Surface */}
-        <MarketingSection tone="canvas" className="pb-12 md:pb-16">
+        {/* 2. Floating Overlapping White Form Card (Margin ContactForm grammar) */}
+        <MarketingSection tone="canvas" className="pb-14 md:pb-20">
           <MarketingOverlapPanel maxWidth="standard" overlap="standard" padding="lg">
-            <div className="space-y-5">
+            <div className="space-y-6 sm:px-4 md:px-6 md:py-2">
+              <div className="text-center space-y-2">
+                <p className="type-body-small text-ink-secondary">
+                  Looking for quick answers first? Explore our self-service guides or write directly to the Yueora team below.
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1 type-body-small">
+                  <Link to="/help" className="font-medium text-brand hover:underline">
+                    Help Center
+                  </Link>
+                  <Link to="/help/change-plan" className="font-medium text-brand hover:underline">
+                    Plans &amp; billing
+                  </Link>
+                  <Link to="/help/recognition-failure" className="font-medium text-brand hover:underline">
+                    Recognition fixes
+                  </Link>
+                </div>
+              </div>
+
+              <Separator />
+
               {!capabilities.configured && (
                 <Notice tone="neutral" padding="md" data-qa="contact-unconfigured-notice">
                   <p className="type-body-small font-medium text-ink-primary">
@@ -282,8 +277,8 @@ export default function ContactUs() {
                 </Notice>
               )}
 
-              <form onSubmit={handleSubmit} noValidate className="space-y-5" data-qa="contact-us-form">
-                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+              <form onSubmit={handleSubmit} noValidate className="space-y-6" data-qa="contact-us-form">
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                   <Field label="Category" htmlFor="contact-category" required>
                     <NativeSelect
                       id="contact-category"
@@ -344,7 +339,7 @@ export default function ContactUs() {
                 >
                   <Textarea
                     id="contact-message"
-                    rows={5}
+                    rows={6}
                     value={message}
                     onChange={(e) => {
                       setMessage(e.target.value);

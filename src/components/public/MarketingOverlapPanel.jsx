@@ -13,7 +13,7 @@ const wrapperVariants = cva('relative z-20 mx-auto w-full px-4 sm:px-6 md:px-10'
     overlap: {
       none: 'mt-0',
       compact: '-mt-8 md:-mt-12',
-      standard: '-mt-10 sm:-mt-14 md:-mt-20',
+      standard: '-mt-16 sm:-mt-20 md:-mt-24',
     },
   },
   defaultVariants: {

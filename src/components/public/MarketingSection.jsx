@@ -1,4 +1,5 @@
 import React from 'react';
+import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
@@ -129,6 +130,36 @@ export function MarketingFaqList({ faqs = [] }) {
           </p>
         </details>
       ))}
+    </div>
+  );
+}
+
+/**
+ * MarketingFaqGrid — Two-column open FAQ grid inspired by Margin's SectionFAQLayout2,
+ * presenting scannable Q&A blocks and an optional bottom contact prompt.
+ */
+export function MarketingFaqGrid({ faqs = [], contactPrompt = 'Any question?', contactLabel = 'Contact Us', contactTo = '/contact' }) {
+  return (
+    <div className="mt-12">
+      <div className="grid grid-cols-1 gap-x-12 gap-y-10 md:grid-cols-2">
+        {faqs.map((f) => (
+          <div key={f.q} className="space-y-3">
+            <h3 className="type-subsection text-ink-primary">{f.q}</h3>
+            <p className="type-body-small text-ink-secondary">{f.a}</p>
+          </div>
+        ))}
+      </div>
+      {contactTo && (
+        <div className="mt-12 text-center type-marketing-body text-ink-secondary">
+          <span>{contactPrompt}{' '}</span>
+          <Link
+            to={contactTo}
+            className="font-medium text-brand hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-control"
+          >
+            {contactLabel}
+          </Link>
+        </div>
+      )}
     </div>
   );
 }

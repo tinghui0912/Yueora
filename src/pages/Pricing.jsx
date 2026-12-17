@@ -7,7 +7,7 @@ import Surface from '@/components/patterns/Surface';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
 import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
-import MarketingSection, { MarketingFaqList } from '@/components/public/MarketingSection';
+import MarketingSection, { MarketingFaqGrid } from '@/components/public/MarketingSection';
 import StaffRibbon from '@/components/visuals/StaffRibbon';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
 import Reveal from '@/components/public/Reveal';
@@ -326,11 +326,11 @@ export default function Pricing() {
           </div>
         </MarketingSection>
 
-        {/* 4. Pricing FAQ — Dedicated commercial, upgrade, cancellation, and invoice questions */}
-        <MarketingSection id="pricing-faq" tone="canvas" className="py-20 md:py-24">
-          <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10" data-qa="pricing-faq-section">
+        {/* 4. Pricing FAQ — Two-column open Q&A grid inspired by Margin SectionFAQLayout2 */}
+        <MarketingSection id="pricing-faq" tone="canvas" className="py-16 md:py-24">
+          <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-10" data-qa="pricing-faq-section">
             <Reveal>
-              <div className="text-center">
+              <div className="mx-auto max-w-xl text-center">
                 <p className="type-eyebrow text-brand mb-3">Billing &amp; Plan Questions</p>
                 <h2 className="type-marketing-title text-ink-primary">
                   Pricing FAQ
@@ -338,7 +338,7 @@ export default function Pricing() {
               </div>
             </Reveal>
 
-            <MarketingFaqList faqs={pricingFaqs} />
+            <MarketingFaqGrid faqs={pricingFaqs} />
           </div>
         </MarketingSection>
       </AppPage>

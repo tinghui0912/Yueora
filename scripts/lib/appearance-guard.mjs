@@ -40,6 +40,7 @@ export const SURFACE_COMPOSITION_PATTERNS = new Set([
   'HeroMediaBadge',
   'MarketingStatStrip',
   'MarketingFaqList',
+  'MarketingFaqGrid',
   'TokenSwatch',
   'TokenStateCard',
   'ToggleSpecimen',
