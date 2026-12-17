@@ -1,16 +1,19 @@
+import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Search } from 'lucide-react';
+import { Search, X } from 'lucide-react';
 import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import Logo from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
+import { IconButton } from '@/components/ui/icon-button';
 import { MarketingButton } from '@/components/public/MarketingButton';
+import { HelpHeaderSearch } from '@/components/help/HelpHeaderSearch';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 
 /**
- * HelpCenterHeader — Shared Help Center top navigation.
- * Shows Yueora / Help Center identifier, optional Search Help on article subpages,
+ * HelpCenterHeader — Shared Help Center top navigation aligned with Marketing Shell header styling.
+ * Shows Yueora / Help Center identifier, inline live Help article search on article subpages,
  * Back to Yueora, and UserAccountMenu or Sign in.
  */
 export default function HelpCenterHeader() {
@@ -18,6 +21,11 @@ export default function HelpCenterHeader() {
   const account = usePrototypeStore((s) => s.account);
   const { pathname } = useLocation();
   const showSearchEntry = pathname.startsWith('/help/') && pathname !== '/help';
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+
+  useEffect(() => {
+    setMobileSearchOpen(false);
+  }, [pathname]);
 
   return (
     <header
@@ -53,18 +61,26 @@ export default function HelpCenterHeader() {
           </Link>
         </div>
 
-        {/* Right: Search Help entry (on article subpages) + Back to Yueora / Sign in + Account Menu */}
+        {/* Right: Direct inline Help search (article subpages) + Back to Yueora / Sign in + Account Menu */}
         <div className="flex shrink-0 items-center gap-1.5 sm:gap-3">
           {showSearchEntry && (
-            <Link
-              to="/help#help-search"
-              aria-label="Search Help"
-              data-qa="help-header-search-link"
-              className="inline-flex h-control-xl min-w-control-xl md:h-control-sm md:min-w-0 items-center justify-center gap-1.5 px-2 md:px-3 rounded-full type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
-            >
-              <Search aria-hidden="true" className="icon-sm shrink-0" />
-              <span className="hidden sm:inline">Search Help</span>
-            </Link>
+            <>
+              <div className="hidden md:block">
+                <HelpHeaderSearch variant="desktop" />
+              </div>
+              <div className="md:hidden">
+                <IconButton
+                  type="button"
+                  icon={mobileSearchOpen ? X : Search}
+                  label={mobileSearchOpen ? 'Close Help search' : 'Search Help articles'}
+                  tone="quiet"
+                  size="lg"
+                  aria-expanded={mobileSearchOpen}
+                  onClick={() => setMobileSearchOpen((prev) => !prev)}
+                  data-qa="help-header-search-toggle"
+                />
+              </div>
+            </>
           )}
 
           {isAuthenticated ? (
@@ -106,6 +122,16 @@ export default function HelpCenterHeader() {
           )}
         </div>
       </nav>
+
+      {showSearchEntry && mobileSearchOpen && (
+        <div className="border-t border-line-subtle bg-surface-panel px-4 py-3 sm:px-6 md:hidden">
+          <HelpHeaderSearch
+            variant="mobile"
+            autoFocus
+            onSelectArticle={() => setMobileSearchOpen(false)}
+          />
+        </div>
+      )}
     </header>
   );
 }

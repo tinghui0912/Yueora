@@ -3622,13 +3622,13 @@ async function verifyPageStructure(client, baseUrl) {
       hasHelpFooter: Boolean(document.querySelector('[data-qa="help-center-footer"]')),
       hasHeaderBrand: Boolean(document.querySelector('[data-qa="help-header-brand-link"]')),
       hasHeaderHome: Boolean(document.querySelector('[data-qa="help-header-home-link"]')),
-      hasHeaderSearchOnHome: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      hasHeaderSearchOnHome: Boolean(document.querySelector('[data-qa="help-header-search-input"], [data-qa="help-header-search-toggle"]')),
       headerHasMarketingNav: /The Lifecycle|Personal Repertoire|Pricing|About/i.test(headerText),
       hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"]')),
       hasHelpAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
       hasHelpLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
       footerHasManifesto: footerText.includes('Bring the music that already matters'),
-      footerHasLinks: !footerText.includes('Contact Us') && footerText.includes('Privacy') && footerText.includes('Terms') && !footerText.includes('Send Feedback') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
+      footerHasLinks: !footerText.includes('Contact Us') && footerText.includes('Privacy Policy') && footerText.includes('Terms of Service') && !footerText.includes('Send Feedback') && !footerText.includes('Contact Support') && !footerText.includes('Back to Yueora'),
       hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
       contactLinkCount: document.querySelectorAll('a[href="/contact"]').length,
       h1,
@@ -4822,7 +4822,7 @@ async function verifyPageStructure(client, baseUrl) {
     return {
       hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
       articleWidth: pageEl ? Math.round(pageEl.getBoundingClientRect().width) : 0,
-      hasHeaderSearchLink: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
+      hasHeaderSearchInput: Boolean(document.querySelector('[data-qa="help-header-search-input"]')),
       breadcrumbLinks,
       hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
       hasLeftSidebar: Boolean(document.querySelector('[data-qa="help-article-sidebar"]')),
@@ -4846,7 +4846,7 @@ async function verifyPageStructure(client, baseUrl) {
   if (
     !tsDetail.hasHelpShell ||
     tsDetail.articleWidth > 760 ||
-    !tsDetail.hasHeaderSearchLink ||
+    !tsDetail.hasHeaderSearchInput ||
     tsDetail.breadcrumbLinks.length !== 1 ||
     tsDetail.breadcrumbLinks[0] !== '/help' ||
     !tsDetail.hasToc ||
@@ -4900,16 +4900,35 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error(`HelpArticle helpfulness toggle failed: ${JSON.stringify(helpfulClickState)}`);
   }
 
-  // Click Search Help header link from article page -> returns to /help#help-search and focuses search input
-  await ev(`document.querySelector('[data-qa="help-header-search-link"]')?.click()`);
-  await new Promise((r) => setTimeout(r, 300));
-  const searchJump = await ev(`({
-    path: window.location.pathname,
-    hash: window.location.hash,
-    activeId: document.activeElement?.id || null,
+  // Type directly into HelpCenterHeader search input on article page -> shows live results dropdown without leaving page, clicking navigates to matching article
+  await ev(`(() => {
+    const input = document.querySelector('[data-qa="help-header-search-input"]');
+    if (!input) return;
+    input.focus();
+    const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+    setter.call(input, 'supported formats');
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  })()`);
+  await new Promise((r) => setTimeout(r, 250));
+  const headerLiveSearch = await ev(`({
+    pathBeforeClick: window.location.pathname,
+    hasResultsDropdown: Boolean(document.querySelector('[data-qa="help-header-search-results"]')),
+    resultCount: document.querySelectorAll('[data-qa="help-header-search-result"]').length,
+    allHrefs: Array.from(document.querySelectorAll('[data-qa="help-header-search-result"]')).map((el) => el.getAttribute('href') || ''),
   })`);
-  if (searchJump.path !== '/help' || searchJump.hash !== '#help-search' || searchJump.activeId !== 'help-search-input') {
-    throw new Error(`Search Help header entry navigation/focus failed: ${JSON.stringify(searchJump)}`);
+  if (
+    headerLiveSearch.pathBeforeClick === '/help' ||
+    !headerLiveSearch.hasResultsDropdown ||
+    headerLiveSearch.resultCount === 0 ||
+    !headerLiveSearch.allHrefs.includes('/help/supported-formats')
+  ) {
+    throw new Error(`HelpCenterHeader inline article search failed: ${JSON.stringify(headerLiveSearch)}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-header-search-result"][href="/help/supported-formats"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 300));
+  const searchJumpPath = await ev(`window.location.pathname`);
+  if (searchJumpPath !== '/help/supported-formats') {
+    throw new Error(`HelpCenterHeader live search result click did not navigate directly to matching article: ${searchJumpPath}`);
   }
 
   await navigateAndWait(`${baseUrl}/help/supported-formats`);

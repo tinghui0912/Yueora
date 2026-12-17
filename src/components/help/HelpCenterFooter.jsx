@@ -23,21 +23,21 @@ export default function HelpCenterFooter() {
 
           <nav
             aria-label="Help Center footer navigation"
-            className="flex flex-wrap items-center gap-x-5 gap-y-2 type-body-small text-ink-secondary"
+            className="flex flex-wrap items-center gap-x-6 sm:gap-x-8 gap-y-2 type-body-small text-ink-secondary"
           >
             <Link
               to="/legal/privacy"
               data-qa="help-footer-privacy-link"
-              className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              Privacy
+              Privacy Policy
             </Link>
             <Link
               to="/legal/terms"
               data-qa="help-footer-terms-link"
-              className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="min-h-control-xl sm:min-h-0 inline-flex items-center rounded-full transition-colors hover:text-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
             >
-              Terms
+              Terms of Service
             </Link>
           </nav>
         </div>

@@ -1020,7 +1020,8 @@ assert(
   !helpShellCode.includes('help-contact-us') &&
   helpHeaderCode.includes('UserAccountMenu') &&
   !helpHeaderCode.includes('hideContactUs') &&
-  helpHeaderCode.includes('/help#help-search') &&
+  helpHeaderCode.includes('HelpHeaderSearch') &&
+  !helpHeaderCode.includes('/help#help-search') &&
   !helpHeaderCode.includes('help-header-contact-link') &&
   !helpHeaderCode.includes('to="/contact"') &&
   !/>Contact Us</.test(helpHeaderCode) &&
@@ -1036,6 +1037,8 @@ assert(
   !/>Contact Us</.test(helpFooterCode) &&
   helpFooterCode.includes('/legal/privacy') &&
   helpFooterCode.includes('/legal/terms') &&
+  helpFooterCode.includes('Privacy Policy') &&
+  helpFooterCode.includes('Terms of Service') &&
   !helpFooterCode.includes('/feedback') &&
   !helpFooterCode.includes('Send Feedback') &&
   !helpFooterCode.includes('Bring the music that already matters') &&

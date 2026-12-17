@@ -158,6 +158,7 @@ export const REGISTERED_EXTERNAL_CLASSNAME_APIS = [
   { file: 'src/components/help/HelpCategoryCard.jsx', components: ['HelpCategoryCard'], prop: 'className', reason: 'Help category card grid layout prop' },
   { file: 'src/components/help/HelpSearchInput.jsx', components: ['HelpSearchInput'], prop: 'className', reason: 'Help Center search input layout prop' },
   { file: 'src/components/help/HelpFormControls.jsx', components: ['HelpInput', 'HelpSelect', 'HelpTextarea'], prop: 'className', reason: 'Help Center contact form field layout prop' },
+  { file: 'src/components/help/HelpHeaderSearch.jsx', components: ['HelpHeaderSearch'], prop: 'className', reason: 'Help Center header live search wrapper layout prop' },
   { file: 'src/components/visuals/StaffRibbon.jsx', components: ['StaffRibbon'], prop: 'className', reason: 'Staff ribbon positioning & sizing prop' },
   { file: 'src/components/visuals/AudioWaveform.jsx', components: ['AudioWaveform'], prop: 'className', reason: 'Audio waveform sizing prop' },
   { file: 'src/components/visuals/RhythmGrid.jsx', components: ['RhythmGrid'], prop: 'className', reason: 'Rhythm grid positioning & sizing prop' },
