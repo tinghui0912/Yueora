@@ -3822,19 +3822,37 @@ async function verifyPageStructure(client, baseUrl) {
 
   // Test authenticated HelpCenterHeader & UserAccountMenu (/help?demo=true) + Sign out
   await navigateAndWait(`${baseUrl}/help?demo=true`);
-  const helpAuthDesktop = await ev(`(() => ({
-    hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
-    hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
-    hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
-    hasOpenYueora: Boolean(document.querySelector('[data-qa="help-header-open-yueora"]')),
-    hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
-  }))()`);
+  const helpAuthDesktop = await ev(`(() => {
+    const hdr = document.querySelector('[data-qa="help-center-header"]');
+    const nav = hdr ? hdr.querySelector('nav') : null;
+    const brandText = hdr ? hdr.querySelector('[data-qa="help-header-brand-link"] span.hidden [data-qa="brand-wordmark"]') : null;
+    const backBtn = document.querySelector('[data-qa="help-header-open-yueora"]');
+    return {
+      hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
+      hasAccountTrigger: Boolean(document.querySelector('[data-qa="help-account-trigger"]')),
+      hasHeaderContactLink: Boolean(document.querySelector('[data-qa="help-header-contact-link"]')),
+      hasOpenYueora: Boolean(backBtn),
+      hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
+      hdrBg: hdr ? getComputedStyle(hdr).backgroundColor : '',
+      navPadL: nav ? Math.round(parseFloat(getComputedStyle(nav).paddingLeft)) : 0,
+      navPadR: nav ? Math.round(parseFloat(getComputedStyle(nav).paddingRight)) : 0,
+      brandSize: brandText ? Math.round(parseFloat(getComputedStyle(brandText).fontSize)) : 0,
+      backBtnFontSize: backBtn ? Math.round(parseFloat(getComputedStyle(backBtn).fontSize)) : 0,
+      backBtnH: backBtn ? Math.round(parseFloat(getComputedStyle(backBtn).height)) : 0,
+    };
+  })()`);
   if (
     !helpAuthDesktop.hasHelpShell ||
     !helpAuthDesktop.hasAccountTrigger ||
     helpAuthDesktop.hasHeaderContactLink ||
     !helpAuthDesktop.hasOpenYueora ||
-    helpAuthDesktop.hasLoginLink
+    helpAuthDesktop.hasLoginLink ||
+    !helpAuthDesktop.hdrBg.startsWith('rgba(255, 255, 255') ||
+    helpAuthDesktop.navPadL !== 80 ||
+    helpAuthDesktop.navPadR !== 80 ||
+    helpAuthDesktop.brandSize !== 30 ||
+    helpAuthDesktop.backBtnFontSize !== 14 ||
+    helpAuthDesktop.backBtnH !== 48
   ) {
     throw new Error(`Authenticated /help HelpCenterHeader check failed: ${JSON.stringify(helpAuthDesktop)}`);
   }

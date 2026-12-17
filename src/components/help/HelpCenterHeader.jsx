@@ -3,6 +3,7 @@ import { Search } from 'lucide-react';
 import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import Logo from '@/components/brand/Logo';
 import { Button } from '@/components/ui/button';
+import { MarketingButton } from '@/components/public/MarketingButton';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
@@ -20,24 +21,24 @@ export default function HelpCenterHeader() {
 
   return (
     <header
-      className="sticky top-0 z-40 border-b border-line-subtle bg-surface-canvas backdrop-blur-xl"
+      className="sticky top-0 z-40 border-b border-line-subtle bg-surface-panel/95 backdrop-blur-xl"
       data-qa="help-center-header"
     >
       <nav
         aria-label="Help Center navigation"
-        className="mx-auto flex h-16 md:h-20 max-w-7xl items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 md:px-10"
+        className="flex h-16 lg:h-20 w-full items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 lg:px-10 xl:px-20"
       >
-        {/* Left: Yueora / Help Center identifier */}
+        {/* Left: Yueora / Help Center identifier (PublicHeader lg brand scale) */}
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2.5">
           <BrandHomeLink
             data-qa="help-header-brand-link"
-            className="min-h-control-xl md:min-h-control-md shrink-0 rounded-full"
+            className="min-h-control-xl md:min-h-control-md shrink-0 rounded-full py-1"
           >
             <span className="sm:hidden">
               <Logo variant="mark" size="md" />
             </span>
             <span className="hidden sm:inline">
-              <Logo variant="full" size="md" />
+              <Logo variant="full" size="lg" />
             </span>
           </BrandHomeLink>
           <span className="type-body-small text-ink-tertiary select-none" aria-hidden="true">
@@ -69,11 +70,11 @@ export default function HelpCenterHeader() {
           {isAuthenticated ? (
             <>
               <span className="hidden sm:inline-flex shrink-0">
-                <Button asChild intent="quiet" size="sm">
+                <MarketingButton asChild intent="quiet" size="md">
                   <Link to="/practice" data-qa="help-header-open-yueora">
                     Back to Yueora
                   </Link>
-                </Button>
+                </MarketingButton>
               </span>
               <UserAccountMenu
                 user={user}
@@ -95,11 +96,11 @@ export default function HelpCenterHeader() {
                 </Button>
               </span>
               <span className="hidden sm:inline-flex shrink-0">
-                <Button asChild intent="secondary" size="md">
+                <MarketingButton asChild intent="secondary" size="md">
                   <Link to="/login" data-qa="help-header-login-link">
                     Sign in
                   </Link>
-                </Button>
+                </MarketingButton>
               </span>
             </>
           )}
