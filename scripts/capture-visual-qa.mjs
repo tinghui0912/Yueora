@@ -3645,6 +3645,12 @@ async function verifyPageStructure(client, baseUrl) {
       directoryCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
       hasCategoryGrid: window.getComputedStyle(directoryContainer).display === 'grid',
       hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
+      heroBg: document.querySelector('[data-qa="help-hero"]')?.closest('section')
+        ? window.getComputedStyle(document.querySelector('[data-qa="help-hero"]')).backgroundColor
+        : '',
+      ctaBg: document.querySelector('[data-qa="help-support-cta-band"]')
+        ? window.getComputedStyle(document.querySelector('[data-qa="help-support-cta-band"]')).backgroundColor
+        : '',
     };
   })()`);
   if (
@@ -3675,7 +3681,9 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.groupHeadings.length !== 7 ||
     helpHomeLoggedOut.directoryCount !== 40 ||
     !helpHomeLoggedOut.hasCategoryGrid ||
-    !helpHomeLoggedOut.hasContactBtn
+    !helpHomeLoggedOut.hasContactBtn ||
+    helpHomeLoggedOut.heroBg !== 'rgb(185, 168, 245)' ||
+    helpHomeLoggedOut.ctaBg !== 'rgb(69, 85, 232)'
   ) {
     throw new Error(`HelpCenterShell logged-out IA check failed: ${JSON.stringify(helpHomeLoggedOut)}`);
   }
@@ -4782,9 +4790,10 @@ async function verifyPageStructure(client, baseUrl) {
       hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
       hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && text.includes('Was this helpful?'),
       hasHelpfulBtns: Boolean(document.querySelector('[data-qa="help-feedback-yes"]')) && Boolean(document.querySelector('[data-qa="help-feedback-no"]')),
-      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-contact"]')) || Boolean(document.querySelector('[data-qa="help-article-escalation"]')),
+      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')),
+      hasArticleInlineContactInBody: Boolean(pageEl?.querySelector('a[href^="/contact"]')),
       hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
-      totalContactLinks: document.querySelectorAll('a[href="/contact"]').length,
+      totalContactLinks: document.querySelectorAll('a[href^="/contact"]').length,
       hasProblem: Boolean(document.getElementById('section-problem')),
       hasCauses: Boolean(document.getElementById('section-possible-causes')),
       hasFixes: Boolean(document.getElementById('section-how-to-fix-it')),
@@ -4801,9 +4810,10 @@ async function verifyPageStructure(client, baseUrl) {
     tsDetail.hasTypeBadge ||
     !tsDetail.hasHelpfulSection ||
     !tsDetail.hasHelpfulBtns ||
-    tsDetail.hasArticleContactBtn ||
+    !tsDetail.hasArticleContactBtn ||
+    tsDetail.hasArticleInlineContactInBody ||
     tsDetail.hasSharedContactCta ||
-    tsDetail.totalContactLinks !== 0 ||
+    tsDetail.totalContactLinks !== 1 ||
     !tsDetail.hasProblem ||
     !tsDetail.hasCauses ||
     !tsDetail.hasFixes ||
@@ -4855,12 +4865,14 @@ async function verifyPageStructure(client, baseUrl) {
       hasPrereqs: Boolean(document.getElementById('section-before-you-start')),
       stepCount: document.querySelectorAll('#section-steps li').length,
       hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && pageText.includes('Was this helpful?'),
-      contactBtnCount: document.querySelectorAll('[data-qa="help-article-contact"]').length,
+      inlineBodyContactCount: pageEl ? pageEl.querySelectorAll('a[href^="/contact"]').length : 0,
       hasSendFeedbackText: pageText.includes('Send feedback'),
       hasContactSupportText: pageText.includes('Contact Support'),
       hasContactUsInBody: pageText.includes('Contact Us'),
+      hasArticleCtaBand: Boolean(document.querySelector('[data-qa="help-article-cta-band"]')) && (document.body?.innerText || '').includes('Need more help?'),
+      hasArticleContactBtn: Boolean(document.querySelector('[data-qa="help-article-cta-band"] [data-qa="help-article-contact"]')),
       hasSharedContactCta: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
-      totalContactLinks: document.querySelectorAll('a[href="/contact"]').length,
+      totalContactLinks: document.querySelectorAll('a[href^="/contact"]').length,
     };
   })()`);
   if (
@@ -4869,12 +4881,14 @@ async function verifyPageStructure(client, baseUrl) {
     !guideDetail.hasPrereqs ||
     guideDetail.stepCount < 3 ||
     !guideDetail.hasHelpfulSection ||
-    guideDetail.contactBtnCount !== 0 ||
+    guideDetail.inlineBodyContactCount !== 0 ||
     guideDetail.hasSendFeedbackText ||
     guideDetail.hasContactSupportText ||
     guideDetail.hasContactUsInBody ||
+    !guideDetail.hasArticleCtaBand ||
+    !guideDetail.hasArticleContactBtn ||
     guideDetail.hasSharedContactCta ||
-    guideDetail.totalContactLinks !== 0
+    guideDetail.totalContactLinks !== 1
   ) {
     throw new Error(`Unified HelpArticle detail check failed on add-first-score: ${JSON.stringify(guideDetail)}`);
   }
@@ -6469,15 +6483,18 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   } else if (target.name === 'contact-guest' || target.name === 'contact-auth' || target.name === 'contact-mobile') {
     const check = await ev(`(() => {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const hero = document.querySelector('[data-qa="contact-hero"]');
+      const heroBg = hero ? getComputedStyle(hero).backgroundColor : '';
       const hasForm = Boolean(document.querySelector('[data-qa="contact-us-page"]') && document.querySelector('[data-qa="contact-us-form"]'));
+      const discoveryCards = document.querySelectorAll('[data-qa="contact-support-cards"] > div').length;
       const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
       const emailVal = document.querySelector('#contact-email')?.value || '';
       const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
       const hasContactCta = Boolean(document.querySelector('[data-qa="help-contact-us"]'));
-      return noOverflow && hasForm && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
+      return noOverflow && heroBg === 'rgb(69, 85, 232)' && hasForm && discoveryCards === 3 && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
-    if (!check) throw new Error(`${target.name} missing unified Contact Us form, email prefill, mobile overflow, or header link`);
-    assertionDescription = `${target.name} renders unified Contact Us form inside HelpCenterShell cleanly`;
+    if (!check) throw new Error(`${target.name} missing Cobalt Contact hero, overlap form, 3 discovery cards, email prefill, or had overflow`);
+    assertionDescription = `${target.name} renders Cobalt Contact hero, overlapping form surface, and 3 support discovery cards cleanly`;
   } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
     const check = await ev(`(() => {
       const page = document.querySelector('[data-qa="billing-settings-page"]');

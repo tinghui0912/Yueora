@@ -21,7 +21,8 @@ import AppPage from '@/components/patterns/AppPage';
 import { Surface } from '@/components/patterns/Surface';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
-import StaffRibbon from '@/components/visuals/StaffRibbon';
+import PublicPageHero from '@/components/public/PublicPageHero';
+import MarketingCtaBand from '@/components/public/MarketingCtaBand';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { IconButton } from '@/components/ui/icon-button';
@@ -89,90 +90,85 @@ export default function Help() {
   return (
     <HelpCenterShell>
       <AppPage size="full" padding="none" data-qa="help-center-page">
-        {/* 1. Search-First Hero */}
-        <MarketingSection tone="panel" border="b" className="pt-20 pb-12 md:pt-24 md:pb-20">
-          <StaffRibbon
-            variant="subtle"
-            className="pointer-events-none absolute inset-x-0 top-2 h-14 md:top-3 md:h-20"
-          />
-          <div className="relative z-10 mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-            <div className="mx-auto max-w-2xl text-center">
-              <p className="type-eyebrow text-brand">Yueora Help Center</p>
-              <h1 className="mt-3 type-marketing-title text-ink-primary">How can we help?</h1>
-              <p className="mt-3 type-marketing-body text-ink-secondary">
-                Find answers, learn how Yueora works, and get back to making music.
-              </p>
-
-              <form
-                id="help-search"
-                ref={searchSectionRef}
-                role="search"
-                aria-label="Search Help Center"
-                className="relative mt-7 scroll-mt-24 text-left"
-                onSubmit={(e) => e.preventDefault()}
-              >
-                <label htmlFor="help-search-input" className="sr-only">
-                  Search for a question or problem
-                </label>
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute left-3.5 inset-y-0 my-auto icon-sm text-brand"
+        {/* 1. Search-First Branded Lilac Hero */}
+        <PublicPageHero
+          tone="lilac"
+          border="b"
+          align="center"
+          density="standard"
+          eyebrow="Yueora Help Center"
+          title="How can we help?"
+          description="Find answers, learn how Yueora works, and get back to making music."
+          data-qa="help-hero"
+        >
+          <form
+            id="help-search"
+            ref={searchSectionRef}
+            role="search"
+            aria-label="Search Help Center"
+            className="relative scroll-mt-24 text-left"
+            onSubmit={(e) => e.preventDefault()}
+          >
+            <label htmlFor="help-search-input" className="sr-only">
+              Search for a question or problem
+            </label>
+            <Search
+              aria-hidden="true"
+              className="pointer-events-none absolute left-3.5 inset-y-0 my-auto icon-sm text-brand"
+            />
+            <Input
+              ref={searchInputRef}
+              id="help-search-input"
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && query) {
+                  e.preventDefault();
+                  setQuery('');
+                }
+              }}
+              placeholder="Search for a question or problem..."
+              aria-label="Search for a question or problem"
+              data-qa="help-search-input"
+              className={cn('pl-10', query && 'pr-10')}
+            />
+            {query && (
+              <div className="absolute right-1.5 inset-y-0 flex items-center">
+                <IconButton
+                  type="button"
+                  icon={X}
+                  label="Clear search"
+                  tone="quiet"
+                  size="sm"
+                  onClick={handleClearSearch}
+                  data-qa="help-search-clear"
                 />
-                <Input
-                  ref={searchInputRef}
-                  id="help-search-input"
-                  type="search"
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape' && query) {
-                      e.preventDefault();
-                      setQuery('');
-                    }
-                  }}
-                  placeholder="Search for a question or problem..."
-                  aria-label="Search for a question or problem"
-                  data-qa="help-search-input"
-                  className={cn('pl-10', query && 'pr-10')}
-                />
-                {query && (
-                  <div className="absolute right-1.5 inset-y-0 flex items-center">
-                    <IconButton
-                      type="button"
-                      icon={X}
-                      label="Clear search"
-                      tone="quiet"
-                      size="sm"
-                      onClick={handleClearSearch}
-                      data-qa="help-search-clear"
-                    />
-                  </div>
-                )}
-              </form>
+              </div>
+            )}
+          </form>
 
-              {!isSearching && (
-                <div
-                  className="mt-4 flex flex-wrap items-center justify-center gap-1.5"
-                  aria-label="Suggested searches"
+          {!isSearching && (
+            <div
+              className="mt-4 flex flex-wrap items-center justify-center gap-2"
+              aria-label="Suggested searches"
+            >
+              <span className="type-metadata font-medium text-ink-primary">Try:</span>
+              {SUGGESTED_QUERIES.map((chip) => (
+                <Button
+                  key={chip.query}
+                  type="button"
+                  intent="subtle"
+                  size="xs"
+                  onClick={() => setQuery(chip.query)}
+                  data-qa="help-search-suggestion"
                 >
-                  <span className="type-metadata text-ink-tertiary">Try:</span>
-                  {SUGGESTED_QUERIES.map((chip) => (
-                    <Button
-                      key={chip.query}
-                      type="button"
-                      intent="quiet"
-                      size="xs"
-                      onClick={() => setQuery(chip.query)}
-                      data-qa="help-search-suggestion"
-                    >
-                      {chip.label}
-                    </Button>
-                  ))}
-                </div>
-              )}
+                  {chip.label}
+                </Button>
+              ))}
             </div>
-          </div>
-        </MarketingSection>
+          )}
+        </PublicPageHero>
 
         {/* 2. Responsive Category Card Grid / Search Results */}
         <MarketingSection tone="canvas" className="py-12 md:py-16">
@@ -273,25 +269,29 @@ export default function Help() {
           </div>
         </MarketingSection>
 
-        {/* 3. Still Need Help CTA */}
-        <MarketingSection tone="panel" border="t" className="py-12 md:py-16">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-            <div className="mx-auto flex max-w-3xl flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0">
-                <h2 className="type-section-title text-ink-primary">Still need help?</h2>
-                <p className="mt-1 type-body text-ink-secondary">
-                  Can&apos;t find what you&apos;re looking for? Our team is here to help.
-                </p>
-              </div>
-              <Button intent="primary" size="md" asChild className="shrink-0 self-start sm:self-auto">
-                <Link to="/contact" data-qa="help-contact-us">
-                  <LifeBuoy aria-hidden="true" />
-                  <span>Contact Us</span>
-                </Link>
-              </Button>
-            </div>
-          </div>
-        </MarketingSection>
+        {/* 3. High-Impact Cobalt Support CTA Band */}
+        <MarketingCtaBand
+          tone="brand"
+          density="standard"
+          eyebrow="Personal Support"
+          title="Still need help?"
+          description="Tell us what happened and we'll help you get back to the music."
+          actionTitle="Reach Yueora Support"
+          actionDescription="Send us a note directly or jump straight to Troubleshooting."
+          data-qa="help-support-cta-band"
+        >
+          <Button intent="primary" size="md" asChild>
+            <Link to="/contact" data-qa="help-contact-us">
+              <LifeBuoy aria-hidden="true" />
+              <span>Contact Us</span>
+            </Link>
+          </Button>
+          <Button intent="secondary" size="md" asChild>
+            <a href="#help-category-troubleshooting" data-qa="help-cta-troubleshooting">
+              <span>Browse Troubleshooting</span>
+            </a>
+          </Button>
+        </MarketingCtaBand>
       </AppPage>
     </HelpCenterShell>
   );

@@ -1524,16 +1524,16 @@ export const YUEORA_NATIVE_RECIPES = [
       rejectionReasons: 'NumisCollection has no public marketing site, backdrop header, continuum steps, reveal animation wrapper, or external/legal chrome.',
       conclusion: 'Yueora PublicShell, MarketingSection, ContinuumStep, Reveal, and Legal/External shells structure public pages cleanly.',
     },
-    rationale: 'Unifies Yueora public site chrome, editorial reveal motion, alternating MarketingSection bands, and interactive continuum steps using warm paper canvas/panel tokens.',
+    rationale: 'Unifies Yueora public site chrome, editorial reveal motion, approved MarketingSection neutral/expressive bands, and interactive continuum steps using Creative Music Technology tokens.',
     intendedUsage: 'Landing, Pricing, About, Help, Legal, and External portal pages.',
     specs: {
       base: stateSpec({
         requiredClasses: ['bg-surface-canvas', 'bg-surface-panel', 'border-line-subtle', 'text-ink-primary', 'text-ink-secondary', 'text-ink-tertiary'],
-        allowedClasses: ['backdrop-blur-xl', 'bg-line-subtle', 'bg-surface-canvas', 'bg-surface-panel', 'bg-transparent', 'border', 'border-b', 'border-line-subtle', 'border-line-subtle/50', 'border-t', 'border-y', 'border-transparent', 'duration-300', 'duration-500', 'focus-visible:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-brand', 'hover:bg-neutral-hover', 'hover:border-line-strong', 'hover:text-brand', 'hover:text-ink-primary', 'rounded-container', 'rounded-control', 'rounded-full', 'text-ink-primary', 'text-ink-secondary', 'text-ink-tertiary', 'transition-all', 'transition-colors'],
+        allowedClasses: ['backdrop-blur-xl', 'bg-line-subtle', 'bg-surface-canvas', 'bg-surface-panel', 'bg-brand', 'bg-accent-coral', 'bg-accent-lilac', 'bg-accent-mint', 'bg-transparent', 'border', 'border-b', 'border-line-subtle', 'border-line-subtle/50', 'border-t', 'border-y', 'border-transparent', 'duration-300', 'duration-500', 'focus-visible:outline-none', 'focus-visible:ring-2', 'focus-visible:ring-brand', 'hover:bg-neutral-hover', 'hover:border-line-strong', 'hover:text-brand', 'hover:text-ink-primary', 'rounded-container', 'rounded-control', 'rounded-full', 'text-brand-foreground', 'text-ink-primary', 'text-ink-secondary', 'text-ink-tertiary', 'transition-all', 'transition-colors'],
         forbiddenClasses: ['bg-brand-wash', 'hover:-translate-y-1', 'bg-white'],
         expectedComputedStyles: {},
         expectedAttributes: {},
-        behaviorAssertions: ['PublicShell and MarketingSection strictly alternate bg-surface-canvas and bg-surface-panel bands separated by hairline borders.'],
+        behaviorAssertions: ['Public marketing surfaces compose approved semantic marketing tones; neutral bg-surface-canvas and bg-surface-panel bands provide reading rhythm while bg-brand, lilac, coral, and mint bands create intentional emphasis.'],
       }),
       hover: stateSpec({
         requiredClasses: ['hover:bg-neutral-hover', 'hover:text-ink-primary', 'hover:text-brand'],
@@ -2266,6 +2266,92 @@ export const YUEORA_NATIVE_RECIPES = [
     ownerUnit: { type: 'native-component-module' },
     previewAnchor: 'ds-native-domain-showcase',
   },
+  {
+    id: 'native-marketing-composition',
+    origin: 'yueora-native',
+    category: 'navigation-shell',
+    mappingType: 'exact',
+    sourceSearch: {
+      searchedRepository: FROZEN_REPO,
+      searchedCommit: FROZEN_COMMIT,
+      searchedDirectories: ['src/components/layout', 'src/pages'],
+      searchedFiles: ['src/components/layout/AppLayout.jsx', 'src/pages/Dashboard.jsx'],
+      searchTerms: ['PublicPageHero', 'MarketingCtaBand', 'MarketingOverlapPanel'],
+      candidateComponents: [
+        { file: 'src/components/layout/AppLayout.jsx', symbol: 'AppLayout' },
+      ],
+      rejectedCandidates: [
+        {
+          file: 'src/components/layout/AppLayout.jsx',
+          reason: 'Auth workspace chrome has no full-bleed branded public hero, floating overlap form stage, or dual-column Cobalt CTA band.',
+        },
+      ],
+      rejectionReasons: 'NumisCollection contains no public support hero, negative-offset overlapping card container, or Cobalt conversion CTA band.',
+      conclusion: 'Yueora PublicPageHero, MarketingCtaBand, and MarketingOverlapPanel compose existing MarketingSection and Surface primitives cleanly.',
+    },
+    rationale: 'Reusable public support and marketing page composition grammar pairing full-width expressive heroes, overlay-elevated overlapping white panels, and Cobalt conversion bands.',
+    intendedUsage: 'Help Center, Help Article framing, Contact Us, and public marketing / support flows.',
+    specs: {
+      base: stateSpec({
+        requiredClasses: ['text-ink-primary', 'text-ink-secondary', 'text-brand', 'text-brand-foreground'],
+        allowedClasses: ['text-ink-primary', 'text-ink-secondary', 'text-brand', 'text-brand-foreground'],
+        forbiddenClasses: ['bg-white', 'shadow-lg', 'rounded-2xl'],
+        expectedComputedStyles: {},
+        expectedAttributes: {},
+        behaviorAssertions: ['PublicPageHero, MarketingOverlapPanel, and MarketingCtaBand delegate surface fills, borders, and overlay shadows exclusively to MarketingSection and Surface without raw page overrides.'],
+      }),
+      hover: stateSpec({
+        applicable: false,
+        reason: 'Composition containers delegate hover states to interactive Button and Link primitives inside slots.',
+        behaviorAssertions: ['Containers remain visually stable on pointer hover.'],
+      }),
+      focus: stateSpec({
+        applicable: false,
+        reason: 'Keyboard focus is managed by Button, Input, Select, and Link children.',
+        behaviorAssertions: ['Overlap negative margin and z-20 preserve unclipped keyboard focus rings across children.'],
+      }),
+      active: stateSpec({
+        applicable: false,
+        reason: 'Static structural bands hold no toggle state.',
+        behaviorAssertions: ['No active transition state.'],
+      }),
+      disabled: stateSpec({
+        applicable: false,
+        reason: 'Structural page bands cannot be disabled.',
+        behaviorAssertions: ['Always rendered cleanly.'],
+      }),
+      motion: motionSpec({
+        applicable: false,
+        reason: 'Structural public layout bands remain stationary to avoid layout shift over inputs and CTAs.',
+        transitionProperties: [],
+        duration: '0ms',
+        easing: 'none',
+        transform: 'none',
+        behaviorAssertions: ['Zero layout shift or parallax movement across viewports.'],
+      }),
+      responsive: responsiveSpec({
+        behaviorAssertions: ['Desktop grids split hero and CTA columns across 12-col grid and stack cleanly with zero overflow from 320px to 1440px.'],
+        layoutBehavior: 'Max-w-7xl / max-w-5xl centered composition with responsive negative top offset on MarketingOverlapPanel',
+        visibilityBehavior: 'Decorative RhythmGrid corner motif hides on narrow mobile widths',
+        sizeConstraints: 'Safe horizontal padding px-4 sm:px-6 md:px-10 down to 320px',
+      }),
+    },
+    requiredVisualTokens: ['text-ink-primary', 'text-ink-secondary', 'text-brand-foreground'],
+    allowedVisualTokens: ['text-ink-primary', 'text-ink-secondary', 'text-brand', 'text-brand-foreground'],
+    forbiddenVisualTokens: ['bg-white', 'shadow-lg', 'rounded-2xl'],
+    allowedDynamicExceptions: {
+      classNameProps: true,
+      styleProps: {},
+    },
+    allowedOwners: [
+      'src/components/public/PublicPageHero.jsx',
+      'src/components/public/MarketingCtaBand.jsx',
+      'src/components/public/MarketingOverlapPanel.jsx',
+    ],
+    approvedYueoraRoles: ['public-shell'],
+    ownerUnit: { type: 'native-component-module' },
+    previewAnchor: 'ds-native-marketing-composition',
+  },
 ];
 
 /**
@@ -2372,6 +2458,9 @@ export const COMPONENT_PROVENANCE_INDEX = {
   'src/components/public/MarketingSection.jsx': { origin: 'yueora-native', recipeIds: ['native-public-marketing'] },
   'src/components/public/MarketingFeatureCard.jsx': { origin: 'yueora-native', recipeIds: ['native-public-marketing'] },
   'src/components/public/MarketingMediaFrame.jsx': { origin: 'yueora-native', recipeIds: ['native-public-marketing'] },
+  'src/components/public/PublicPageHero.jsx': { origin: 'yueora-native', recipeIds: ['native-marketing-composition'] },
+  'src/components/public/MarketingCtaBand.jsx': { origin: 'yueora-native', recipeIds: ['native-marketing-composition'] },
+  'src/components/public/MarketingOverlapPanel.jsx': { origin: 'yueora-native', recipeIds: ['native-marketing-composition'] },
   'src/components/external/ExternalHeader.jsx': { origin: 'yueora-native', recipeIds: ['native-public-marketing'] },
   'src/components/external/ExternalFooter.jsx': { origin: 'yueora-native', recipeIds: ['native-public-marketing'] },
   'src/components/external/ExternalShell.jsx': { origin: 'yueora-native', recipeIds: ['native-public-marketing'] },

@@ -209,9 +209,23 @@ Authenticated application layout converges on 3 canonical surfaces with zero not
 2. **Standard Content Panel (`bg-surface-panel`):** Universal clean container (`#FFFFFF`) with `border border-line-subtle/50` and `rounded-container` (flat by default, zero resting shadow, derived directly from NumisCollection `Dashboard.jsx:121`). All application cards, list containers, resume modules, stats, pricing cards, forms, and musical notation containers use this universal container.
 3. **Floating Raised Overlays (`bg-surface-raised`):** Elevated overlay surface with `shadow-overlay` or `shadow-raised` (popovers, menus, modal dialogs, search trigger).
 
-### 2.4 Marketing Surface Rhythm Contract (Landing Page)
+### 2.4 Public Visual Rhythm Contract & Composition Patterns
 
-Full-width marketing page sections strictly compose approved `<MarketingSection tone="...">` tokens: `canvas`, `panel`, `brand`, `coral`, `lilac`, and `mint` (preserving `border-line-subtle` dividers on light surfaces and high-contrast foregrounds on expressive sections). **Banned on full-width sections:** `bg-neutral-muted`.
+Public marketing and support pages are NOT required to strictly alternate neutral `canvas` and `panel` bands. Expressive sections are purposeful visual hierarchy tools paired with neutral reading bands (**color is not decoration; expressive bands mark page introductions, support moments, and conversion climaxes**). Authenticated Product Workspace pages retain the 3 canonical functional surfaces (`canvas`, `panel`, `raised`) and do NOT inherit marketing band rhythms.
+
+Approved `<MarketingSection tone="...">` semantic roles:
+- **`canvas` / `panel`:** Quiet reading, documentation bodies, article scanning, product explanations, FAQs.
+- **`brand` (`#4656E8`):** Primary hero statements, support climax (`Still need help?`), conversion CTA bands (`MarketingCtaBand`), and major brand destinations (`Contact Yueora`).
+- **`lilac` (`#B9A8F5`):** Soft welcoming support hero (`/help`), editorial philosophy emphasis, and guide discovery accents.
+- **`coral` (`#F16F63`):** Warm expressive highlights and troubleshooting discovery accents.
+- **`mint` (`#A6D9C8`):** Positive capability, repertoire, and account/billing discovery accents.
+
+**Banned on full-width sections:** `bg-neutral-muted`.
+
+#### Public Composition Patterns
+- **`<PublicPageHero>`:** Standard page-level introduction composing `MarketingSection` (`canvas`, `panel`, `brand`, `lilac`, `coral`, `mint`), owning contrast-safe eyebrow/heading/copy foregrounds, `StaffRibbon` framing, centered/left/split alignments, and `compact | standard | overlap` vertical density.
+- **`<MarketingOverlapPanel>`:** Bridges an expressive hero boundary onto neutral `canvas` reading surfaces using `<Surface tone="panel" elevation="overlay" border="subtle" radius="container">` and safe responsive negative top offsets without clipping keyboard focus rings.
+- **`<MarketingCtaBand>`:** Dual-column (`7` / `5` desktop columns) Brand Cobalt conversion/support climax combining inverse musical motifs (`StaffRibbon`, `RhythmGrid`) with a raised white `<Surface>` action panel (`density="standard"` for `/help`, `density="compact"` for `/help/:slug`).
 
 | Section | Content Role | Approved Tone |
 | :--- | :--- | :--- |
@@ -476,7 +490,7 @@ import { Upload } from 'lucide-react';
 
 3. **C. Shared Component Provenance Guard (`src/components/**`):**
    - Canonical Primitive Owners (`src/components/ui/*`, `src/components/patterns/*`) and explicitly registered provenance hosts (such as `PracticeStatCard` owning `practice-stat-card-hover` on `<Surface>`) are exempted from consumer class restrictions solely for the primitive(s) they own (`isOwnerOfPrimitive`).
-   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`139` registered components, `73` authorized recipes: `51` `numis-reference`, `22` `yueora-native`).
+   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`142` registered components, `74` authorized recipes: `51` `numis-reference`, `23` `yueora-native`).
    - **Governance Boundary Separation:** Typography Scopes (`classifyTypographyScope`), Primitive Owners (per-primitive consumer exemption in `appearance-guard.mjs` and `PRIMITIVE_TYPOGRAPHY_OWNERS`), and Component Provenance (`COMPONENT_PROVENANCE_INDEX`) are independent governance layers; reusable business components such as `PracticeSessionChrome.jsx` are strictly `component-consumer` in typography and NOT Primitive Owners.
 
 4. **D. Typography Consumer Guard (`src/pages/**` + `src/components/**`):**

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { AlertTriangle, ChevronRight, Info, ThumbsUp, ThumbsDown } from 'lucide-react';
+import { AlertTriangle, ChevronRight, Info, LifeBuoy, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { getHelpArticle } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
@@ -10,6 +10,8 @@ import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
+import PublicPageHero from '@/components/public/PublicPageHero';
+import MarketingCtaBand from '@/components/public/MarketingCtaBand';
 import { Separator } from '@/components/ui/separator';
 
 function renderStepContent(item) {
@@ -268,6 +270,8 @@ export default function HelpArticle() {
     .filter(Boolean)
     .slice(0, 3);
 
+  const contactArticleHref = `/contact?category=documentation_issue&sourceUrl=${encodeURIComponent(`/help/${article.slug}`)}&pageTitle=${encodeURIComponent(article.title)}`;
+
   const articleMainColumn = (
     <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
       <article className="space-y-8" data-qa="help-article-body">
@@ -360,8 +364,16 @@ export default function HelpArticle() {
   return (
     <HelpCenterShell>
       <AppPage size="full" padding="none">
-        <MarketingSection tone="panel" border="b" className="py-8 sm:py-10 md:py-12">
-          <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
+        <PublicPageHero
+          tone="panel"
+          border="b"
+          align="left"
+          density="compact"
+          showStaffRibbon
+          eyebrow={article.category || 'Help Center'}
+          title={article.title}
+          description={article.excerpt}
+          breadcrumb={
             <nav
               aria-label="Breadcrumb"
               data-qa="help-article-breadcrumb"
@@ -383,20 +395,15 @@ export default function HelpArticle() {
               )}
               <span className="min-w-0 break-words text-ink-primary">{article.title}</span>
             </nav>
-
-            <header className="mt-5 max-w-3xl">
-              {article.updated && (
-                <p className="type-metadata text-ink-tertiary" data-qa="help-article-updated">
-                  Updated {article.updated}
-                </p>
-              )}
-              <h1 className="mt-2.5 type-marketing-title text-ink-primary">{article.title}</h1>
-              {article.excerpt && (
-                <p className="mt-3 type-marketing-body text-ink-secondary">{article.excerpt}</p>
-              )}
-            </header>
-          </div>
-        </MarketingSection>
+          }
+          meta={
+            article.updated ? (
+              <p className="type-metadata text-ink-tertiary" data-qa="help-article-updated">
+                Updated {article.updated}
+              </p>
+            ) : null
+          }
+        />
 
         <MarketingSection tone="canvas" className="py-10 md:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
@@ -433,6 +440,29 @@ export default function HelpArticle() {
             )}
           </div>
         </MarketingSection>
+
+        <MarketingCtaBand
+          tone="brand"
+          density="compact"
+          eyebrow="Personal Support"
+          title="Need more help?"
+          description="Still looking for an answer? Send us a note with this guide attached as context."
+          actionTitle="Contact Yueora"
+          actionDescription="Our team responds by email."
+          data-qa="help-article-cta-band"
+        >
+          <Button intent="primary" size="sm" asChild>
+            <Link to={contactArticleHref} data-qa="help-article-contact">
+              <LifeBuoy aria-hidden="true" />
+              <span>Contact Us</span>
+            </Link>
+          </Button>
+          <Button intent="secondary" size="sm" asChild>
+            <Link to="/help" data-qa="help-article-back-link">
+              All Help articles
+            </Link>
+          </Button>
+        </MarketingCtaBand>
       </AppPage>
     </HelpCenterShell>
   );

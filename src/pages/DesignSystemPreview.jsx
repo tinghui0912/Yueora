@@ -24,6 +24,9 @@ import { Separator } from '@/components/ui/separator';
 import { TokenSwatch, TokenStateCard, ToggleSpecimen } from '@/components/design-system/TokenSwatch';
 import MobileNav from '@/components/app-shell/MobileNav';
 import AuthLayout from '@/components/AuthLayout';
+import PublicPageHero from '@/components/public/PublicPageHero';
+import MarketingCtaBand from '@/components/public/MarketingCtaBand';
+import MarketingOverlapPanel from '@/components/public/MarketingOverlapPanel';
 import ListenControl from '@/components/score/ListenControl';
 import PlanComparisonTable from '@/components/commercial/PlanComparisonTable';
 import { Button } from '@/components/ui/button';
@@ -977,6 +980,42 @@ export default function DesignSystemPreview() {
                 }}
               />
             </div>
+          </div>
+
+          <Separator />
+          <div className="space-y-4 pt-1" data-qa="ds-native-marketing-composition">
+            <span className="type-caption text-ink-secondary/70">Public Support Composition Patterns (Hero, Overlap Panel &amp; CTA Band)</span>
+            <Surface className="overflow-hidden">
+              <PublicPageHero
+                tone="lilac"
+                border="b"
+                align="center"
+                density="overlap"
+                eyebrow="PublicPageHero · Soft Lilac"
+                title="Branded public introduction"
+                description="Reusable public hero framing with StaffRibbon and overlay bridge clearance."
+              />
+              <MarketingOverlapPanel maxWidth="form" overlap="compact" padding="md">
+                <p className="type-subsection text-ink-primary">MarketingOverlapPanel</p>
+                <p className="mt-1 type-body-small text-ink-secondary">
+                  Overlay-elevated white panel bridging the expressive hero boundary cleanly onto neutral canvas surfaces.
+                </p>
+              </MarketingOverlapPanel>
+              <div className="pt-8">
+                <MarketingCtaBand
+                  tone="brand"
+                  density="compact"
+                  eyebrow="MarketingCtaBand"
+                  title="Still need help?"
+                  description="Brand Cobalt support climax paired with a raised white action surface."
+                  actionTitle="Reach Yueora Support"
+                  actionDescription="Direct contact guidance with canonical primary controls."
+                >
+                  <Button intent="primary" size="sm" type="button">Contact Us</Button>
+                  <Button intent="secondary" size="sm" type="button">Browse Help</Button>
+                </MarketingCtaBand>
+              </div>
+            </Surface>
           </div>
 
           <Separator />

@@ -1072,12 +1072,14 @@ assert(
   helpArticleCode.includes('noted for this session') &&
   helpArticleCode.includes('ThumbsUp') &&
   helpArticleCode.includes('ThumbsDown') &&
-  !helpArticleCode.includes('help-article-contact') &&
+  helpArticleCode.includes('Need more help?') &&
+  helpArticleCode.includes('help-article-contact') &&
+  helpArticleCode.includes('MarketingCtaBand') &&
   !helpArticleCode.includes('help-article-escalation') &&
   !helpArticleCode.includes('help-contact-us') &&
   helpArticleCode.includes('On this page') &&
   helpArticleCode.includes('Related Articles'),
-  'Help.jsx (Search-first + category directory + single bottom Still need help? Contact Us CTA, none in search empty) and HelpArticle.jsx (unified section renderer, Was this helpful? without Contact Us) match self-service-first architecture'
+  'Help.jsx (Search-first + category directory + single bottom Still need help? Contact Us CTA, none in search empty) and HelpArticle.jsx (unified section renderer, Was this helpful?, compact Need more help? CTA band) match self-service-first architecture'
 );
 
 const notifPopoverCode = fs.readFileSync('src/components/app-shell/NotificationsPopover.jsx', 'utf8');
@@ -1622,6 +1624,9 @@ const audioWaveformCode = fs.readFileSync('src/components/visuals/AudioWaveform.
 const scoreStackCode = fs.readFileSync('src/components/visuals/ScoreStack.jsx', 'utf8');
 const rhythmGridCode = fs.readFileSync('src/components/visuals/RhythmGrid.jsx', 'utf8');
 const marketingGraphicCode = fs.readFileSync('src/components/visuals/MarketingGraphic.jsx', 'utf8');
+const publicPageHeroCode = fs.readFileSync('src/components/public/PublicPageHero.jsx', 'utf8');
+const marketingCtaBandCode = fs.readFileSync('src/components/public/MarketingCtaBand.jsx', 'utf8');
+const marketingOverlapPanelCode = fs.readFileSync('src/components/public/MarketingOverlapPanel.jsx', 'utf8');
 const aboutCode = fs.readFileSync('src/pages/About.jsx', 'utf8');
 
 assert(
@@ -1631,6 +1636,9 @@ assert(
   marketingSectionCode.includes("coral: 'bg-accent-coral text-ink-primary'") &&
   marketingSectionCode.includes("lilac: 'bg-accent-lilac text-ink-primary'") &&
   marketingSectionCode.includes("mint: 'bg-accent-mint text-ink-primary'") &&
+  publicPageHeroCode.includes('export function PublicPageHero') &&
+  marketingCtaBandCode.includes('export function MarketingCtaBand') &&
+  marketingOverlapPanelCode.includes('export function MarketingOverlapPanel') &&
   marketingFeatureCardCode.includes('export function MarketingFeatureCard') &&
   marketingMediaFrameCode.includes('export function MarketingMediaFrame') &&
   helpCategoryCardCode.includes('export function HelpCategoryCard') &&
@@ -1647,6 +1655,19 @@ assert(
   landingCode.includes('RhythmGrid') &&
   aboutCode.includes('tone="lilac"') &&
   aboutCode.includes('tone="brand"') &&
+  helpCode.includes('<PublicPageHero') &&
+  helpCode.includes('tone="lilac"') &&
+  helpCode.includes('<MarketingCtaBand') &&
+  contactUsPageCode.includes('<PublicPageHero') &&
+  contactUsPageCode.includes('tone="brand"') &&
+  contactUsPageCode.includes('<MarketingOverlapPanel') &&
+  contactUsPageCode.includes('data-qa="contact-support-cards"') &&
+  contactUsPageCode.includes('tone="lilac"') &&
+  contactUsPageCode.includes('tone="mint"') &&
+  contactUsPageCode.includes('tone="coral"') &&
+  helpArticleCode.includes('<PublicPageHero') &&
+  helpArticleCode.includes('<MarketingCtaBand') &&
+  helpArticleCode.includes('density="compact"') &&
   helpArticleCode.includes('function renderOptionalBlock') &&
   helpArticleCode.includes("block.type === 'image'") &&
   helpArticleCode.includes("block.type === 'video'") &&
@@ -1654,7 +1675,7 @@ assert(
   helpArticleCode.includes("block.type === 'callout'") &&
   helpArticleCode.includes("block.type === 'code'") &&
   helpArticleCode.includes("block.type === 'troubleshooting'"),
-  'Visual Direction v1.0 components (MarketingSection 6 tones, Bento/Media frames, 5 vector graphics, HelpCategoryCard) and extensible HelpArticle block renderer are wired cleanly'
+  'Visual Direction v1.0 & Public Support Convergence components (PublicPageHero, MarketingCtaBand, MarketingOverlapPanel, MarketingSection 6 tones, Help/Contact/Article framing, extensible HelpArticle block renderer) are wired cleanly'
 );
 
 // -----------------------------------------------------------------------------
