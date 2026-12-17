@@ -1051,6 +1051,7 @@ assert(
   helpCode.includes('getHelpArticleGroups') &&
   helpCode.includes('helpCategories') &&
   helpCode.includes('help-article-group') &&
+  !helpCode.includes('help-topic-detail') &&
   !helpCode.includes('Popular Questions') &&
   !helpCode.includes('Browse by Topic') &&
   !helpCode.includes('FilterTabs') &&
@@ -1065,6 +1066,8 @@ assert(
   helpCode.includes('LifeBuoy') &&
   !helpCode.includes('/support/new') &&
   !helpCode.includes('<ContactSupportDialog') &&
+  helpArticleCode.includes('<HelpArticleSidebar') &&
+  helpArticleCode.includes('lg:grid-cols-12') &&
   !helpArticleCode.includes('getHelpContentType') &&
   !helpArticleCode.includes("contentType === 'faq'") &&
   !helpArticleCode.includes("contentType === 'troubleshooting'") &&
@@ -1263,10 +1266,10 @@ const checkoutCancelledPageCode = fs.readFileSync('src/pages/CheckoutCancelled.j
 const prototypeBillingCode = fs.readFileSync('src/lib/prototypeBilling.js', 'utf8');
 
 assert(
-  landingPageCode.includes('Plans for every musician') &&
-  landingPageCode.includes('Explore all plans') &&
-  landingPageCode.includes('What is Yueora?') &&
-  landingPageCode.includes('buildPlanCatalog') &&
+  !landingPageCode.includes('Plans for every musician') &&
+  !landingPageCode.includes('Simple &amp; Durable') &&
+  !landingPageCode.includes('Clarity &amp; Questions') &&
+  !landingPageCode.includes('Frequently asked questions') &&
   !landingPageCode.includes('PlanComparisonTable') &&
   !landingPageCode.includes('checkoutPath(') &&
   !landingPageCode.includes('paymentPath(') &&
@@ -1542,7 +1545,7 @@ await verifyUnifiedContactService();
 // -----------------------------------------------------------------------------
 // 13. PUBLIC FOOTER 4-COLUMN IA & LEGAL CONSOLIDATION CONTRACTS
 // -----------------------------------------------------------------------------
-console.log('--- PublicFooter 4-Column IA & Consolidated Legal Architecture ---');
+console.log('--- PublicFooter 3-Column IA & Consolidated Legal Architecture ---');
 
 const legalLayoutCode = fs.readFileSync('src/components/legal/LegalLayout.jsx', 'utf8');
 const termsCode = fs.readFileSync('src/pages/legal/Terms.jsx', 'utf8');
@@ -1554,7 +1557,7 @@ const externalFooterCode = fs.readFileSync('src/components/external/ExternalFoot
 assert(
   publicFooterCode.includes('Product') &&
   publicFooterCode.includes('Company') &&
-  publicFooterCode.includes('Support') &&
+  !publicFooterCode.includes('>Support<') &&
   publicFooterCode.includes('Legal') &&
   !publicFooterCode.includes('Philosophy') &&
   !publicFooterCode.includes('Care &amp; Legal') &&
@@ -1574,7 +1577,7 @@ assert(
   publicFooterCode.includes('Copyright &amp; Takedown') &&
   publicFooterCode.includes('Bring the music that already matters to you') &&
   publicFooterCode.includes('Every piece has a life in Yueora.'),
-  'PublicFooter implements 4-column SaaS IA (Product, Company, Support, Legal), drops Philosophy/Acceptable Use/placeholders/duplicate About, and preserves brand manifesto & baseline'
+  'PublicFooter implements 3-column Margin-aligned IA (Product, Company, Legal), drops Philosophy/Acceptable Use/placeholders/duplicate About, and preserves brand manifesto & baseline'
 );
 
 assert(
@@ -1621,7 +1624,6 @@ const marketingMediaFrameCode = fs.readFileSync('src/components/public/Marketing
 const helpCategoryCardCode = fs.readFileSync('src/components/help/HelpCategoryCard.jsx', 'utf8');
 const staffRibbonCode = fs.readFileSync('src/components/visuals/StaffRibbon.jsx', 'utf8');
 const audioWaveformCode = fs.readFileSync('src/components/visuals/AudioWaveform.jsx', 'utf8');
-const scoreStackCode = fs.readFileSync('src/components/visuals/ScoreStack.jsx', 'utf8');
 const rhythmGridCode = fs.readFileSync('src/components/visuals/RhythmGrid.jsx', 'utf8');
 const marketingGraphicCode = fs.readFileSync('src/components/visuals/MarketingGraphic.jsx', 'utf8');
 const publicPageHeroCode = fs.readFileSync('src/components/public/PublicPageHero.jsx', 'utf8');
@@ -1644,30 +1646,31 @@ assert(
   helpCategoryCardCode.includes('export function HelpCategoryCard') &&
   staffRibbonCode.includes('export function StaffRibbon') &&
   audioWaveformCode.includes('export function AudioWaveform') &&
-  scoreStackCode.includes('export function ScoreStack') &&
   rhythmGridCode.includes('export function RhythmGrid') &&
   marketingGraphicCode.includes('export function MarketingGraphic') &&
   landingCode.includes('data-qa="landing-final-cta"') &&
-  landingCode.includes('data-qa="landing-pricing-preview"') &&
+  !landingCode.includes('data-qa="landing-pricing-preview"') &&
   landingCode.includes('StaffRibbon') &&
-  landingCode.includes('AudioWaveform') &&
-  landingCode.includes('ScoreStack') &&
+  !landingCode.includes('ScoreStack') &&
+  !landingCode.includes('HeroProductVisual') &&
+  landingCode.includes('heroMusicStandImg') &&
   landingCode.includes('RhythmGrid') &&
   aboutCode.includes('tone="lilac"') &&
   aboutCode.includes('tone="brand"') &&
   helpCode.includes('<PublicPageHero') &&
   helpCode.includes('tone="lilac"') &&
   helpCode.includes('<MarketingCtaBand') &&
+  !helpCategoryCardCode.includes('help-articles-list') &&
   contactUsPageCode.includes('<PublicPageHero') &&
-  contactUsPageCode.includes('tone="brand"') &&
+  contactUsPageCode.includes('tone="canvas"') &&
+  contactUsPageCode.includes('density="overlap"') &&
   contactUsPageCode.includes('<MarketingOverlapPanel') &&
-  contactUsPageCode.includes('data-qa="contact-support-cards"') &&
-  contactUsPageCode.includes('tone="lilac"') &&
-  contactUsPageCode.includes('tone="mint"') &&
-  contactUsPageCode.includes('tone="coral"') &&
-  helpArticleCode.includes('<PublicPageHero') &&
+  contactUsPageCode.includes('data-qa="contact-overlap-panel"') &&
+  contactUsPageCode.includes('data-qa="contact-us-confirmation"') &&
+  !helpArticleCode.includes('<PublicPageHero') &&
+  helpArticleCode.includes('data-qa="help-article-header"') &&
   helpArticleCode.includes('<MarketingCtaBand') &&
-  helpArticleCode.includes('density="compact"') &&
+  helpArticleCode.includes('density="standard"') &&
   helpArticleCode.includes('function renderOptionalBlock') &&
   helpArticleCode.includes("block.type === 'image'") &&
   helpArticleCode.includes("block.type === 'video'") &&

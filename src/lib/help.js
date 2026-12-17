@@ -66,6 +66,24 @@ function scoreArticleMatch(article, query, tokens) {
   return score;
 }
 
+export function getHelpCategorySlug(category = '') {
+  return String(category || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+}
+
+export function findHelpCategoryByTopicParam(categories = [], rawTopic = '') {
+  const cleaned = normalizeSearchText(rawTopic);
+  if (!cleaned) return null;
+  const targetSlug = getHelpCategorySlug(cleaned);
+  return (
+    (categories || []).find(
+      (cat) => normalizeSearchText(cat) === cleaned || getHelpCategorySlug(cat) === targetSlug
+    ) || null
+  );
+}
+
 export function getPopulatedHelpCategories(categories = [], articles = []) {
   const populated = new Set((articles || []).map((a) => a?.category).filter(Boolean));
   return (categories || []).filter((c) => populated.has(c));

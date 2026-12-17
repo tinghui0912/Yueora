@@ -34,7 +34,7 @@ const SIZES = {
   sm: { mark: 'h-5 w-5', word: 'text-base font-medium', gap: 'gap-1.5' },
   md: { mark: 'h-6 w-6', word: 'text-xl font-semibold', gap: 'gap-2' },
   sidebar: { mark: 'h-7 w-7', word: 'text-2xl font-bold', gap: 'gap-2.5' },
-  lg: { mark: 'h-9 w-9', word: 'text-2xl font-bold', gap: 'gap-2.5' },
+  lg: { mark: 'h-8 w-8 sm:h-9 sm:w-9', word: 'text-2xl sm:text-3xl font-bold', gap: 'gap-2.5' },
 };
 
 /**

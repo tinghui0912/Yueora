@@ -214,8 +214,8 @@ Authenticated application layout converges on 3 canonical surfaces with zero not
 Public marketing and support pages are NOT required to strictly alternate neutral `canvas` and `panel` bands. Expressive sections are purposeful visual hierarchy tools paired with neutral reading bands (**color is not decoration; expressive bands mark page introductions, support moments, and conversion climaxes**). Authenticated Product Workspace pages retain the 3 canonical functional surfaces (`canvas`, `panel`, `raised`) and do NOT inherit marketing band rhythms.
 
 Approved `<MarketingSection tone="...">` semantic roles:
-- **`canvas` / `panel`:** Quiet reading, documentation bodies, article scanning, product explanations, FAQs.
-- **`brand` (`#4656E8`):** Primary hero statements, support climax (`Still need help?`), conversion CTA bands (`MarketingCtaBand`), and major brand destinations (`Contact Yueora`).
+- **`canvas` / `panel`:** Quiet reading, documentation bodies, article scanning, product explanations, FAQs, and `/contact` (`canvas` hero + `panel` overlap).
+- **`brand` (`#4656E8`):** Primary hero statements, support climax (`Still need help?`), and conversion CTA bands (`MarketingCtaBand`).
 - **`lilac` (`#B9A8F5`):** Soft welcoming support hero (`/help`), editorial philosophy emphasis, and guide discovery accents.
 - **`coral` (`#F16F63`):** Warm expressive highlights and troubleshooting discovery accents.
 - **`mint` (`#A6D9C8`):** Positive capability, repertoire, and account/billing discovery accents.
@@ -224,8 +224,8 @@ Approved `<MarketingSection tone="...">` semantic roles:
 
 #### Public Composition Patterns
 - **`<PublicPageHero>`:** Standard page-level introduction composing `MarketingSection` (`canvas`, `panel`, `brand`, `lilac`, `coral`, `mint`), owning contrast-safe eyebrow/heading/copy foregrounds, `StaffRibbon` framing, centered/left/split alignments, and `compact | standard | overlap` vertical density.
-- **`<MarketingOverlapPanel>`:** Bridges an expressive hero boundary onto neutral `canvas` reading surfaces using `<Surface tone="panel" elevation="overlay" border="subtle" radius="container">` and safe responsive negative top offsets without clipping keyboard focus rings.
-- **`<MarketingCtaBand>`:** Dual-column (`7` / `5` desktop columns) Brand Cobalt conversion/support climax combining inverse musical motifs (`StaffRibbon`, `RhythmGrid`) with a raised white `<Surface>` action panel (`density="standard"` for `/help`, `density="compact"` for `/help/:slug`).
+- **`<MarketingOverlapPanel>`:** Bridges a hero boundary onto neutral `canvas` or `panel` reading surfaces using `<Surface tone="panel" elevation="overlay" border="subtle" radius="container">` and safe responsive negative top offsets without clipping keyboard focus rings.
+- **`<MarketingCtaBand>`:** Dual-column (`7` / `5` desktop columns) Brand Cobalt conversion/support climax combining inverse musical motifs (`StaffRibbon`, `RhythmGrid`) with a raised white `<Surface>` action panel (`density="standard"` unified across `/about`, `/help`, and `/help/:slug`).
 
 | Section | Content Role | Approved Tone |
 | :--- | :--- | :--- |
@@ -235,8 +235,6 @@ Approved `<MarketingSection tone="...">` semantic roles:
 | **Practice Stand** | Interactive Phrase Following & Bento feature highlights | `panel` (`coral` & `lilac` Bento accents) |
 | **Repertoire** | Private score library, folders & edition Bento grid | `canvas` (`mint` Bento accent) |
 | **Preserved Takes** | Recording & private link showcase | `panel` |
-| **Pricing Preview** | Transparent plans summary | `canvas` |
-| **FAQ** | Product clarity & common questions | `panel` |
 | **Final CTA** | High-impact brand closing banner | `brand` |
 
 ### 2.5 Canonical Control Scale & Icon Sizing
@@ -490,7 +488,7 @@ import { Upload } from 'lucide-react';
 
 3. **C. Shared Component Provenance Guard (`src/components/**`):**
    - Canonical Primitive Owners (`src/components/ui/*`, `src/components/patterns/*`) and explicitly registered provenance hosts (such as `PracticeStatCard` owning `practice-stat-card-hover` on `<Surface>`) are exempted from consumer class restrictions solely for the primitive(s) they own (`isOwnerOfPrimitive`).
-   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`142` registered components, `74` authorized recipes: `51` `numis-reference`, `23` `yueora-native`).
+   - All shared component implementations remain governed by `COMPONENT_PROVENANCE_INDEX`, frozen Numis reference recipes, `yueora-native-provenance.mjs` AST specs, and `color-provenance-guard.mjs` (`137` registered components, `74` authorized recipes: `51` `numis-reference`, `23` `yueora-native`).
    - **Governance Boundary Separation:** Typography Scopes (`classifyTypographyScope`), Primitive Owners (per-primitive consumer exemption in `appearance-guard.mjs` and `PRIMITIVE_TYPOGRAPHY_OWNERS`), and Component Provenance (`COMPONENT_PROVENANCE_INDEX`) are independent governance layers; reusable business components such as `PracticeSessionChrome.jsx` are strictly `component-consumer` in typography and NOT Primitive Owners.
 
 4. **D. Typography Consumer Guard (`src/pages/**` + `src/components/**`):**

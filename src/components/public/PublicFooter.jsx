@@ -3,20 +3,22 @@ import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { ScoreSheetGlyph } from '@/components/brand/MusicalGlyphs';
 
 /**
- * PublicFooter — Shared marketing, company, support, and legal footer.
- * Pairs Margin's spacious 12-column grid and full-bleed bottom baseline
- * with Yueora's 4-column SaaS IA and editorial brand signature.
+ * PublicFooter — Shared marketing, company, and legal footer.
+ * Aligns cleanly to the page content container (mx-auto max-w-7xl px-4 sm:px-6 md:px-10,
+ * inset cleanly beneath the wider xl:px-20 PublicHeader like Margin's footer.tsx),
+ * pairing a 12-column grid (brand cols 1–3, three nav columns offset at col 7+)
+ * with Yueora's 3-column IA (Product, Company, Legal) and full-bleed bottom baseline.
  */
 export default function PublicFooter() {
   return (
     <footer className="border-t border-line-subtle bg-surface-panel" data-qa="public-footer">
-      <div className="mx-auto max-w-7xl px-6 md:px-10 pt-20 pb-14 md:pt-24 md:pb-16">
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12 lg:gap-10">
-          {/* Brand & Editorial Manifesto Block */}
-          <div className="max-w-sm lg:col-span-4">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 pt-24 pb-16">
+        <div className="grid grid-cols-1 gap-10 md:grid-cols-12">
+          {/* Brand & Manifesto Block */}
+          <div className="max-w-xs md:col-span-4 lg:col-span-3">
             <BrandHomeLink variant="full" size="lg" data-qa="public-footer-brand-link" />
-            <p className="mt-6 type-editorial-quote text-ink-secondary">
-              &ldquo;Bring the music that already matters to you. Keep it, play it, return to it, and preserve the moments you choose.&rdquo;
+            <p className="mt-6 type-body-small text-ink-secondary">
+              Bring the music that already matters to you. Keep it, play it, return to it, and preserve the moments you choose.
             </p>
             <div className="mt-6 flex items-center gap-2.5 type-caption text-ink-tertiary">
               <ScoreSheetGlyph className="h-4 w-4 text-brand" />
@@ -24,10 +26,10 @@ export default function PublicFooter() {
             </div>
           </div>
 
-          {/* 4-Column SaaS Navigation Architecture (right-offset on wide viewports like Margin) */}
+          {/* 3-Column Navigation Architecture (col-start-7 on desktop, matching Margin) */}
           <nav
             aria-label="Footer navigation"
-            className="grid grid-cols-2 gap-8 sm:grid-cols-4 lg:col-span-7 lg:col-start-6 type-body-small"
+            className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8 md:col-start-5 lg:col-span-6 lg:col-start-7 type-body-small"
             data-qa="public-footer-nav"
           >
             {/* 1. Product */}
@@ -35,24 +37,24 @@ export default function PublicFooter() {
               <p className="mb-4 type-label text-ink-primary">Product</p>
               <ul className="space-y-2.5 text-ink-secondary">
                 <li>
-                  <a href="/#lifecycle" className="transition-colors hover:text-brand">
+                  <Link to="/#lifecycle" className="transition-colors hover:text-brand">
                     The Lifecycle
-                  </a>
+                  </Link>
                 </li>
                 <li>
-                  <a href="/#practice" className="transition-colors hover:text-brand">
+                  <Link to="/#practice" className="transition-colors hover:text-brand">
                     Practice Stand
-                  </a>
+                  </Link>
                 </li>
                 <li>
-                  <a href="/#repertoire" className="transition-colors hover:text-brand">
+                  <Link to="/#repertoire" className="transition-colors hover:text-brand">
                     Repertoire
-                  </a>
+                  </Link>
                 </li>
                 <li>
-                  <a href="/#performances" className="transition-colors hover:text-brand">
+                  <Link to="/#performances" className="transition-colors hover:text-brand">
                     Preserved Takes
-                  </a>
+                  </Link>
                 </li>
                 <li>
                   <Link to="/pricing" className="transition-colors hover:text-brand">
@@ -75,13 +77,6 @@ export default function PublicFooter() {
                     About Yueora
                   </Link>
                 </li>
-              </ul>
-            </div>
-
-            {/* 3. Support */}
-            <div>
-              <p className="mb-4 type-label text-ink-primary">Support</p>
-              <ul className="space-y-2.5 text-ink-secondary">
                 <li>
                   <Link
                     to="/help"
@@ -103,7 +98,7 @@ export default function PublicFooter() {
               </ul>
             </div>
 
-            {/* 4. Legal */}
+            {/* 3. Legal */}
             <div>
               <p className="mb-4 type-label text-ink-primary">Legal</p>
               <ul className="space-y-2.5 text-ink-secondary">
@@ -141,9 +136,9 @@ export default function PublicFooter() {
       </div>
 
       {/* Full-bleed Bottom Baseline */}
-      <div className="border-t border-line-subtle py-8 md:py-10">
-        <div className="mx-auto max-w-7xl px-6 md:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 type-detail text-ink-tertiary">
-          <p>© 2026 Yueora Inc. Made for musicians who love the pieces they play.</p>
+      <div className="border-t border-line-subtle py-10 md:py-12">
+        <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10 flex flex-col sm:flex-row items-center justify-between gap-4 type-detail text-ink-tertiary">
+          <p>© {new Date().getFullYear()} Yueora Inc. Made for musicians who love the pieces they play.</p>
           <p className="type-body-small italic text-ink-secondary">Every piece has a life in Yueora.</p>
         </div>
       </div>

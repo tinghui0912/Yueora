@@ -157,7 +157,6 @@ export const REGISTERED_EXTERNAL_CLASSNAME_APIS = [
   { file: 'src/components/help/HelpCategoryCard.jsx', components: ['HelpCategoryCard'], prop: 'className', reason: 'Help category card grid layout prop' },
   { file: 'src/components/visuals/StaffRibbon.jsx', components: ['StaffRibbon'], prop: 'className', reason: 'Staff ribbon positioning & sizing prop' },
   { file: 'src/components/visuals/AudioWaveform.jsx', components: ['AudioWaveform'], prop: 'className', reason: 'Audio waveform sizing prop' },
-  { file: 'src/components/visuals/ScoreStack.jsx', components: ['ScoreStack'], prop: 'className', reason: 'Score stack layout prop' },
   { file: 'src/components/visuals/RhythmGrid.jsx', components: ['RhythmGrid'], prop: 'className', reason: 'Rhythm grid positioning & sizing prop' },
   { file: 'src/components/visuals/MarketingGraphic.jsx', components: ['MarketingGraphic'], prop: 'className', reason: 'Decorative marketing graphic positioning prop' },
   { file: 'src/components/public/Reveal.jsx', components: ['Reveal'], prop: 'className', reason: 'Scroll animation wrapper layout prop' },

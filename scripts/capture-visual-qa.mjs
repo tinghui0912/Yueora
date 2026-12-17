@@ -3642,7 +3642,7 @@ async function verifyPageStructure(client, baseUrl) {
       hasTypeBadges: Array.from(document.querySelectorAll('[data-qa="help-articles-list"] a span')).some((el) => /^(FAQ|Troubleshooting|Guide)$/i.test(el.textContent?.trim() || '')),
       badgeElCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-type"]').length,
       groupHeadings: Array.from(document.querySelectorAll('[data-qa="help-article-group"] h2')).map((el) => el.textContent?.trim()),
-      directoryCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
+      directoryArticleListsCount: document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-articles-list"]').length,
       hasCategoryGrid: window.getComputedStyle(directoryContainer).display === 'grid',
       hasContactBtn: Boolean(document.querySelector('[data-qa="help-contact-us"]')),
       heroBg: document.querySelector('[data-qa="help-hero"]')?.closest('section')
@@ -3679,7 +3679,7 @@ async function verifyPageStructure(client, baseUrl) {
     helpHomeLoggedOut.hasTypeBadges ||
     helpHomeLoggedOut.badgeElCount !== 0 ||
     helpHomeLoggedOut.groupHeadings.length !== 7 ||
-    helpHomeLoggedOut.directoryCount !== 40 ||
+    helpHomeLoggedOut.directoryArticleListsCount !== 0 ||
     !helpHomeLoggedOut.hasCategoryGrid ||
     !helpHomeLoggedOut.hasContactBtn ||
     helpHomeLoggedOut.heroBg !== 'rgb(185, 168, 245)' ||
@@ -3756,15 +3756,26 @@ async function verifyPageStructure(client, baseUrl) {
     throw new Error('Legacy /support/requests redirect failed onto /contact');
   }
 
-  // Verify legacy /help?topic=Troubleshooting redirects cleanly to /help flat 40-article list
+  // Verify /help?topic=Troubleshooting redirects directly to first Troubleshooting article, and topic card navigates directly to article 3-column layout
   await navigateAndWait(`${baseUrl}/help?topic=Troubleshooting`);
   await new Promise((r) => setTimeout(r, 200));
   const legacyTopicState = await ev(`({
-    href: window.location.pathname + window.location.search,
-    articleCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
+    href: window.location.pathname,
+    hasSidebar: Boolean(document.querySelector('[data-qa="help-article-sidebar"]')),
+    sidebarLinksCount: document.querySelectorAll('[data-qa="help-sidebar-articles-list"] [data-qa="help-sidebar-article-link"]').length,
   })`);
-  if (legacyTopicState.href !== '/help' || legacyTopicState.articleCount !== 40) {
-    throw new Error(`Legacy /help?topic=Troubleshooting flat directory check failed: ${JSON.stringify(legacyTopicState)}`);
+  if (
+    legacyTopicState.href !== '/help/recognition-failure' ||
+    !legacyTopicState.hasSidebar ||
+    legacyTopicState.sidebarLinksCount !== 5 ||
+    (await ev(`Boolean(document.querySelector('[data-qa="help-sidebar-all-topics"]'))`))
+  ) {
+    throw new Error(`Topic direct-navigation check for /help?topic=Troubleshooting failed: ${JSON.stringify(legacyTopicState)}`);
+  }
+  await ev(`document.querySelector('[data-qa="help-breadcrumb-home"]')?.click()`);
+  await new Promise((r) => setTimeout(r, 150));
+  if ((await ev(`document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-article-group"]').length`)) !== 7) {
+    throw new Error('Help Center breadcrumb link failed to return to 7 topic cards');
   }
 
   // Test full-text search across article sections ("50 MB") + empty state recovery
@@ -3796,8 +3807,11 @@ async function verifyPageStructure(client, baseUrl) {
   }
   await ev(`document.querySelector('[data-qa="help-search-clear"]')?.click()`);
   await new Promise((r) => setTimeout(r, 150));
-  if ((await ev(`document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length`)) !== 40) {
-    throw new Error('Help clear search button failed to restore full 40-article list');
+  if (
+    (await ev(`document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-article-group"]').length`)) !== 7 ||
+    (await ev(`document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-articles-list"]').length`)) !== 0
+  ) {
+    throw new Error('Help clear search button failed to restore 7 clean topic cards');
   }
 
   // Test authenticated HelpCenterHeader & UserAccountMenu (/help?demo=true) + Sign out
@@ -4652,13 +4666,13 @@ async function verifyPageStructure(client, baseUrl) {
     };
   })()`);
   if (
-    JSON.stringify(footerCheck.headings) !== JSON.stringify(['Product', 'Company', 'Support', 'Legal']) ||
+    JSON.stringify(footerCheck.headings) !== JSON.stringify(['Product', 'Company', 'Legal']) ||
     footerCheck.aboutCount !== 1 ||
     footerCheck.hasAcceptableUse ||
     !footerCheck.hasCopyrightLink ||
     !footerCheck.hasSupportLinks
   ) {
-    throw new Error(`PublicFooter 4-column IA check failed: ${JSON.stringify(footerCheck)}`);
+    throw new Error(`PublicFooter 3-column IA check failed: ${JSON.stringify(footerCheck)}`);
   }
 
   await navigateAndWait(`${baseUrl}/legal/acceptable-use`);
@@ -4787,6 +4801,8 @@ async function verifyPageStructure(client, baseUrl) {
       hasHeaderSearchLink: Boolean(document.querySelector('[data-qa="help-header-search-link"]')),
       breadcrumbLinks,
       hasToc: Boolean(document.querySelector('[data-qa="help-article-toc"]')),
+      hasLeftSidebar: Boolean(document.querySelector('[data-qa="help-article-sidebar"]')),
+      leftSidebarCount: document.querySelectorAll('[data-qa="help-sidebar-articles-list"] [data-qa="help-sidebar-article-link"]').length,
       hasTypeBadge: Boolean(document.querySelector('[data-qa="help-article-type"]')),
       hasHelpfulSection: Boolean(document.querySelector('[data-qa="help-article-feedback"]')) && text.includes('Was this helpful?'),
       hasHelpfulBtns: Boolean(document.querySelector('[data-qa="help-feedback-yes"]')) && Boolean(document.querySelector('[data-qa="help-feedback-no"]')),
@@ -4807,6 +4823,8 @@ async function verifyPageStructure(client, baseUrl) {
     tsDetail.breadcrumbLinks.length !== 1 ||
     tsDetail.breadcrumbLinks[0] !== '/help' ||
     !tsDetail.hasToc ||
+    !tsDetail.hasLeftSidebar ||
+    tsDetail.leftSidebarCount !== 5 ||
     tsDetail.hasTypeBadge ||
     !tsDetail.hasHelpfulSection ||
     !tsDetail.hasHelpfulBtns ||
@@ -4820,6 +4838,27 @@ async function verifyPageStructure(client, baseUrl) {
     tsDetail.relatedCount === 0
   ) {
     throw new Error(`Unified HelpArticle detail check failed on recognition-failure: ${JSON.stringify(tsDetail)}`);
+  }
+
+  // Verify left topic sidebar and right TOC both stay sticky on scroll
+  await ev(`window.scrollTo(0, 520)`);
+  await new Promise((r) => setTimeout(r, 150));
+  const stickyState = await ev(`({
+    leftTop: Math.round(document.querySelector('[data-qa="help-article-sidebar"]')?.getBoundingClientRect()?.top ?? -1),
+    tocTop: Math.round(document.querySelector('[data-qa="help-article-toc"]')?.getBoundingClientRect()?.top ?? -1),
+    leftPos: window.getComputedStyle(document.querySelector('[data-qa="help-article-sidebar"]')?.parentElement).position,
+    tocPos: window.getComputedStyle(document.querySelector('[data-qa="help-article-toc"]')?.closest('aside')).position,
+  })`);
+  await ev(`window.scrollTo(0, 0)`);
+  if (
+    stickyState.leftPos !== 'sticky' ||
+    stickyState.tocPos !== 'sticky' ||
+    stickyState.leftTop < 88 ||
+    stickyState.leftTop > 104 ||
+    stickyState.tocTop < 88 ||
+    stickyState.tocTop > 104
+  ) {
+    throw new Error(`HelpArticle 3-column sticky sidebar/TOC check failed: ${JSON.stringify(stickyState)}`);
   }
 
   // Test interactive session-scoped Was this helpful? toggle
@@ -5068,16 +5107,18 @@ async function verifyPageStructure(client, baseUrl) {
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
     hasMarketingHamburger: Boolean(document.querySelector('header button[aria-label="Open menu"], header button[aria-label="Close menu"]')),
     hasLoginLink: Boolean(document.querySelector('[data-qa="help-header-login-link"]')),
-    hasAllArticlesList: Boolean(document.querySelector('[data-qa="help-articles-list"]')),
-    topicCardCount: document.querySelectorAll('[data-qa="help-topic-card"]').length,
+    hasDirectoryGrid: Boolean(document.querySelector('[data-qa="help-articles-directory"]')),
+    topicGroupCount: document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-article-group"]').length,
+    nestedListCount: document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-articles-list"]').length,
   })`);
   if (
     mobHelpNav.path !== '/help' ||
     !mobHelpNav.hasHelpShell ||
     mobHelpNav.hasMarketingHamburger ||
     !mobHelpNav.hasLoginLink ||
-    !mobHelpNav.hasAllArticlesList ||
-    mobHelpNav.topicCardCount !== 0
+    !mobHelpNav.hasDirectoryGrid ||
+    mobHelpNav.topicGroupCount !== 7 ||
+    mobHelpNav.nestedListCount !== 0
   ) {
     throw new Error(`PublicMobileMenu -> HelpCenterShell navigation check failed: ${JSON.stringify(mobHelpNav)}`);
   }
@@ -5100,9 +5141,10 @@ async function verifyPageStructure(client, baseUrl) {
   const help320 = await ev(`({
     overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth,
     hasHelpShell: Boolean(document.querySelector('[data-qa="help-center-shell"]')),
-    articleCount: document.querySelectorAll('[data-qa="help-articles-list"] [data-qa="help-article-link"]').length,
+    topicGroupCount: document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-article-group"]').length,
+    nestedListCount: document.querySelectorAll('[data-qa="help-articles-directory"] [data-qa="help-articles-list"]').length,
   })`);
-  if (help320.overflow || !help320.hasHelpShell || help320.articleCount !== 40) {
+  if (help320.overflow || !help320.hasHelpShell || help320.topicGroupCount !== 7 || help320.nestedListCount !== 0) {
     throw new Error(`320px Help Center check failed: ${JSON.stringify(help320)}`);
   }
   await navigateAndWait(`${baseUrl}/help/recognition-failure`);
@@ -6485,16 +6527,19 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
       const hero = document.querySelector('[data-qa="contact-hero"]');
       const heroBg = hero ? getComputedStyle(hero).backgroundColor : '';
+      const heroRect = hero ? hero.getBoundingClientRect() : null;
+      const panel = document.querySelector('[data-qa="contact-overlap-panel"]');
+      const panelRect = panel ? panel.getBoundingClientRect() : null;
+      const overlapsHero = Boolean(heroRect && panelRect && panelRect.top < heroRect.bottom);
       const hasForm = Boolean(document.querySelector('[data-qa="contact-us-page"]') && document.querySelector('[data-qa="contact-us-form"]'));
-      const discoveryCards = document.querySelectorAll('[data-qa="contact-support-cards"] > div').length;
       const isGuest = !document.querySelector('[data-qa="help-account-trigger"]') && Boolean(document.querySelector('[data-qa="help-header-login-link"]'));
       const emailVal = document.querySelector('#contact-email')?.value || '';
       const hasContactHdr = Boolean(document.querySelector('[data-qa="help-header-contact-link"]'));
       const hasContactCta = Boolean(document.querySelector('[data-qa="help-contact-us"]'));
-      return noOverflow && heroBg === 'rgb(69, 85, 232)' && hasForm && discoveryCards === 3 && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
+      return noOverflow && heroBg === 'rgb(246, 246, 243)' && overlapsHero && hasForm && !hasContactHdr && !hasContactCta && (${target.name === 'contact-auth'} ? emailVal.includes('@') : isGuest);
     })()`);
-    if (!check) throw new Error(`${target.name} missing Cobalt Contact hero, overlap form, 3 discovery cards, email prefill, or had overflow`);
-    assertionDescription = `${target.name} renders Cobalt Contact hero, overlapping form surface, and 3 support discovery cards cleanly`;
+    if (!check) throw new Error(`${target.name} missing Margin-aligned canvas Contact hero, negative-margin overlap panel, email prefill, or had overflow`);
+    assertionDescription = `${target.name} renders Margin-aligned centered canvas Contact hero + floating overlapping form panel cleanly`;
   } else if (target.name === 'settings-billing' || target.name === 'settings-billing-sample') {
     const check = await ev(`(() => {
       const page = document.querySelector('[data-qa="billing-settings-page"]');

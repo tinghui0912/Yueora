@@ -1,16 +1,16 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { AlertTriangle, ChevronRight, Info, LifeBuoy, ThumbsDown, ThumbsUp } from 'lucide-react';
-import { getHelpArticle } from '@/lib/mockData';
+import { getHelpArticle, helpArticles } from '@/lib/mockData';
 import { Button } from '@/components/ui/button';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
+import HelpArticleSidebar from '@/components/help/HelpArticleSidebar';
 import AppPage from '@/components/patterns/AppPage';
 import CountBadge from '@/components/patterns/CountBadge';
 import { Surface } from '@/components/patterns/Surface';
 import { Notice } from '@/components/patterns/Notice';
 import { InteractiveRow } from '@/components/patterns/InteractiveRow';
 import { MarketingSection } from '@/components/public/MarketingSection';
-import PublicPageHero from '@/components/public/PublicPageHero';
 import MarketingCtaBand from '@/components/public/MarketingCtaBand';
 import { Separator } from '@/components/ui/separator';
 
@@ -270,10 +270,48 @@ export default function HelpArticle() {
     .filter(Boolean)
     .slice(0, 3);
 
+  const topicArticles = helpArticles.filter(
+    (a) => a && a.category === article.category
+  );
+
   const contactArticleHref = `/contact?category=documentation_issue&sourceUrl=${encodeURIComponent(`/help/${article.slug}`)}&pageTitle=${encodeURIComponent(article.title)}`;
 
   const articleMainColumn = (
     <div className="w-full max-w-page-form min-w-0" data-qa="help-article-page">
+      <header className="mb-8 space-y-3" data-qa="help-article-header">
+        <nav
+          aria-label="Breadcrumb"
+          data-qa="help-article-breadcrumb"
+          className="flex flex-wrap items-center gap-1.5 type-body-small text-ink-tertiary"
+        >
+          <Link
+            to="/help"
+            data-qa="help-breadcrumb-home"
+            className="font-medium text-ink-secondary hover:text-brand"
+          >
+            Help Center
+          </Link>
+          <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
+          <span className="min-w-0 break-words text-ink-primary">{article.title}</span>
+        </nav>
+
+        <div className="space-y-2 pt-1">
+          <h1 className="type-page-title text-ink-primary">{article.title}</h1>
+          {article.excerpt && (
+            <p className="type-body text-ink-secondary">{article.excerpt}</p>
+          )}
+          {article.updated && (
+            <p className="pt-1 type-metadata text-ink-tertiary" data-qa="help-article-updated">
+              Updated {article.updated}
+            </p>
+          )}
+        </div>
+
+        <div className="pt-3">
+          <Separator />
+        </div>
+      </header>
+
       <article className="space-y-8" data-qa="help-article-body">
         {article.summary && (
           <Surface tone="panel" padding="lg" data-qa="help-article-summary">
@@ -364,52 +402,23 @@ export default function HelpArticle() {
   return (
     <HelpCenterShell>
       <AppPage size="full" padding="none">
-        <PublicPageHero
-          tone="panel"
-          border="b"
-          align="left"
-          density="compact"
-          showStaffRibbon
-          eyebrow={article.category || 'Help Center'}
-          title={article.title}
-          description={article.excerpt}
-          breadcrumb={
-            <nav
-              aria-label="Breadcrumb"
-              data-qa="help-article-breadcrumb"
-              className="flex flex-wrap items-center gap-1.5 type-body-small text-ink-tertiary"
-            >
-              <Link
-                to="/help"
-                data-qa="help-breadcrumb-home"
-                className="font-medium text-ink-secondary hover:text-brand"
-              >
-                Help Center
-              </Link>
-              <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
-              {article.category && (
-                <>
-                  <span className="text-ink-secondary">{article.category}</span>
-                  <ChevronRight aria-hidden="true" className="icon-xs shrink-0 text-ink-tertiary" />
-                </>
-              )}
-              <span className="min-w-0 break-words text-ink-primary">{article.title}</span>
-            </nav>
-          }
-          meta={
-            article.updated ? (
-              <p className="type-metadata text-ink-tertiary" data-qa="help-article-updated">
-                Updated {article.updated}
-              </p>
-            ) : null
-          }
-        />
-
         <MarketingSection tone="canvas" className="py-10 md:py-14">
           <div className="mx-auto max-w-7xl px-4 sm:px-6 md:px-10">
-            {showToc ? (
-              <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:gap-12 items-start">
-                <aside className="min-w-0 lg:order-2 lg:col-span-4 lg:sticky lg:top-24">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12 lg:items-start lg:gap-6 xl:gap-10">
+              <div className="min-w-0 lg:col-span-3 lg:sticky lg:top-24">
+                <HelpArticleSidebar
+                  category={article.category || 'Help Center'}
+                  articles={topicArticles}
+                  currentSlug={article.slug}
+                />
+              </div>
+
+              <div className="min-w-0 lg:col-span-6">
+                {articleMainColumn}
+              </div>
+
+              {showToc ? (
+                <aside className="min-w-0 lg:col-span-3 lg:sticky lg:top-24">
                   <nav aria-label="On this page" data-qa="help-article-toc">
                     <Surface tone="panel" padding="md">
                       <p className="type-caption text-ink-tertiary">On this page</p>
@@ -431,35 +440,30 @@ export default function HelpArticle() {
                     </Surface>
                   </nav>
                 </aside>
-                <div className="min-w-0 lg:order-1 lg:col-span-8">
-                  {articleMainColumn}
-                </div>
-              </div>
-            ) : (
-              articleMainColumn
-            )}
+              ) : (
+                <div className="hidden lg:block lg:col-span-3" aria-hidden="true" />
+              )}
+            </div>
           </div>
         </MarketingSection>
 
         <MarketingCtaBand
           tone="brand"
-          density="compact"
+          density="standard"
           eyebrow="Personal Support"
           title="Need more help?"
+          italicTitle="Send us a note."
           description="Still looking for an answer? Send us a note with this guide attached as context."
+          actionEyebrow="Direct Support"
           actionTitle="Contact Yueora"
-          actionDescription="Our team responds by email."
+          actionDescription="Our team responds directly to the email you provide."
+          actionNote="Direct Email Reply · Guide Context Included"
           data-qa="help-article-cta-band"
         >
-          <Button intent="primary" size="sm" asChild>
+          <Button intent="primary" size="xl" asChild className="w-full">
             <Link to={contactArticleHref} data-qa="help-article-contact">
-              <LifeBuoy aria-hidden="true" />
+              <LifeBuoy aria-hidden="true" className="h-4 w-4" />
               <span>Contact Us</span>
-            </Link>
-          </Button>
-          <Button intent="secondary" size="sm" asChild>
-            <Link to="/help" data-qa="help-article-back-link">
-              All Help articles
             </Link>
           </Button>
         </MarketingCtaBand>

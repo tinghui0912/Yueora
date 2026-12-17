@@ -8,12 +8,13 @@ import { Separator } from '@/components/ui/separator';
 import MarketingSection from '@/components/public/MarketingSection';
 import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
 import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
+import MarketingCtaBand from '@/components/public/MarketingCtaBand';
 import Reveal from '@/components/public/Reveal';
-import ScoreStack from '@/components/visuals/ScoreStack';
 import StaffRibbon from '@/components/visuals/StaffRibbon';
 import AudioWaveform from '@/components/visuals/AudioWaveform';
 import RhythmGrid from '@/components/visuals/RhythmGrid';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
+import repertoireCollectionImg from '@/assets/landing/repertoire-collection.jpg';
 import { Button } from '@/components/ui/button';
 import { Music2, Heart, Eye, TrendingUp, Shield, ArrowRight } from 'lucide-react';
 
@@ -46,11 +47,13 @@ export default function About() {
                 accent="lilac"
                 label="Personal Repertoire"
               >
-                <ScoreStack
-                  seed="about-score-clair"
-                  title="Clair de Lune"
-                  subtitle="Claude Debussy · Suite bergamasque"
-                />
+                <Surface tone="canvas" radius="control" className="aspect-[4/3] overflow-hidden">
+                  <img
+                    src={repertoireCollectionImg}
+                    alt="Stacked printed piano scores beside a calm digital repertoire collection"
+                    className="h-full w-full object-cover"
+                  />
+                </Surface>
               </MarketingMediaFrame>
             </Reveal>
 
@@ -272,60 +275,41 @@ export default function About() {
         </MarketingSection>
 
         {/* 5. Final Cobalt Conversion Block */}
-        <MarketingSection tone="brand" className="py-24 md:py-32">
-          <StaffRibbon
-            variant="cta"
-            inverse
-            className="pointer-events-none absolute inset-x-0 top-6 h-40"
-          />
-          <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-7">
-              <Reveal>
-                <p className="type-eyebrow text-brand-foreground/90 mb-4">
-                  Start Your Sanctuary
-                </p>
-                <h2 className="type-marketing-title text-brand-foreground">
-                  Play what you love.
-                  <br />
-                  <span className="font-editorial italic text-accent-lilac">
-                    Bring the music that matters.
-                  </span>
-                </h2>
-                <p className="mt-6 max-w-xl type-marketing-body text-brand-foreground/90">
-                  Begin with whatever is sitting on your piano right now. Free to start, private forever.
-                </p>
-              </Reveal>
-            </div>
-
-            <div className="lg:col-span-5">
-              <Reveal delay={0.08}>
-                <Surface tone="panel" elevation="overlay" padding="lg" className="md:p-8 flex flex-col gap-3">
-                  <Button
-                    asChild
-                    intent="primary"
-                    size="xl"
-                    className="w-full"
-                  >
-                    <Link to={ctaDestination}>
-                      <span>Start playing free</span>
-                      <ArrowRight className="w-4 h-4" />
-                    </Link>
-                  </Button>
-                  {!isAuthenticated && (
-                    <Button
-                      asChild
-                      intent="secondary"
-                      size="xl"
-                      className="w-full"
-                    >
-                      <Link to="/login">Sign into your repertoire</Link>
-                    </Button>
-                  )}
-                </Surface>
-              </Reveal>
-            </div>
-          </div>
-        </MarketingSection>
+        <MarketingCtaBand
+          tone="brand"
+          density="standard"
+          eyebrow="Start Your Sanctuary"
+          title="Play what you love."
+          italicTitle="Bring the music that matters."
+          description="Begin with whatever is sitting on your piano right now. Free to start, private forever."
+          actionEyebrow="Get Started Today"
+          actionTitle="No card required for free tier."
+          actionDescription="Upload your first score in under two minutes."
+          actionNote="Encrypted · Private by Default · Cancel Anytime"
+          data-qa="about-final-cta"
+        >
+          <Button
+            asChild
+            intent="primary"
+            size="xl"
+            className="w-full"
+          >
+            <Link to={ctaDestination}>
+              <span>Start playing free</span>
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </Button>
+          {!isAuthenticated && (
+            <Button
+              asChild
+              intent="secondary"
+              size="xl"
+              className="w-full"
+            >
+              <Link to="/login">Sign into your repertoire</Link>
+            </Button>
+          )}
+        </MarketingCtaBand>
       </AppPage>
     </PublicShell>
   );

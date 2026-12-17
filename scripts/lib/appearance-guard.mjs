@@ -33,7 +33,6 @@ export const SURFACE_COMPOSITION_PATTERNS = new Set([
   'HelpCategoryCard',
   'StaffRibbon',
   'AudioWaveform',
-  'ScoreStack',
   'RhythmGrid',
   'MarketingGraphic',
   'HeroScrollIndicator',

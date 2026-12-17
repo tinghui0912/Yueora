@@ -1,23 +1,47 @@
 import { useState, useEffect } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { motion, useReducedMotion } from 'framer-motion';
-import { Menu, X } from 'lucide-react';
+import { cva } from 'class-variance-authority';
+import { ChevronDown, Menu, X } from 'lucide-react';
 import { useAuth } from '@/lib/AuthContext';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import PublicMobileMenu from '@/components/external/PublicMobileMenu';
 import UserAccountMenu from '@/components/app-shell/UserAccountMenu';
 import BrandHomeLink from '@/components/brand/BrandHomeLink';
 import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
+
+const PRODUCT_SECTIONS = [
+  { label: 'The Lifecycle', hash: '#lifecycle' },
+  { label: 'Practice Stand', hash: '#practice' },
+  { label: 'Repertoire', hash: '#repertoire' },
+  { label: 'Preserved Takes', hash: '#performances' },
+];
+
+const headerNavLinkVariants = cva(
+  'whitespace-nowrap rounded-control px-3 py-2 type-body-small font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand',
+  {
+    variants: {
+      active: {
+        true: 'text-brand',
+        false: 'text-ink-primary hover:text-brand',
+      },
+    },
+    defaultVariants: {
+      active: false,
+    },
+  }
+);
 
 /**
- * PublicHeader — Editorial, calm, product-led navigation.
- * Matches UGC Nav grammar:
- * - fixed top-0 inset-x-0 z-50
- * - max-w-7xl mx-auto px-6 md:px-10 h-16 md:h-20
- * - smooth scroll threshold at 40px
- * - warm ivory translucent backdrop blur with subtle border
- * - 40px high desktop CTA with 20px horizontal padding
- * - header-owned expanding mobile dropdown panel
+ * PublicHeader — Fixed top marketing navigation inspired by Margin's Header grammar:
+ * left-aligned primary links beside the brand mark, right-aligned action CTAs,
+ * generous top breathing room at rest, and a crisp white/panel sticky bar after scroll.
  */
 export default function PublicHeader() {
   const { isAuthenticated, user, logout } = useAuth();
@@ -25,103 +49,91 @@ export default function PublicHeader() {
   const location = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
-  const shouldReduceMotion = useReducedMotion();
 
+  const isHome = location.pathname === '/';
+  const isAbout = location.pathname === '/about';
+  const isPricing = location.pathname === '/pricing';
   const isHelp = location.pathname === '/help' || location.pathname.startsWith('/help/');
+  const isContact = location.pathname === '/contact';
 
   useEffect(() => {
     const handleScroll = () => {
-      setScrolled(window.scrollY > 40);
+      setScrolled(window.scrollY > 10);
     };
     handleScroll();
     window.addEventListener('scroll', handleScroll, { passive: true });
     return () => window.removeEventListener('scroll', handleScroll);
   }, []);
 
-  // Close mobile menu on route change
   useEffect(() => {
     setMobileOpen(false);
-  }, [location.pathname]);
-
-  const isHome = location.pathname === '/';
+  }, [location.pathname, location.hash]);
 
   return (
-    <motion.header
-      initial={shouldReduceMotion ? false : { y: -80, opacity: 0 }}
-      animate={{ y: 0, opacity: 1 }}
-      transition={shouldReduceMotion ? { duration: 0 } : { duration: 0.7, ease: [0.22, 1, 0.36, 1] }}
-      className={`fixed top-0 inset-x-0 z-50 transition-colors duration-500 ${
+    <header
+      data-qa="public-header"
+      className={cn(
+        'fixed inset-x-0 top-0 z-50 transition-all duration-300',
         scrolled || mobileOpen
-          ? 'border-b border-line-subtle bg-surface-canvas backdrop-blur-xl'
+          ? 'border-b border-line-subtle bg-surface-panel/95 backdrop-blur-xl'
           : 'border-b border-transparent bg-transparent'
-      }`}
+      )}
     >
-      <nav className="mx-auto flex h-16 md:h-20 max-w-7xl items-center justify-between px-4 sm:px-6 md:px-10">
-        {/* Brand Logo */}
+      <nav
+        aria-label="Primary navigation"
+        className={cn(
+          'flex w-full items-center px-4 sm:px-6 lg:px-10 xl:px-20 transition-all duration-300',
+          scrolled || mobileOpen ? 'h-16 lg:h-20' : 'h-20 lg:h-24'
+        )}
+      >
+        {/* Brand Logo (Left Anchor — Margin scale via size="lg") */}
         <BrandHomeLink
           variant="full"
-          size="md"
+          size="lg"
           data-qa="public-header-brand-link"
-          className="shrink-0 rounded-full py-1"
+          className="mr-6 shrink-0 rounded-full py-1 lg:mr-10 xl:mr-12"
         />
 
-        {/* Primary Navigation — Focused on understanding the product */}
-        <div className="flex items-center gap-3">
-          <div className="hidden items-center gap-4 lg:gap-7 xl:gap-8 md:flex">
-            {isHome ? (
-              <>
-                <a
-                  href="#lifecycle"
-                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+        {/* Margin-style Left Nav Links + Far-Right Actions */}
+        <div className="flex w-full items-center justify-end lg:justify-between">
+          {/* Desktop Left-Aligned Links */}
+          <div className="hidden items-center gap-1 xl:gap-2 lg:flex">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <button
+                  type="button"
+                  data-qa="public-nav-product-trigger"
+                  className={headerNavLinkVariants({ active: isHome, className: 'inline-flex items-center gap-1' })}
                 >
-                  The Lifecycle
-                </a>
-                <a
-                  href="#practice"
-                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
-                >
-                  Practice
-                </a>
-                <a
-                  href="#repertoire"
-                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
-                >
-                  Repertoire
-                </a>
-              </>
-            ) : (
-              <>
-                <Link
-                  to="/#lifecycle"
-                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
-                >
-                  The Lifecycle
-                </Link>
-                <Link
-                  to="/#practice"
-                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
-                >
-                  Practice
-                </Link>
-                <Link
-                  to="/#repertoire"
-                  className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
-                >
-                  Repertoire
-                </Link>
-              </>
-            )}
+                  <span>Product</span>
+                  <ChevronDown aria-hidden="true" className="icon-xs text-ink-tertiary" />
+                </button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start">
+                {PRODUCT_SECTIONS.map((item) => (
+                  <DropdownMenuItem key={item.hash} asChild>
+                    {isHome ? (
+                      <a href={item.hash}>{item.label}</a>
+                    ) : (
+                      <Link to={`/${item.hash}`}>{item.label}</Link>
+                    )}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
 
             <Link
               to="/about"
-              className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              aria-current={isAbout ? 'page' : undefined}
+              className={headerNavLinkVariants({ active: isAbout })}
             >
               About
             </Link>
 
             <Link
               to="/pricing"
-              className="whitespace-nowrap type-body-small text-ink-secondary transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full"
+              aria-current={isPricing ? 'page' : undefined}
+              className={headerNavLinkVariants({ active: isPricing })}
             >
               Pricing
             </Link>
@@ -131,22 +143,26 @@ export default function PublicHeader() {
                 to="/help"
                 aria-current={isHelp ? 'page' : undefined}
                 data-qa="public-desktop-help-link"
-                className={`whitespace-nowrap type-body-small transition-colors hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand rounded-full ${
-                  isHelp ? 'font-medium text-brand' : 'text-ink-secondary'
-                }`}
+                className={headerNavLinkVariants({ active: isHelp })}
               >
                 Help Center
               </Link>
             )}
+
+            <Link
+              to="/contact"
+              aria-current={isContact ? 'page' : undefined}
+              className={headerNavLinkVariants({ active: isContact })}
+            >
+              Contact
+            </Link>
           </div>
 
-          <div className="mx-2 hidden h-4 w-px bg-line-subtle md:block" aria-hidden="true" />
-
-          {/* Action Area — UGC desktop Nav CTA scale: 40px high, 20px padding */}
-          <div className="flex items-center gap-2 sm:gap-2.5 shrink-0">
+          {/* Right Action Area */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {isAuthenticated ? (
               <>
-                <span className="hidden sm:inline-flex shrink-0">
+                <span className="hidden shrink-0 sm:inline-flex">
                   <Button asChild intent="primary" size="lg">
                     <Link to="/practice" data-qa="public-open-yueora-link">
                       Open Yueora
@@ -164,14 +180,14 @@ export default function PublicHeader() {
               </>
             ) : (
               <>
-                <span className="hidden md:inline-flex shrink-0">
+                <span className="hidden shrink-0 lg:inline-flex">
                   <Button asChild intent="quiet" size="lg">
                     <Link to="/login">
                       Log in
                     </Link>
                   </Button>
                 </span>
-                <span className="hidden sm:inline-flex shrink-0">
+                <span className="hidden shrink-0 sm:inline-flex">
                   <Button asChild intent="primary" size="lg">
                     <Link to="/register?returnTo=%2Fadd-score">
                       Start playing
@@ -187,9 +203,9 @@ export default function PublicHeader() {
               onClick={() => setMobileOpen((o) => !o)}
               aria-expanded={mobileOpen}
               aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-              className="grid place-items-center w-10 h-10 shrink-0 rounded-full border border-line-subtle text-ink-secondary hover:text-ink-primary hover:border-line-strong transition-colors md:hidden focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand"
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-line-subtle text-ink-secondary transition-colors hover:border-line-strong hover:text-ink-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand lg:hidden"
             >
-              {mobileOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
           </div>
         </div>
@@ -197,6 +213,6 @@ export default function PublicHeader() {
 
       {/* Header-owned expanding mobile panel */}
       <PublicMobileMenu open={mobileOpen} onClose={() => setMobileOpen(false)} />
-    </motion.header>
+    </header>
   );
 }

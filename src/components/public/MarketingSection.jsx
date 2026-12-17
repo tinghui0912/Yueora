@@ -4,7 +4,7 @@ import { motion } from 'framer-motion';
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 
-const bandVariants = cva('relative overflow-x-clip', {
+const bandVariants = cva('relative flow-root overflow-x-clip', {
   variants: {
     tone: {
       canvas: 'bg-surface-canvas text-ink-primary',

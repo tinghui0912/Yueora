@@ -18,7 +18,6 @@ import MarketingSection, {
   HeroScrollIndicator,
   HeroMediaBadge,
   MarketingStatStrip,
-  MarketingFaqList,
 } from '@/components/public/MarketingSection';
 import MarketingFeatureCard from '@/components/public/MarketingFeatureCard';
 import MarketingMediaFrame from '@/components/public/MarketingMediaFrame';
@@ -26,35 +25,29 @@ import Surface from '@/components/patterns/Surface';
 import StatusIndicator from '@/components/patterns/StatusIndicator';
 import { Badge } from '@/components/ui/badge';
 import { Separator } from '@/components/ui/separator';
-import ScorePreview from '@/components/library/ScorePreview';
-import HeroProductVisual from '@/components/visuals/HeroProductVisual';
-import PracticeWorkspaceVisual from '@/components/visuals/PracticeWorkspaceVisual';
-import ProgressVisual from '@/components/visuals/ProgressVisual';
-import SharingVisual from '@/components/visuals/SharingVisual';
-import PerformanceMemoryVisual from '@/components/visuals/PerformanceMemoryVisual';
-import MockScanPage from '@/components/visuals/MockScanPage';
 import StaffRibbon from '@/components/visuals/StaffRibbon';
-import AudioWaveform from '@/components/visuals/AudioWaveform';
-import ScoreStack from '@/components/visuals/ScoreStack';
 import RhythmGrid from '@/components/visuals/RhythmGrid';
 import MarketingGraphic from '@/components/visuals/MarketingGraphic';
+import heroMusicStandImg from '@/assets/landing/hero-music-stand.jpg';
+import stepPaperScanImg from '@/assets/landing/step-paper-scan.jpg';
+import scoreReviewOmrImg from '@/assets/landing/score-review-omr.jpg';
+import repertoireCollectionImg from '@/assets/landing/repertoire-collection.jpg';
+import practiceStandImg from '@/assets/landing/practice-stand-preview.jpg';
+import preservedTakesImg from '@/assets/landing/preserved-takes-preview.jpg';
+import privateSharingImg from '@/assets/landing/private-sharing-preview.jpg';
 import { usePrototypeStore } from '@/stores/prototypeStore';
 import { Button } from '@/components/ui/button';
-import { formatPrice, buildPlanCatalog } from '@/lib/commercial';
 
 export default function Landing() {
   const { isAuthenticated } = useAuth();
-  const plans = usePrototypeStore((s) => s.plans);
   const scores = usePrototypeStore((s) => s.scores);
   const activeScores = scores.filter((s) => s.ownership !== 'trash');
-  const catalog = buildPlanCatalog(plans);
 
   const primaryPlayDestination = isAuthenticated
     ? activeScores.length === 0
       ? '/add-score'
       : '/practice'
     : `/register?returnTo=${encodeURIComponent('/add-score')}`;
-  const previewDestination = isAuthenticated ? '/plans' : '/pricing';
 
   // Active step in the continuous "Life of a Piece" journey
   const [activeStep, setActiveStep] = useState(0);
@@ -113,33 +106,6 @@ export default function Landing() {
         'Your musical journey remains entirely private. When you want to share a breakthrough take with your teacher or a loved one, open the door with one click—on your terms.',
       tag: 'Private Sharing',
       visual: 'sharing',
-    },
-  ];
-
-  const faqs = [
-    {
-      q: 'What is Yueora?',
-      a: 'Yueora is a personal sheet music library and acoustic practice stand. Bring your own scores, organize your repertoire privately, play along with live score tracking, and archive meaningful takes.',
-    },
-    {
-      q: 'What file formats are supported?',
-      a: 'You can import PDFs, phone camera photos, scanned sheet music images, and digital MusicXML / MXL files. Yueora’s recognition pipeline turns scans into structured, editable notation.',
-    },
-    {
-      q: 'Is my music private?',
-      a: 'Strictly private by default. Nothing in your library, practice history, or saved recordings is public or searchable unless you intentionally invite someone or create a share link.',
-    },
-    {
-      q: 'Do I need to install software?',
-      a: 'No installation is required. Yueora runs directly in your browser using your device’s microphone or Web MIDI input when you practice.',
-    },
-    {
-      q: 'Can I use Yueora across devices?',
-      a: 'Yes. Sign in on desktop, tablet, or phone to inspect your scores, review recognition results, or check your practice sessions with a responsive workspace.',
-    },
-    {
-      q: 'How do I get started?',
-      a: 'Create a free account to add up to five scores right away, import your first piece from camera, PDF, or MusicXML, and open Practice.',
     },
   ];
 
@@ -250,7 +216,13 @@ export default function Landing() {
                 label="Music Stand Preview"
                 badge={<HeroMediaBadge>Clair de Lune</HeroMediaBadge>}
               >
-                <HeroProductVisual />
+                <Surface tone="canvas" radius="control" className="aspect-[4/3] overflow-hidden">
+                  <img
+                    src={heroMusicStandImg}
+                    alt="Printed sheet music beside a tablet displaying digital grand-staff notation on a sunlit upright piano stand"
+                    className="h-full w-full object-cover"
+                  />
+                </Surface>
                 <div className="mt-4 flex items-center justify-between pt-2 type-metadata text-ink-secondary">
                   <span className="font-serif italic">Claude Debussy</span>
                   <span className="text-brand font-medium">Bar 14 · Acoustic Sync</span>
@@ -335,8 +307,12 @@ export default function Landing() {
                       <span className="type-body-small font-medium text-ink-primary">Debussy · Clair de Lune</span>
                     </div>
                     <Separator />
-                    <Surface tone="canvas" className="mt-6 overflow-hidden">
-                      <MockScanPage seed="step-scan-original" className="aspect-[16/10] w-full" />
+                    <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                      <img
+                        src={stepPaperScanImg}
+                        alt="Open classical piano score resting on a sunlit wooden desk"
+                        className="h-full w-full object-cover"
+                      />
                     </Surface>
                     <p className="mt-4 text-center type-metadata text-ink-tertiary italic">
                       Physical sheet photographed on the music stand
@@ -351,8 +327,12 @@ export default function Landing() {
                       <Badge variant="default">OMR Recognized</Badge>
                     </div>
                     <Separator />
-                    <Surface className="mt-6 overflow-hidden">
-                      <ScorePreview id="step-score-review" className="aspect-[16/10] w-full" />
+                    <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                      <img
+                        src={scoreReviewOmrImg}
+                        alt="Optical music recognition score review screen highlighting converted piano notes in cobalt blue"
+                        className="h-full w-full object-cover"
+                      />
                     </Surface>
                     <div className="mt-4 flex items-center justify-between type-metadata text-ink-secondary">
                       <span>Key: D♭ Major · 9/8 Time</span>
@@ -368,31 +348,64 @@ export default function Landing() {
                       <span className="type-body-small font-medium text-ink-primary">Curated Collection</span>
                     </div>
                     <Separator />
-                    <Surface tone="canvas" padding="md" className="mt-6 p-5">
-                      <div className="flex items-start justify-between">
-                        <div>
-                          <h4 className="type-subsection text-ink-primary">
-                            Clair de Lune
-                          </h4>
-                          <p className="type-body-small text-ink-secondary">Claude Debussy</p>
-                        </div>
-                        <Badge variant="outline">Active Study</Badge>
-                      </div>
-                      <div className="mt-4 flex items-center gap-4 type-metadata text-ink-tertiary">
-                        <span>Last played Sunday</span>
-                        <span>·</span>
-                        <span className="text-brand font-medium">Continue from bar 14</span>
-                      </div>
-                    </Surface>
-                    <Surface className="mt-4 aspect-[16/8] overflow-hidden">
-                      <ScorePreview id="step-score-view" className="h-full w-full" />
+                    <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                      <img
+                        src={repertoireCollectionImg}
+                        alt="Printed sheet music folios beside a private digital piano repertoire collection"
+                        className="h-full w-full object-cover"
+                      />
                     </Surface>
                   </div>
                 )}
 
-                {activeStep === 3 && <PracticeWorkspaceVisual />}
-                {activeStep === 4 && <PerformanceMemoryVisual />}
-                {activeStep === 5 && <SharingVisual />}
+                {activeStep === 3 && (
+                  <div>
+                    <div className="flex items-center justify-between pb-4">
+                      <p className="type-eyebrow text-ink-tertiary">Step 04 · Acoustic Practice Stand</p>
+                      <span className="type-body-small font-medium text-brand">Listening Live</span>
+                    </div>
+                    <Separator />
+                    <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                      <img
+                        src={practiceStandImg}
+                        alt="Tablet on a piano stand following grand-staff notation with cobalt measure highlighting"
+                        className="h-full w-full object-cover"
+                      />
+                    </Surface>
+                  </div>
+                )}
+                {activeStep === 4 && (
+                  <div>
+                    <div className="flex items-center justify-between pb-4">
+                      <p className="type-eyebrow text-ink-tertiary">Step 05 · Preserved Takes</p>
+                      <span className="type-body-small font-medium text-ink-primary">Private Archive</span>
+                    </div>
+                    <Separator />
+                    <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                      <img
+                        src={preservedTakesImg}
+                        alt="Piano keyboard beside saved rehearsal takes and acoustic waveforms"
+                        className="h-full w-full object-cover"
+                      />
+                    </Surface>
+                  </div>
+                )}
+                {activeStep === 5 && (
+                  <div>
+                    <div className="flex items-center justify-between pb-4">
+                      <p className="type-eyebrow text-ink-tertiary">Step 06 · Private Sharing Door</p>
+                      <span className="type-body-small font-medium text-ink-primary">Shared Only When You Choose</span>
+                    </div>
+                    <Separator />
+                    <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                      <img
+                        src={privateSharingImg}
+                        alt="Tablet displaying a private performance link beside studio headphones and sheet music"
+                        className="h-full w-full object-cover"
+                      />
+                    </Surface>
+                  </div>
+                )}
               </MarketingMediaFrame>
             </div>
           </div>
@@ -410,10 +423,13 @@ export default function Landing() {
               label="Acoustic Practice Stand"
               badge={<Badge variant="secondary">Live Following</Badge>}
             >
-              <PracticeWorkspaceVisual />
-              <Separator className="my-4" />
-              <p className="type-caption text-ink-tertiary mb-2">Expressive Phrasing Input</p>
-              <AudioWaveform compact />
+              <Surface tone="canvas" radius="control" className="aspect-[16/10] overflow-hidden">
+                <img
+                  src={practiceStandImg}
+                  alt="Acoustic Practice Stand highlighting the active piano measure in cobalt blue"
+                  className="h-full w-full object-cover"
+                />
+              </Surface>
             </MarketingMediaFrame>
           </Reveal>
 
@@ -498,13 +514,13 @@ export default function Landing() {
                 footer="Personal Repertoire · Private Collection"
                 className="w-full"
               >
-                <div className="mt-6">
-                  <ScoreStack
-                    seed="rep-clair"
-                    title="Clair de Lune"
-                    subtitle="Claude Debussy · Suite bergamasque"
+                <Surface tone="canvas" radius="control" className="mt-6 aspect-[16/10] overflow-hidden">
+                  <img
+                    src={repertoireCollectionImg}
+                    alt="Stacked sheet music folios beside a curated private repertoire tablet display"
+                    className="h-full w-full object-cover"
                   />
-                </div>
+                </Surface>
               </MarketingFeatureCard>
             </Reveal>
 
@@ -519,8 +535,12 @@ export default function Landing() {
                   description="Lent et douloureux · 3 takes preserved with fingerings synced."
                   className="w-full"
                 >
-                  <Surface tone="panel" className="mt-4 aspect-[16/9] overflow-hidden">
-                    <ScorePreview id="rep-gymno" className="h-full w-full object-cover" />
+                  <Surface tone="panel" radius="control" className="mt-4 aspect-[16/9] overflow-hidden">
+                    <img
+                      src={stepPaperScanImg}
+                      alt="Printed piano score pages on a warm oak practice table"
+                      className="h-full w-full object-cover"
+                    />
                   </Surface>
                 </MarketingFeatureCard>
               </Reveal>
@@ -578,8 +598,13 @@ export default function Landing() {
                 label="Performance Memory & Progress"
                 badge={<StatusIndicator tone="brand" label="Private Archive" />}
               >
-                <AudioWaveform compact className="mb-4" />
-                <ProgressVisual />
+                <Surface tone="canvas" radius="control" className="aspect-[16/10] overflow-hidden">
+                  <img
+                    src={preservedTakesImg}
+                    alt="Preserved piano rehearsal takes stored privately beside acoustic waveforms"
+                    className="h-full w-full object-cover"
+                  />
+                </Surface>
               </MarketingMediaFrame>
             </Reveal>
 
@@ -590,124 +615,20 @@ export default function Landing() {
                 label="Private Sharing Door"
                 badge={<RhythmGrid variant="card" className="h-8 w-20" />}
               >
-                <SharingVisual />
+                <Surface tone="canvas" radius="control" className="aspect-[16/10] overflow-hidden">
+                  <img
+                    src={privateSharingImg}
+                    alt="Minimalist tablet interface for sharing a private piano performance link"
+                    className="h-full w-full object-cover"
+                  />
+                </Surface>
               </MarketingMediaFrame>
             </Reveal>
           </div>
         </div>
       </MarketingSection>
 
-      {/* 7. TRANSPARENT PRICING PREVIEW */}
-      <MarketingSection id="pricing" tone="canvas" className="py-24 md:py-32" data-qa="landing-pricing-preview">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10">
-          <Reveal>
-            <div className="mb-14 flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
-              <div className="max-w-2xl">
-                <p className="type-eyebrow text-brand mb-3">
-                  05 · Simple &amp; Durable
-                </p>
-                <h2 className="type-marketing-title text-balance text-ink-primary">
-                  Plans for every musician
-                </h2>
-                <p className="mt-4 type-marketing-body text-ink-secondary">
-                  Start free. Upgrade when your repertoire grows.
-                </p>
-              </div>
-              <Button asChild intent="secondary" size="lg">
-                <Link to="/pricing" data-qa="landing-explore-plans">
-                  <span>Explore all plans</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </Button>
-            </div>
-          </Reveal>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-7xl">
-            {catalog.map((item, idx) => (
-              <Reveal key={item.planId} delay={0.05 * (idx + 1)}>
-                <Surface
-                  padding="lg"
-                  border={item.planId === 'plus' ? 'brand' : 'subtle'}
-                  elevation={item.planId === 'plus' ? 'raised' : 'none'}
-                  interactive
-                  className="h-full p-8 md:p-9 flex flex-col justify-between"
-                >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span className={item.planId === 'plus' ? 'type-eyebrow text-brand' : 'type-eyebrow text-ink-tertiary'}>
-                        {item.eyebrow}
-                      </span>
-                      {item.badge && (
-                        <Badge variant={item.planId === 'plus' ? 'default' : 'outline'}>
-                          {item.badge}
-                        </Badge>
-                      )}
-                    </div>
-                    <h3 className="type-display text-ink-primary mt-4">
-                      {item.name}
-                    </h3>
-                    <p className="mt-3 type-body-small text-ink-secondary">
-                      {item.description}
-                    </p>
-                    <div className="mt-6 type-display text-ink-primary">
-                      {item.availability === 'available' ? formatPrice(item.price.monthly) : '—'}
-                      <span className="type-metadata font-normal text-ink-tertiary ml-2">
-                        {item.planId === 'free' ? 'free forever' : '/ month'}
-                      </span>
-                    </div>
-
-                    <Separator className="mt-8" />
-                    <ul className="space-y-3 pt-6 type-body-small text-ink-secondary">
-                      {item.features.slice(0, 4).map((feat) => (
-                        <li key={feat} className="flex items-center gap-3">
-                          <Check className="h-4 w-4 text-brand shrink-0" />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mt-10">
-                    <Button
-                      asChild
-                      intent={item.planId === 'plus' ? 'primary' : 'secondary'}
-                      size="xl"
-                      className="w-full"
-                    >
-                      <Link
-                        to={previewDestination}
-                        state={isAuthenticated ? { returnTo: '/' } : undefined}
-                      >
-                        {isAuthenticated ? `View ${item.name} in Plans` : 'Explore all plans'}
-                      </Link>
-                    </Button>
-                  </div>
-                </Surface>
-              </Reveal>
-            ))}
-          </div>
-        </div>
-      </MarketingSection>
-
-      {/* 8. EDITORIAL FAQ */}
-      <MarketingSection tone="panel" border="y" className="py-24 md:py-32">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 md:px-10">
-          <Reveal>
-            <div className="text-center">
-              <p className="type-eyebrow text-brand mb-3">
-                06 · Clarity &amp; Questions
-              </p>
-              <h2 className="type-marketing-title text-ink-primary">
-                Frequently asked questions
-              </h2>
-            </div>
-          </Reveal>
-
-          <MarketingFaqList faqs={faqs} />
-        </div>
-      </MarketingSection>
-
-      {/* 9. FINAL HIGH-IMPACT COBALT CTA */}
+      {/* 7. FINAL HIGH-IMPACT COBALT CTA */}
       <MarketingSection tone="brand" className="py-24 md:py-32" data-qa="landing-final-cta">
         <StaffRibbon
           variant="cta"

@@ -14,7 +14,12 @@ import {
   X,
 } from 'lucide-react';
 import { helpArticles, helpCategories } from '@/lib/mockData';
-import { getHelpArticleGroups, searchHelpArticles } from '@/lib/help';
+import {
+  findHelpCategoryByTopicParam,
+  getHelpArticleGroups,
+  getHelpCategorySlug,
+  searchHelpArticles,
+} from '@/lib/help';
 import HelpCenterShell from '@/components/help/HelpCenterShell';
 import HelpCategoryCard from '@/components/help/HelpCategoryCard';
 import AppPage from '@/components/patterns/AppPage';
@@ -45,29 +50,22 @@ const CATEGORY_ICONS = {
   Troubleshooting: Wrench,
 };
 
+const CATEGORY_DESCRIPTIONS = {
+  'Getting Started': 'Set up your workspace, add your first score, and learn the essentials.',
+  Repertoire: 'Organize scores, folders, editions, tags, and library sharing.',
+  'Imports & Recognition': 'Supported formats, PDF/image scanning, and recognition review.',
+  Practice: 'Configure Practice Stand options, tempo controls, loops, and visual cues.',
+  'Preserved Takes': 'Record sessions, manage saved takes, and export or share performances.',
+  'Account & Billing': 'Manage plans, billing details, sign-in security, and preferences.',
+  Troubleshooting: 'Resolve upload errors, recognition mismatches, audio input, and playback issues.',
+};
+
 export default function Help() {
   const location = useLocation();
   const navigate = useNavigate();
   const [query, setQuery] = useState('');
   const searchInputRef = useRef(null);
   const searchSectionRef = useRef(null);
-
-  useEffect(() => {
-    if (location.search.includes('topic=')) {
-      navigate('/help', { replace: true });
-    }
-  }, [location.search, navigate]);
-
-  useEffect(() => {
-    if (location.hash === '#help-search') {
-      const timer = window.setTimeout(() => {
-        searchSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        searchInputRef.current?.focus({ preventScroll: true });
-      }, 60);
-      return () => window.clearTimeout(timer);
-    }
-    return undefined;
-  }, [location.hash]);
 
   const trimmedQuery = query.trim();
   const isSearching = Boolean(trimmedQuery);
@@ -81,6 +79,29 @@ export default function Help() {
     () => getHelpArticleGroups(helpCategories, helpArticles),
     []
   );
+
+  useEffect(() => {
+    const params = new URLSearchParams(location.search);
+    const rawTopic = params.get('topic');
+    if (rawTopic) {
+      const matched = findHelpCategoryByTopicParam(helpCategories, rawTopic);
+      const firstSlug = matched
+        ? articleGroups.find((g) => g.category === matched)?.articles?.[0]?.slug
+        : null;
+      navigate(firstSlug ? `/help/${firstSlug}` : '/help', { replace: true });
+    }
+  }, [articleGroups, location.search, navigate]);
+
+  useEffect(() => {
+    if (location.hash === '#help-search') {
+      const timer = window.setTimeout(() => {
+        searchSectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        searchInputRef.current?.focus({ preventScroll: true });
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+    return undefined;
+  }, [location.hash]);
 
   const handleClearSearch = () => {
     setQuery('');
@@ -248,18 +269,17 @@ export default function Help() {
                 data-qa="help-articles-directory"
               >
                 {articleGroups.map((group) => {
-                  const headingId = `help-category-${group.category
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, '-')
-                    .replace(/^-|-$/g, '')}`;
+                  const slug = getHelpCategorySlug(group.category);
+                  const firstSlug = group.articles[0]?.slug;
                   return (
                     <HelpCategoryCard
                       key={group.category}
-                      id={headingId}
+                      id={`help-category-${slug}`}
                       title={group.category}
+                      description={CATEGORY_DESCRIPTIONS[group.category]}
                       articleCount={group.articles.length}
                       icon={CATEGORY_ICONS[group.category] || BookOpen}
-                      articles={group.articles}
+                      to={firstSlug ? `/help/${firstSlug}` : '/help'}
                       dataQa="help-article-group"
                     />
                   );
@@ -275,21 +295,19 @@ export default function Help() {
           density="standard"
           eyebrow="Personal Support"
           title="Still need help?"
+          italicTitle="We’re here to help."
           description="Tell us what happened and we'll help you get back to the music."
+          actionEyebrow="Direct Support"
           actionTitle="Reach Yueora Support"
-          actionDescription="Send us a note directly or jump straight to Troubleshooting."
+          actionDescription="Send us a note directly and our team will reply by email."
+          actionNote="Direct Email Reply · Self-Service First"
           data-qa="help-support-cta-band"
         >
-          <Button intent="primary" size="md" asChild>
+          <Button intent="primary" size="xl" asChild className="w-full">
             <Link to="/contact" data-qa="help-contact-us">
-              <LifeBuoy aria-hidden="true" />
+              <LifeBuoy aria-hidden="true" className="h-4 w-4" />
               <span>Contact Us</span>
             </Link>
-          </Button>
-          <Button intent="secondary" size="md" asChild>
-            <a href="#help-category-troubleshooting" data-qa="help-cta-troubleshooting">
-              <span>Browse Troubleshooting</span>
-            </a>
           </Button>
         </MarketingCtaBand>
       </AppPage>
