@@ -172,8 +172,8 @@ export default function Pricing() {
             tone="lilac"
             position="pricing-top-right"
           />
-          <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 md:px-10 text-center">
-            <Reveal>
+          <div className="relative z-10 max-w-[1312px] mx-auto px-4 text-center">
+            <Reveal className="mx-auto max-w-3xl">
               <p className="type-eyebrow text-brand mb-3">
                 Durable &amp; Fair · Pricing
               </p>
@@ -203,7 +203,7 @@ export default function Pricing() {
 
         {/* 2. 3-Column Shared Plan Catalog Cards */}
         <MarketingSection tone="panel" className="py-16 md:py-20">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 md:px-10 grid grid-cols-1 md:grid-cols-3 gap-6">
+          <div className="max-w-[1312px] mx-auto px-4 grid grid-cols-1 md:grid-cols-3 gap-6 lg:gap-10">
             {catalog.map((item, idx) => {
               const cta = getPublicCardCta(item, { isAuthenticated, interval, normSub, catalog });
               const displayPrice =
@@ -312,23 +312,25 @@ export default function Pricing() {
 
         {/* 3. Detailed Feature Comparison */}
         <MarketingSection tone="canvas" border="y" className="py-16 md:py-24">
-          <div className="max-w-4xl mx-auto px-4 sm:px-6 md:px-10">
-            <Reveal>
-              <div className="text-center mb-10">
-                <p className="type-eyebrow text-brand mb-2">Feature Matrix</p>
-                <h2 className="type-section-title text-ink-primary">
-                  Detailed side-by-side comparison
-                </h2>
-              </div>
+          <div className="max-w-[1312px] mx-auto px-4">
+            <div className="mx-auto max-w-4xl">
+              <Reveal>
+                <div className="text-center mb-10">
+                  <p className="type-eyebrow text-brand mb-2">Feature Matrix</p>
+                  <h2 className="type-section-title text-ink-primary">
+                    Detailed side-by-side comparison
+                  </h2>
+                </div>
 
-              <PlanComparisonTable features={features} plans={plans} />
-            </Reveal>
+                <PlanComparisonTable features={features} plans={plans} />
+              </Reveal>
+            </div>
           </div>
         </MarketingSection>
 
         {/* 4. Pricing FAQ — Two-column open Q&A grid inspired by Margin SectionFAQLayout2 */}
         <MarketingSection id="pricing-faq" tone="panel" className="py-16 md:py-24">
-          <div className="max-w-5xl mx-auto px-4 sm:px-6 md:px-10" data-qa="pricing-faq-section">
+          <div className="max-w-[1312px] mx-auto px-4" data-qa="pricing-faq-section">
             <Reveal>
               <div className="mx-auto max-w-xl text-center">
                 <p className="type-eyebrow text-brand mb-3">Billing &amp; Plan Questions</p>
