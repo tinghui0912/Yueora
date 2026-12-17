@@ -3,7 +3,7 @@ import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { MarketingSection } from '@/components/public/MarketingSection';
 
-const bandInnerVariants = cva('mx-auto max-w-6xl px-4 sm:px-6 md:px-10 text-center', {
+const bandInnerVariants = cva('mx-auto max-w-6xl px-4 text-center', {
   variants: {
     density: {
       standard: 'py-20 md:py-24',

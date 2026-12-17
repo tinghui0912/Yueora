@@ -39,7 +39,7 @@ export default function About() {
             position="about-top-right"
           />
 
-          <div className="relative z-10 max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
+          <div className="relative z-10 max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-center">
             {/* Left 5 Columns: Layered Sheet Music Visual */}
             <Reveal className="lg:col-span-5" y={28}>
               <MarketingMediaFrame
@@ -109,7 +109,7 @@ export default function About() {
 
         {/* 2. Etymology Section — The Sound & Meaning */}
         <MarketingSection tone="canvas" border="y" className="py-24 md:py-32">
-          <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
+          <div className="max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
             <div className="lg:col-span-5">
               <Reveal>
                 <p className="type-eyebrow text-brand mb-4">Etymology &amp; Philosophy</p>
@@ -153,7 +153,7 @@ export default function About() {
 
         {/* 3. Four Core Principles — Creative Accent Cards */}
         <MarketingSection tone="panel" className="py-24 md:py-32">
-          <div className="max-w-7xl mx-auto px-6 md:px-10">
+          <div className="max-w-[1312px] mx-auto px-4">
             <Reveal>
               <div className="mb-14 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
                 <div className="max-w-2xl">
@@ -220,7 +220,7 @@ export default function About() {
 
         {/* 4. Companion, Not Coach & Sanctuary Guarantees (Lilac Accent Band) */}
         <MarketingSection tone="lilac" border="y" className="py-24 md:py-32">
-          <div className="max-w-7xl mx-auto px-6 md:px-10 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
+          <div className="max-w-[1312px] mx-auto px-4 grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
             <div className="lg:col-span-6">
               <Reveal>
                 <p className="type-eyebrow text-ink-primary mb-4">Philosophy</p>
