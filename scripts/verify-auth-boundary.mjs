@@ -251,6 +251,103 @@ async function verifyBrowserRedirect(chromePath, targetPath, expectedPath = '/lo
   });
 }
 
+async function verifyBrowserState(chromePath, targetPath, { expectedPath, requiredText, forbiddenTestIds = [] }) {
+  return new Promise((resolve, reject) => {
+    const tempProfile = path.join(os.tmpdir(), `yueora-auth-state-${process.pid}-${Math.random().toString(36).slice(2)}`);
+    if (!fs.existsSync(tempProfile)) fs.mkdirSync(tempProfile, { recursive: true });
+    const portFile = path.join(tempProfile, 'DevToolsActivePort');
+    try { fs.rmSync(portFile); } catch {}
+
+    const chromeProcess = spawn(chromePath, [
+      '--headless=new',
+      '--no-sandbox',
+      '--disable-setuid-sandbox',
+      '--disable-dev-shm-usage',
+      `--user-data-dir=${tempProfile}`,
+      '--remote-debugging-port=0',
+      '--no-first-run',
+      '--disable-gpu',
+      'about:blank',
+    ], { stdio: ['ignore', 'pipe', 'pipe'] });
+
+    let connected = false;
+    const handleConnect = async (browserWs) => {
+      if (connected) return;
+      connected = true;
+      clearInterval(portInterval);
+      clearTimeout(timer);
+      try {
+        const WebSocketClient = globalThis.WebSocket;
+        const ws = new WebSocketClient(browserWs);
+        await new Promise((res, rej) => { ws.onopen = res; ws.onerror = rej; });
+        let id = 1;
+        const send = (method, params = {}, sessionId) => new Promise((res, rej) => {
+          const reqId = id++;
+          const onMsg = (e) => {
+            const data = JSON.parse(e.data);
+            if (data.id === reqId) {
+              ws.removeEventListener('message', onMsg);
+              if (data.error) rej(new Error(data.error.message));
+              else res(data.result);
+            }
+          };
+          ws.addEventListener('message', onMsg);
+          ws.send(JSON.stringify(sessionId ? { id: reqId, sessionId, method, params } : { id: reqId, method, params }));
+        });
+        const { targetId } = await send('Target.createTarget', { url: 'about:blank' });
+        const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+        await send('Page.enable', {}, sessionId);
+        await send('Page.navigate', { url: `${BASE_URL}${targetPath}` }, sessionId);
+
+        let snap = {};
+        for (let i = 0; i < 40; i++) {
+          await new Promise((r) => setTimeout(r, 250));
+          const evalRes = await send('Runtime.evaluate', {
+            expression: `JSON.stringify({
+              pathname: window.location.pathname,
+              text: (document.body?.innerText || ''),
+              forbiddenPresent: ${JSON.stringify(forbiddenTestIds)}.filter((id) => Boolean(document.querySelector('[data-qa="' + id + '"]')))
+            })`,
+            returnByValue: true,
+          }, sessionId);
+          snap = JSON.parse(evalRes?.result?.value || '{}');
+          if (snap.pathname === expectedPath && snap.text.includes(requiredText)) break;
+        }
+        ws.close();
+        if (snap.pathname !== expectedPath || !snap.text?.includes(requiredText) || (snap.forbiddenPresent && snap.forbiddenPresent.length > 0)) {
+          throw new Error(`Auth route boundary assertion failed for ${targetPath}: ${JSON.stringify(snap)}`);
+        }
+        completedBrowserAssertions++;
+        console.log(`  ✓ Browser Assertion ${completedBrowserAssertions}: ${targetPath} rendered safe auth boundary ("${requiredText}") without AppShell/SettingsShell exposure.`);
+        resolve();
+      } catch (err) {
+        reject(err);
+      } finally {
+        try { chromeProcess.kill(); } catch {}
+        try { fs.rmSync(tempProfile, { recursive: true, force: true }); } catch {}
+      }
+    };
+
+    const portInterval = setInterval(() => {
+      try {
+        if (fs.existsSync(portFile)) {
+          const lines = fs.readFileSync(portFile, 'utf8').trim().split('\n');
+          if (lines[0]) handleConnect(`ws://127.0.0.1:${lines[0].trim()}/${(lines[1] || '').trim().replace(/^\/?/, '')}`);
+        }
+      } catch {}
+    }, 100);
+
+    const timer = setTimeout(() => {
+      if (!connected) {
+        clearInterval(portInterval);
+        try { chromeProcess.kill(); } catch {}
+        try { fs.rmSync(tempProfile, { recursive: true, force: true }); } catch {}
+        reject(new Error(`Timed out waiting for Chrome CDP WebSocket on ${targetPath}`));
+      }
+    }, 20000);
+  });
+}
+
 async function main() {
   try {
     verifyStaticBundle();
@@ -274,6 +371,23 @@ async function main() {
       // Test 2: /settings/account?demo=true -> must redirect to /login
       await verifyBrowserRedirect(chromePath, '/settings/account?demo=true', '/login');
 
+      // Test 3: /settings/security/two-factor?demo=true -> must redirect to /login
+      await verifyBrowserRedirect(chromePath, '/settings/security/two-factor?demo=true', '/login');
+
+      // Test 4: /mfa direct visit without challenge -> expired session notice without AppShell/SettingsShell
+      await verifyBrowserState(chromePath, '/mfa', {
+        expectedPath: '/mfa',
+        requiredText: 'This verification session has expired',
+        forbiddenTestIds: ['authenticated-shell', 'desktop-sidebar', 'settings-shell', 'settings-page'],
+      });
+
+      // Test 5: /verify-email without email context -> AuthShell incomplete-link notice without AppShell
+      await verifyBrowserState(chromePath, '/verify-email', {
+        expectedPath: '/verify-email',
+        requiredText: 'Verification link is incomplete or expired',
+        forbiddenTestIds: ['authenticated-shell', 'desktop-sidebar', 'external-shell'],
+      });
+
     } finally {
       try {
         if (process.platform === 'win32') {
@@ -284,14 +398,17 @@ async function main() {
       } catch {}
     }
 
-    if (completedBrowserAssertions !== 2) {
-      throw new Error(`Incomplete browser verification: expected 2 redirect assertions to execute, but only ${completedBrowserAssertions} ran.`);
+    if (completedBrowserAssertions !== 5) {
+      throw new Error(`Incomplete browser verification: expected 5 boundary assertions to execute, but only ${completedBrowserAssertions} ran.`);
     }
 
     console.log('\n✅ Production auth boundary verification passed:');
     console.log('  ✓ Static bundle auth boundary verified.');
-    console.log('  ✓ Browser redirect assertion 1 passed (/library?demo=true -> /login).');
-    console.log('  ✓ Browser redirect assertion 2 passed (/settings/account?demo=true -> /login).');
+    console.log('  ✓ Browser assertion 1 passed (/library?demo=true -> /login).');
+    console.log('  ✓ Browser assertion 2 passed (/settings/account?demo=true -> /login).');
+    console.log('  ✓ Browser assertion 3 passed (/settings/security/two-factor?demo=true -> /login).');
+    console.log('  ✓ Browser assertion 4 passed (/mfa without challenge -> expired notice, zero AppShell/SettingsShell).');
+    console.log('  ✓ Browser assertion 5 passed (/verify-email without AppShell or ExternalShell).');
     console.log('  ✓ Production auth boundary verification passed: 0 bypass vectors detected.\n');
     process.exit(0);
   } catch (err) {

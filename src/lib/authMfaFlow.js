@@ -1,11 +1,16 @@
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 
-// The app's own MFA: sign-in challenge, enrollment and factor management, against the app's
-// /api/apps/<id>/auth/mfa routes. Credentials stay in memory, never in the URL or storage.
+// Authentication MFA/TOTP session & continuation flow:
+// /api/apps/<id>/auth/mfa routes. Credentials & challenges remain strictly in memory
+// (never written to query params or localStorage).
 
 const PKCE_KEY = () => `app-mfa-pkce:${appParams.appId}`;
-const encode = bytes => btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const encode = (bytes) =>
+  btoa(String.fromCharCode(...bytes))
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
 
 export class MfaError extends Error {
   constructor(message, status, retryAfter) {
@@ -13,11 +18,13 @@ export class MfaError extends Error {
     this.status = status;
     this.retryAfter = retryAfter;
   }
-  // The challenge or grant is gone (expired or used up): sign in again. A 409 is either a concurrent
-  // change or the last-method guard; its message says which, so it gets no sign-in link.
   get mustSignInAgain() {
     return this.status === 401;
   }
+}
+
+export function hasConfiguredLiveAuthBackend() {
+  return Boolean(/^[a-f0-9]{24}$/i.test(appParams.appId || '') && appParams.token);
 }
 
 function authPath(suffix) {
@@ -40,10 +47,36 @@ async function request(suffix, { method = 'POST', body = undefined, token = unde
   return result;
 }
 
-// One MFA credential (sign-in challenge, then the management grant) and every call made with it.
-// Each success may rotate the grant and revoke older sessions, so both are swapped every time.
+// In-memory handoff for password sign-in requiring TOTP challenge and Settings reauthentication.
+let pendingMfaChallenge = null;
+let activeManagementSession = null;
+
+export function setPendingMfaChallenge(challenge) {
+  pendingMfaChallenge = challenge || null;
+}
+
+export function consumePendingMfaChallenge() {
+  const current = pendingMfaChallenge;
+  pendingMfaChallenge = null;
+  return current;
+}
+
+export function setActiveManagementSession(session) {
+  activeManagementSession = session || null;
+}
+
+export function getActiveManagementSession() {
+  return activeManagementSession;
+}
+
+export function clearActiveManagementSession() {
+  activeManagementSession = null;
+}
+
+// One MFA/TOTP session credential (sign-in challenge, then management grant) and operations on it.
+// Yueora exposes authenticator-app TOTP capabilities only.
 export function mfaSession(challenge) {
-  let credential = challenge.mfa_session_token;
+  let credential = challenge.mfa_session_token || challenge.mfa_management_token;
   const call = async (suffix, body, method) => {
     const result = await request(`mfa/${suffix}`, { method, body, token: credential });
     if (result.mfa_management_token) credential = result.mfa_management_token;
@@ -51,23 +84,34 @@ export function mfaSession(challenge) {
     return result;
   };
   return {
-    // Sign-in with an enrolled method. method: 'totp' | 'sms'
-    verify: (code, method, rememberDevice) => call('verify', { code, method, remember_device: rememberDevice }),
-    sendSignInCode: () => call('resend'),
-    // Enrollment, and adding or replacing a method during management.
+    isPrototype: false,
+    supportsRememberDevice: true,
+    verify: (code, rememberDevice = false) =>
+      call('verify', { code, method: 'totp', remember_device: Boolean(rememberDevice) }),
     setupAuthenticator: () => call('totp/setup', {}),
-    confirmAuthenticator: (code, rememberDevice = false) => call('totp/verify', { code, remember_device: rememberDevice }),
-    sendPhoneCode: phoneNumber => call('sms/send-code', { phone_number: phoneNumber }),
-    confirmPhone: (code, rememberDevice = false) => call('sms/verify', { code, remember_device: rememberDevice }),
-    // Management only.
+    confirmAuthenticator: (code, rememberDevice = false) =>
+      call('totp/verify', { code, remember_device: Boolean(rememberDevice) }),
     status: () => call('status', undefined, 'GET'),
-    sendProofCode: () => call('sms/send-code', { phone_number: '' }),
-    removeMethod: (method, code, proofMethod) => call('disable', { method, code, verification_method: proofMethod }),
-    forgetDevices: (code, proofMethod) => call('trusted-devices/clear', { code, method: proofMethod }),
+    removeMethod: (_method, code) =>
+      call('disable', { method: 'totp', code, verification_method: 'totp' }),
+    forgetDevices: (code) => call('trusted-devices/clear', { code, method: 'totp' }),
   };
 }
 
-// Password sign-in that opens factor management instead of signing in.
+// Password sign-in that preserves MFA challenge payload when TOTP is required.
+export async function signInWithPasswordForAuth(email, password) {
+  if (!/^[a-f0-9]{24}$/i.test(appParams.appId || '')) {
+    const result = await base44.auth.loginViaEmailPassword(email, password);
+    return result;
+  }
+  const result = await request('login', { body: { email, password } });
+  if (result?.access_token) {
+    base44.auth.setToken(result.access_token);
+  }
+  return result;
+}
+
+// Password sign-in that requests a short-lived TOTP management grant for Settings.
 export function signInToManageMfa(email, password) {
   return request('login', { body: { email, password }, headers: { 'X-App-Mfa-Action': 'manage' } });
 }
@@ -76,7 +120,6 @@ let resumed;
 
 // Picks up the challenge a social or SSO sign-in sends back to /mfa?mfa_code=…
 export function resumeMfa() {
-  // The code works once, so a second call (e.g. React StrictMode) reuses the first exchange.
   resumed ||= (async () => {
     const params = new URLSearchParams(window.location.search);
     const code = params.get('mfa_code');
@@ -95,25 +138,28 @@ export function resumeMfa() {
 
 const isInAppBrowser = () => /LinkedIn|Twitter/i.test(navigator.userAgent);
 
-// The app's sign-in settings: auth_config holds mfa_policy and the enabled sign-in methods.
+// The app's sign-in settings: auth_config holds mfa_policy and the enabled primary sign-in providers.
 export async function loadSignInOptions() {
   const response = await fetch(`/api/apps/public/login-info/by-id/${appParams.appId}`);
   if (!response.ok) throw new Error('Unable to load sign-in options');
   return response.json();
 }
 
-// provider: 'google' | 'microsoft' | 'facebook' | 'apple' | 'sso'. With manage, the sign-in opens
-// factor management. Returns to this app's /mfa page when MFA is needed.
+// provider: 'google' | 'microsoft' | 'facebook' | 'apple' | 'sso'.
+// Returns to this app's /mfa page when a TOTP second factor is needed.
 export async function signInWithProvider(provider, returnTo, { manage = false } = {}) {
   const info = await loadSignInOptions();
-  // Enterprise SSO sign-in is exempt from Base44 MFA; only managing factors asks for it.
   if (!manage && (info.auth_config?.mfa_policy !== 'required' || provider === 'sso')) {
     return base44.auth.loginWithProvider(provider, returnTo);
   }
   if (isInAppBrowser()) {
-    // In-app browsers hand sign-in to the system browser through the platform's MFA page.
     const url = new URL('/auth/mfa', window.location.origin);
-    url.search = new URLSearchParams({ app_id: appParams.appId, oauth_start: provider, from_url: returnTo, ...(manage ? { security: '1' } : {}) }).toString();
+    url.search = new URLSearchParams({
+      app_id: appParams.appId,
+      oauth_start: provider,
+      from_url: returnTo,
+      ...(manage ? { security: '1' } : {}),
+    }).toString();
     window.location.assign(url.href);
     return;
   }
@@ -135,7 +181,7 @@ export async function signInWithProvider(provider, returnTo, { manage = false } 
   window.location.assign(url.href);
 }
 
-// After MFA: a popup sign-in hands the session to the window that opened it; otherwise go on.
+// After TOTP challenge: a popup sign-in hands the session to the opener window; otherwise navigate to returnTo.
 export function finishSignIn(accessToken, returnTo) {
   if (new URLSearchParams(window.location.search).get('popup') === '1' && window.opener) {
     window.opener.postMessage({ access_token: accessToken }, window.location.origin);

@@ -214,12 +214,10 @@ const accountSeed = {
   securityActivity: [
     { id: 'act-1', type: 'signin', title: 'New sign-in', detail: 'Chrome on macOS · Los Angeles, CA', timestamp: 'Today · 10:24 AM' },
     { id: 'act-2', type: 'password', title: 'Password updated', detail: 'Primary account password', timestamp: 'Yesterday' },
-    { id: 'act-3', type: 'mfa', title: 'MFA enrolled', detail: 'Authenticator app enrolled', timestamp: 'Nov 8, 2026' },
+    { id: 'act-3', type: 'mfa', title: 'Two-factor authentication enrolled', detail: 'Authenticator app enrolled', timestamp: 'Nov 8, 2026' },
   ],
   mfa: {
     totp: false,
-    sms: false,
-    phone: null,
   },
 };
 
@@ -1915,11 +1913,11 @@ export const usePrototypeStore = create(
             ],
           },
         })),
-      setMfaMethod: (method, enabled, extra = {}) =>
+      setMfaMethod: (method, enabled) =>
         set((st) => ({
           account: {
             ...st.account,
-            mfa: { ...st.account.mfa, [method]: enabled, ...extra },
+            mfa: method === 'totp' ? { totp: Boolean(enabled) } : { ...st.account.mfa },
           },
         })),
 

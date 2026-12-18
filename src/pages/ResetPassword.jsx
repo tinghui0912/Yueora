@@ -4,8 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Lock, Loader2, AlertTriangle } from "lucide-react";
-import AuthLayout from "@/components/AuthLayout";
+import { Lock, Loader2 } from "lucide-react";
+import AuthShell from "@/components/auth/AuthShell";
 import { Notice } from "@/components/patterns/Notice";
 
 export default function ResetPassword() {
@@ -37,8 +37,7 @@ export default function ResetPassword() {
 
   if (!resetToken) {
     return (
-      <AuthLayout
-        icon={AlertTriangle}
+      <AuthShell
         title="Invalid reset link"
         subtitle="This password reset link is missing or invalid"
         footer={
@@ -50,13 +49,12 @@ export default function ResetPassword() {
         <p className="type-body-small text-ink-primary text-center">
           The link you used appears to be incomplete. Please request a new password reset email.
         </p>
-      </AuthLayout>
+      </AuthShell>
     );
   }
 
   return (
-    <AuthLayout
-      icon={Lock}
+    <AuthShell
       title="New password"
       subtitle="Enter your new password below"
     >
@@ -110,6 +108,6 @@ export default function ResetPassword() {
           )}
         </Button>
       </form>
-    </AuthLayout>
+    </AuthShell>
   );
 }

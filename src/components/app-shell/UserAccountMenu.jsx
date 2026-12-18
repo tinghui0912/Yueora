@@ -42,7 +42,7 @@ import { getCurrentInternalLocation } from '@/lib/commercialNavigation';
  *   subscriptionLoading?: boolean,
  *   isAuthenticated?: boolean,
  *   logout?: () => void,
- *   menuScope?: 'app' | 'help' | 'public',
+ *   menuScope?: 'app' | 'help' | 'public' | 'settings',
  *   variant?: 'avatar' | 'sidebar',
  *   collapsed?: boolean,
  *   side?: 'top' | 'right' | 'bottom' | 'left',
@@ -190,16 +190,19 @@ export default function UserAccountMenu({
                   </NavLink>
                 </DropdownMenuItem>
               )}
-              <DropdownMenuItem asChild>
-                <NavLink
-                  to="/settings/account"
-                  data-qa="account-menu-settings-link"
-                  className="flex items-center gap-2 cursor-pointer"
-                >
-                  <SettingsIcon className="icon-xs" />
-                  <span>Settings</span>
-                </NavLink>
-              </DropdownMenuItem>
+              {menuScope !== 'settings' && (
+                <DropdownMenuItem asChild>
+                  <NavLink
+                    to="/settings/account"
+                    state={{ returnTo }}
+                    data-qa="account-menu-settings-link"
+                    className="flex items-center gap-2 cursor-pointer"
+                  >
+                    <SettingsIcon className="icon-xs" />
+                    <span>Settings</span>
+                  </NavLink>
+                </DropdownMenuItem>
+              )}
             </>
           )
         ) : (
@@ -211,7 +214,7 @@ export default function UserAccountMenu({
           </DropdownMenuItem>
         )}
 
-        {menuScope === 'app' && (
+        {(menuScope === 'app' || menuScope === 'settings') && (
           <>
             <DropdownMenuItem asChild>
               <Link

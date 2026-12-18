@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Mail, ArrowLeft, Loader2 } from "lucide-react";
-import AuthLayout from "@/components/AuthLayout";
+import AuthShell from "@/components/auth/AuthShell";
 
 export default function ForgotPassword() {
   const [email, setEmail] = useState("");
@@ -26,8 +26,7 @@ export default function ForgotPassword() {
   };
 
   return (
-    <AuthLayout
-      icon={Mail}
+    <AuthShell
       title="Reset password"
       subtitle="We'll send you a link to reset it"
       footer={
@@ -71,6 +70,6 @@ export default function ForgotPassword() {
           </Button>
         </form>
       )}
-    </AuthLayout>
+    </AuthShell>
   );
 }

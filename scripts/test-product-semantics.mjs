@@ -1379,7 +1379,8 @@ assert(
   const extHeaderCode = fs.readFileSync('src/components/external/ExternalHeader.jsx', 'utf8');
   const extFooterCode = fs.readFileSync('src/components/external/ExternalFooter.jsx', 'utf8');
   const extShellCode = fs.readFileSync('src/components/external/ExternalShell.jsx', 'utf8');
-  const authLayoutCode = fs.readFileSync('src/components/AuthLayout.jsx', 'utf8');
+  const authShellCode = fs.readFileSync('src/components/auth/AuthShell.jsx', 'utf8');
+  const settingsShellCode = fs.readFileSync('src/components/settings/SettingsShell.jsx', 'utf8');
   const commercialCode = fs.readFileSync('src/lib/commercial.js', 'utf8');
   const shareScoreSrc = fs.readFileSync('src/pages/SharedScore.jsx', 'utf8');
 
@@ -1397,7 +1398,8 @@ assert(
     helpHeaderCode.includes('<BrandHomeLink') &&
     sidebarCodeForNav.includes('<BrandHomeLink') &&
     appShellCode.includes('<BrandHomeLink') &&
-    authLayoutCode.includes('<BrandHomeLink') &&
+    authShellCode.includes('<BrandHomeLink') &&
+    settingsShellCode.includes('<BrandHomeLink') &&
     extShellCode.includes("headerMode = 'default'") &&
     extHeaderCode.includes("headerMode === 'invite'") &&
     extHeaderCode.includes('Open library') &&
@@ -1445,12 +1447,52 @@ assert(
         ].every((f) => fs.readFileSync(`src/pages/settings/${f}`, 'utf8').includes('<Surface asChild divided border="none" tone="panel" radius="none">')) &&
         (() => {
           const secSrc = fs.readFileSync('src/pages/settings/SecuritySettings.jsx', 'utf8');
+          const twoFactorSrc = fs.readFileSync('src/pages/settings/TwoFactorSettings.jsx', 'utf8');
+          const verifyEmailSrc = fs.readFileSync('src/pages/VerifyEmail.jsx', 'utf8');
+          const mfaSrc = fs.readFileSync('src/pages/Mfa.jsx', 'utf8');
+          const totpChallengeSrc = fs.readFileSync('src/components/auth/TotpChallenge.jsx', 'utf8');
+          const totpSetupSrc = fs.readFileSync('src/components/auth/TotpSetup.jsx', 'utf8');
+          const appRouteCode = fs.readFileSync('src/App.jsx', 'utf8');
+          const appShellIdx = appRouteCode.indexOf('<Route element={<AppShell');
+          const settingsRouteIdx = appRouteCode.indexOf('<Route path="/settings"');
+          const settingsShellIdx = appRouteCode.indexOf('<Route element={<SettingsShell');
+          const protectedIdx = appRouteCode.indexOf('<Route element={<ProtectedRoute');
+          const mfaRouteIdx = appRouteCode.indexOf('<Route path="/mfa"');
+          const stripComments = (src) => src.replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+          const verifyEmailCode = stripComments(verifyEmailSrc);
+          const totpChallengeCode = stripComments(totpChallengeSrc);
+          const totpSetupCode = stripComments(totpSetupSrc);
           return (
-            secSrc.includes('Enable 2FA') &&
-            secSrc.includes('security-2fa-dialog') &&
+            secSrc.includes('Set up two-factor authentication') &&
+            secSrc.includes('/settings/security/two-factor') &&
+            !secSrc.includes('recoveryCodes') &&
+            !secSrc.includes('A1B2-C3D4') &&
+            !secSrc.includes('security-2fa-dialog') &&
             !secSrc.includes('Passkeys') &&
             secSrc.includes('Active sessions') &&
-            secSrc.includes('Security activity')
+            secSrc.includes('Security activity') &&
+            twoFactorSrc.includes('<TotpSetup') &&
+            !twoFactorSrc.includes('recoveryCodes') &&
+            !verifyEmailCode.includes('ExternalShell') &&
+            verifyEmailCode.includes('<AuthShell') &&
+            verifyEmailCode.includes('safeReturnTo') &&
+            verifyEmailCode.includes('Verification link is incomplete or expired') &&
+            !verifyEmailCode.includes("email || 'your email'") &&
+            mfaSrc.includes('<AuthShell') &&
+            mfaSrc.includes('<TotpChallenge') &&
+            !mfaSrc.includes('createPrototypeMfaSession') &&
+            !mfaSrc.includes('MfaManage') &&
+            !/\bsms\b|\bphone\b|Text Message/i.test(totpChallengeCode) &&
+            !/\bsms\b|\bphone\b|PhoneField|sendPhoneCode|confirmPhone|Text Message/i.test(totpSetupCode) &&
+            settingsShellIdx > appShellIdx &&
+            settingsRouteIdx > settingsShellIdx &&
+            mfaRouteIdx !== -1 &&
+            mfaRouteIdx < protectedIdx &&
+            !fs.existsSync('src/components/AuthLayout.jsx') &&
+            !fs.existsSync('src/components/MfaManage.jsx') &&
+            !fs.existsSync('src/components/MfaMethodSetup.jsx') &&
+            !fs.existsSync('src/components/MfaFlow.jsx') &&
+            !fs.existsSync('src/components/MfaParts.jsx')
           );
         })()
       );

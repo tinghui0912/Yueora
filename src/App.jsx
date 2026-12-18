@@ -10,6 +10,7 @@ import UserNotRegisteredError from '@/components/UserNotRegisteredError';
 import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AppShell from '@/components/app-shell/AppShell';
+import SettingsShell from '@/components/settings/SettingsShell';
 import RouteLoading from '@/components/patterns/RouteLoading';
 
 // Public (core paths eagerly loaded for fast first-paint)
@@ -57,6 +58,7 @@ const Plans = lazy(() => import('@/pages/Plans'));
 const Settings = lazy(() => import('@/pages/Settings'));
 const AccountSettings = lazy(() => import('@/pages/settings/AccountSettings'));
 const SecuritySettings = lazy(() => import('@/pages/settings/SecuritySettings'));
+const TwoFactorSettings = lazy(() => import('@/pages/settings/TwoFactorSettings'));
 const PreferencesSettings = lazy(() => import('@/pages/settings/PreferencesSettings'));
 const NotificationSettings = lazy(() => import('@/pages/settings/NotificationSettings'));
 const SubscriptionSettings = lazy(() => import('@/pages/settings/SubscriptionSettings'));
@@ -149,6 +151,7 @@ const AuthenticatedApp = () => {
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />
+        <Route path="/mfa" element={<Mfa />} />
         <Route path="/s/:shareToken" element={<SharedScore />} />
         <Route path="/invite/:inviteToken" element={<InviteAcceptance />} />
         <Route path="/legal/terms" element={<Terms />} />
@@ -175,10 +178,15 @@ const AuthenticatedApp = () => {
             {import.meta.env.DEV && (
               <Route path="/design-system" element={<DesignSystemPreview />} />
             )}
+          </Route>
+
+          {/* Settings shell pages */}
+          <Route element={<SettingsShell />}>
             <Route path="/settings" element={<Settings />}>
               <Route index element={<Navigate to="/settings/account" replace />} />
               <Route path="account" element={<AccountSettings />} />
               <Route path="security" element={<SecuritySettings />} />
+              <Route path="security/two-factor" element={<TwoFactorSettings />} />
               <Route path="preferences" element={<PreferencesSettings />} />
               <Route path="notifications" element={<NotificationSettings />} />
               <Route path="subscription" element={<SubscriptionSettings />} />
@@ -208,9 +216,6 @@ const AuthenticatedApp = () => {
           <Route path="/score/:scoreId/practice" element={<PracticeSession />} />
           <Route path="/review/:importId" element={<RecognitionReview />} />
           <Route path="/practice/:activityId/summary" element={<PracticeSummary />} />
-
-          {/* Multi-factor Authentication */}
-          <Route path="/mfa" element={<Mfa />} />
         </Route>
 
         <Route path="*" element={<PageNotFound />} />

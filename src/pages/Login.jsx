@@ -1,17 +1,23 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { Mail, Lock, Loader2, Sparkles } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { LogIn, Mail, Lock, Loader2, Sparkles } from "lucide-react";
-import AuthLayout from "@/components/AuthLayout";
+import AuthShell from "@/components/auth/AuthShell";
 import GoogleIcon from "@/components/GoogleIcon";
 import { Separator } from "@/components/ui/separator";
 import { Notice } from "@/components/patterns/Notice";
 import { Surface } from "@/components/patterns/Surface";
 import { safeReturnTo } from "@/lib/authReturnTo";
 import { useAuth } from "@/lib/AuthContext";
+import {
+  setPendingMfaChallenge,
+  signInWithPasswordForAuth,
+  signInWithProvider,
+} from "@/lib/authMfaFlow";
+import { usePrototypeStore } from "@/stores/prototypeStore";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -23,11 +29,24 @@ export default function Login() {
   const returnTo = safeReturnTo();
   const destination = returnTo && returnTo !== "/" && returnTo !== "/login" ? returnTo : "/practice";
 
+  const mfaRouteForDestination =
+    destination !== "/practice" ? `/mfa?returnTo=${encodeURIComponent(destination)}` : "/mfa";
+
   const handleDemoLogin = () => {
-    if (import.meta.env.DEV) {
-      loginViaDemo();
-      navigate(destination);
+    if (!import.meta.env.DEV) return;
+    const totpEnabled = Boolean(usePrototypeStore.getState().account?.mfa?.totp);
+    if (totpEnabled) {
+      setPendingMfaChallenge({
+        mode: "prototype",
+        email: usePrototypeStore.getState().account?.email || "you@example.com",
+        next_step: "verify",
+        mfa_methods: ["totp"],
+      });
+      navigate(mfaRouteForDestination);
+      return;
     }
+    loginViaDemo();
+    navigate(destination);
   };
 
   const handleSubmit = async (e) => {
@@ -35,12 +54,28 @@ export default function Login() {
     setError("");
     setLoading(true);
     try {
-      await base44.auth.loginViaEmailPassword(email, password);
+      const result = await signInWithPasswordForAuth(email, password);
+      if (result?.mfa_required || (result?.mfa_session_token && !result?.access_token)) {
+        setPendingMfaChallenge(result);
+        navigate(mfaRouteForDestination);
+        return;
+      }
       window.location.href = destination;
     } catch (err) {
       if (import.meta.env.DEV) {
-        // In local development without Base44 cloud backend, allow demo bypass
-        console.warn("Base44 cloud auth not reached in DEV, entering local prototype session:", err);
+        // In local development without Base44 cloud backend, respect prototype TOTP state
+        console.warn("Base44 cloud auth not reached in DEV, entering local prototype sign-in:", err);
+        const totpEnabled = Boolean(usePrototypeStore.getState().account?.mfa?.totp);
+        if (totpEnabled) {
+          setPendingMfaChallenge({
+            mode: "prototype",
+            email: email || usePrototypeStore.getState().account?.email || "you@example.com",
+            next_step: "verify",
+            mfa_methods: ["totp"],
+          });
+          navigate(mfaRouteForDestination);
+          return;
+        }
         loginViaDemo(email);
         window.location.href = destination;
         return;
@@ -52,27 +87,31 @@ export default function Login() {
     }
   };
 
-  const handleGoogle = () => {
+  const handleGoogle = async () => {
+    setError("");
     try {
-      base44.auth.loginWithProvider("google", destination);
+      await signInWithProvider("google", destination);
     } catch {
-      if (import.meta.env.DEV) {
-        loginViaDemo();
-        navigate(destination);
-        return;
+      try {
+        base44.auth.loginWithProvider("google", destination);
+      } catch {
+        if (import.meta.env.DEV) {
+          handleDemoLogin();
+          return;
+        }
+        setError("Unable to connect to Google authentication provider. Please try email login or check your connection.");
       }
-      setError("Unable to connect to Google authentication provider. Please try email login or check your connection.");
     }
   };
 
   return (
-    <AuthLayout
-      icon={LogIn}
+    <AuthShell
       title="Welcome back"
       subtitle="Log in to your Yueora music space"
+      dataQa="login-shell"
       footer={
         <>
-          Don't have an account?{" "}
+          Don&apos;t have an account?{" "}
           <Link
             to={"/register" + (destination !== "/practice" ? "?returnTo=" + encodeURIComponent(destination) : "")}
             className="text-brand font-medium hover:underline"
@@ -120,7 +159,7 @@ export default function Login() {
       </div>
 
       {error && (
-        <Notice tone="danger" padding="sm" className="mb-4 type-caption">
+        <Notice tone="danger" padding="sm" role="alert" className="mb-4 type-caption">
           {error}
         </Notice>
       )}
@@ -181,6 +220,6 @@ export default function Login() {
           )}
         </Button>
       </form>
-    </AuthLayout>
+    </AuthShell>
   );
 }

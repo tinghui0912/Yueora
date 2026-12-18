@@ -241,7 +241,28 @@ Approved `<MarketingSection tone="...">` semantic roles:
 | **Sanctuary Band** | Full-bleed pre-CTA trust/capability anchor (`pb-52` overlap apron) | `brand` |
 | **Final CTA** | Image-free Margin-style overlapping CTA card | `panel` (`#FFFFFF` lower ground with `MarketingOverlapPanel` card overlapping Sanctuary Band) |
 
-### 2.5 Canonical Control Scale & Icon Sizing
+### 2.5 Shell Ownership & Boundary Model
+
+Yueora separates concerns across explicit layout shells and route families:
+
+| Shell | Route Ownership | Purpose |
+| :--- | :--- | :--- |
+| **`PublicShell`** | `/`, `/about`, `/pricing`, `/legal/*` | Marketing, company, pricing, and public legal pages (`LegalLayout` stays inside `PublicShell`). |
+| **`HelpCenterShell`** | `/help`, `/help/:slug`, `/contact` | Knowledge base search, 3-column documentation reading, and support contact. |
+| **`ExternalShell`** | `/s/:shareToken`, `/invite/:inviteToken` | Task-oriented external score sharing and invitation acceptance. |
+| **`AuthShell`** | `/login`, `/register`, `/forgot-password`, `/reset-password`, `/verify-email`, `/mfa` | Quiet, focused identity flows: account creation, password recovery, email-code verification, and TOTP sign-in challenge. |
+| **`AppShell`** | `/library`, `/practice/*`, `/imports/*`, `/performances/*`, `/notifications`, `/add-score`, `/score/:scoreId`, `/score/:scoreId/setup` | Primary musician workspace with desktop sidebar, mobile bottom nav, Cmd+K search, and notifications. |
+| **`SettingsShell`** | `/settings/*` | Quiet authenticated configuration shell (`Brand / Settings` + `Back to Yueora` + `UserAccountMenu`) without AppShell sidebar or mobile bottom nav. |
+| **`CommercialFlowShell`** | `/plans`, `/payment/*` | Focused plan selection and checkout journeys. |
+| **Fullscreen Workspaces** | `/score/:scoreId/edit`, `/score/:scoreId/practice`, `/review/:importId`, `/practice/:activityId/summary` | Intentional immersive workspaces outside persistent navigation chrome. |
+
+Core architectural rules:
+- Legal pages remain under `PublicShell`; Help Center remains under `HelpCenterShell`; share/invite remain under `ExternalShell`.
+- Email verification (`/verify-email`) belongs to `AuthShell`, not `ExternalShell`.
+- Settings belongs to `SettingsShell`, separate from normal `AppShell` workspace navigation.
+- TOTP authenticator-app verification is the only supported two-factor authentication method; `/mfa` handles sign-in challenges only, while `/settings/security/*` owns two-factor management.
+
+### 2.6 Canonical Control Scale & Icon Sizing
 
 One visual decision has one owner. All interactive controls, inputs, and icon elements consume these exact dimensions:
 

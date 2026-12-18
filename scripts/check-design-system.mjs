@@ -775,6 +775,8 @@ verifyFoundations(totalViolations);
 // Phase 2: Verify Semantic Landmark Structure
 function verifyLandmarkStructure(issues = []) {
   const appShellPath = path.resolve('src/components/app-shell/AppShell.jsx');
+  const settingsShellPath = path.resolve('src/components/settings/SettingsShell.jsx');
+  const authShellPath = path.resolve('src/components/auth/AuthShell.jsx');
   const publicShellPath = path.resolve('src/components/public/PublicShell.jsx');
   const helpShellPath = path.resolve('src/components/help/HelpCenterShell.jsx');
   const commercialFlowShellPath = path.resolve('src/components/commercial/CommercialFlowShell.jsx');
@@ -824,6 +826,30 @@ function verifyLandmarkStructure(issues = []) {
         line: 1,
         matched: 'Missing <main>',
         message: 'CommercialFlowShell must own the document <main> landmark for /plans and /payment routes.',
+      });
+    }
+  }
+
+  if (fs.existsSync(settingsShellPath)) {
+    const code = fs.readFileSync(settingsShellPath, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    if (!/<main\b/.test(code)) {
+      issues.push({
+        file: 'src/components/settings/SettingsShell.jsx',
+        line: 1,
+        matched: 'Missing <main>',
+        message: 'SettingsShell must own the document <main> landmark for /settings/* routes.',
+      });
+    }
+  }
+
+  if (fs.existsSync(authShellPath)) {
+    const code = fs.readFileSync(authShellPath, 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*/g, '');
+    if (!/(<main\b|Container\s*=\s*embedded\s*\?\s*['"]div['"]\s*:\s*['"]main['"])/.test(code)) {
+      issues.push({
+        file: 'src/components/auth/AuthShell.jsx',
+        line: 1,
+        matched: 'Missing <main>',
+        message: 'AuthShell must own the document <main> landmark for standalone auth routes.',
       });
     }
   }

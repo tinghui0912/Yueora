@@ -285,7 +285,15 @@ const TARGETS = [
   { name: 'help-article-390', category: 'Public', path: '/help/change-plan', w: 390, h: 844 },
   { name: 'help-article-320', category: 'Public', path: '/help/recognition-failure', w: 320, h: 568 },
   { name: 'login-desktop', category: 'Public', path: '/login', w: 1440, h: 900 },
+  { name: 'login-mobile', category: 'Public', path: '/login', w: 390, h: 844 },
   { name: 'register-desktop', category: 'Public', path: '/register', w: 1440, h: 900 },
+  { name: 'register-mobile', category: 'Public', path: '/register', w: 390, h: 844 },
+  { name: 'verify-email-desktop', category: 'Public', path: '/verify-email?email=pianist%40example.com', w: 1440, h: 900 },
+  { name: 'verify-email-mobile', category: 'Public', path: '/verify-email?email=pianist%40example.com', w: 390, h: 844 },
+  { name: 'mfa-expired-desktop', category: 'Public', path: '/mfa', w: 1440, h: 900 },
+  { name: 'mfa-challenge-desktop', category: 'Interaction', path: '/login', w: 1440, h: 900, isInteraction: 'mfa-challenge-desktop' },
+  { name: 'mfa-challenge-mobile', category: 'Interaction', path: '/login', w: 390, h: 844, isInteraction: 'mfa-challenge-mobile' },
+  { name: 'mfa-invalid-code', category: 'Interaction', path: '/login', w: 1440, h: 900, isInteraction: 'mfa-invalid-code' },
 
   // Authenticated Application & Prototype Journeys (Dev Demo Boundary: local dev preview only)
   { name: 'library-desktop', category: 'DEV Demo', path: '/library?demo=true', w: 1440, h: 900 },
@@ -306,6 +314,8 @@ const TARGETS = [
   { name: 'add-score-musicxml', category: 'DEV Demo', path: '/add-score?source=musicxml&demo=true', w: 1440, h: 900 },
   { name: 'settings-desktop', category: 'DEV Demo', path: '/settings/account?demo=true', w: 1440, h: 900 },
   { name: 'settings-security', category: 'DEV Demo', path: '/settings/security?demo=true', w: 1440, h: 900 },
+  { name: 'settings-two-factor-qr', category: 'DEV Demo', path: '/settings/security/two-factor?demo=true', w: 1440, h: 900 },
+  { name: 'settings-two-factor-verify', category: 'Interaction', path: '/settings/security/two-factor?demo=true', w: 1440, h: 900, isInteraction: 'settings-two-factor-verify' },
   { name: 'settings-notifications', category: 'DEV Demo', path: '/settings/notifications?demo=true', w: 1440, h: 900 },
   { name: 'settings-subscription', category: 'DEV Demo', path: '/settings/subscription?demo=true', w: 1440, h: 900 },
   { name: 'settings-subscription-cancelling', category: 'DEV Demo', path: '/settings/subscription?state=cancel_at_period_end&demo=true', w: 1440, h: 900 },
@@ -326,7 +336,7 @@ const TARGETS = [
   { name: 'contact-mobile', category: 'Public', path: '/contact', w: 390, h: 844 },
   { name: 'settings-preferences', category: 'DEV Demo', path: '/settings/preferences?demo=true', w: 1440, h: 900 },
   { name: 'settings-privacy', category: 'DEV Demo', path: '/settings/privacy?demo=true', w: 1440, h: 900 },
-  { name: 'mfa-manage', category: 'DEV Demo', path: '/mfa?demo=true&manage=true', w: 1440, h: 900 },
+  { name: 'settings-account-mobile', category: 'DEV Demo', path: '/settings/account?demo=true', w: 390, h: 844 },
   { name: 'checkout', category: 'Interaction', path: '/payment?plan=plus&interval=monthly&demo=true', w: 1440, h: 900, isInteraction: 'checkout-free-unconfigured' },
   { name: 'checkout-success', category: 'Interaction', path: '/payment?plan=plus&interval=monthly&state=free&demo=true', w: 1440, h: 900, isInteraction: 'checkout-complete-success' },
   { name: 'checkout-cancelled', category: 'DEV Demo', path: '/payment/cancelled?demo=true', w: 1440, h: 900 },
@@ -5865,7 +5875,97 @@ async function captureAndValidateTarget(client, target, baseUrl) {
       if (freeCheck.state !== 'free' || freeCheck.plan !== 'Upgrade your plan' || !freeCheck.subtitle || freeCheck.actionHref !== '/plans') {
         throw new Error(`sidebar-free-plan state mismatch: ${JSON.stringify(freeCheck)}`);
       }
-      assertionDescription = 'Free Plan Sidebar subscription upgrade card ("Upgrade your plan" + Yueora subtitle + Crown icon) captured';
+      assertionDescription = 'Sidebar free plan card verified';
+    } else if (
+      target.isInteraction === 'mfa-challenge-desktop' ||
+      target.isInteraction === 'mfa-challenge-mobile' ||
+      target.isInteraction === 'mfa-invalid-code'
+    ) {
+      await ev(`(() => {
+        window.localStorage.removeItem('yueora_demo_auth');
+        const raw = window.localStorage.getItem('yueora-prototype');
+        const parsed = raw ? JSON.parse(raw) : { state: {}, version: 9 };
+        parsed.state = parsed.state || {};
+        parsed.state.account = {
+          ...(parsed.state.account || {}),
+          email: 'pianist@example.com',
+          mfa: { totp: true },
+        };
+        window.localStorage.setItem('yueora-prototype', JSON.stringify(parsed));
+      })()`);
+      const reloaded = new Promise((r) => subs.push((m) => { if (m.method === 'Page.loadEventFired') r(); }));
+      await S('Page.reload', { ignoreCache: false });
+      await Promise.race([reloaded, new Promise((r) => setTimeout(r, 10000))]);
+      await ev('document.fonts ? Promise.race([document.fonts.ready, new Promise((r) => setTimeout(r, 3000))]).then(() => 1) : 1');
+      await new Promise((r) => setTimeout(r, 300));
+      await ev(`(() => {
+        const btns = Array.from(document.querySelectorAll('button'));
+        const demoBtn = btns.find((b) => (b.innerText || '').includes('直接预览'));
+        demoBtn?.click();
+      })()`);
+      let ready = false;
+      for (let i = 0; i < 30; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        ready = await ev(`window.location.pathname === '/mfa' && Boolean(document.querySelector('[data-qa="totp-challenge-form"]'))`);
+        if (ready) break;
+      }
+      if (!ready) throw new Error(`${target.name}: failed to transition into /mfa TOTP challenge`);
+      if (target.isInteraction === 'mfa-invalid-code') {
+        await ev(`(() => {
+          const input = document.querySelector('[data-qa="totp-challenge-form"] input');
+          if (!input) return;
+          const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+          setter.call(input, '000000');
+          input.dispatchEvent(new Event('input', { bubbles: true }));
+        })()`);
+        let errShown = false;
+        for (let i = 0; i < 20; i++) {
+          await new Promise((r) => setTimeout(r, 150));
+          errShown = await ev(`Boolean(document.querySelector('[data-qa="totp-error-notice"]'))`);
+          if (errShown) break;
+        }
+        if (!errShown) throw new Error('mfa-invalid-code: invalid TOTP code did not display error alert');
+      }
+      const mfaCheck = await ev(`(() => {
+        const text = (document.body?.innerText || '').toLowerCase();
+        return {
+          path: window.location.pathname,
+          hasAuthShell: Boolean(document.querySelector('[data-qa="mfa-challenge-shell"]')),
+          noAppShell: !document.querySelector('[data-qa="authenticated-shell"]'),
+          hasCodeField: Boolean(document.querySelector('#mfa-code')),
+          hasTotpCopy: text.includes('authenticator app') && text.includes('two-factor authentication'),
+          noSmsCopy: !text.includes('text message') && !text.includes('phone number') && !text.includes('via sms'),
+          noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+        };
+      })()`);
+      if (!mfaCheck.hasAuthShell || !mfaCheck.noAppShell || !mfaCheck.hasCodeField || !mfaCheck.hasTotpCopy || !mfaCheck.noSmsCopy || !mfaCheck.noOverflow) {
+        throw new Error(`${target.name} failed TOTP challenge boundary checks: ${JSON.stringify(mfaCheck)}`);
+      }
+      assertionDescription = `${target.name} verified AuthShell TOTP-only challenge (zero SMS, zero AppShell leakage, zero overflow)`;
+    } else if (target.isInteraction === 'settings-two-factor-verify') {
+      await ev(`document.querySelector('[data-qa="totp-setup-continue"]')?.click()`);
+      let verifyStepReady = false;
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        verifyStepReady = await ev(`Boolean(document.querySelector('[data-qa="totp-setup-verify-step"]'))`);
+        if (verifyStepReady) break;
+      }
+      if (!verifyStepReady) throw new Error('settings-two-factor-verify failed to advance to 6-digit code verification step');
+      await ev(`(() => {
+        const input = document.querySelector('#totp-setup-code');
+        if (!input) return;
+        const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+        setter.call(input, '123456');
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      let enabledDone = false;
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 150));
+        enabledDone = await ev(`Boolean(document.querySelector('[data-qa="two-factor-enabled-confirmation"]'))`);
+        if (enabledDone) break;
+      }
+      if (!enabledDone) throw new Error('settings-two-factor-verify failed to enable 2FA after valid verification code');
+      assertionDescription = 'Settings /settings/security/two-factor completed 6-digit verification and confirmed TOTP enabled inside SettingsShell';
     } else if (target.isInteraction === 'help-search-results') {
       await ev(`(() => {
         const input = document.querySelector('#help-search-input');
@@ -6579,7 +6679,11 @@ async function captureAndValidateTarget(client, target, baseUrl) {
     const check = await ev(`(() => {
       const text = document.body?.innerText || '';
       const noOverflow = document.documentElement.scrollWidth <= window.innerWidth + 1;
+      const inSettingsShell = Boolean(document.querySelector('[data-qa="settings-shell"]'));
+      const noAppChrome = !document.querySelector('[data-qa="desktop-sidebar"]') && !document.querySelector('[data-qa="mobile-navigation"]');
       return Boolean(
+        inSettingsShell &&
+        noAppChrome &&
         document.querySelector('[data-qa="pref-practice-mode"]') &&
         document.querySelector('[data-qa="pref-input-source"]') &&
         document.querySelector('[data-qa="pref-performance-recording"]') &&
@@ -6595,8 +6699,19 @@ async function captureAndValidateTarget(client, target, baseUrl) {
         noOverflow
       );
     })()`);
-    if (!check) throw new Error(`${target.name} missing Practice mode / Input source / Performance recording selects, rendered removed/verbatim setup blocks, or had horizontal overflow`);
-    assertionDescription = 'Preferences settings renders Settings Field/NativeSelect controls for Practice mode, Input source, Performance recording, and Language cleanly';
+    if (!check) throw new Error(`${target.name} missing SettingsShell isolation, Practice mode / Input source / Performance recording selects, or had horizontal overflow`);
+    assertionDescription = 'Preferences settings renders inside quiet SettingsShell (no AppShell sidebar/MobileNav) cleanly';
+  } else if (target.name === 'settings-account-mobile') {
+    const check = await ev(`(() => ({
+      inSettingsShell: Boolean(document.querySelector('[data-qa="settings-shell"]')),
+      noAppChrome: !document.querySelector('[data-qa="desktop-sidebar"]') && !document.querySelector('[data-qa="mobile-navigation"]'),
+      hasSettingsNav: Boolean(document.querySelector('nav[aria-label="Settings navigation"]')),
+      noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+    }))()`);
+    if (!check.inSettingsShell || !check.noAppChrome || !check.hasSettingsNav || !check.noOverflow) {
+      throw new Error(`settings-account-mobile failed quiet SettingsShell mobile checks: ${JSON.stringify(check)}`);
+    }
+    assertionDescription = 'Mobile Settings uses SettingsShell header + horizontal settings nav with zero App MobileNav and zero overflow';
   } else if (target.name === 'setup-desktop' || target.name === 'setup-mobile') {
     const check = await ev(`(() => {
       const text = document.body?.innerText || '';
@@ -6929,38 +7044,70 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   } else if (target.name === 'settings-security') {
     const check = await ev(`(() => {
       const text = document.body?.innerText || '';
-      const enableBtn = document.querySelector('[data-qa="security-enable-2fa-button"]');
+      const setupLink = document.querySelector('[data-qa="security-enable-2fa-button"]');
       return Boolean(
+        document.querySelector('[data-qa="settings-shell"]') &&
+        !document.querySelector('[data-qa="desktop-sidebar"]') &&
+        !document.querySelector('[data-qa="authenticated-shell"]') &&
         document.querySelector('[data-qa="security-settings-page"]') &&
-        enableBtn &&
-        enableBtn.textContent?.trim() === 'Enable 2FA' &&
+        setupLink &&
+        setupLink.textContent?.trim() === 'Set up two-factor authentication' &&
+        setupLink.getAttribute('href') === '/settings/security/two-factor' &&
         text.includes('Password') &&
         text.includes('Two-factor authentication') &&
         !text.includes('Passkeys') &&
+        !text.includes('A1B2-C3D4') &&
         text.includes('Active sessions') &&
         text.includes('Security activity')
       );
     })()`);
-    if (!check) throw new Error('settings-security missing Enable 2FA / Active sessions / Security activity or unexpectedly rendered Passkeys');
-    await ev(`document.querySelector('[data-qa="security-enable-2fa-button"]')?.click()`);
-    await new Promise((r) => setTimeout(r, 200));
-    const dialogOpen = await ev(`Boolean(document.querySelector('[data-qa="security-2fa-dialog"]') && (document.body?.innerText || '').includes('Set up 2FA'))`);
-    if (!dialogOpen) throw new Error('settings-security clicking Enable 2FA did not open 2FA setup dialog');
-    await ev(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
-    await new Promise((r) => setTimeout(r, 200));
-    assertionDescription = 'Security settings matches classic Password / Enable 2FA dialog / Active sessions / Security activity layout without Passkeys';
-  } else if (target.name === 'mfa-manage') {
-    let mfaReady = false;
-    for (let i = 0; i < 40; i++) {
-      mfaReady = await ev(`Boolean(document.body && (document.body.innerText.includes('Two-factor') || document.body.innerText.includes('MFA')))`);
-      if (mfaReady) break;
-      await new Promise((r) => setTimeout(r, 150));
+    if (!check) throw new Error('settings-security missing SettingsShell, Set up two-factor authentication link, Active sessions, or rendered Passkeys/fake recovery codes');
+    assertionDescription = 'Security settings inside SettingsShell shows Two-factor authentication entry point, Active sessions, Security activity without Passkeys or fake recovery codes';
+  } else if (target.name === 'settings-two-factor-qr') {
+    const check = await ev(`(() => {
+      const text = (document.body?.innerText || '').toLowerCase();
+      const qrSrc = document.querySelector('[data-qa="totp-qr-image"]')?.getAttribute('src') || '';
+      const secret = document.querySelector('[data-qa="totp-manual-secret"]')?.textContent?.trim() || '';
+      return {
+        inSettingsShell: Boolean(document.querySelector('[data-qa="settings-shell"]')),
+        hasQr: qrSrc.startsWith('data:image/svg+xml'),
+        hasSecret: secret.length >= 16,
+        noSmsOrPhone: !text.includes('phone number') && !text.includes('text message'),
+        noFakeCodes: !text.includes('a1b2-c3d4'),
+      };
+    })()`);
+    if (!check.inSettingsShell || !check.hasQr || !check.hasSecret || !check.noSmsOrPhone || !check.noFakeCodes) {
+      throw new Error(`settings-two-factor-qr checks failed: ${JSON.stringify(check)}`);
     }
-    if (!mfaReady) {
-      const diag = await ev(`JSON.stringify({ href: window.location.href, text: (document.body?.innerText || '').slice(0, 300) })`);
-      throw new Error(`mfa-manage missing two-factor authentication header (${diag})`);
+    assertionDescription = 'Dedicated /settings/security/two-factor page renders scannable TOTP QR SVG + manual setup key without SMS or fake recovery codes';
+  } else if (target.name === 'verify-email-desktop' || target.name === 'verify-email-mobile') {
+    const check = await ev(`(() => {
+      const text = (document.body?.innerText || '').toLowerCase();
+      const input = document.querySelector('[data-qa="verify-email-code-input"]');
+      return {
+        hasAuthShell: Boolean(document.querySelector('[data-qa="verify-email-shell"]')),
+        noExternalShell: !document.querySelector('[data-qa="external-shell"]'),
+        hasEmailCopy: text.includes('pianist@example.com') && text.includes('verification code'),
+        noTotpCopy: !text.includes('authenticator app'),
+        hasNumericInput: input?.getAttribute('inputmode') === 'numeric',
+        noOverflow: document.documentElement.scrollWidth <= window.innerWidth + 1,
+      };
+    })()`);
+    if (!check.hasAuthShell || !check.noExternalShell || !check.hasEmailCopy || !check.noTotpCopy || !check.hasNumericInput || !check.noOverflow) {
+      throw new Error(`${target.name} failed AuthShell VerifyEmail checks: ${JSON.stringify(check)}`);
     }
-    assertionDescription = 'Displays two-factor authentication management view';
+    assertionDescription = 'VerifyEmail renders inside AuthShell with email-code copy and numeric input (outside ExternalShell)';
+  } else if (target.name === 'mfa-expired-desktop') {
+    const check = await ev(`(() => ({
+      hasExpiredShell: Boolean(document.querySelector('[data-qa="mfa-expired-shell"]')),
+      hasExpiredState: Boolean(document.querySelector('[data-qa="mfa-expired-state"]')),
+      hasLoginLink: Boolean(document.querySelector('[data-qa="mfa-back-to-login"]')),
+      noAppShell: !document.querySelector('[data-qa="authenticated-shell"]'),
+    }))()`);
+    if (!check.hasExpiredShell || !check.hasExpiredState || !check.hasLoginLink || !check.noAppShell) {
+      throw new Error(`mfa-expired-desktop failed direct-access safety check: ${JSON.stringify(check)}`);
+    }
+    assertionDescription = 'Direct /mfa visit without active challenge renders AuthShell expired-session state with login link';
   } else if (target.name === 'add-score-camera') {
     const check = await ev(`(() => {
       const text = document.body.innerText || '';
@@ -7154,7 +7301,11 @@ async function captureAndValidateTarget(client, target, baseUrl) {
   } else if (
     target.isInteraction === 'sidebar-free-plan' ||
     target.isInteraction === 'checkout-free-unconfigured' ||
-    target.isInteraction === 'checkout-complete-success'
+    target.isInteraction === 'checkout-complete-success' ||
+    target.isInteraction === 'mfa-challenge-desktop' ||
+    target.isInteraction === 'mfa-challenge-mobile' ||
+    target.isInteraction === 'mfa-invalid-code' ||
+    target.isInteraction === 'settings-two-factor-verify'
   ) {
     await ev(`window.localStorage.removeItem('yueora-prototype')`);
   }

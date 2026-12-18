@@ -4,8 +4,8 @@ import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, Mail, Lock, Loader2 } from "lucide-react";
-import AuthLayout from "@/components/AuthLayout";
+import { Mail, Lock, Loader2 } from "lucide-react";
+import AuthShell from "@/components/auth/AuthShell";
 import GoogleIcon from "@/components/GoogleIcon";
 import { Separator } from "@/components/ui/separator";
 import { Notice } from "@/components/patterns/Notice";
@@ -48,8 +48,7 @@ export default function Register() {
   };
 
   return (
-    <AuthLayout
-      icon={UserPlus}
+    <AuthShell
       title="Create your account"
       subtitle="Sign up to get started"
       footer={
@@ -157,6 +156,6 @@ export default function Register() {
           </Link>.
         </p>
       </form>
-    </AuthLayout>
+    </AuthShell>
   );
 }

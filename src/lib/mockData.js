@@ -1383,15 +1383,14 @@ export const helpArticles = [
   {
     "slug": "two-factor-auth",
     "category": "Account & Billing",
-    "title": "Setting up two-factor authentication (MFA)",
+    "title": "Setting up two-factor authentication",
     "updated": "Nov 11, 2026",
-    "excerpt": "Protect your music archive with authenticator app or SMS codes.",
+    "excerpt": "Protect your music archive with a 6-digit code from an authenticator app.",
     "keywords": [
-      "mfa",
+      "totp",
       "two-factor",
       "2fa",
       "authenticator",
-      "sms",
       "security"
     ],
     "sections": [
@@ -1399,7 +1398,7 @@ export const helpArticles = [
         "id": "overview",
         "heading": "Overview",
         "paragraphs": [
-          "Two-factor authentication adds a verification step whenever someone signs in from an unfamiliar device or browser."
+          "Two-factor authentication adds a 6-digit authenticator app verification step when signing in to your account."
         ]
       },
       {
@@ -1408,11 +1407,11 @@ export const helpArticles = [
         "steps": [
           {
             "title": "Open Security settings",
-            "detail": "Navigate to Settings → Security and choose Manage MFA."
+            "detail": "Navigate to Settings → Security and choose Set up two-factor authentication."
           },
           {
-            "title": "Enroll authenticator app or SMS",
-            "detail": "Scan the setup key in an authenticator app or verify your phone number for text codes, then confirm the 6-digit code."
+            "title": "Connect your authenticator app",
+            "detail": "Scan the QR code or enter the setup key manually in your authenticator app, then verify with the 6-digit code shown."
           }
         ]
       }

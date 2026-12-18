@@ -1,8 +1,8 @@
 import React, { useEffect, useState } from "react";
 import { appParams } from "@/lib/app-params";
 import { Button } from "@/components/ui/button";
-import { ShieldCheck, Loader2 } from "lucide-react";
-import AuthLayout from "@/components/AuthLayout";
+import { Loader2 } from "lucide-react";
+import AuthShell from "@/components/auth/AuthShell";
 import { Notice } from "@/components/patterns/Notice";
 
 // App-side OAuth consent page for the app's MCP server. The platform redirects
@@ -138,12 +138,12 @@ export default function OAuthConsent() {
 
   if (checking) {
     return (
-      <AuthLayout icon={ShieldCheck} title="Authorize access">
+      <AuthShell title="Authorize access">
         <div className="flex items-center justify-center py-6 text-ink-secondary">
           <Loader2 className="w-5 h-5 mr-2 animate-spin" aria-hidden="true" />
           Loading…
         </div>
-      </AuthLayout>
+      </AuthShell>
     );
   }
 
@@ -152,8 +152,7 @@ export default function OAuthConsent() {
 
   if (decided) {
     return (
-      <AuthLayout
-        icon={ShieldCheck}
+      <AuthShell
         title={decided === "approve" ? "Access granted" : "Access denied"}
         subtitle={`You can return to ${client} and close this window.`}
       />
@@ -165,11 +164,11 @@ export default function OAuthConsent() {
   // no approve/deny controls.
   if (reconnect) {
     return (
-      <AuthLayout icon={ShieldCheck} title="Reconnect required">
+      <AuthShell title="Reconnect required">
         <Notice tone="danger" padding="sm" className="type-body-small">
           {reconnect}
         </Notice>
-      </AuthLayout>
+      </AuthShell>
     );
   }
 
@@ -178,19 +177,18 @@ export default function OAuthConsent() {
   // the error alone, never the approve/deny controls.
   if (error && !info) {
     return (
-      <AuthLayout icon={ShieldCheck} title="Authorize access">
+      <AuthShell title="Authorize access">
         <Notice tone="danger" padding="sm" className="type-body-small">
           {error}
         </Notice>
-      </AuthLayout>
+      </AuthShell>
     );
   }
 
   const tools = Array.isArray(info.tools) ? info.tools : [];
 
   return (
-    <AuthLayout
-      icon={ShieldCheck}
+    <AuthShell
       title="Authorize access"
       subtitle={`${client} wants to access ${appName} on your behalf`}
     >
@@ -239,6 +237,6 @@ export default function OAuthConsent() {
           Approve
         </Button>
       </div>
-    </AuthLayout>
+    </AuthShell>
   );
 }

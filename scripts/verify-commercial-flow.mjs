@@ -659,7 +659,7 @@ const mockStoreState = {
       { id: 's3', device: 'iPad', browser: 'Safari', location: 'SJ', current: false },
     ],
     securityActivity: [],
-    mfa: { totp: false, sms: false },
+    mfa: { totp: false },
     emailVerified: true,
   },
   notificationPrefs: {

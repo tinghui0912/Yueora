@@ -2,7 +2,7 @@ import PublicHeader from './PublicHeader';
 import PublicFooter from './PublicFooter';
 
 /**
- * PublicShell — Surface A: Marketing / Help / Legal.
+ * PublicShell — Public marketing, company, pricing, and legal surfaces (/, /about, /pricing, /legal/*).
  * Flex column with sticky footer behavior (min-h-dvh).
  * Header + Footer + flexible main.
  */

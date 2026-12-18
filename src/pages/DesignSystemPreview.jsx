@@ -23,7 +23,7 @@ import EmptyState from '@/components/patterns/EmptyState';
 import { Separator } from '@/components/ui/separator';
 import { TokenSwatch, TokenStateCard, ToggleSpecimen } from '@/components/design-system/TokenSwatch';
 import MobileNav from '@/components/app-shell/MobileNav';
-import AuthLayout from '@/components/AuthLayout';
+import AuthShell from '@/components/auth/AuthShell';
 import PublicPageHero from '@/components/public/PublicPageHero';
 import MarketingCtaBand from '@/components/public/MarketingCtaBand';
 import MarketingOverlapPanel from '@/components/public/MarketingOverlapPanel';
@@ -935,9 +935,9 @@ export default function DesignSystemPreview() {
             <div className="space-y-2" data-qa="ds-native-auth-shell">
               <span className="type-caption text-ink-secondary/70">Auth Layout Framing Specimen</span>
               <Surface className="overflow-hidden">
-                <AuthLayout embedded title="Welcome back" subtitle="Archival auth shell specimen">
+                <AuthShell embedded title="Welcome back" subtitle="Archival auth shell specimen">
                   <p className="type-body-small text-ink-secondary">Minimal hairline authentication container.</p>
-                </AuthLayout>
+                </AuthShell>
               </Surface>
             </div>
           </div>
